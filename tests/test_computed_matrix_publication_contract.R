@@ -210,8 +210,11 @@ test_computed_matrix_selected_axis_and_retention <- function() {
     identical(as.matrix(wb_slice(b,"computed")),replacement_expected),
     identical(as.matrix(wb_slice(b,"source")),f$x))
   invisible(wb_session_discard(s));s<-NULL
-  stopifnot(wb_finalize_recipient_bundle(b)$ready,
-    wb_bundle_validation_report(b$dir,"recipient")$ok)
+  stopifnot(wb_finalize_recipient_bundle(b)$ready)
+  wb_close_bundle(b)
+  report<-wb_bundle_validation_report(b$dir,"recipient")
+  if(!report$ok)print(report$diagnostics)
+  stopifnot(report$ok)
   TRUE
 }
 

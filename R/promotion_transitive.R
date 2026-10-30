@@ -280,8 +280,13 @@
   }
   if (!is.null(workspace) && length(old_paths)) {
     new_paths <- unique(c(as.character(row$path), as.character(frags$path)))
-    for (path in setdiff(old_paths[nzchar(old_paths)], new_paths))
+    for (path in setdiff(old_paths[nzchar(old_paths)], new_paths)) {
+      # Matrix fragments inside a retained transition are immutable receipt
+      # evidence, even after that occurrence stops owning the registry ID.
+      if (.wb_path_inside(file.path(bundle$dir, path),
+          .wb_operation_pack_v2_store(bundle))) next
       .wb_promotion_workspace_retire_after_commit(workspace, path)
+    }
   }
   invisible(TRUE)
 }
