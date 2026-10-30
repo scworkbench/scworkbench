@@ -2,6 +2,9 @@
 
 ## Computed matrix publication
 
+- Canonical selected-cell membership now follows fragment publication and
+  transitive promotion, including transactional replacement and rollback.
+
 - Native R ABI3 fragment publications can retain explicit scientific layer
   semantics with `wb_matrix_layer_semantics()`. The new recipe requires core
   0.1.1, a required output metadata binding, and authenticated publication.

@@ -65,6 +65,11 @@ the operation definition identity authenticates its declaration. Numeric matrix
 identities retain their historical meaning. Registry publication uses the
 checked layer and inherits feature type/annotations from the authenticated
 source mapping. Promotion checks the layer against retained output evidence.
+Canonical matrix cell membership is registered from the issued selected axis
+and copied during promotion. Replacement deletes old memberships in the same
+registry transaction, so cells from an earlier occurrence cannot leak into it.
+Receipt-owned fragment files from replaced occurrences remain retained for
+historical validation; replacing a matrix does not reclaim that audit storage.
 Pack-free recipient validation verifies metadata and the current producer's
 registered layer; overwritten occurrences keep their historical semantics.
 
