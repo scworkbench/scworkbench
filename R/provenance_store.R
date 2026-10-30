@@ -1341,6 +1341,7 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
   DBI::dbExecute(con, "CREATE INDEX IF NOT EXISTS idx_prov_outputs_artifact ON prov_run_outputs(artifact_id);")
   DBI::dbExecute(con, "CREATE TABLE IF NOT EXISTS prov_run_entity_bindings (snapshot_id TEXT NOT NULL, commit_id TEXT, run_id TEXT NOT NULL, direction TEXT NOT NULL, binding_name TEXT NOT NULL, entity_kind TEXT NOT NULL, entity_id TEXT NOT NULL, relationship_type TEXT NOT NULL, path TEXT, content_hash TEXT, source TEXT NOT NULL, PRIMARY KEY(snapshot_id, run_id, direction, binding_name, entity_kind, entity_id, relationship_type));")
   DBI::dbExecute(con, "CREATE INDEX IF NOT EXISTS idx_prov_entity_bindings_snapshot ON prov_run_entity_bindings(snapshot_id, run_id);")
+  DBI::dbExecute(con, "CREATE INDEX IF NOT EXISTS idx_prov_entity_bindings_run_output ON prov_run_entity_bindings(run_id, direction, entity_kind, entity_id);")
   if (!.wb_db_has_column(con, "prov_run_entity_bindings", "content_identity_scheme")) {
     DBI::dbExecute(con, "ALTER TABLE prov_run_entity_bindings ADD COLUMN content_identity_scheme TEXT;")
   }

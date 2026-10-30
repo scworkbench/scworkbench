@@ -113,10 +113,10 @@
   invisible(rel_path)
 }
 
-.wb_stage_prepare_matrix_payloads <- function(staging_bundle, workspace, matrix_id) {
+.wb_stage_prepare_matrix_payloads <- function(staging_bundle, workspace, matrix_id,
+                                               semantics = NULL) {
   row <- DBI::dbGetQuery(staging_bundle$con, "SELECT * FROM matrices WHERE matrix_id = ?;", params = list(matrix_id))
   .wb_assert(nrow(row) == 1L, paste0("Staged matrix is missing: ", matrix_id))
-  semantics <- prim$meta[[.wb_matrix_layer_field()]] %||% NULL
   if (!is.null(semantics)) .wb_assert(identical(row$layer[[1L]],
     .wb_matrix_layer_checked(semantics, "publication")$layer),
     "Staged matrix layer contradicts retained computed-matrix semantics.")
@@ -339,7 +339,8 @@
         exists <- DBI::dbGetQuery(bundle$con, "SELECT matrix_id FROM matrices WHERE matrix_id = ?;", params = list(prim$matrix_id))
         if (nrow(exists)) .wb_stage_assert_publication_replace(bundle, prim,
           "matrix", as.character(prim$matrix_id)[1])
-        .wb_stage_prepare_matrix_payloads(staging_bundle, workspace, prim$matrix_id)
+        .wb_stage_prepare_matrix_payloads(staging_bundle, workspace, prim$matrix_id,
+          prim$meta[[.wb_matrix_layer_field()]] %||% NULL)
       }
       if (.wb_is_primitive(prim) && prim$kind %in% c("space", "space_2d")) {
         exists <- DBI::dbGetQuery(bundle$con, "SELECT space_id FROM spaces WHERE space_id = ?;", params = list(prim$space_id))
