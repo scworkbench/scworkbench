@@ -161,6 +161,7 @@
     outputs <- stats::setNames(operation$outputs,
       vapply(operation$outputs, `[[`, character(1), "name"))
     properties <- operation$params_schema$properties %||% list()
+    .wb_operation_pack_v3_matrix_layer_admission(manifest, operation)
     registry_reads <- stats::setNames(operation$registry_reads %||% list(),
       vapply(operation$registry_reads %||% list(), function(x)
         as.character(x$name)[1], character(1)))

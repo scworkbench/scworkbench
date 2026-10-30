@@ -1162,6 +1162,7 @@
     .retain_payloads = character(), .retain_graph_payload = FALSE,
     .expected_graph_identities = NULL) {
   retained_payloads <- list()
+  computed_matrix_layers <- list()
   receipt_path <- file.path(path, "receipt.json")
   request_path <- file.path(path, "request.json")
   state_path <- file.path(path, "state.json")
@@ -1270,7 +1271,9 @@
           code = "fragment_payload_identity_mismatch", output = item$name))
       }
     }
-    if (isTRUE(load_payloads) && !item$name %in% fresh_rds_outputs) {
+    if ((isTRUE(load_payloads) || (!python_payload &&
+        !is.null(item$descriptor$matrix_fragment_manifest))) &&
+        !item$name %in% fresh_rds_outputs) {
       value <- tryCatch(if (python_payload) {
         raw <- readChar(payload, nchars = file.info(payload)$size, useBytes = TRUE)
         .wb_operation_pack_v2_assert_strict_json(raw)
@@ -1319,6 +1322,22 @@
       expected_content <- item$descriptor$content_identity$sha256 %||%
         item$descriptor$family_identity$sha256 %||% NULL
       if (!is.null(expected_content) && !identical(actual, expected_content)) return(list(ok = FALSE, code = "content_identity_mismatch", output = item$name))
+      if (!python_payload && !is.null(fragment_manifest)) {
+        metadata <- value$meta %||% list()
+        metadata_id <- .wb_operation_pack_v2_identity_plain(
+          "scworkbench.operation_pack.semantic_metadata.v2", metadata)
+        if (!identical(metadata_id, item$descriptor$semantic_metadata_identity))
+          return(list(ok = FALSE, code = "matrix_semantic_metadata_mismatch", output = item$name))
+        layer <- if (is.list(metadata)) metadata[[.wb_matrix_layer_field()]] else NULL
+        if (!is.null(layer)) {
+          checked <- tryCatch(.wb_matrix_layer_checked(layer, "reopen"), error = identity)
+          target <- Filter(function(x) identical(x$name, item$name), request$outputs)[[1L]]$
+            descriptor$publication_grant$target_id
+          if (inherits(checked, "error") || !identical(value$matrix_id, target))
+            return(list(ok = FALSE, code = "computed_matrix_semantics_invalid", output = item$name))
+          computed_matrix_layers[[item$name]] <- list(matrix_id = target, layer = checked$layer)
+        }
+      }
       if (item$name %in% .retain_payloads) retained_payloads[[item$name]] <- value
     }
   }
@@ -1421,6 +1440,7 @@
   result <- list(ok = TRUE, request = request, request_identity = request_id,
     receipt = receipt, receipt_identity = receipt_id, state = state)
   if (length(.retain_payloads)) result$retained_payloads <- retained_payloads
+  if (length(computed_matrix_layers)) result$computed_matrix_layers <- computed_matrix_layers
   if (!is.null(handoff)) result$graph_handoff <- handoff
   handoff_transferred <- TRUE
   result
@@ -1469,6 +1489,9 @@
       "PYBENCH_REOPEN_VALIDATION_FAILED",
       paste0("Recipient ABI v2 transition record is invalid: ", basename(record), " (", result$code %||% "not_reopened", ")."),
       class = "wb_operation_pack_v2_error")
+    if (length(result$computed_matrix_layers %||% list()))
+      .wb_operation_pack_v3_matrix_layers_assert_current(bundle,
+        result$request, record, result$computed_matrix_layers)
     if (identical(as.character(result$request$schema %||% "")[1],
         "scworkbench.operation_pack.transition_request.v3"))
       .wb_operation_pack_v3_retained_provenance_assert_current(bundle,
@@ -1967,7 +1990,7 @@
     } else reader_observation,
     state = "reopened", path = final)
   if (abi_v3) result <- .wb_operation_pack_v3_publish_materializations(bundle,
-    result)
+    result, operation)
   published <- TRUE
   result
 }

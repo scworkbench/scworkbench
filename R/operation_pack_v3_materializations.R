@@ -562,6 +562,8 @@
         .wb_operation_pack_v3_error("PYBENCH_OUTPUT_INVALID",
           "Matrix fragment manifest is incomplete or already closed.",
           "audit")
+      .wb_operation_pack_v3_matrix_layer_metadata(operation, output,
+        semantic_metadata)
       manifest <- .wb_operation_pack_v3_fragment_manifest(fragment_grant,
         state$parts)
       target <- grant_record$descriptor$publication_grant$target_id
@@ -634,8 +636,12 @@
 }
 
 .wb_operation_pack_v3_register_matrix_output <- function(bundle, result,
-    output, value, grant) {
+    output, value, grant, operation = NULL) {
   matrix_id <- as.character(grant$target_id)[1]
+  layer_semantics <- .wb_operation_pack_v3_matrix_layer_metadata(operation,
+    output, value$meta)
+  layer <- if (is.null(layer_semantics))
+    paste0("log1p_cp", result$request$params$scale_factor) else layer_semantics$layer
   source_input <- as.character(result$request$outputs[[match(output,
     vapply(result$request$outputs, `[[`, character(1), "name"))]]$descriptor$
       matrix_fragment_grant$source_input)[1]
@@ -670,7 +676,7 @@
       .wb_operation_pack_v3_delete_matrix_registry(bundle$con, matrix_id)
     DBI::dbAppendTable(bundle$con, "matrices", data.frame(
       matrix_id = matrix_id,
-      layer = paste0("log1p_cp", result$request$params$scale_factor),
+      layer = layer,
       feature_type = as.character(source_info$feature_type[[1]] %||% "feature"),
       n_features = length(value$feature_id), n_cells = length(value$cell_id),
       storage = "bpcells", path = paths[[1]],
@@ -696,7 +702,8 @@
   invisible(TRUE)
 }
 
-.wb_operation_pack_v3_publish_materializations <- function(bundle, result) {
+.wb_operation_pack_v3_publish_materializations <- function(bundle, result,
+    operation = NULL) {
   grants <- stats::setNames(result$request$outputs,
     vapply(result$request$outputs, `[[`, character(1), "name"))
   fitted_observations <- stats::setNames(
@@ -823,7 +830,7 @@
         publication)
     } else if (identical(publication$target_kind, "matrix")) {
       .wb_operation_pack_v3_register_matrix_output(bundle, result, name,
-        value, publication)
+        value, publication, operation)
     } else {
       current <- .wb_operation_pack_v3_materialization_preimage(bundle,
         "space", publication$target_id,

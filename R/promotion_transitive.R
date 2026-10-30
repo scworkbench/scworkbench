@@ -116,6 +116,10 @@
 .wb_stage_prepare_matrix_payloads <- function(staging_bundle, workspace, matrix_id) {
   row <- DBI::dbGetQuery(staging_bundle$con, "SELECT * FROM matrices WHERE matrix_id = ?;", params = list(matrix_id))
   .wb_assert(nrow(row) == 1L, paste0("Staged matrix is missing: ", matrix_id))
+  semantics <- prim$meta[[.wb_matrix_layer_field()]] %||% NULL
+  if (!is.null(semantics)) .wb_assert(identical(row$layer[[1L]],
+    .wb_matrix_layer_checked(semantics, "publication")$layer),
+    "Staged matrix layer contradicts retained computed-matrix semantics.")
   frags <- DBI::dbGetQuery(staging_bundle$con, "SELECT * FROM matrix_fragments WHERE matrix_id = ?;", params = list(matrix_id))
   paths <- unique(c(as.character(row$path %||% character(0)), as.character(frags$path %||% character(0))))
   for (p in paths[nzchar(paths)]) .wb_prepare_staged_payload(staging_bundle, workspace, p)
