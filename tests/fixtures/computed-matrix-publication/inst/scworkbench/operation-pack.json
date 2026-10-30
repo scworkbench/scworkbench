@@ -7,7 +7,7 @@
     },
     "scworkbench": {
       "maximum_exclusive": "0.2.0",
-      "minimum": "0.1.0"
+      "minimum": "0.1.1"
     }
   },
   "entry_point": "scwbComputedMatrixFixture::register_operation_pack",
@@ -123,6 +123,10 @@
             "default": "signed"
           },
           "wrong_axes": {
+            "type": "boolean",
+            "default": false
+          },
+          "incomplete": {
             "type": "boolean",
             "default": false
           }
@@ -304,6 +308,10 @@
             "default": "signed"
           },
           "wrong_axes": {
+            "type": "boolean",
+            "default": false
+          },
+          "incomplete": {
             "type": "boolean",
             "default": false
           }
@@ -495,6 +503,10 @@
             "default": "signed"
           },
           "wrong_axes": {
+            "type": "boolean",
+            "default": false
+          },
+          "incomplete": {
             "type": "boolean",
             "default": false
           }

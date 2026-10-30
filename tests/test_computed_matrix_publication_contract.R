@@ -1,0 +1,180 @@
+.computed_pack <- function() {
+  lib <- tempfile("computed-library-"); dir.create(lib)
+  log <- tempfile(fileext=".log")
+  status <- system2(file.path(R.home("bin"), "R"), c("CMD", "INSTALL",
+    paste0("--library=", shQuote(lib)),
+    shQuote(file.path(getwd(), "tests/fixtures/computed-matrix-publication"))),
+    stdout=log, stderr=log)
+  if (status != 0L) stop(paste(readLines(log), collapse="\n"))
+  old <- .libPaths(); .libPaths(c(lib,old))
+  wb_operation_pack_load("scwbComputedMatrixFixture", lib.loc=lib)
+  function() {
+    try(wb_operation_pack_unload("scwbcomputedmatrixfixture"),silent=TRUE)
+    registry<-.wb_operation_pack_registry
+    pack<-registry$packs$scwbcomputedmatrixfixture
+    for(name in pack$operation_names %||% character())registry$operations[[name]]<-NULL
+    registry$packs$scwbcomputedmatrixfixture<-NULL
+    if ("scwbComputedMatrixFixture" %in% loadedNamespaces())
+      unloadNamespace("scwbComputedMatrixFixture")
+    .libPaths(old); unlink(lib,recursive=TRUE)
+  }
+}
+
+.computed_fixture <- function() {
+  b <- wb_init_bundle(tempfile("computed-bundle-"))
+  cells <- c("c4","c1","c6","c2","c5","c3")
+  features <- c("f3","f1","f4","f2")
+  x <- matrix(as.double(c(2,0,5,1,8,3,0,4,1,9,2,6,7,1,3,0,4,2,8,1,0,7,5,3)),
+    4,dimnames=list(features,cells))
+  wb_define_cells(b,cells)
+  wb_attach_matrix(b,"source",Matrix::Matrix(x,sparse=TRUE),feature_type="gene")
+  list(bundle=b,x=x)
+}
+.computed_close <- function(f, session=NULL) {
+  if (!is.null(session)) try(wb_session_discard(session),silent=TRUE)
+  try(wb_close_bundle(f$bundle),silent=TRUE)
+  unlink(f$bundle$dir,recursive=TRUE)
+}
+.computed_run <- function(b, target="computed", session=wb_session_new(),
+    matrix="source", cell_set="all", ...) {
+  wb_session_run_op(session,b,"scwbcomputedmatrixfixture::computed",
+    inputs=c(list(matrix=matrix,output_matrix_id=target,chunk_size=2L,
+      min_cells=1L,cell_set=cell_set),list(...)))
+}
+.computed_error <- function(expr, pattern=NULL) {
+  error <- tryCatch({force(expr); NULL},error=identity)
+  stopifnot(inherits(error,"error"))
+  if (!is.null(pattern)) stopifnot(grepl(pattern,conditionMessage(error),ignore.case=TRUE))
+  invisible(error)
+}
+
+test_computed_matrix_publication_lifecycle <- function() {
+  cleanup <- .computed_pack(); on.exit(cleanup(),add=TRUE)
+  f <- .computed_fixture(); b<-f$bundle; s<-NULL
+  on.exit(.computed_close(f,s),add=TRUE)
+  first <- .computed_run(b); s<-first$session
+  stopifnot(identical(as.matrix(wb_slice(s$staging_bundle,"computed")),f$x*.25-.5))
+  second <- .computed_run(b,"second",s,matrix="computed",layer="second_scores")
+  s <- second$session
+  p <- wb_session_promote_current(b,s,outputs="summary")
+  stopifnot(all(p$promoted$status %in% c("ok","skipped")),
+    sum(p$promoted$status=="ok")==1L,
+    identical(as.matrix(wb_slice(b,"second")),(f$x*.25-.5)*.25-.5),
+    identical(wb_matrix_info(b,"computed")$layer[[1]],"continuous_scores"),
+    identical(wb_matrix_info(b,"second")$layer[[1]],"second_scores"),
+    identical(wb_matrix_info(b,"second")$feature_type[[1]],"gene"),
+    identical(as.matrix(wb_slice(b,"source")),f$x))
+  annotations <- wb_features(b,"source"); inherited<-wb_features(b,"second")
+  annotations$matrix_id<-NULL;inherited$matrix_id<-NULL
+  stopifnot(identical(annotations,inherited))
+  invisible(wb_session_discard(s));s<-NULL
+  third <- .computed_run(b,"reused",matrix="second",layer="reused_scores")
+  s<-third$session
+  wb_session_promote_current(b,s,outputs="summary")
+  stopifnot(identical(as.matrix(wb_slice(b,"reused")),((f$x*.25-.5)*.25-.5)*.25-.5))
+  invisible(wb_session_discard(s));s<-NULL
+  relative <- .computed_run(b,"relative",transform="relative",layer="relative_expression")
+  s<-relative$session;wb_session_promote_current(b,s,outputs="summary")
+  values<-as.matrix(wb_slice(b,"relative"))
+  stopifnot(identical(values,sweep(f$x,2,colSums(f$x),"/")),
+    max(abs(colSums(values)-1))<1e-14,all(values>=0),
+    identical(wb_matrix_info(b,"relative")$layer[[1]],"relative_expression"))
+  invisible(wb_session_discard(s));s<-NULL
+  stopifnot(wb_finalize_recipient_bundle(b)$ready)
+}
+
+test_computed_matrix_declaration_rejection <- function() {
+  for(value in list(NULL,NA_character_,"","  ","a\nb",c("a","b"),1))
+    .computed_error(wb_matrix_layer_semantics(value))
+  good<-wb_matrix_layer_semantics("relative_expression")
+  .computed_error(.wb_matrix_layer_checked(c(good,list(extra=TRUE))))
+  .computed_error(.wb_matrix_layer_checked(list(schema="v0",layer="x")))
+  path<-file.path(getwd(),"tests/fixtures/computed-matrix-publication/inst/scworkbench/operation-pack.json")
+  manifest<-jsonlite::read_json(path)
+  operation<-manifest$operations[[3]]
+  stopifnot(isTRUE(.wb_operation_pack_v3_matrix_layer_admission(manifest,operation)))
+  for(case in c("probe","optional","duplicate","ordinary","backend","version")) {
+    m<-manifest;o<-operation
+    if(case=="probe")o$dependencies<-Filter(function(x)!identical(x$name,"scworkbench"),o$dependencies)
+    if(case=="optional")o$retained_parameters[[3]]$required<-FALSE
+    if(case=="duplicate")o$retained_parameters<-c(o$retained_parameters,o$retained_parameters[3])
+    if(case=="ordinary")o$outputs[[1]]$storage_profile<-"matrix_ordinary_v1"
+    if(case=="backend")m$backend<-"Python"
+    if(case=="version")m$compatibility$scworkbench$minimum<-"0.1.0"
+    .computed_error(.wb_operation_pack_v3_matrix_layer_admission(m,o))
+  }
+}
+
+test_computed_matrix_atomic_rejection_and_retry <- function() {
+  cleanup<-.computed_pack();on.exit(cleanup(),add=TRUE)
+  f<-.computed_fixture();b<-f$bundle;s<-NULL
+  on.exit(.computed_close(f,s),add=TRUE)
+  before<-wb_art_list(b)$artifact_id
+  .computed_error(.computed_run(b,wrong_axes=TRUE))
+  .computed_error(.computed_run(b,incomplete=TRUE),"incomplete")
+  .computed_error(.computed_run(b,declared=FALSE))
+  old<-options(scworkbench.operation_pack_v2_test_hook=function(event,...) {
+    if(identical(event,"published"))stop("injected publication failure")
+  });on.exit(options(old),add=TRUE)
+  .computed_error(.computed_run(b),"publication")
+  options(old)
+  stopifnot(identical(wb_art_list(b)$artifact_id,before),
+    identical(as.matrix(wb_slice(b,"source")),f$x),
+    !"computed" %in% wb_matrices(b)$matrix_id)
+  r<-.computed_run(b);s<-r$session
+  wb_session_promote_current(b,s,outputs="summary")
+  invisible(wb_session_discard(s));s<-NULL
+  .computed_error(.computed_run(b),"exist|conflict|overwrite")
+  stopifnot(identical(as.matrix(wb_slice(b,"computed")),f$x*.25-.5))
+  # An authorized replacement retires the old producer without reinterpreting
+  # its immutable semantic metadata as the new occurrence's layer.
+  r<-.computed_run(b,overwrite=TRUE,layer="replacement_scores");s<-r$session
+  wb_session_promote_current(b,s,outputs="summary")
+  invisible(wb_session_discard(s));s<-NULL
+  stopifnot(identical(wb_matrix_info(b,"computed")$layer[[1]],"replacement_scores"),
+    wb_finalize_recipient_bundle(b)$ready)
+}
+
+test_computed_matrix_selected_axis_and_retention <- function() {
+  cleanup<-.computed_pack();on.exit(cleanup(),add=TRUE)
+  f<-.computed_fixture();b<-f$bundle;s<-NULL
+  on.exit(.computed_close(f,s),add=TRUE)
+  selected<-colnames(f$x)[c(5,2,4)]
+  wb_set_create(b,"selected",selected)
+  r<-.computed_run(b,cell_set="set:selected");s<-r$session
+  # Effective selectors preserve the authenticated bundle cell order.
+  expected<-f$x[,colnames(f$x) %in% selected,drop=FALSE]*.25-.5
+  stopifnot(identical(as.matrix(wb_slice(s$staging_bundle,"computed")),expected),
+    identical(r$run$params$matrix_layer,wb_matrix_layer_semantics("continuous_scores")))
+  wb_session_promote_current(b,s,outputs="summary")
+  stopifnot(identical(as.matrix(wb_slice(b,"computed")),expected))
+  query<-DBI::dbGetQuery(b$con,paste0("EXPLAIN QUERY PLAN SELECT 1 FROM ",
+    "prov_run_entity_bindings WHERE run_id=? AND direction='output' ",
+    "AND entity_kind='matrix' AND entity_id=? LIMIT 1"),
+    params=list(r$run$run_id,"computed"))
+  stopifnot(any(grepl("idx_prov_entity_bindings_run_output",query$detail)))
+}
+
+test_computed_matrix_semantic_tamper_rejection <- function() {
+  cleanup<-.computed_pack();on.exit(cleanup(),add=TRUE)
+  f<-.computed_fixture();b<-f$bundle;s<-NULL
+  on.exit(.computed_close(f,s),add=TRUE)
+  r<-.computed_run(b);s<-r$session
+  DBI::dbExecute(s$staging_bundle$con,"UPDATE matrices SET layer='wrong' WHERE matrix_id='computed'")
+  before<-wb_art_list(b)$artifact_id
+  .computed_error(wb_session_promote_current(b,s,outputs="summary"),"layer")
+  stopifnot(identical(wb_art_list(b)$artifact_id,before),!"computed" %in% wb_matrices(b)$matrix_id)
+  DBI::dbExecute(s$staging_bundle$con,"UPDATE matrices SET layer='continuous_scores' WHERE matrix_id='computed'")
+  wb_session_promote_current(b,s,outputs="summary")
+  invisible(wb_session_discard(s));s<-NULL
+  DBI::dbExecute(b$con,"UPDATE matrices SET layer='wrong' WHERE matrix_id='computed'")
+  .computed_error(.wb_operation_pack_v2_assert_recipient(b),"layer")
+  DBI::dbExecute(b$con,"UPDATE matrices SET layer='continuous_scores' WHERE matrix_id='computed'")
+  records<-list.dirs(file.path(b$dir,"operation_pack_v2"),recursive=FALSE)
+  record<-records[file.exists(file.path(records,"outputs/matrix/payload.rds"))][[1]]
+  payload<-file.path(record,"outputs/matrix/payload.rds")
+  value<-readRDS(payload);value$meta$matrix_layer_semantics_v1<-NULL
+  saveRDS(value,payload,version=3L,compress=FALSE)
+  stopifnot(!isTRUE(.wb_operation_pack_v2_record_validate(record,load_payloads=FALSE)$ok))
+  .computed_error(.wb_operation_pack_v2_assert_recipient(b))
+}

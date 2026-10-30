@@ -761,6 +761,17 @@
       "installed_relative_path": "sdk/operation-packs/capabilities.schema.json"
     },
     {
+      "path": "inst/sdk/operation-packs/computed-matrix-v1/operation-pack.json",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/sdk/operation-packs/computed-matrix-v1/operation-pack.json",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "sdk/operation-packs/computed-matrix-v1/operation-pack.json"
+    },
+    {
       "path": "inst/sdk/operation-packs/GRAPH_GUIDE.md",
       "class": "public_canonical",
       "audience": "public",
@@ -792,6 +803,17 @@
       "source_tarball": true,
       "installed_package": true,
       "installed_relative_path": "sdk/operation-packs/interface.json"
+    },
+    {
+      "path": "inst/sdk/operation-packs/MATRIX_PUBLICATION_GUIDE.md",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/sdk/operation-packs/MATRIX_PUBLICATION_GUIDE.md",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "sdk/operation-packs/MATRIX_PUBLICATION_GUIDE.md"
     },
     {
       "path": "inst/sdk/operation-packs/python_support.json",
@@ -3919,6 +3941,17 @@
     },
     {
       "path": "man/wb_matrix_info.Rd",
+      "class": "generated_public_reference",
+      "audience": "public",
+      "status": "generated",
+      "canonical_source": "R/ roxygen comments",
+      "generator": "devtools::document()",
+      "source_tarball": true,
+      "installed_package": false,
+      "installed_relative_path": null
+    },
+    {
+      "path": "man/wb_matrix_layer_semantics.Rd",
       "class": "generated_public_reference",
       "audience": "public",
       "status": "generated",

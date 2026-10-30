@@ -22,6 +22,7 @@
 #' from that fragment output, and a required scworkbench r_package dependency
 #' with import_probe='wb_matrix_layer_semantics'. Pass the object under that
 #' field in open_matrix_fragments(output)$finish(semantic_metadata=...).
+#' The manifest must require scworkbench >=0.1.1 for older-core rejection.
 #' See the installed sdk/operation-packs/MATRIX_PUBLICATION_GUIDE.md.
 #' @param layer One nonempty scientific layer label, chosen by the pack.
 #' @return A plain list with schema and layer, authenticated as output metadata.
@@ -46,6 +47,8 @@ wb_matrix_layer_semantics <- function(layer) {
     identical(x$name, "scworkbench") && identical(x$disposition, "required") &&
     identical(x$import_probe, "wb_matrix_layer_semantics"), operation$dependencies)
   valid <- identical(manifest$backend, "R") && length(probe) > 0L &&
+    utils::compareVersion(manifest$compatibility$scworkbench$minimum,
+      "0.1.1") >= 0 &&
     !anyDuplicated(output_names)
   for (item in bindings) {
     output <- outputs[[as.character(item$output %||% "")[1]]]
@@ -58,7 +61,7 @@ wb_matrix_layer_semantics <- function(layer) {
   }
   if (!isTRUE(valid)) .wb_operation_pack_v3_error(
     "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID",
-    "Computed matrix layer semantics require a native-R fragment publication, one required output_meta binding per output, and the required constructor import probe.",
+    "Computed matrix layer semantics require core >=0.1.1, a native-R fragment publication, one required output_meta binding per output, and the required constructor import probe.",
     "semantic_admission")
   invisible(TRUE)
 }

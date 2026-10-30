@@ -1,5 +1,8 @@
 # Authoring ABI-v3 operation packs (SDK 1.0.0)
 
+Reusable continuous matrices use the native R versioned semantics recipe in
+[MATRIX_PUBLICATION_GUIDE.md](MATRIX_PUBLICATION_GUIDE.md).
+
 The additive ABI4 graph reference is documented in [GRAPH_GUIDE.md](GRAPH_GUIDE.md).
 Use `template = "graph"` when scaffolding and `pack_abi_version = "4"` when
 inspecting capabilities. Existing ABI3 defaults and authority remain unchanged.

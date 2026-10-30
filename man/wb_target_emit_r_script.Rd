@@ -10,8 +10,8 @@ wb_target_emit_r_script(
 )
 }
 \arguments{
-\item{plan}{A structurally resolved target reproduction plan. Static eligibility is
-checked here; emission is not evidence of executed replay.}
+\item{plan}{A structurally resolved target reproduction plan. Static
+eligibility is checked here; emission is not evidence of executed replay.}
 
 \item{execution_bundle_dir}{Literal path placeholder for a writable clone.}
 }

@@ -12,15 +12,15 @@ wb_target_reproduction_plan(bundle, target)
 \item{target}{Stable target node id.}
 }
 \value{
-A \code{wb_target_reproduction_plan} list. For compatibility,
-\code{status="ok"} and \code{reproducible=TRUE} mean a resolved, acyclic run
-closure only. They do not establish execution eligibility or successful replay.
-Inspect diagnostics such as \code{legacy_not_comparable} and
-\code{no_promotable_terminal}. Script emission checks static execution
-requirements; execution also checks the destination, immutable prerequisites
-and actual results. Only a successful \code{wb_target_execute_plan()} result
-with \code{status="promoted_and_verified"} and passing verification receipts
-records demonstrated equivalence under the declared policies.
+A \code{wb_target_reproduction_plan} list. For compatibility, \code{status="ok"}
+and \code{reproducible=TRUE} mean a resolved, acyclic run closure only. These
+fields do not establish execution eligibility or successful replay. Inspect
+\code{diagnostics}, including \code{legacy_not_comparable} and \code{no_promotable_terminal}.
+Script emission checks static execution requirements; execution additionally
+checks the destination, immutable prerequisites and actual operation results.
+Only a successful \code{\link[=wb_target_execute_plan]{wb_target_execute_plan()}} result with
+\code{status="promoted_and_verified"} and passing \code{verification} receipts records
+demonstrated equivalence under the declared policies.
 }
 \description{
 \code{target} is a stable composed-DAG node id: \verb{artifact:}, \verb{matrix:},

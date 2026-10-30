@@ -18,7 +18,8 @@
           relative=sweep(values,2,colSums(values),"/"),
           normalize=log1p(sweep(values,2,colSums(values),"/")*params$scale_factor))
         if(isTRUE(params$wrong_axes))piece$feature_id<-rev(piece$feature_id)
-        h$write_fragment(parent$ordinal,values,piece$feature_id,piece$cell_id)
+        if (!isTRUE(params$incomplete) || !identical(tail(part,1),tail(cells,1)))
+          h$write_fragment(parent$ordinal,values,piece$feature_id,piece$cell_id)
       }
     }
     meta<-list(source="generic_sdk_fixture",description="Generic computed matrix")

@@ -1,3 +1,15 @@
+# scworkbench 0.1.1
+
+## Computed matrix publication
+
+- Native R ABI3 fragment publications can retain explicit scientific layer
+  semantics with `wb_matrix_layer_semantics()`. The new recipe requires core
+  0.1.1, a required output metadata binding, and authenticated publication.
+  Existing normalization declarations keep their historical layer and values.
+- Promotion and pack-free recipient inspection check the retained layer against
+  the current registered producer. Shared ABI3 schemas and numeric identity
+  preimages remain unchanged. See the installed matrix publication guide.
+
 # scworkbench 0.1.0
 
 ## Operation Pack SDK
