@@ -67,6 +67,11 @@ test_computed_matrix_publication_lifecycle <- function() {
   annotations <- wb_features(b,"source"); inherited<-wb_features(b,"second")
   annotations$matrix_id<-NULL;inherited$matrix_id<-NULL
   stopifnot(identical(annotations,inherited))
+  bindings<-DBI::dbGetQuery(b$con,paste0("SELECT direction,entity_id FROM ",
+    "prov_run_entity_bindings WHERE run_id=? AND entity_kind='matrix'"),
+    params=list(second$run$run_id))
+  stopifnot("computed" %in% bindings$entity_id[bindings$direction=="input"],
+    "second" %in% bindings$entity_id[bindings$direction=="output"])
   invisible(wb_session_discard(s));s<-NULL
   third <- .computed_run(b,"reused",matrix="second",layer="reused_scores")
   s<-third$session
@@ -81,6 +86,7 @@ test_computed_matrix_publication_lifecycle <- function() {
     identical(wb_matrix_info(b,"relative")$layer[[1]],"relative_expression"))
   invisible(wb_session_discard(s));s<-NULL
   stopifnot(wb_finalize_recipient_bundle(b)$ready)
+  TRUE
 }
 
 test_computed_matrix_declaration_rejection <- function() {
@@ -103,6 +109,7 @@ test_computed_matrix_declaration_rejection <- function() {
     if(case=="version")m$compatibility$scworkbench$minimum<-"0.1.0"
     .computed_error(.wb_operation_pack_v3_matrix_layer_admission(m,o))
   }
+  TRUE
 }
 
 test_computed_matrix_atomic_rejection_and_retry <- function() {
@@ -133,6 +140,7 @@ test_computed_matrix_atomic_rejection_and_retry <- function() {
   invisible(wb_session_discard(s));s<-NULL
   stopifnot(identical(wb_matrix_info(b,"computed")$layer[[1]],"replacement_scores"),
     wb_finalize_recipient_bundle(b)$ready)
+  TRUE
 }
 
 test_computed_matrix_selected_axis_and_retention <- function() {
@@ -153,6 +161,7 @@ test_computed_matrix_selected_axis_and_retention <- function() {
     "AND entity_kind='matrix' AND entity_id=? LIMIT 1"),
     params=list(r$run$run_id,"computed"))
   stopifnot(any(grepl("idx_prov_entity_bindings_run_output",query$detail)))
+  TRUE
 }
 
 test_computed_matrix_semantic_tamper_rejection <- function() {
@@ -177,4 +186,5 @@ test_computed_matrix_semantic_tamper_rejection <- function() {
   saveRDS(value,payload,version=3L,compress=FALSE)
   stopifnot(!isTRUE(.wb_operation_pack_v2_record_validate(record,load_payloads=FALSE)$ok))
   .computed_error(.wb_operation_pack_v2_assert_recipient(b))
+  TRUE
 }
