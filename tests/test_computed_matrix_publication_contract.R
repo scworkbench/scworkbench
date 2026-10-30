@@ -20,14 +20,21 @@
   }
 }
 
-.computed_fixture <- function() {
+.computed_fixture <- function(scoped=FALSE) {
   b <- wb_init_bundle(tempfile("computed-bundle-"))
   cells <- c("c4","c1","c6","c2","c5","c3")
   features <- c("f3","f1","f4","f2")
   x <- matrix(as.double(c(2,0,5,1,8,3,0,4,1,9,2,6,7,1,3,0,4,2,8,1,0,7,5,3)),
     4,dimnames=list(features,cells))
-  wb_define_cells(b,cells)
-  wb_attach_matrix(b,"source",Matrix::Matrix(x,sparse=TRUE),feature_type="gene")
+  reference<-if(scoped)c("reference_2","reference_1","reference_3") else character()
+  wb_define_cells(b,c(reference,cells))
+  if(scoped) {
+    reference_values<-x[,1:3,drop=FALSE];colnames(reference_values)<-reference
+    wb_attach_matrix(b,"reference",Matrix::Matrix(reference_values,
+      sparse=TRUE),feature_type="gene",cell_ids=reference)
+  }
+  wb_attach_matrix(b,"source",Matrix::Matrix(x,sparse=TRUE),feature_type="gene",
+    cell_ids=cells)
   list(bundle=b,x=x)
 }
 .computed_close <- function(f, session=NULL) {
@@ -145,22 +152,66 @@ test_computed_matrix_atomic_rejection_and_retry <- function() {
 
 test_computed_matrix_selected_axis_and_retention <- function() {
   cleanup<-.computed_pack();on.exit(cleanup(),add=TRUE)
-  f<-.computed_fixture();b<-f$bundle;s<-NULL
+  f<-.computed_fixture(scoped=TRUE);b<-f$bundle;s<-NULL
   on.exit(.computed_close(f,s),add=TRUE)
   selected<-colnames(f$x)[c(5,2,4)]
   wb_set_create(b,"selected",selected)
+  replacement<-colnames(f$x)[c(6,3)]
+  wb_set_create(b,"replacement",replacement)
   r<-.computed_run(b,cell_set="set:selected");s<-r$session
   # Effective selectors preserve the authenticated bundle cell order.
   expected<-f$x[,colnames(f$x) %in% selected,drop=FALSE]*.25-.5
   stopifnot(identical(as.matrix(wb_slice(s$staging_bundle,"computed")),expected),
     identical(r$run$params$matrix_layer,wb_matrix_layer_semantics("continuous_scores")))
+  membership<-function(bundle,id)as.character(DBI::dbGetQuery(bundle$con,
+    paste0("SELECT mc.cell_id FROM matrix_cells mc JOIN cells c ON c.cell_id=mc.cell_id ",
+      "WHERE mc.matrix_id=? ORDER BY c.rowid"),params=list(id))$cell_id)
+  stopifnot(identical(membership(s$staging_bundle,"computed"),colnames(expected)),
+    identical(membership(b,"source"),colnames(f$x)))
   wb_session_promote_current(b,s,outputs="summary")
-  stopifnot(identical(as.matrix(wb_slice(b,"computed")),expected))
+  stopifnot(identical(as.matrix(wb_slice(b,"computed")),expected),
+    identical(membership(b,"computed"),colnames(expected)))
   query<-DBI::dbGetQuery(b$con,paste0("EXPLAIN QUERY PLAN SELECT 1 FROM ",
     "prov_run_entity_bindings WHERE run_id=? AND direction='output' ",
     "AND entity_kind='matrix' AND entity_id=? LIMIT 1"),
     params=list(r$run$run_id,"computed"))
   stopifnot(any(grepl("idx_prov_entity_bindings_run_output",query$detail)))
+  invisible(wb_session_discard(s));s<-NULL
+  # Fail after replacement has deleted the old registry rows and inserted the
+  # new matrix row. Existing transaction boundaries must restore membership.
+  stage<-.wb_session_stage_bundle(b,wb_session_new());s<-stage$session
+  snapshot<-function(bundle)list(matrices=wb_matrices(bundle),
+    members=DBI::dbGetQuery(bundle$con,"SELECT * FROM matrix_cells ORDER BY matrix_id,cell_id"),
+    fragments=DBI::dbGetQuery(bundle$con,"SELECT * FROM matrix_fragments ORDER BY fragment_id"),
+    artifacts=wb_art_list(bundle)$artifact_id,
+    files=sort(list.files(file.path(bundle$dir,"operation_pack_v2"),recursive=TRUE)))
+  before<-snapshot(stage$bundle)
+  DBI::dbExecute(stage$bundle$con,paste0("CREATE TRIGGER computed_membership_fault ",
+    "BEFORE INSERT ON matrix_cells WHEN NEW.matrix_id='computed' BEGIN ",
+    "SELECT RAISE(ABORT,'injected membership publication failure'); END"))
+  .computed_error(.computed_run(b,session=s,cell_set="set:replacement",overwrite=TRUE),
+    "injected membership publication failure")
+  stopifnot(identical(snapshot(stage$bundle),before))
+  DBI::dbExecute(stage$bundle$con,"DROP TRIGGER computed_membership_fault")
+  replacement_run<-.computed_run(b,session=s,cell_set="set:replacement",overwrite=TRUE)
+  s<-replacement_run$session
+  replacement_expected<-f$x[,colnames(f$x) %in% replacement,drop=FALSE]*.25-.5
+  stopifnot(identical(membership(s$staging_bundle,"computed"),colnames(replacement_expected)))
+  durable_before<-snapshot(b)
+  DBI::dbExecute(b$con,paste0("CREATE TRIGGER computed_promotion_membership_fault ",
+    "BEFORE INSERT ON matrix_cells WHEN NEW.matrix_id='computed' BEGIN ",
+    "SELECT RAISE(ABORT,'injected membership promotion failure'); END"))
+  .computed_error(wb_session_promote_current(b,s,outputs="summary"),
+    "injected membership promotion failure")
+  stopifnot(identical(snapshot(b),durable_before))
+  DBI::dbExecute(b$con,"DROP TRIGGER computed_promotion_membership_fault")
+  wb_session_promote_current(b,s,outputs="summary")
+  stopifnot(identical(membership(b,"computed"),colnames(replacement_expected)),
+    identical(as.matrix(wb_slice(b,"computed")),replacement_expected),
+    identical(as.matrix(wb_slice(b,"source")),f$x))
+  invisible(wb_session_discard(s));s<-NULL
+  stopifnot(wb_finalize_recipient_bundle(b)$ready,
+    wb_bundle_validation_report(b$dir,"recipient")$ok)
   TRUE
 }
 

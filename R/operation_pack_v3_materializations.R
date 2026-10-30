@@ -612,6 +612,8 @@
     params = list(matrix_id))
   DBI::dbExecute(con, "DELETE FROM features WHERE matrix_id=?;",
     params = list(matrix_id))
+  DBI::dbExecute(con, "DELETE FROM matrix_cells WHERE matrix_id=?;",
+    params = list(matrix_id))
   DBI::dbExecute(con, "DELETE FROM matrices WHERE matrix_id=?;",
     params = list(matrix_id))
   invisible(TRUE)
@@ -655,6 +657,19 @@
       "publication")
   source_id <- as.character(typed[[1]]$source_reference$matrix_id)[1]
   source_info <- wb_matrix_info(bundle, source_id)
+  # The native writer obtains this exact axis from its issued fragment grant.
+  # Check that binding before establishing canonical registry membership;
+  # fragment unions and the complete bundle axis are not membership authority.
+  cells <- as.character(value$cell_id)
+  fragment_grant <- result$request$outputs[[match(output,
+    vapply(result$request$outputs, `[[`, character(1), "name"))]]$descriptor$
+      matrix_fragment_grant
+  if (!identical(.wb_operation_pack_v2_identity_plain(
+      "scworkbench.cell_order.v1", unname(as.list(cells))),
+      fragment_grant$cell_order_identity))
+    .wb_operation_pack_v3_error("PYBENCH_PUBLICATION_FAILED",
+      "Matrix membership differs from the issued selected cell axis.",
+      "publication")
   manifest <- value$fragment_manifest
   source <- as.character(value$meta$source %||% "operation_pack_v3")[1]
   description <- as.character(value$meta$description %||% paste0(
@@ -681,6 +696,9 @@
       n_features = length(value$feature_id), n_cells = length(value$cell_id),
       storage = "bpcells", path = paths[[1]],
       description = description,
+      stringsAsFactors = FALSE))
+    .wb_db_append_chunked(bundle$con, "matrix_cells", data.frame(
+      matrix_id = rep(matrix_id, length(cells)), cell_id = cells,
       stringsAsFactors = FALSE))
     source_features <- DBI::dbGetQuery(bundle$con,
       "SELECT * FROM features WHERE matrix_id=? ORDER BY rowid;",

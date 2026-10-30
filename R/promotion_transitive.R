@@ -272,6 +272,7 @@
   .wb_assert(nrow(row) == 1L, paste0("Staged matrix is missing: ", matrix_id))
   frags <- DBI::dbGetQuery(src, "SELECT * FROM matrix_fragments WHERE matrix_id = ? ORDER BY fragment_id;", params = list(matrix_id))
   .wb_copy_db_rows(src, dst, "matrices", "matrix_id = ?", list(matrix_id))
+  .wb_copy_db_rows(src, dst, "matrix_cells", "matrix_id = ?", list(matrix_id))
   .wb_copy_db_rows(src, dst, "features", "matrix_id = ?", list(matrix_id))
   .wb_copy_db_rows(src, dst, "matrix_fragments", "matrix_id = ?", list(matrix_id))
   if (nrow(frags)) {
