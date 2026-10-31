@@ -423,77 +423,20 @@
                 "$ref": "#/$defs/identity"
               },
               "reference": {
-                "oneOf": [
-                  {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": [
-                      "status",
-                      "reason"
-                    ],
-                    "properties": {
-                      "status": {
-                        "const": "unavailable"
-                      },
-                      "reason": {
-                        "const": "owned_or_unretained_input"
-                      }
-                    }
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "status",
+                  "reason"
+                ],
+                "properties": {
+                  "status": {
+                    "const": "unavailable"
                   },
-                  {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": [
-                      "status",
-                      "artifact_id",
-                      "producer_occurrence",
-                      "output_role",
-                      "content_identity",
-                      "source_run_identity",
-                      "source_scope_identity"
-                    ],
-                    "properties": {
-                      "status": {
-                        "const": "verified"
-                      },
-                      "artifact_id": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "producer_occurrence": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "required": [
-                          "source_snapshot_id",
-                          "source_run_id"
-                        ],
-                        "properties": {
-                          "source_snapshot_id": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "source_run_id": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        }
-                      },
-                      "output_role": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "content_identity": {
-                        "$ref": "#/$defs/identity"
-                      },
-                      "source_run_identity": {
-                        "$ref": "#/$defs/identity"
-                      },
-                      "source_scope_identity": {
-                        "$ref": "#/$defs/identity"
-                      }
-                    }
+                  "reason": {
+                    "const": "not_an_artifact_reference"
                   }
-                ]
+                }
               },
               "features": {
                 "type": "array",

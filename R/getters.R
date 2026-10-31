@@ -582,6 +582,13 @@ wb_matrix_info <- function(bundle, matrix_id = NULL) {
 #' @export
 wb_matrix <- function(bundle, matrix_id) {
   .wb_assert(inherits(bundle, "scworkbench_bundle"), "bundle must be a scworkbench_bundle handle")
+  if (is.list(matrix_id) && identical(matrix_id$ref_type,"native_intake")) {
+    value <- .wb_operation_pack_v5_resolve_intake(bundle,matrix_id)
+    fragment <- attr(value,"native_intake_fragments",exact=TRUE)
+    .wb_assert(nrow(fragment)==1L,"Use wb_slice() for a fragmented native input.")
+    return(.wb_bp_open_matrix_dir(.wb_bundle_path_require(bundle,fragment$path[[1]],
+      expected_type="directory",purpose="native intake getter")))
+  }
   con <- bundle$con
 
   row <- .wb_get_matrices_row(con, matrix_id)
@@ -669,7 +676,7 @@ wb_search_features <- function(bundle,
 #' - Features: registry order for this matrix (if available), otherwise `rownames(wb_matrix())`
 #'
 #' @param bundle Bundle handle from `wb_bundle_open()`.
-#' @param matrix_id Matrix identifier (exact match).
+#' @param matrix_id Matrix identifier, or a core-returned native intake reference.
 #' @param features Optional character vector of feature_ids to subset rows (order and repeats preserved).
 #' @param cells Optional character vector of cell_ids to subset columns (order and repeats preserved).
 #'
@@ -678,6 +685,18 @@ wb_search_features <- function(bundle,
 wb_slice <- function(bundle, matrix_id, features = NULL, cells = NULL) {
   .wb_assert(inherits(bundle, "scworkbench_bundle"),
              "bundle must be a scworkbench_bundle handle")
+  if (is.list(matrix_id) && identical(matrix_id$ref_type,"native_intake")) {
+    value <- .wb_operation_pack_v5_resolve_intake(bundle,matrix_id)
+    features <- as.character(features %||% value$feature_id)
+    cells <- as.character(cells %||% value$cell_id)
+    .wb_assert(length(features)>0L && length(cells)>0L && !anyNA(features) && !anyNA(cells) &&
+      all(features %in% value$feature_id) && all(cells %in% value$cell_id),
+      "Native intake getter selection exceeds the retained input scope.")
+    plan <- .wb_matrix_stream_reader(bundle,NULL,"cells",features=unique(features),cells=unique(cells),
+      .fragments=attr(value,"native_intake_fragments",exact=TRUE))
+    on.exit(plan$close(),add=TRUE)
+    return(plan$read(features,cells))
+  }
   .wb_assert(is.character(matrix_id) && length(matrix_id) == 1 && nzchar(matrix_id),
              "matrix_id must be a non-empty string")
 

@@ -20,6 +20,7 @@
     if (input$reference_policy == "current_provenance_bound_v1" && reference$status != "verified")
       .wb_operation_pack_v3_error("PRIMITIVE_REFERENCE_REQUIRED",
         paste0("Input '", name, "' requires a current provenance-bound retained artifact."), "resolution")
+    if (input$kind == "matrix") reference <- list(status="unavailable",reason="not_an_artifact_reference")
     features <- if (input$kind %in% c("feature_table", "matrix")) .wb_operation_pack_v2_primitive_features(inputs[[name]]) else character()
     cells <- if (input$kind == "matrix") inputs[[name]]$cell_id else character()
     result <- list(name = name, kind = input$kind, participation = input$participation,
@@ -98,7 +99,8 @@
       if (length(records)) jsonlite::read_json(file.path(path, "provenance_reads", name, "payload.json"),
         simplifyVector = FALSE) else NULL
     }
-    actual <- .wb_operation_pack_v5_reference(value, request$execution_capability$source_state_identity)
+    actual <- if (contract$kind == "matrix") list(status="unavailable",reason="not_an_artifact_reference") else
+      .wb_operation_pack_v5_reference(value, request$execution_capability$source_state_identity)
     if (!identical(.wb_operation_pack_canonical_json(actual),
         .wb_operation_pack_canonical_json(contract$reference)))
       fail("Bounded primitive reference facts differ from authenticated retained ancestry.")
