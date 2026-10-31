@@ -4028,6 +4028,11 @@
       value <- resolved[[name]]
       if (abi == "4" && identical(value$kind, "graph")) return(value)
       if (abi == "7" && value$kind %in% c("space", "space_2d")) {
+        ref <- source_refs[[name]]
+        if (is.list(ref) && identical(ref$ref_type %||% "", "run") &&
+            is.null(attr(value, "native_space_content_identity", exact = TRUE)))
+          .wb_operation_pack_v3_error("PRIMITIVE_SOURCE_UNAVAILABLE",
+            "Original staged space binding is unavailable; choose a current registered source explicitly.", "resolution")
         declaration <- Filter(function(x) identical(x$name, name),
           attr(operation, "primitive_contract")$inputs)[[1L]]
         return(.wb_operation_pack_v7_bind_space(bundle, value,

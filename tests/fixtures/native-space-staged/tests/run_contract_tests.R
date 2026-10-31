@@ -50,6 +50,22 @@ cases<-c(spaces,list(staged_table=function(){
  wb_operation_pack_sdk_recipient(b,tempfile('native_staged_recipient_'),'nativespacefixture::staged_table')
  TRUE
 }))
+cases$staged_feature_siblings<-function(){
+ b<-wb_init_bundle(tempfile('native_features_'));on.exit(try(wb_close_bundle(b),silent=TRUE),add=TRUE)
+ x<-wb_prim_feature_table(data.frame(feature_id=c('f3','f1'),value=c(2,4)),'native_features')
+ first<-wb_session_run_op(wb_session_new(),b,'nativespacefixture::produce_features',inputs=list(x=x,delta=1,min_cells=1L))
+ second<-wb_session_run_op(first$session,b,'nativespacefixture::produce_features',inputs=list(x=x,delta=1,min_cells=1L))
+ mismatch<-try(wb_session_run_op(second$session,b,'nativespacefixture::combine_features',inputs=list(features=wb_ref_run(first$run$run_id,'features'),summary=wb_ref_run(second$run$run_id,'summary'),delta=1,min_cells=1L)),silent=TRUE)
+ stopifnot(inherits(mismatch,'try-error'))
+ combined<-wb_session_run_op(second$session,b,'nativespacefixture::combine_features',inputs=list(features=wb_ref_run(first$run$run_id,'features'),summary=wb_ref_run(first$run$run_id,'summary'),delta=1,min_cells=1L))
+ stopifnot(identical(combined$run$outputs$result$table$feature_id,c('f3','f1')),identical(combined$run$outputs$result$table$value,c(11,13)))
+ p<-wb_session_promote_current(b,combined$session,outputs='result')
+ id<-p$promoted$artifact_id[p$promoted$run_id==combined$run$run_id & p$promoted$output=='result']
+ stopifnot(identical(wb_art_load(b,id)$table$value,c(11,13)))
+ wb_session_discard(combined$session)
+ wb_operation_pack_sdk_recipient(b,tempfile('native_features_recipient_'),'nativespacefixture::combine_features')
+ TRUE
+}
 report<-wb_operation_pack_sdk_cases(cases)
 if(length(args)>=2)saveRDS(report,args[[2]])
 quit(status=if(report$qualified)0L else 1L)

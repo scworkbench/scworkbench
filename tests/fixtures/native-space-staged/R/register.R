@@ -38,8 +38,25 @@
   writers$write_terminal_primitive('result',scworkbench::wb_prim_obs_table(x$table,'native_public','group'))
 }
 .strict_table <- .produce_table
+.produce_features <- function(readers,writers,params,context) {
+ x<-readers$x();x$table$value<-x$table$value+params$delta
+ writers$write_terminal_primitive('features',scworkbench::wb_prim_feature_table(x$table,'native_features'))
+ writers$write_terminal_primitive('summary',scworkbench::wb_prim_obs_table(data.frame(value=sum(x$table$value)),'native_summary'))
+}
+.combine_features <- function(readers,writers,params,context) {
+ left<-context$inputs$features$reference;right<-context$inputs$summary$reference
+ stopifnot(left$status %in% c('verified','verified_staged'),identical(left$status,right$status),
+   identical(left$producer_occurrence,right$producer_occurrence),
+   identical(left$source_scope_identity,right$source_scope_identity),
+   identical(left$output_role,'features'),identical(right$output_role,'summary'))
+ x<-readers$features();summary<-readers$summary()
+ stopifnot(identical(sum(x$table$value),summary$table$value[[1]]))
+ x$table$value<-x$table$value+params$delta*summary$table$value[[1]]
+ writers$write_terminal_primitive('result',scworkbench::wb_prim_feature_table(x$table,'native_features'))
+}
 register_operation_pack <- function() {
  scworkbench::wb_operation_pack_register(system.file('scworkbench','operation-pack.json',package='scwbNativeSpaceStaged'),list(
+  `nativespacefixture::produce_features`=.produce_features,`nativespacefixture::combine_features`=.combine_features,
   `nativespacefixture::shift_space`=.shift_space,`nativespacefixture::project_2d`=.project_2d,
   `nativespacefixture::shift_2d`=.shift_2d,`nativespacefixture::produce_table`=.produce_table,
   `nativespacefixture::staged_table`=.staged_table,`nativespacefixture::strict_table`=.strict_table))

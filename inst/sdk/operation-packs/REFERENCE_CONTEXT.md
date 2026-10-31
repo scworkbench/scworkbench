@@ -38,6 +38,9 @@ session dependency, producer run, reopened transition, selected output role,
 matching content and available transition payload. Equal values, caller labels,
 manual runs without a sealed transition, and opting out of retained proof do not
 qualify. ABI7 registered-space inputs currently support only the optional policy.
+A raw run reference requires its available original native-space binding; core rejects
+a missing or superseded original binding rather than guessing from an ID/shape.
+Choose `wb_prim_space(id)` explicitly when you intend the current registered source.
 A space's registered source availability is separate from an authenticated
 artifact producer or fitted-source association.
 

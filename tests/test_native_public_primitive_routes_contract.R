@@ -1,3 +1,5 @@
+# Core-owned generic primitive authority, delivery and lifetime conformance.
+# Scientific arithmetic belongs only to the tiny public fixture packages.
 test_native_relation_row_projection_contract <- function() {
   root<-tempfile('native_relation_projection_');b<-wb_init_bundle(root)
   on.exit({try(wb_close_bundle(b),silent=TRUE);unlink(root,recursive=TRUE)},add=TRUE)

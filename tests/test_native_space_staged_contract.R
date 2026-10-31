@@ -1,9 +1,11 @@
+# Core-owned generic primitive authority, delivery and lifetime conformance.
+# Scientific arithmetic belongs only to the tiny public fixture packages.
 test_native_space_staged_public_contract <- function() {
   result <- wb_operation_pack_check('tests/fixtures/native-space-staged',
     level='contract', trusted=TRUE, lib.loc=.libPaths())
   cat(paste(result$diagnostics$contract,collapse='\n'),'\n')
-  stopifnot(result$qualified,result$tests$executed==4L,
-    result$tests$passed==4L,result$tests$failed==0L,result$tests$skipped==0L)
+  stopifnot(result$qualified,result$tests$executed==5L,
+    result$tests$passed==5L,result$tests$failed==0L,result$tests$skipped==0L)
   TRUE
 }
 test_native_space_owned_constructor_contract <- function() {
@@ -41,5 +43,22 @@ test_native_space_sdk_discovery_contract <- function() {
   docs<-readLines(system.file('sdk','operation-packs','REFERENCE_CONTEXT.md',package='scworkbench'))
   stopifnot(all(vapply(c('producer_occurrence','verified_staged','source_receipt_identity',
     'source_associations','current_provenance_bound_v1'),function(field)any(grepl(field,docs,fixed=TRUE)),logical(1))))
+  TRUE
+}
+
+
+test_native_space_original_source_guard_contract <- function() {
+  root<-tempfile('native_space_original_');b<-wb_init_bundle(root)
+  on.exit({try(wb_close_bundle(b),silent=TRUE);unlink(root,recursive=TRUE)},add=TRUE)
+  cells<-c('c3','c1','c2');wb_define_cells(b,cells)
+  values<-matrix(as.double(1:9),3,dimnames=list(cells,c('d3','d1','d2')))
+  wb_add_space(b,'answer',values)
+  result<-.wb_operation_pack_v7_materialized_outputs(b,list(outputs=list(result=structure(
+    list(kind='space',space_id='answer',cell_id=cells,dimensions=c(3L,3L)),class='wb_primitive'))))
+  original<-result$outputs$result
+  stopifnot(identical(.wb_operation_pack_v7_bind_space(b,original)$cell_id,cells))
+  wb_add_space(b,'answer',values+100,overwrite=TRUE)
+  error<-tryCatch(.wb_operation_pack_v7_bind_space(b,original),error=identity)
+  stopifnot(inherits(error,'error'),identical(error$code,'PRIMITIVE_SOURCE_STALE'))
   TRUE
 }

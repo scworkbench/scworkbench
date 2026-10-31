@@ -337,6 +337,115 @@
         }
       },
       "dependencies": []
+    },
+    {
+      "name": "produce_features",
+      "qualified_name": "@NAMESPACE@::produce_features",
+      "title": "produce_table",
+      "description": "Tiny exact public obs_table qualification.",
+      "runner": ".produce_features",
+      "cell_axis_policy": "none",
+      "trust_policy": "stable_foundation_inputs_v1",
+      "inputs": [
+        {
+          "name": "x",
+          "kind": "feature_table",
+          "required": true,
+          "alignment": "feature_ordered",
+          "participation": "reference",
+          "access": "whole_owned_primitive_v1",
+          "reference_policy": "optional_current_provenance_v1"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "features",
+          "kind": "feature_table",
+          "table_type": "native_features",
+          "axis_source": "x",
+          "depends_on": [
+            "x"
+          ]
+        },
+        {
+          "name": "summary",
+          "kind": "obs_table",
+          "table_type": "native_summary",
+          "entity_kind": "generic",
+          "depends_on": [
+            "x"
+          ]
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "delta"
+        ],
+        "properties": {
+          "delta": {
+            "type": "number",
+            "default": 1
+          }
+        }
+      },
+      "dependencies": []
+    },
+    {
+      "name": "combine_features",
+      "qualified_name": "@NAMESPACE@::combine_features",
+      "title": "produce_table",
+      "description": "Tiny exact public obs_table qualification.",
+      "runner": ".combine_features",
+      "cell_axis_policy": "none",
+      "trust_policy": "stable_foundation_inputs_v1",
+      "inputs": [
+        {
+          "name": "features",
+          "kind": "feature_table",
+          "required": true,
+          "alignment": "feature_ordered",
+          "participation": "reference",
+          "access": "whole_owned_primitive_v1",
+          "reference_policy": "current_staged_or_retained_v1"
+        },
+        {
+          "name": "summary",
+          "kind": "obs_table",
+          "required": true,
+          "alignment": "none",
+          "participation": "reference",
+          "access": "whole_owned_primitive_v1",
+          "reference_policy": "current_staged_or_retained_v1"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "kind": "feature_table",
+          "table_type": "native_features",
+          "axis_source": "features",
+          "depends_on": [
+            "features",
+            "summary"
+          ]
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "delta"
+        ],
+        "properties": {
+          "delta": {
+            "type": "number",
+            "default": 1
+          }
+        }
+      },
+      "dependencies": []
     }
   ],
   "operation_abis": {
@@ -345,6 +454,8 @@
     "@NAMESPACE@::shift_2d": "7",
     "@NAMESPACE@::produce_table": "7",
     "@NAMESPACE@::staged_table": "7",
-    "@NAMESPACE@::strict_table": "7"
+    "@NAMESPACE@::strict_table": "7",
+    "@NAMESPACE@::produce_features": "7",
+    "@NAMESPACE@::combine_features": "7"
   }
 }
