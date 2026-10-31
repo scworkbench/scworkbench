@@ -74,11 +74,11 @@
   .wb_assert(is.list(x), paste0(label, " must be a reference list."))
   ref_type <- as.character(x$ref_type %||% "")[1]
   if (identical(ref_type,"native_intake")) {
-    .wb_assert(setequal(names(x),c("ref_type","run_id","transition_id","input","source")) && !anyDuplicated(names(x)),
+    .wb_assert(setequal(names(x),c("ref_type","run_id","transition_id","input","identity")) && !anyDuplicated(names(x)),
       paste0(label," must be the complete core-returned native intake reference."))
     for (field in c("run_id","transition_id","input"))
       .wb_assert_nonempty_character(x[[field]],paste0(label,"$",field),scalar=TRUE)
-    .wb_assert(is.list(x$source),paste0(label," has no native source binding."))
+    .wb_assert(is.list(x$identity),paste0(label," has no native source binding."))
     return(x)
   }
   .wb_assert(ref_type %in% c("run", "artifact"), paste0(label, " has invalid ref_type; expected 'run' or 'artifact'."))

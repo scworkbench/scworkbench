@@ -4124,9 +4124,13 @@
       operation_pack_registry_requests = registry_requests)
     if (abi == "5") returned$primitive_input_references <- stats::setNames(lapply(
         Filter(function(x) x$descriptor$kind == "matrix",result$request$inputs),
-        function(x) list(ref_type=if (x$descriptor$source_reference$source_kind == "owned_intake") "native_intake" else "primitive_input",
-          run_id=result$request$transition$run_id,transition_id=result$transition_id,
-          input=x$name,source=x$descriptor$source_reference)),
+        function(x) {
+          reference <- list(ref_type=if (x$descriptor$source_reference$source_kind == "owned_intake") "native_intake" else "primitive_input",
+            run_id=result$request$transition$run_id,transition_id=result$transition_id,input=x$name)
+          if (reference$ref_type == "native_intake") reference$identity <- x$descriptor$descriptor_identity else
+            reference$source <- x$descriptor$source_reference
+          reference
+        }),
         vapply(Filter(function(x) x$descriptor$kind == "matrix",result$request$inputs),
           `[[`,character(1),"name"))
     returned

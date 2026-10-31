@@ -51,6 +51,7 @@
   } else if (is.null(value$values)) {
     source <- .wb_operation_pack_v5_matrix_source(bundle,value$matrix_id)
   } else {
+    value <- wb_prim_matrix_values(value$values,value$feature_id,value$cell_id,value$meta)
     relative <- paste0("inputs/",name,"/matrix")
     path <- file.path(stage_root,relative)
     dir.create(dirname(path),recursive=TRUE,showWarnings=FALSE)
@@ -331,10 +332,13 @@
 }
 
 .wb_operation_pack_v5_resolve_intake <- function(bundle,ref) {
+  ref <- .wb_validate_reference_shape(ref,"native intake reference")
   transition <- .wb_operation_pack_v2_safe_component(ref$transition_id,"transition_id")
   input <- .wb_operation_pack_v2_safe_component(ref$input,"input")
   relative <- file.path("operation_pack_v2",transition)
   path <- .wb_bundle_path_require(bundle,relative,expected_type="directory",purpose="retained native intake")
+  if (!all(file.exists(file.path(path,c("request.json","receipt.json","state.json")))))
+    .wb_operation_pack_v3_error("PRIMITIVE_SOURCE_UNAVAILABLE","Native intake invocation is incomplete or unavailable.","resolution")
   request <- jsonlite::read_json(file.path(path,"request.json"),simplifyVector=FALSE)
   receipt <- jsonlite::read_json(file.path(path,"receipt.json"),simplifyVector=FALSE)
   state <- jsonlite::read_json(file.path(path,"state.json"),simplifyVector=FALSE)
@@ -348,8 +352,8 @@
     identical(request$transition$run_id,ref$run_id) && length(record)==1L && length(contract)==1L &&
     identical(record[[1]]$descriptor$kind,"matrix") &&
     identical(record[[1]]$descriptor$source_reference$source_kind,"owned_intake") &&
-    identical(.wb_operation_pack_canonical_json(record[[1]]$descriptor$source_reference),
-      .wb_operation_pack_canonical_json(ref$source))
+    identical(.wb_operation_pack_canonical_json(record[[1]]$descriptor$descriptor_identity),
+      .wb_operation_pack_canonical_json(ref$identity))
   if (!valid) .wb_operation_pack_v3_error("PRIMITIVE_SOURCE_UNAVAILABLE",
     "Native intake reference does not match its retained invocation input.","resolution")
   original <- record[[1]]$descriptor$source_reference
