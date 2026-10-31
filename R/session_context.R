@@ -549,7 +549,7 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
   if (identical(.wb_operation_pack_registry$operations[[op_name]]$definition$pack_abi_version %||% "", "7")) {
     work_bundle$pybench_session_binding$source_runs <- lapply(dependency_bindings, function(binding) {
       if (!length(binding)) return(NULL)
-      run <- .wb_session_get_run(session, binding$run_id)
+      run <- .wb_get_run(session, binding$run_id)
       list(session_id = session$session_id, run_id = run$run_id,
         output = binding$output, transition = run$operation_pack_transition %||% NULL)
     })

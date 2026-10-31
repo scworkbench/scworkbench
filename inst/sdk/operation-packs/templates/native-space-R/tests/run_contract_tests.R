@@ -24,6 +24,11 @@ spaces<-setNames(lapply(c('shift_space','project_2d','shift_2d'),function(name)f
   stopifnot(!negative$ok,negative$unchanged)
  }
  negative<-wb_operation_pack_sdk_run(b,op,list(x=kind,target_id='basis',delta=1,min_cells=1L));stopifnot(!negative$ok,negative$unchanged)
+ for(attack in c('nonfinite','wrong_cells','wrong_dims','source_id')){
+  negative<-wb_operation_pack_sdk_run(b,op,list(x=kind,target_id='bad_axis',delta=1,attack=attack,min_cells=1L))
+  stopifnot(!negative$ok,negative$unchanged)
+ }
+
  wb_operation_pack_sdk_recipient(b,tempfile('native_space_recipient_'),op)
  TRUE
 }),c('shift_space','project_2d','shift_2d'))
@@ -34,6 +39,11 @@ cases<-c(spaces,list(staged_table=function(){
  rejected<-try(wb_session_run_op(p$result$session,b,'@NAMESPACE@::strict_table',inputs=list(x=wb_ref_run(p$result$run$run_id,'result'),delta=1,min_cells=1L)),silent=TRUE);stopifnot(inherits(rejected,'try-error'))
  child<-wb_session_run_op(p$result$session,b,'@NAMESPACE@::staged_table',inputs=list(x=wb_ref_run(p$result$run$run_id,'result'),delta=1,min_cells=1L))
  stopifnot(identical(child$run$outputs$result$table$value,c(4,6)))
+ manual<-wb_new_run(p$result$run$op_name,inputs=list(),params=list(),outputs=list(result=p$result$run$outputs$result))
+ manual_session<-wb_session_add_run(child$session,manual)
+ rejected<-tryCatch(wb_session_run_op(manual_session,b,'@NAMESPACE@::staged_table',inputs=list(x=wb_ref_run(manual$run_id,'result'),delta=0,min_cells=1L)),error=identity)
+ stopifnot(inherits(rejected,'error'),identical(rejected$code,'PRIMITIVE_REFERENCE_REQUIRED'))
+
  promoted<-wb_session_promote_current(b,child$session,outputs='result');id<-promoted$promoted$artifact_id[promoted$promoted$output=='result'];wb_session_discard(child$session)
  retained<-wb_operation_pack_sdk_run(b,'@NAMESPACE@::staged_table',list(x=wb_ref_artifact(id,'result'),delta=0,min_cells=1L));wb_operation_pack_sdk_assert(retained);wb_session_discard(retained$result$session)
  unavailable<-wb_operation_pack_sdk_run(b,'@NAMESPACE@::staged_table',list(x=x,delta=0,min_cells=1L));stopifnot(!unavailable$ok,unavailable$unchanged)

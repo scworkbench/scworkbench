@@ -65,6 +65,17 @@
           "target_id": {
             "type": "string",
             "minLength": 1
+          },
+          "attack": {
+            "type": "string",
+            "enum": [
+              "none",
+              "nonfinite",
+              "wrong_cells",
+              "wrong_dims",
+              "source_id"
+            ],
+            "default": "none"
           }
         }
       },
@@ -115,6 +126,17 @@
           "target_id": {
             "type": "string",
             "minLength": 1
+          },
+          "attack": {
+            "type": "string",
+            "enum": [
+              "none",
+              "nonfinite",
+              "wrong_cells",
+              "wrong_dims",
+              "source_id"
+            ],
+            "default": "none"
           }
         }
       },
@@ -165,6 +187,17 @@
           "target_id": {
             "type": "string",
             "minLength": 1
+          },
+          "attack": {
+            "type": "string",
+            "enum": [
+              "none",
+              "nonfinite",
+              "wrong_cells",
+              "wrong_dims",
+              "source_id"
+            ],
+            "default": "none"
           }
         }
       },
