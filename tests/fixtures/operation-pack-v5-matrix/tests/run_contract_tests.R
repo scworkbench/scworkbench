@@ -66,6 +66,11 @@ cases$E_chain_same_ground_and_native_input_refs <- function() {
  reference<-first$run$inputs$user_inputs$matrix
  second<-run('intake_second',reference,first$session)
  stopifnot(first$run$run_id %in% second$run$inputs$parents)
+ session_dag<-wb_session_dag(second$session)
+ stopifnot(any(session_dag$edges$from==paste0('run:',first$run$run_id) &
+  session_dag$edges$to==paste0('run:',second$run$run_id) &
+  session_dag$edges$edge_type=='input_scope_ref'),
+  !any(session_dag$edges$from==session_dag$edges$to & session_dag$edges$edge_type=='input_scope_ref'))
  wb_session_promote_current(b,second$session,outputs='summary');invisible(wb_session_discard(second$session))
  third<-run('intake_third',reference)
  stopifnot(identical(as.matrix(wb_slice(third$session$staging_bundle,'intake_third')),f$selected_expected),

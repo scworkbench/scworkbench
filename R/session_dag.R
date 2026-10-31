@@ -168,7 +168,7 @@ wb_session_dag <- function(session,
     parents <- as.character(run$inputs$parents %||% character(0))
     parents <- parents[nzchar(parents)]
     for (pid in unique(parents)) {
-      if (!pid %in% names(runs) || (refs$ref_type[[j]] == "native_intake" && pid == rid)) next
+      if (!pid %in% names(runs)) next
       add_edge(
         from = paste0("run:", pid),
         to = paste0("run:", rid),
@@ -187,7 +187,7 @@ wb_session_dag <- function(session,
     if (!nrow(refs)) next
     for (j in seq_len(nrow(refs))) {
       pid <- as.character(refs$run_id[j])
-      if (!pid %in% names(runs)) next
+      if (!pid %in% names(runs) || (refs$ref_type[[j]] == "native_intake" && pid == rid)) next
       add_edge(
         from = paste0("run:", pid),
         to = paste0("run:", rid),
