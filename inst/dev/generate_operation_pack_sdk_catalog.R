@@ -291,3 +291,39 @@ writeLines(c("# ABI4 graph capability extension", "",
   graph_capability$seal_close_timing, "", paste0("Python: ", graph_capability$Python$executable_runtime), "",
   "See [GRAPH_GUIDE.md](GRAPH_GUIDE.md) and the public graph scaffold. Schema parity alone never grants execution authority."),
   "inst/sdk/operation-packs/CAPABILITIES_V4.md")
+
+# Native ABI5 table checkpoint. Do not advertise matrix support from ABI3.
+schema_v5_path <- "inst/protocol/operation-pack-v5.schema.json"
+schema_v5 <- jsonlite::read_json(schema_v5_path)
+table_capability <- entry("noncell_table_primitives", c("inputs", "outputs", "cell_axis_policy", "trust_policy"),
+  c("feature_table", "obs_table"),
+  "readers[[input]](); writers$write_terminal_primitive(name, primitive)",
+  "Whole owned table read; no cell selection; each required terminal exactly once.",
+  "Explicit reference participation; existing typed resolution and retained ancestry owners.",
+  "Whole-table memory; feature outputs name their feature-table axis source. No matrix or Python contract is admitted.",
+  "Existing table codec, complete promotion closure, retained record audit and atomic publication.",
+  "unsupported; rejected before dispatch", "tests/test_operation_pack_v5_tables_contract.R")
+table_capability$backends <- list("R")
+table_capability$Python <- list(manifest_admission = "unsupported", request_admission = "unsupported",
+  executable_runtime = "unsupported; rejected before dispatch")
+table_capability$recipe <- "PRIMITIVES_GUIDE.md"
+table_capability$declaration_examples <- list("templates/primitives-R/inst/scworkbench/operation-pack.json")
+reference_capability <- table_capability
+reference_capability$id <- "bounded_retained_reference_facts"
+reference_capability$manifest_locations <- list("inputs.reference_policy")
+reference_capability$callback_signature <- "context$inputs[[input]]$reference"
+reference_capability$source_binding <- paste("Existing authenticated current provenance-bound nonsuperseded artifact ancestry;",
+  "verified producer occurrence is the source_snapshot_id/source_run_id tuple scoped to the same invocation source.")
+reference_capability$call_discipline <- "Core consumes ancestry proof; author receives bounded facts. Owned/unretained input is explicitly unavailable."
+catalog_v5 <- list(sdk_version = "1.2.0", pack_abi_version = "5",
+  schema_sha256 = digest::digest(file = schema_v5_path, algo = "sha256"),
+  primitive_kinds = list("feature_table", "obs_table"), storage_profiles = list("terminal_primitive_v1"),
+  operation_declaration_fields = as.list(names(schema_v5[["$defs"]]$operation$properties)),
+  capabilities = list(table_capability, reference_capability),
+  authoring_interface = list(scaffold_template = "primitives", capability_inventory_argument = "pack_abi_version='5'"),
+  trust_policy = "stable_foundation_inputs_v1",
+  limitations = list("Native R, whole non-cell tables only; matrix/space/model/Python contracts rejected.",
+    "Existing table identities and retained audits remain; no new matrix performance qualification.",
+    "The complete matrix decoupling slice and fresh-author acceptance are separate gates."))
+jsonlite::write_json(catalog_v5, "inst/sdk/operation-packs/capabilities-v5.json",
+  auto_unbox = TRUE, pretty = TRUE, null = "null", digits = NA)

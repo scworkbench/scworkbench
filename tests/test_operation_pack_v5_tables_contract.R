@@ -4,6 +4,10 @@ test_operation_pack_v5_manifest_boundary_contract <- function() {
   path <- 'tests/fixtures/operation-pack-v5-tables/inst/scworkbench/operation-pack.json'
   manifest <- jsonlite::read_json(path, simplifyVector = FALSE)
   stopifnot(isTRUE(wb_operation_pack_manifest_validate(manifest)$ok))
+  catalog <- wb_operation_pack_capabilities(pack_abi_version = '5')
+  stopifnot(identical(catalog$pack_abi_version, '5'),
+    identical(unlist(catalog$primitive_kinds), c('feature_table', 'obs_table')),
+    identical(catalog$trust_policy, 'stable_foundation_inputs_v1'))
   reject <- function(value) stopifnot(inherits(tryCatch(
     wb_operation_pack_manifest_validate(value), error = identity), 'error'))
   value <- manifest; value$backend <- 'Python'; reject(value)
@@ -58,7 +62,7 @@ test_operation_pack_v5_ancestry_lifecycle_contract <- function() {
     inputs=list(seed_summary=wb_prim_obs_table(summary),seed_loadings=wb_prim_feature_table(loadings)))
   published <- wb_session_promote_current(b,producer$session,outputs=c('loadings','summary'))
   ids <- stats::setNames(as.character(published$promoted$artifact_id),published$promoted$output)
-  inputs <- list(loadings=wb_ref_artifact(ids[['loadings']]),summary=wb_ref_artifact(ids[['summary']]),
+  inputs <- list(loadings=wb_ref_artifact(ids[['loadings']], 'loadings'),summary=wb_ref_artifact(ids[['summary']], 'summary'),
     delta=wb_prim_obs_table(data.frame(comparison_id='a',f3=2,f1=-2,f2=3)))
   dispatch <- function() wb_session_run_op(wb_session_new(),b,
     'nativetablesfixture::reconstruct',inputs=inputs)

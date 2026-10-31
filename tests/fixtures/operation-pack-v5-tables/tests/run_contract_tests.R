@@ -19,8 +19,8 @@ retain_pair <- function(summary=f$fit$summary) {
   list(ids=ids,run=r$run,snapshot=p$provenance_snapshot_id)
 }
 delta <- data.frame(comparison_id=rownames(f$fit$delta),f$fit$delta,check.names=FALSE)
-refs <- function(pair,summary=pair) list(loadings=wb_ref_artifact(pair$ids[['loadings']]),
-  summary=wb_ref_artifact(summary$ids[['summary']]),delta=owned(delta))
+refs <- function(pair,summary=pair) list(loadings=wb_ref_artifact(pair$ids[['loadings']], 'loadings'),
+  summary=wb_ref_artifact(summary$ids[['summary']], 'summary'),delta=owned(delta))
 expect_error <- function(expr, pattern=NULL) {
   value <- tryCatch(force(expr),error=identity)
   stopifnot(inherits(value,'error'))
@@ -39,7 +39,7 @@ cases$A_retained_zero_cell_tuple_values <- function() {
     r <- run(b,'keyed_contrast',list(left=owned(table),right=owned(zero),
       keys=c('panel','unit'),value='value'))
     p <- wb_session_promote_current(b,r$session,outputs='contrast')
-    wb_ref_artifact(as.character(p$promoted$artifact_id[[1L]]))
+    wb_ref_artifact(as.character(p$promoted$artifact_id[[1L]]), 'contrast')
   }
   r <- run(b,'keyed_contrast',list(left=keep(left),right=keep(right),
     keys=c('panel','unit'),value='value'))

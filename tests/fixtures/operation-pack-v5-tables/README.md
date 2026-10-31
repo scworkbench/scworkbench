@@ -18,8 +18,16 @@ provenance-bound, nonsuperseded ancestry. Sibling identity means equal
 within this invocation. Equal values or run hashes alone do not prove siblings.
 Set `reference_policy` to `current_provenance_bound_v1` when proof is required.
 
-The admitted trust policy is `sealed_immutable_inputs_v1`: retained foundations
-are immutable during ordinary execution. Explicit inspection, recovery and
+The admitted trust policy is `stable_foundation_inputs_v1`: foundation data is assumed stable during an invocation. Deliberate foundation
+replacement may make dependent validation or reproduction stale/unavailable.
+No permanent immutability or mandatory historical ground-data copy is promised.
+If old ground remains available, historical reproduction is distinct from
+validation against new ground. Existing consistency, inspection, recovery and
 recipient checks remain authoritative. This table checkpoint still uses the
 existing table canonical identities; it makes no matrix performance claim.
 Matrix, space, model and Python inputs are not supported by this template.
+
+Verified reference status authenticates the retained artifact and its producer
+occurrence. It does not certify a historical result against a newly replaced
+foundation. Core retains existing mutation/consistency/atomicity owners; this
+contract creates no mandatory archive of every historical foundation.

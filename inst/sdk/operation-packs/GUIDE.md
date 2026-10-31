@@ -7,6 +7,11 @@ The additive ABI4 graph reference is documented in [GRAPH_GUIDE.md](GRAPH_GUIDE.
 Use `template = "graph"` when scaffolding and `pack_abi_version = "4"` when
 inspecting capabilities. Existing ABI3 defaults and authority remain unchanged.
 
+The native R non-cell table checkpoint uses `template = "primitives"` and
+`pack_abi_version = "5"`. See [PRIMITIVES_GUIDE.md](PRIMITIVES_GUIDE.md) for
+explicit participation and verified reference facts. This route currently
+admits whole tables only; matrix decoupling remains unqualified.
+
 ## Quick start and trust
 
 The installed [system overview](../../onboarding/SYSTEM_OVERVIEW.md) maps the

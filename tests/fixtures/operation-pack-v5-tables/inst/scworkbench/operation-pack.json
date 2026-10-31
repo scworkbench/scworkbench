@@ -27,7 +27,7 @@
       "description": "Subtracts matched rows using exact key tuples and preserves left row order.",
       "runner": ".keyed_contrast",
       "cell_axis_policy": "none",
-      "trust_policy": "sealed_immutable_inputs_v1",
+      "trust_policy": "stable_foundation_inputs_v1",
       "inputs": [
         {
           "name": "left",
@@ -92,7 +92,7 @@
       "description": "Synthetic public primitive authority fixture.",
       "runner": ".retain_tables",
       "cell_axis_policy": "none",
-      "trust_policy": "sealed_immutable_inputs_v1",
+      "trust_policy": "stable_foundation_inputs_v1",
       "inputs": [
         {
           "name": "seed_summary",
@@ -147,7 +147,7 @@
       "description": "Synthetic public primitive authority fixture.",
       "runner": ".reconstruct",
       "cell_axis_policy": "none",
-      "trust_policy": "sealed_immutable_inputs_v1",
+      "trust_policy": "stable_foundation_inputs_v1",
       "inputs": [
         {
           "name": "loadings",

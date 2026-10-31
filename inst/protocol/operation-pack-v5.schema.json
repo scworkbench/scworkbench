@@ -824,7 +824,7 @@
           "const": "none"
         },
         "trust_policy": {
-          "const": "sealed_immutable_inputs_v1"
+          "const": "stable_foundation_inputs_v1"
         },
         "inputs": {
           "type": "array",

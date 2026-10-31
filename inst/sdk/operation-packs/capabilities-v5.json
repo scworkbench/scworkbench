@@ -1,0 +1,112 @@
+{
+  "sdk_version": "1.2.0",
+  "pack_abi_version": "5",
+  "schema_sha256": "c1afa4002a944b38ab315db458183e17608aee857a88ffd9d726be203979d1f8",
+  "primitive_kinds": [
+    "feature_table",
+    "obs_table"
+  ],
+  "storage_profiles": [
+    "terminal_primitive_v1"
+  ],
+  "operation_declaration_fields": [
+    "name",
+    "qualified_name",
+    "title",
+    "description",
+    "runner",
+    "cell_axis_policy",
+    "trust_policy",
+    "inputs",
+    "outputs",
+    "params_schema",
+    "dependencies"
+  ],
+  "capabilities": [
+    {
+      "id": "noncell_table_primitives",
+      "manifest_locations": [
+        "inputs",
+        "outputs",
+        "cell_axis_policy",
+        "trust_policy"
+      ],
+      "kinds": [
+        "feature_table",
+        "obs_table"
+      ],
+      "backends": [
+        "R"
+      ],
+      "callback_signature": "readers[[input]](); writers$write_terminal_primitive(name, primitive)",
+      "source_binding": "Explicit reference participation; existing typed resolution and retained ancestry owners.",
+      "call_discipline": "Whole owned table read; no cell selection; each required terminal exactly once.",
+      "empty_na_rules": "Only the admitted declaration permits empties or canonical null; otherwise reject. Scientific finite-value rules remain the pack's responsibility.",
+      "limits": "Whole-table memory; feature outputs name their feature-table axis source. No matrix or Python contract is admitted.",
+      "seal_close_timing": "Existing table codec, complete promotion closure, retained record audit and atomic publication.",
+      "R": {
+        "manifest_admission": "supported",
+        "request_admission": "supported",
+        "executable_runtime": "supported"
+      },
+      "Python": {
+        "manifest_admission": "unsupported",
+        "request_admission": "unsupported",
+        "executable_runtime": "unsupported; rejected before dispatch"
+      },
+      "evidence": [
+        "tests/test_operation_pack_v5_tables_contract.R"
+      ],
+      "recipe": "PRIMITIVES_GUIDE.md",
+      "declaration_examples": [
+        "templates/primitives-R/inst/scworkbench/operation-pack.json"
+      ]
+    },
+    {
+      "id": "bounded_retained_reference_facts",
+      "manifest_locations": [
+        "inputs.reference_policy"
+      ],
+      "kinds": [
+        "feature_table",
+        "obs_table"
+      ],
+      "backends": [
+        "R"
+      ],
+      "callback_signature": "context$inputs[[input]]$reference",
+      "source_binding": "Existing authenticated current provenance-bound nonsuperseded artifact ancestry; verified producer occurrence is the source_snapshot_id/source_run_id tuple scoped to the same invocation source.",
+      "call_discipline": "Core consumes ancestry proof; author receives bounded facts. Owned/unretained input is explicitly unavailable.",
+      "empty_na_rules": "Only the admitted declaration permits empties or canonical null; otherwise reject. Scientific finite-value rules remain the pack's responsibility.",
+      "limits": "Whole-table memory; feature outputs name their feature-table axis source. No matrix or Python contract is admitted.",
+      "seal_close_timing": "Existing table codec, complete promotion closure, retained record audit and atomic publication.",
+      "R": {
+        "manifest_admission": "supported",
+        "request_admission": "supported",
+        "executable_runtime": "supported"
+      },
+      "Python": {
+        "manifest_admission": "unsupported",
+        "request_admission": "unsupported",
+        "executable_runtime": "unsupported; rejected before dispatch"
+      },
+      "evidence": [
+        "tests/test_operation_pack_v5_tables_contract.R"
+      ],
+      "recipe": "PRIMITIVES_GUIDE.md",
+      "declaration_examples": [
+        "templates/primitives-R/inst/scworkbench/operation-pack.json"
+      ]
+    }
+  ],
+  "authoring_interface": {
+    "scaffold_template": "primitives",
+    "capability_inventory_argument": "pack_abi_version='5'"
+  },
+  "trust_policy": "stable_foundation_inputs_v1",
+  "limitations": [
+    "Native R, whole non-cell tables only; matrix/space/model/Python contracts rejected.",
+    "Existing table identities and retained audits remain; no new matrix performance qualification.",
+    "The complete matrix decoupling slice and fresh-author acceptance are separate gates."
+  ]
+}

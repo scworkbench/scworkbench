@@ -48,6 +48,15 @@ still enforces source identity, dimensions, row order and receipts regardless
 of any pack assertion. The synthetic pack is never ambiently activated or
 added to the standard profile; seven official packs remain unchanged.
 
+## Native non-cell tables
+
+Use `template = "primitives"` for the ABI 5 native R table scaffold and
+`wb_operation_pack_capabilities(pack_abi_version = "5")` for its inventory.
+The [installed primitive guide](../inst/sdk/operation-packs/PRIMITIVES_GUIDE.md)
+documents explicit participation, zero-cell execution and bounded verified
+producer facts. The current checkpoint admits whole tables; the full matrix
+decoupling and fresh-author gates remain unqualified.
+
 ## From Reference to Your Method
 
 1. Run the installed tutorial unchanged and inspect its generated package.

@@ -268,7 +268,7 @@
       }
     },
     "trust_policy": {
-      "const": "sealed_immutable_inputs_v1"
+      "const": "stable_foundation_inputs_v1"
     },
     "input_contracts_identity": {
       "$ref": "#/$defs/identity"

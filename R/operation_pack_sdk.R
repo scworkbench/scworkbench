@@ -94,14 +94,16 @@ wb_operation_pack_scaffold <- function(path, package, namespace, author, email,
 #' Inspect Installed Operation Pack SDK Capabilities
 #' @param backend Optional `"R"` or `"Python"` backend filter.
 #' @param kind Optional primitive kind filter.
-#' @param pack_abi_version Inventory version, `"3"` (default) or `"4"`.
+#' @param pack_abi_version Inventory version, `"3"` (default), `"4"`, or `"5"`.
 #' @return Versioned catalog with distinct manifest, request and runtime support.
 #'   Inspection supplies no grants. Unsupported policy combinations are explicit.
 #' @export
 wb_operation_pack_capabilities <- function(backend = NULL, kind = NULL,
                                            pack_abi_version = c("3", "4")) {
-  pack_abi_version <- match.arg(pack_abi_version)
-  catalog <- jsonlite::read_json(.wb_sdk_asset(if (pack_abi_version == "4")
+  pack_abi_version <- if (missing(pack_abi_version)) "3" else
+    match.arg(pack_abi_version, c("3", "4", "5"))
+  catalog <- jsonlite::read_json(.wb_sdk_asset(if (pack_abi_version == "5")
+    "capabilities-v5.json" else if (pack_abi_version == "4")
     "capabilities-v4.json" else "capabilities.json"), simplifyVector = FALSE)
   if (!is.null(backend)) {
     if (length(backend) != 1L || is.na(backend) || !backend %in% c("R", "Python"))
