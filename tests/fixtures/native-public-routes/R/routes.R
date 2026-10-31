@@ -10,11 +10,9 @@
  x<-readers$x();stopifnot(all(is.finite(x$value)))
  writers$write_terminal_primitive('result',scworkbench::wb_prim_relation_family(x$key,x$cell_id,weight=x$weight,value=x$value*params$delta,distance=x$distance))
 }
-.shift_2d <- function(readers,writers,params,context) {
+.snapshot_2d <- function(readers,writers,params,context) {
  x<-readers$x();stopifnot(is.matrix(x$values),all(is.finite(x$values)))
- x$space_id<-NULL
- x$values<-x$values+params$delta
- writers$write_space_2d('result',x)
+ writers$write_space_2d('result',scworkbench::wb_prim_space_2d(x$space_id))
 }
 .shift_path <- function(readers,writers,params,context) {
  x<-readers$x();stopifnot(all(is.finite(x$x)),all(is.finite(x$y)))
@@ -29,7 +27,7 @@ register_operation_pack <- function() {
   `publicroutesfixture::shift_vector`=.shift_vector,
   `publicroutesfixture::shift_family`=.shift_family,
   `publicroutesfixture::scale_relation`=.scale_relation,
-  `publicroutesfixture::shift_2d`=.shift_2d,
+  `publicroutesfixture::snapshot_2d`=.snapshot_2d,
   `publicroutesfixture::shift_path`=.shift_path,
   `publicroutesfixture::shift_space_path`=.shift_space_path))
 }

@@ -6,12 +6,12 @@ stopifnot(identical(before,wb_list_ops()));wb_operation_pack_load(package)
 evidence<-Sys.getenv('SCWB_PUBLIC_ROUTE_EVIDENCE',unset='')
 if(nzchar(evidence))dir.create(evidence,recursive=TRUE,showWarnings=FALSE)
 cells<-c('c3','c1','c2');mat<-matrix(as.double(1:9),3,dimnames=list(cells,c('d3','d1','d2')))
-inputs<-list(shift_vector=wb_prim_cell_vector(setNames(c(1,2,3),cells),'continuous'),shift_family=wb_prim_cell_vector_family(rep('k|1',3),cells,c(1,NA_real_,3)),scale_relation=wb_prim_relation_family(rep('k:1',3),cells[c(2,1,3)],weight=c(.3,.2,.5),value=c(4,2,8),distance=c(6,7,8)),shift_2d=wb_prim_space_2d('plot'),shift_path=wb_prim_path_2d_family(c('p|2','p|2','p:1'),c(1L,2L,1L),c(0,2,3),c(3,1,0)),shift_space_path=wb_prim_space_path_family(rep('pca',6),rep('p1',6),rep(1:2,each=3),rep(1:3,2),as.double(0:5)))
+inputs<-list(shift_vector=wb_prim_cell_vector(setNames(c(1,2,3),cells),'continuous'),shift_family=wb_prim_cell_vector_family(rep('k|1',3),cells,c(1,NA_real_,3)),scale_relation=wb_prim_relation_family(rep('k:1',3),cells[c(2,1,3)],weight=c(.3,.2,.5),value=c(4,2,8),distance=c(6,7,8)),snapshot_2d=wb_prim_space_2d('plot'),shift_path=wb_prim_path_2d_family(c('p|2','p|2','p:1'),c(1L,2L,1L),c(0,2,3),c(3,1,0)),shift_space_path=wb_prim_space_path_family(rep('pca',6),rep('p1',6),rep(1:2,each=3),rep(1:3,2),as.double(0:5)))
 assert_output<-function(name,x){
  if(name=='shift_vector')stopifnot(identical(x$cell_id,cells),identical(as.numeric(x$value),c(2,3,4)))
  if(name=='shift_family')stopifnot(identical(x$key,rep('k|1',3)),identical(x$cell_id,cells),identical(x$value,c(2,NA_real_,4)))
  if(name=='scale_relation')stopifnot(identical(x$key,rep('k:1',3)),identical(x$cell_id,cells),identical(x$value,c(2,4,8)),identical(x$weight,c(.2,.3,.5)),identical(x$distance,c(7,6,8)))
- if(name=='shift_2d')stopifnot(identical(unname(x$values),unname(mat[,1:2]+1)),identical(x$cell_id,cells))
+ if(name=='snapshot_2d')stopifnot(identical(x$space_id,'plot'))
  if(name=='shift_path')stopifnot(identical(x$key,c('p|2','p|2','p:1')),identical(x$point,c(1L,2L,1L)),identical(x$x,c(1,3,4)),identical(x$y,c(2,0,-1)))
  if(name=='shift_space_path')stopifnot(identical(x$space_id,rep('pca',6)),identical(x$dim,rep(1L:3L,2)),identical(x$value,as.double(1:6)))
 }
@@ -30,7 +30,7 @@ cases<-setNames(lapply(names(inputs),function(name)function(){
   if(name=='shift_vector')bad$cell_id[[2]]<-bad$cell_id[[1]]
   if(name=='shift_family')bad$cell_id[[2]]<-bad$cell_id[[1]]
   if(name=='scale_relation')bad$cell_id[[1]]<-'foreign'
-  if(name=='shift_2d')bad<-wb_prim_space_2d('missing')
+  if(name=='snapshot_2d')bad<-wb_prim_space_2d('missing')
   if(name=='shift_path')bad$point[[2]]<-bad$point[[1]]
   if(name=='shift_space_path')bad$dim[[1]]<-4L
   rejected<-wb_operation_pack_sdk_run(b,paste0('publicroutesfixture::',name),list(x=bad,delta=1,min_cells=1L));stopifnot(!rejected$ok,rejected$unchanged)

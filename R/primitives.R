@@ -131,6 +131,28 @@ wb_prim_cell_vector <- function(x, value_type = "categorical", meta = list()) {
   structure(payload, class = "wb_primitive")
 }
 
+# Path rows retain their supplied order. Validate tuple equality directly rather
+# than concatenating keys, since path names may contain any delimiter.
+.wb_path_2d_family_validate <- function(prim) {
+  fields <- c("key", "point", "x", "y")
+  .wb_assert(all(fields %in% names(prim)) &&
+    all(vapply(prim[fields], Negate(is.null), logical(1))),
+    "path_2d_family missing fields")
+  .wb_assert(length(unique(lengths(prim[fields]))) == 1L,
+    "path_2d_family: length mismatch")
+  .wb_assert(is.character(prim$key) && !anyNA(prim$key) &&
+    all(nzchar(prim$key)), "path_2d_family: keys must be non-empty strings")
+  .wb_assert(is.numeric(prim$point) && all(is.finite(prim$point)) &&
+    all(prim$point == as.integer(prim$point)),
+    "path_2d_family: points must be finite integers")
+  .wb_assert(is.numeric(prim$x) && is.numeric(prim$y) &&
+    all(is.finite(prim$x)) && all(is.finite(prim$y)),
+    "path_2d_family: coordinates must be finite numbers")
+  .wb_assert(!anyDuplicated(data.frame(key = prim$key, point = prim$point,
+    stringsAsFactors = FALSE)), "path_2d_family: duplicate key/point tuple")
+  invisible(TRUE)
+}
+
 #' Create a `path_2d_family` Primitive
 #'
 #' @param key Path-family key for each point, often a lineage or segment id.

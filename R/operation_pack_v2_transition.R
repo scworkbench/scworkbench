@@ -832,6 +832,7 @@
   .wb_operation_pack_assert(.wb_is_primitive(value) && identical(as.character(value$kind)[1], kind),
     "PYBENCH_OUTPUT_INVALID", paste0("Writer for '", output$name, "' requires a ", kind, " primitive."),
     class = "wb_operation_pack_v2_error")
+  if (kind == "path_2d_family") .wb_path_2d_family_validate(value)
   if (kind == "model_ref") {
     paths <- c(as.character(value$model_path %||% ""), as.character(value$payload_paths %||% character()))
     paths <- paths[nzchar(paths)]

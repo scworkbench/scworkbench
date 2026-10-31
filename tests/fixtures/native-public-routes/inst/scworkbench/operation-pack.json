@@ -158,11 +158,11 @@
       }
     },
     {
-      "name": "shift_2d",
-      "qualified_name": "publicroutesfixture::shift_2d",
-      "title": "shift_2d",
-      "description": "Tiny exact public space_2d transform.",
-      "runner": ".shift_2d",
+      "name": "snapshot_2d",
+      "qualified_name": "publicroutesfixture::snapshot_2d",
+      "title": "snapshot_2d",
+      "description": "Public snapshot of an existing registered 2D space; computed-space publication is qualified separately.",
+      "runner": ".snapshot_2d",
       "inputs": [
         {
           "name": "x",

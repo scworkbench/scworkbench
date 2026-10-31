@@ -1080,12 +1080,7 @@ wb_promote_analysis <- function(bundle,
   .wb_promotion_artifacts_schema(bundle)
 
   .wb_assert(prim$kind == "path_2d_family", "Expected kind=path_2d_family")
-  .wb_assert(!is.null(prim$key) && !is.null(prim$point) && !is.null(prim$x) && !is.null(prim$y),
-             "path_2d_family missing fields")
-  .wb_assert(length(prim$key) == length(prim$point) &&
-               length(prim$key) == length(prim$x) &&
-               length(prim$key) == length(prim$y),
-             "path_2d_family: length mismatch")
+  .wb_path_2d_family_validate(prim)
 
   artifact_id <- .wb_new_artifact_id("path_2d_family", bundle)
   created_at <- format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z")
