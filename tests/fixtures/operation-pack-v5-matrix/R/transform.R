@@ -1,4 +1,4 @@
-.transform <- function(readers,writers,params,context,.emit_summary=TRUE) {
+.transform_impl <- function(readers,writers,params,context,.emit_summary=TRUE) {
   input <- context$inputs$matrix
   parts <- scworkbench::wb_partition_axis(input$cells,params$chunk_size)
   handle <- if (params$output_mode == "stream") writers$open_matrix("matrix") else NULL
@@ -37,4 +37,7 @@
 }
 
 .matrix_only <- function(readers,writers,params,context)
-  .transform(readers,writers,params,context,.emit_summary=FALSE)
+  .transform_impl(readers,writers,params,context,.emit_summary=FALSE)
+
+.transform <- function(readers,writers,params,context)
+  .transform_impl(readers,writers,params,context,.emit_summary=TRUE)
