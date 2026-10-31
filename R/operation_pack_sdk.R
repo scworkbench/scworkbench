@@ -13,7 +13,7 @@
 
 #' Scaffold an Explicit Operation Pack
 #'
-#' Generate an installed ABI-v3 matrix or ABI-v4 graph reference project without installation,
+#' Generate an ABI3 matrix, ABI4 graph, or ABI5 native primitive R project without installation,
 #' activation, network access or Git mutation. The destination must not exist
 #' and its parent must exist. Generation is published by one directory rename.
 #' Publication uses Linux `renameat2(RENAME_NOREPLACE)` and atomically refuses

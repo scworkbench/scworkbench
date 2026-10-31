@@ -1,7 +1,7 @@
 {
   "sdk_version": "1.2.0",
   "pack_abi_version": "5",
-  "schema_sha256": "38910e345d9d7941cb90d40825840bff806f3eb3df617c7b0bba3b688ab2ec13",
+  "schema_sha256": "fcf222e9c0c9acc63832d52aeecca09540d2b8fcc0238036499cb3afa190c811",
   "primitive_kinds": [
     "matrix",
     "feature_table",
@@ -120,7 +120,7 @@
       "source_binding": "Existing getter/registry foundation or retained native intake occurrence, bound once with exact selection identities.",
       "call_discipline": "Read full feature order and next ordered bounded cells exactly once; output complete ordered axes with independent block boundaries. Core consolidates physical output before registration.",
       "empty_na_rules": "Nonempty unique axes and finite real values; NA, NaN and infinity reject.",
-      "limits": "Add-only full-axis output and declared terminal table required. No replacement, matrix-only terminal, space/model or Python route. Matrix references provide no artifact producer facts.",
+      "limits": "Add-only full-axis output; matrix-only methods promote the registered matrix directly through existing materialization/commit/DAG owners, without a public artifact. No replacement, space/model or Python route. Matrix references provide no artifact producer facts.",
       "seal_close_timing": "One owned intake seal; completion/coverage and output seal; existing transaction/promotion/explicit recipient inspection. No per-block source value proof.",
       "R": {
         "manifest_admission": "supported",
@@ -139,6 +139,42 @@
       "declaration_examples": [
         "templates/native-matrix-R/inst/scworkbench/operation-pack.json"
       ]
+    },
+    {
+      "id": "retained_source_association_facts",
+      "manifest_locations": [
+        "inputs.reference_policy"
+      ],
+      "kinds": [
+        "feature_table",
+        "obs_table"
+      ],
+      "backends": [
+        "R"
+      ],
+      "callback_signature": "context$inputs[[input]]$reference$source_associations",
+      "source_binding": "Existing authenticated producer occurrence input-space bindings: original retained identity and current source identity/status, bound by native invocation capabilities.",
+      "call_discipline": "Optional current-basis assertion compares a real source association and its identities; names or equal shape alone confer no proof. Original current artifacts remain separately eligible.",
+      "empty_na_rules": "Only the admitted declaration permits empties or canonical null; otherwise reject. Scientific finite-value rules remain the pack's responsibility.",
+      "limits": "No space/model primitive IO; missing original identities remain unavailable. No public replacement-policy relaxation or scientific validity certificate.",
+      "seal_close_timing": "Existing table codec, complete promotion closure, retained record audit and atomic publication.",
+      "R": {
+        "manifest_admission": "supported",
+        "request_admission": "supported",
+        "executable_runtime": "supported"
+      },
+      "Python": {
+        "manifest_admission": "unsupported",
+        "request_admission": "unsupported",
+        "executable_runtime": "unsupported; rejected before dispatch"
+      },
+      "evidence": [
+        "tests/test_operation_pack_v5_tables_contract.R:test_operation_pack_v5_retained_space_association_contract"
+      ],
+      "recipe": "PRIMITIVES_GUIDE.md",
+      "declaration_examples": [
+        "templates/primitives-R/inst/scworkbench/operation-pack.json"
+      ]
     }
   ],
   "authoring_interface": {
@@ -152,7 +188,7 @@
   "trust_policy": "stable_foundation_inputs_v1",
   "limitations": [
     "Native R tables and logical matrix IO only; space/model/Python contracts rejected.",
-    "Matrix output is add-only and requires a terminal table; fitted-space replacement remains unsupported and unqualified.",
+    "Matrix output is add-only; spaces/models are not ABI5 IO. Optional current-space association facts come from existing retained producer bindings.",
     "The complete matrix decoupling slice and fresh-author acceptance are separate gates."
   ]
 }

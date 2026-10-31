@@ -83,12 +83,16 @@ input reference: pass it as an input in later sessions or use `wb_slice(bundle,
 reference, ...)` to inspect it. Reuse requires the original retained invocation
 and payload. Do not construct or modify these reference objects.
 
-This first slice requires at least one declared terminal table output alongside
-matrix output. Return a meaningful scientific summary through
-`writers$write_terminal_primitive()` and promote that terminal with
-`wb_session_promote_current(bundle, session, outputs="summary")`; core includes
-its matrix dependency. Matrix-only terminal publication is unsupported.
-The scaffold contains a complete manifest and executable selected-cell test.
+A matrix-only method returns only its matrix. Promote it directly with
+`wb_session_promote_current(bundle, session, outputs="matrix")`; a sole matrix
+output is also the default selection. Existing materialization, commit and DAG
+owners retain its registered payload and invocation without inventing a public
+table or scientific artifact. Its promotion row has `status="ok"` and no artifact
+ID; inspect/reuse the registered matrix through existing getters and references.
+Methods declaring scientific summary tables retain their existing summary-led
+promotion closure and default behavior. Emit a summary when the method needs one.
+The matrix scaffold contains only a scientific matrix output and an executable
+selected-cell lifecycle test.
 `wb_operation_pack_sdk_matrix_fixture(path, "fragmented")` creates a small public
 fixture whose selected cells cross physical boundaries.
 
@@ -110,3 +114,27 @@ an artifact producer. Table artifact ancestry facts above remain separate.
 ABI2/3/4 continue to use their existing adapters. Native matrix correctness and
 performance evidence is candidate-specific; capability admission alone does not
 establish performance, broad backend parity or fresh-author acceptance.
+
+## Optional current-source association assertions
+
+A verified retained table reference may include `source_associations`, derived
+from its actual producer occurrence's existing input-space bindings. Each fact
+contains `kind`, `source_id`, the original `source_content_identity`, the
+`current_content_identity`, and status `current`, `changed`, `not_current`, or
+`unavailable`. Core captures available original input identities at promotion;
+older records without those identities remain unavailable. It never fills an
+unknown historical identity from a current logical name or matching dimensions.
+These are bounded association facts, not space coordinates or scientific validity.
+
+A method optionally asserting a current fitted-space basis can match the requested
+ID to this fact and require `current` plus identical original/current identities.
+Both sibling table references still need the same verified producer occurrence and
+invocation scope. Omitting that current-basis assertion can leave the original
+current artifact pair eligible after the logical space's content changes; it does
+not validate that pair against the replacement. Core binds these facts into the
+invocation and checks their consistency at dispatch and publication.
+
+This does not add ABI5 space/model primitive IO or relax existing public space
+replacement policy. The bounded replacement discriminator uses the existing
+space owner in an isolated negative fixture; it changes real same-ID payload
+content without manufacturing a model_ref or producer-label table.

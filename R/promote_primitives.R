@@ -545,7 +545,10 @@ wb_promote_analysis <- function(bundle,
             identical(definition$pack_abi_version %||% "","5")) {
           # The existing matrix materializer and provenance snapshot are the
           # durable anchor. A scientific matrix result needs no fake artifact.
-          .wb_assert(!is.null(staging_bundle),"Direct matrix retention requires its staged payload.")
+          .wb_assert(!is.null(staging_bundle) &&
+            identical(as.character(op$produces[[out_name]]),"matrix") &&
+            nzchar(as.character(run$operation_pack_transition$transition_id %||% "")),
+            "Direct matrix retention requires its declared sealed native invocation and staged payload.")
           retained_matrices <- c(retained_matrices,out_name)
           next
         }

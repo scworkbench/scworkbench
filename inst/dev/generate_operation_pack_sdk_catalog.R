@@ -320,7 +320,7 @@ matrix_capability <- entry("logical_matrix_primitives",
   "readers[[input]](features,cells); writers$open_matrix(name)$write_block(values,feature_ids,cell_ids); finish(); writers$write_matrix(name,wb_prim_matrix_values(...))",
   "Read full feature order and next ordered bounded cells exactly once; output complete ordered axes with independent block boundaries. Core consolidates physical output before registration.",
   "Existing getter/registry foundation or retained native intake occurrence, bound once with exact selection identities.",
-  "Add-only full-axis output and declared terminal table required. No replacement, matrix-only terminal, space/model or Python route. Matrix references provide no artifact producer facts.",
+  "Add-only full-axis output; matrix-only methods promote the registered matrix directly through existing materialization/commit/DAG owners, without a public artifact. No replacement, space/model or Python route. Matrix references provide no artifact producer facts.",
   "One owned intake seal; completion/coverage and output seal; existing transaction/promotion/explicit recipient inspection. No per-block source value proof.",
   "unsupported; rejected before dispatch","tests/test_operation_pack_v5_matrix_contract.R")
 matrix_capability$backends <- list("R")
@@ -328,16 +328,23 @@ matrix_capability$Python <- table_capability$Python
 matrix_capability$empty_na_rules <- "Nonempty unique axes and finite real values; NA, NaN and infinity reject."
 matrix_capability$recipe <- "PRIMITIVES_GUIDE.md"
 matrix_capability$declaration_examples <- list("templates/native-matrix-R/inst/scworkbench/operation-pack.json")
+association_capability <- reference_capability
+association_capability$id <- "retained_source_association_facts"
+association_capability$callback_signature <- "context$inputs[[input]]$reference$source_associations"
+association_capability$source_binding <- "Existing authenticated producer occurrence input-space bindings: original retained identity and current source identity/status, bound by native invocation capabilities."
+association_capability$call_discipline <- "Optional current-basis assertion compares a real source association and its identities; names or equal shape alone confer no proof. Original current artifacts remain separately eligible."
+association_capability$limits <- "No space/model primitive IO; missing original identities remain unavailable. No public replacement-policy relaxation or scientific validity certificate."
+association_capability$evidence <- list("tests/test_operation_pack_v5_tables_contract.R:test_operation_pack_v5_retained_space_association_contract")
 catalog_v5 <- list(sdk_version = "1.2.0", pack_abi_version = "5",
   schema_sha256 = digest::digest(file = schema_v5_path, algo = "sha256"),
   primitive_kinds = list("matrix", "feature_table", "obs_table"),
   storage_profiles = list("terminal_primitive_v1","matrix_native_v1","matrix_ordinary_v1","matrix_backed_chunked_v1"),
   operation_declaration_fields = as.list(names(schema_v5[["$defs"]]$operation$properties)),
-  capabilities = list(table_capability, reference_capability, matrix_capability),
+  capabilities = list(table_capability, reference_capability, matrix_capability, association_capability),
   authoring_interface = list(scaffold_template = "primitives", scaffold_templates = list("primitives","native_matrix"), capability_inventory_argument = "pack_abi_version='5'"),
   trust_policy = "stable_foundation_inputs_v1",
   limitations = list("Native R tables and logical matrix IO only; space/model/Python contracts rejected.",
-    "Matrix output is add-only and requires a terminal table; fitted-space replacement remains unsupported and unqualified.",
+    "Matrix output is add-only; spaces/models are not ABI5 IO. Optional current-space association facts come from existing retained producer bindings.",
     "The complete matrix decoupling slice and fresh-author acceptance are separate gates."))
 jsonlite::write_json(catalog_v5, "inst/sdk/operation-packs/capabilities-v5.json",
   auto_unbox = TRUE, pretty = TRUE, null = "null", digits = NA)
