@@ -89,6 +89,28 @@
               "relative"
             ],
             "default": "affine"
+          },
+          "test_fault": {
+            "type": "string",
+            "default": "none",
+            "enum": [
+              "none",
+              "incomplete",
+              "skip_read",
+              "repeat_read",
+              "overread",
+              "reverse_read",
+              "reverse_features",
+              "reverse_cells",
+              "foreign_cells",
+              "wrong_shape",
+              "na",
+              "nan",
+              "inf",
+              "repeat_block",
+              "after_first_block",
+              "wrong_layer"
+            ]
           }
         },
         "required": [

@@ -312,6 +312,8 @@
 .wb_operation_pack_v5_bind_matrix <- function(bundle,value,selection=NULL) {
   # Ordinary R copy-on-modify; do not serialize an owned numerical matrix merely
   # to bind its axes. A backed source remains a getter reference.
+  if (!is.null(value$native_reference))
+    value <- .wb_operation_pack_v5_resolve_intake(bundle,value$native_reference$ref)
   out <- value
   native <- !is.null(value$native_reference)
   available <- if (is.null(value$values) && !native) wb_cells_with_matrix(bundle,value$matrix_id) else value$cell_id
