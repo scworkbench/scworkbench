@@ -1577,7 +1577,8 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
         refs <- refs[refs$ref_type %in% c("run","native_intake") & nzchar(refs$run_id), , drop = FALSE]
         if (nrow(refs)) {
           for (j in seq_len(nrow(refs))) {
-            if (refs$ref_type[[j]] == "native_intake" && refs$run_id[[j]] == rid) next
+            if (refs$ref_type[[j]] == "native_intake" &&
+                (refs$run_id[[j]] == rid || !refs$run_id[[j]] %in% topo)) next
             DBI::dbExecute(
               con,
               "INSERT OR IGNORE INTO prov_run_edges(snapshot_id, parent_run_id, child_run_id, edge_type, edge_label)

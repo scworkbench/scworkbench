@@ -917,6 +917,33 @@ wb_prov_bundle_dag <- function(bundle,
     }
   }
 
+  # A retained invocation input may be reused from another snapshot. Its
+  # existing sealed input reference is the dependency; do not fabricate a
+  # producer-output row or violate same-snapshot prov_run_edges constraints.
+  if (nrow(runs)) for (i in seq_len(nrow(runs))) {
+    refs <- .wb_dag_collect_refs(.wb_prov_json_read(runs$inputs_json[[i]]))
+    refs <- refs[refs$ref_type == "native_intake",,drop=FALSE]
+    if (!nrow(refs)) next
+    for (j in seq_len(nrow(refs))) {
+      parent <- as.character(refs$run_id[[j]]);child<-as.character(runs$run_id[[i]])
+      if (identical(parent,child)) next
+      if (!parent %in% runs$run_id) {
+        source <- DBI::dbGetQuery(con,
+          "SELECT snapshot_id,op_name,created_at FROM prov_runs WHERE run_id=? ORDER BY rowid LIMIT 1;",
+          params=list(parent))
+        ni <- ni+1L
+        nodes[[ni]] <- .wb_prov_bundle_node(id=paste0("run:",parent),node_type="run",
+          label=if(nrow(source))source$op_name[[1]] else parent,run_id=parent,
+          snapshot_id=if(nrow(source))source$snapshot_id[[1]] else NA_character_,
+          status=if(nrow(source))"persisted" else "unavailable_input_scope")
+      }
+      ei<-ei+1L
+      edges[[ei]] <- .wb_prov_bundle_edge(from=paste0("run:",parent),to=paste0("run:",child),
+        edge_type="input_scope_ref",label=refs$output[[j]],run_id=child,
+        snapshot_id=runs$snapshot_id[[i]])
+    }
+  }
+
   nodes_df <- .wb_prov_bundle_bind(nodes, .wb_prov_bundle_empty_nodes)
   edges_df <- .wb_prov_bundle_bind(edges, .wb_prov_bundle_empty_edges)
 
