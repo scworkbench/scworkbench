@@ -171,7 +171,7 @@
 
 .wb_object_row_key_tokens_template <- function(keys) tryCatch(withCallingHandlers({
   if (!is.data.frame(keys) || !identical(class(keys), "data.frame") ||
-      !.wb_literal_json_runtime_supported()) return(NULL)
+      !.wb_literal_json_runtime_supported(getRversion(), getNamespaceVersion("jsonlite"))) return(NULL)
   n <- nrow(keys); width <- ncol(keys)
   if (n <= 1L || width < 1L || width > 4L) return(NULL)
   guard <- getOption("scworkbench.max_dense_materialize_mb", 256)
