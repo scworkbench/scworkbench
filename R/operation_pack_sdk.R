@@ -28,14 +28,14 @@
 #' @param license Supported template license, currently `"MIT"`.
 #' @param backend Supported installed template backend, currently `"R"`.
 #' @param template `"matrix_cell_sum"` (ABI3), `"graph"` (ABI4), or
-#'   `"primitives"` (ABI5 tables), or `"native_matrix"` (ABI5 logical matrix IO), or `"coexistence"` (ABI3/5 in one ABI6 pack).
+#'   `"primitives"` (ABI5 tables), or `"native_matrix"` (ABI5 logical matrix IO), or `"coexistence"` (ABI3/5 in one ABI6 pack), or `"native_space"` (ABI7 spaces/staged tables).
 #' @return Descriptor with SDK version, project, package, namespace and manifest.
 #' @export
 wb_operation_pack_scaffold <- function(path, package, namespace, author, email,
                                        license = "MIT", backend = "R",
                                        template = c("matrix_cell_sum", "graph")) {
   template <- if (missing(template)) "matrix_cell_sum" else
-    match.arg(template, c("matrix_cell_sum", "graph", "primitives", "native_matrix", "coexistence"))
+    match.arg(template, c("matrix_cell_sum", "graph", "primitives", "native_matrix", "coexistence", "native_space"))
   path <- .wb_sdk_text(path, "path")
   package <- .wb_sdk_text(package, "package")
   namespace <- .wb_sdk_text(namespace, "namespace")
@@ -60,7 +60,7 @@ wb_operation_pack_scaffold <- function(path, package, namespace, author, email,
   stage <- tempfile(".scwb-sdk-", tmpdir = parent)
   if (!dir.create(stage)) stop("Cannot create scaffold staging directory.", call. = FALSE)
   on.exit(if (dir.exists(stage)) unlink(stage, recursive = TRUE, force = TRUE), add = TRUE)
-  template_root <- .wb_sdk_asset("templates", if (template == "coexistence") "coexistence-R" else if (template == "native_matrix") "native-matrix-R" else if (template == "primitives") "primitives-R" else if (template == "graph") "graph-R" else "R")
+  template_root <- .wb_sdk_asset("templates", if (template == "native_space") "native-space-R" else if (template == "coexistence") "coexistence-R" else if (template == "native_matrix") "native-matrix-R" else if (template == "primitives") "primitives-R" else if (template == "graph") "graph-R" else "R")
   paths <- sort(list.files(template_root, recursive = TRUE, all.files = TRUE,
     no.. = TRUE, include.dirs = FALSE))
   replacements <- c("@PACKAGE@" = package, "@NAMESPACE@" = namespace,
@@ -84,8 +84,8 @@ wb_operation_pack_scaffold <- function(path, package, namespace, author, email,
   publish_hook <- getOption("scworkbench.sdk_scaffold_publication_test_hook", NULL)
   if (is.function(publish_hook)) publish_hook(stage, destination)
   .Call(C_scwb_sdk_publish_noreplace, stage, destination)
-  list(sdk_version = if (template == "coexistence") "1.3.0" else if (template %in% c("primitives","native_matrix")) "1.2.0" else if (template == "graph") "1.1.0" else "1.0.0",
-    pack_abi_version = if (template == "coexistence") "6" else if (template %in% c("primitives","native_matrix")) "5" else if (template == "graph") "4" else "3",
+  list(sdk_version = if (template == "native_space") "1.4.0" else if (template == "coexistence") "1.3.0" else if (template %in% c("primitives","native_matrix")) "1.2.0" else if (template == "graph") "1.1.0" else "1.0.0",
+    pack_abi_version = if (template == "native_space") "7" else if (template == "coexistence") "6" else if (template %in% c("primitives","native_matrix")) "5" else if (template == "graph") "4" else "3",
     path = destination, package = package,
     namespace = namespace, manifest = file.path(destination, "inst",
       "scworkbench", "operation-pack.json"))
@@ -94,15 +94,16 @@ wb_operation_pack_scaffold <- function(path, package, namespace, author, email,
 #' Inspect Installed Operation Pack SDK Capabilities
 #' @param backend Optional `"R"` or `"Python"` backend filter.
 #' @param kind Optional primitive kind filter.
-#' @param pack_abi_version Inventory version, `"3"` (default), `"4"`, `"5"`, or `"6"`.
+#' @param pack_abi_version Inventory version, `"3"` (default), `"4"`, `"5"`, `"6"`, or `"7"`.
 #' @return Versioned catalog with distinct manifest, request and runtime support.
 #'   Inspection supplies no grants. Unsupported policy combinations are explicit.
 #' @export
 wb_operation_pack_capabilities <- function(backend = NULL, kind = NULL,
                                            pack_abi_version = c("3", "4")) {
   pack_abi_version <- if (missing(pack_abi_version)) "3" else
-    match.arg(pack_abi_version, c("3", "4", "5", "6"))
-  catalog <- jsonlite::read_json(.wb_sdk_asset(if (pack_abi_version == "6")
+    match.arg(pack_abi_version, c("3", "4", "5", "6", "7"))
+  catalog <- jsonlite::read_json(.wb_sdk_asset(if (pack_abi_version == "7")
+    "capabilities-v7.json" else if (pack_abi_version == "6")
     "capabilities-v6.json" else if (pack_abi_version == "5")
     "capabilities-v5.json" else if (pack_abi_version == "4")
     "capabilities-v4.json" else "capabilities.json"), simplifyVector = FALSE)

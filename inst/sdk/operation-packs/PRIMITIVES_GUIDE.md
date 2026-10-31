@@ -1,5 +1,8 @@
 # Native R scientific primitive packs
 
+See [REFERENCE_CONTEXT.md](REFERENCE_CONTEXT.md) for exact public reference fields,
+staged versus retained authority, and the ABI7 native-space recipe.
+
 Use the installed ABI5 native R table and matrix templates. Edit the scientific
 input/output declarations and runner; core generates grants and retention.
 Run `wb_operation_pack_check(path, "static")`, then trusted installed and

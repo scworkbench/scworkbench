@@ -1,0 +1,54 @@
+{
+  "sdk_version": "1.4.0",
+  "pack_abi_version": "7",
+  "minimum_scworkbench": "0.1.3",
+  "backend": "R",
+  "operation_abis": [
+    "3",
+    "4",
+    "5",
+    "7"
+  ],
+  "schema_sha256": "f6338b2b39ce7dea2a1f9773e276855ebb5bdfe96d25f3b7cc954a8cc591e9fd",
+  "primitive_kinds": [
+    "feature_table",
+    "obs_table",
+    "space",
+    "space_2d"
+  ],
+  "capabilities": [
+    {
+      "id": "native_space_and_staged_tables",
+      "backends": [
+        "R"
+      ],
+      "kinds": [
+        "feature_table",
+        "obs_table",
+        "space",
+        "space_2d"
+      ],
+      "manifest_admission": "native ABI7 scientific table/space declarations, exhaustive operation_abis",
+      "executable_runtime": "candidate pending qualification; existing R executor/getter/writer/materializer",
+      "reference_context": "REFERENCE_CONTEXT.md",
+      "limits": "Staged verified authority for tables only. Registered HDF5 space inputs, add-only outputs with declared source axes; 2D uses first two dimensions. No Python/native matrix/native graph IO under7.",
+      "evidence": [
+        "tests/test_native_space_staged_contract.R"
+      ],
+      "recipe": "templates/native-space-R/README.md"
+    }
+  ],
+  "operation_capability_inventories": [
+    "capabilities.json",
+    "capabilities-v4.json",
+    "capabilities-v5.json"
+  ],
+  "authoring_interface": {
+    "scaffold_template": "native_space"
+  },
+  "limitations": [
+    "Legacy3/4/5 delegates retain their own contracts; root7 coexistence execution qualification pending.",
+    "Current fitted-source association is distinct from staged producer occurrence.",
+    "No universal historical foundation copy, scale or backend parity claim."
+  ]
+}

@@ -1,5 +1,8 @@
 # Authoring ABI-v3 operation packs (SDK 1.0.0)
 
+See [REFERENCE_CONTEXT.md](REFERENCE_CONTEXT.md) for exact public reference fields,
+staged versus retained authority, and the ABI7 native-space recipe.
+
 Reusable continuous matrices use the native R versioned semantics recipe in
 [MATRIX_PUBLICATION_GUIDE.md](MATRIX_PUBLICATION_GUIDE.md).
 

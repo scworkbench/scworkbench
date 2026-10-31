@@ -16,7 +16,7 @@ spaces<-setNames(lapply(c('shift_space','project_2d','shift_2d'),function(name)f
  stopifnot(identical(as.numeric(actual),as.numeric(expected)),identical(dim(actual),dim(expected)))
  reuse_op<-if(name=='project_2d')'nativespacefixture::shift_2d' else op
  child<-wb_session_run_op(first$result$session,b,reuse_op,inputs=list(x=wb_ref_run(first$result$run$run_id,'result'),target_id='answer2',delta=0,min_cells=1L))
- p<-wb_session_promote_current(b,child$session,outputs='result');stopifnot(all(p$promoted$status=='ok'),all(is.na(p$promoted$artifact_id)))
+ p<-wb_session_promote_current(b,child$session,outputs='result');stopifnot(all(p$promoted$status %in% c('ok','skipped')),all(p$promoted$status[p$promoted$run_id==child$run$run_id & p$promoted$output=='result']=='ok'),all(is.na(p$promoted$artifact_id)))
  wb_session_discard(child$session)
  fresh<-wb_operation_pack_sdk_run(b,reuse_op,list(x=if(name=='shift_space')wb_prim_space('answer2') else wb_prim_space_2d('answer2'),target_id='answer3',delta=0,min_cells=1L));wb_operation_pack_sdk_assert(fresh);wb_session_discard(fresh$result$session)
  for(fault in c('before_publication','published')){

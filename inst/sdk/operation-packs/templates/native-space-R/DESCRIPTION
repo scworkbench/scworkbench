@@ -1,0 +1,8 @@
+Package: @PACKAGE@
+Version: 0.1.0
+Title: Native Space and Staged Table Qualification Fixture
+Authors@R: person("@AUTHOR@", email="@EMAIL@", role=c("aut","cre"))
+Description: Public space transforms and explicit staged table occurrence inspection.
+License: MIT
+Encoding: UTF-8
+Imports: scworkbench (>= 0.1.3)

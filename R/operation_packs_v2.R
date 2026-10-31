@@ -622,7 +622,8 @@
       category <- as.character(output$category)[1]; kind <- as.character(output$kind)[1]
       if (allow_graph_replay && identical(kind, "graph") &&
           identical(category, "terminal_artifact")) return("exact_graph_descriptor")
-      if (category %in% c("materialization", "terminal_materialization") && kind %in% c("matrix", "space", "space_2d")) return("exact_canonical_value")
+      if (category %in% c("materialization", "terminal_materialization") && kind %in% c("matrix", "space")) return("exact_canonical_value")
+      if (category == "terminal_materialization" && kind == "space_2d") return("exact_canonical_value")
       if (kind == "space_2d" && category %in% c("materialization", "terminal_artifact")) return(c("exact_canonical_value", "cell_aligned_embedding"))
       if (identical(category, "terminal_artifact") && identical(kind, "model_ref")) return("loadable_reference")
       if (identical(category, "terminal_artifact")) return("exact_canonical_value")

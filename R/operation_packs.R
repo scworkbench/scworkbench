@@ -1172,7 +1172,7 @@ wb_operation_pack_manifest_validate <- function(manifest, runtime_identity = NUL
   input <- .wb_operation_pack_manifest_input_any(manifest)
   if (identical(input$schema_version, "scworkbench.operation_pack.v7")) {
     .wb_operation_pack_assert(is.null(runtime_identity), "OPERATION_PACK_RUNTIME_IDENTITY_UNTRUSTED",
-      "ABI6 structural validation accepts no caller runtime claims.")
+      "ABI7 structural validation accepts no caller runtime claims.")
     normalized <- .wb_operation_pack_v7_normalize(input)
     source_sha <- attr(input, "operation_pack_v3_source_sha256", exact = TRUE) %||%
       .wb_operation_pack_sha256(normalized)

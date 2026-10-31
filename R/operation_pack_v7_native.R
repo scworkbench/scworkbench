@@ -49,8 +49,8 @@
       }
     })
   }
-  for (record in request$outputs) if (record$descriptor$kind %in% c("space", "space_2d")) {
-    writer <- record$descriptor$writer
+  space_outputs <- Filter(function(x) x$descriptor$kind %in% c("space", "space_2d"), request$outputs)
+  for (writer in unique(vapply(space_outputs, function(x) x$descriptor$writer, character(1)))) {
     adapter$writers[[writer]] <- local({
       prior <- adapter$writers[[writer]]; grants <- request$outputs
       function(name, value, semantic_metadata = list()) {
@@ -83,7 +83,7 @@
 .wb_operation_pack_v7_sources_assert_current <- function(bundle, request, inputs) {
   .wb_operation_pack_v5_sources_assert_current(bundle, request, inputs)
   for (record in request$inputs) if (record$descriptor$kind %in% c("space", "space_2d")) {
-    actual <- .wb_space_payload_native_plan(bundle, inputs[[record$name]]$space_id)$source
+    actual <- .wb_space_payload_native_source(bundle, inputs[[record$name]]$space_id)$source
     if (!identical(actual, record$descriptor$source_reference))
       .wb_operation_pack_v3_error("PRIMITIVE_SOURCE_STALE", "Space foundation changed after binding.", "execution")
   }
@@ -95,7 +95,7 @@
   for (name in names(result$outputs)) {
     value <- result$outputs[[name]]
     if (!value$kind %in% c("space", "space_2d")) next
-    source <- .wb_space_payload_native_plan(bundle, value$space_id)$source
+    source <- .wb_space_payload_native_source(bundle, value$space_id)$source
     value$values <- NULL
     attr(value, "native_space_content_identity") <- source$content_identity
     result$outputs[[name]] <- value

@@ -1,0 +1,45 @@
+args<-commandArgs(TRUE)
+if(length(args)).libPaths(c(args[[1]],.libPaths()))
+library(scworkbench)
+wb_operation_pack_load('@PACKAGE@')
+cells<-c('c3','c1','c2');values<-matrix(as.double(1:15),3,dimnames=list(cells,c('PC3','PC1','PC2','PC5','PC4')))
+spaces<-setNames(lapply(c('shift_space','project_2d','shift_2d'),function(name)function(){
+ root<-tempfile(name);b<-wb_init_bundle(root);on.exit(try(wb_close_bundle(b),silent=TRUE),add=TRUE)
+ wb_define_cells(b,cells);wb_add_space(b,'basis',if(name=='shift_2d')values[,1:2] else values)
+ kind<-if(name=='shift_2d')wb_prim_space_2d('basis') else wb_prim_space('basis')
+ op<-paste0('@NAMESPACE@::',name)
+ first<-wb_operation_pack_sdk_run(b,op,list(x=kind,target_id='answer',delta=1,min_cells=1L));wb_operation_pack_sdk_assert(first)
+ expected<-if(name=='shift_space')values+1 else values[,1:2]+1
+ # The result is a registered core handle; staged coordinates live in its getter.
+ stage<-wb_session_view(first$result$session)
+ actual<-wb_space(stage,'answer');if(is.data.frame(actual))actual<-as.matrix(actual[,-1,drop=FALSE])
+ stopifnot(identical(as.numeric(actual),as.numeric(expected)),identical(dim(actual),dim(expected)))
+ reuse_op<-if(name=='project_2d')'@NAMESPACE@::shift_2d' else op
+ child<-wb_session_run_op(first$result$session,b,reuse_op,inputs=list(x=wb_ref_run(first$result$run$run_id,'result'),target_id='answer2',delta=0,min_cells=1L))
+ p<-wb_session_promote_current(b,child$session,outputs='result');stopifnot(all(p$promoted$status %in% c('ok','skipped')),all(p$promoted$status[p$promoted$run_id==child$run$run_id & p$promoted$output=='result']=='ok'),all(is.na(p$promoted$artifact_id)))
+ wb_session_discard(child$session)
+ fresh<-wb_operation_pack_sdk_run(b,reuse_op,list(x=if(name=='shift_space')wb_prim_space('answer2') else wb_prim_space_2d('answer2'),target_id='answer3',delta=0,min_cells=1L));wb_operation_pack_sdk_assert(fresh);wb_session_discard(fresh$result$session)
+ for(fault in c('before_publication','published')){
+  negative<-wb_operation_pack_sdk_run(b,op,list(x=kind,target_id='faulted',delta=1,min_cells=1L),fault=fault)
+  stopifnot(!negative$ok,negative$unchanged)
+ }
+ negative<-wb_operation_pack_sdk_run(b,op,list(x=kind,target_id='basis',delta=1,min_cells=1L));stopifnot(!negative$ok,negative$unchanged)
+ wb_operation_pack_sdk_recipient(b,tempfile('native_space_recipient_'),op)
+ TRUE
+}),c('shift_space','project_2d','shift_2d'))
+cases<-c(spaces,list(staged_table=function(){
+ b<-wb_init_bundle(tempfile('native_staged_table_'));on.exit(try(wb_close_bundle(b),silent=TRUE),add=TRUE)
+ x<-wb_prim_obs_table(data.frame(group=c('b','a'),value=c(2,4)),'native_public','group')
+ p<-wb_operation_pack_sdk_run(b,'@NAMESPACE@::produce_table',list(x=x,delta=1,min_cells=1L));wb_operation_pack_sdk_assert(p)
+ rejected<-try(wb_session_run_op(p$result$session,b,'@NAMESPACE@::strict_table',inputs=list(x=wb_ref_run(p$result$run$run_id,'result'),delta=1,min_cells=1L)),silent=TRUE);stopifnot(inherits(rejected,'try-error'))
+ child<-wb_session_run_op(p$result$session,b,'@NAMESPACE@::staged_table',inputs=list(x=wb_ref_run(p$result$run$run_id,'result'),delta=1,min_cells=1L))
+ stopifnot(identical(child$run$outputs$result$table$value,c(4,6)))
+ promoted<-wb_session_promote_current(b,child$session,outputs='result');id<-promoted$promoted$artifact_id[promoted$promoted$output=='result'];wb_session_discard(child$session)
+ retained<-wb_operation_pack_sdk_run(b,'@NAMESPACE@::staged_table',list(x=wb_ref_artifact(id,'result'),delta=0,min_cells=1L));wb_operation_pack_sdk_assert(retained);wb_session_discard(retained$result$session)
+ unavailable<-wb_operation_pack_sdk_run(b,'@NAMESPACE@::staged_table',list(x=x,delta=0,min_cells=1L));stopifnot(!unavailable$ok,unavailable$unchanged)
+ wb_operation_pack_sdk_recipient(b,tempfile('native_staged_recipient_'),'@NAMESPACE@::staged_table')
+ TRUE
+}))
+report<-wb_operation_pack_sdk_cases(cases)
+if(length(args)>=2)saveRDS(report,args[[2]])
+quit(status=if(report$qualified)0L else 1L)

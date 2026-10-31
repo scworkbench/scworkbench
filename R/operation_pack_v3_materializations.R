@@ -858,7 +858,7 @@
         value, publication, operation)
     } else {
       current <- .wb_operation_pack_v3_materialization_preimage(bundle,
-        "space", publication$target_id,
+        publication$target_kind, publication$target_id,
         result$request$execution_capability$source_state_identity)
       if (!identical(.wb_operation_pack_canonical_json(current),
           .wb_operation_pack_canonical_json(publication$preimage)))

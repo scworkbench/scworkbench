@@ -1,5 +1,8 @@
 # Existing and native operations in one owning R package
 
+See [REFERENCE_CONTEXT.md](REFERENCE_CONTEXT.md) for exact public reference fields,
+staged versus retained authority, and the ABI7 native-space recipe.
+
 The ABI6 **manifest container** requires scworkbench>=0.1.2. It lets existing
 ABI3 methods and native ABI5 methods share one owning package, namespace,
 authenticated entry point and ordinary activation. It adds no execution protocol,
