@@ -1,7 +1,7 @@
 {
   "sdk_version": "1.2.0",
   "pack_abi_version": "5",
-  "schema_sha256": "c1afa4002a944b38ab315db458183e17608aee857a88ffd9d726be203979d1f8",
+  "schema_sha256": "38910e345d9d7941cb90d40825840bff806f3eb3df617c7b0bba3b688ab2ec13",
   "primitive_kinds": [
     "feature_table",
     "obs_table"

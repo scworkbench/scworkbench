@@ -1,4 +1,4 @@
-# Non-cell table primitive pack
+# Native R scientific primitive packs
 
 Generated from the installed ABI 5 native R table template. Edit the scientific
 input/output declarations and runner; core generates grants and retention.
@@ -25,9 +25,88 @@ If old ground remains available, historical reproduction is distinct from
 validation against new ground. Existing consistency, inspection, recovery and
 recipient checks remain authoritative. This table checkpoint still uses the
 existing table canonical identities; it makes no matrix performance claim.
-Matrix, space, model and Python inputs are not supported by this template.
+The `primitives` scaffold demonstrates tables. The `native_matrix` scaffold
+demonstrates logical matrix IO. Space, model and Python inputs remain unsupported
+on ABI5; their existing ABI routes are unchanged.
 
 Verified reference status authenticates the retained artifact and its producer
 occurrence. It does not certify a historical result against a newly replaced
 foundation. Core retains existing mutation/consistency/atomicity owners; this
 contract creates no mandatory archive of every historical foundation.
+
+## Logical matrix IO
+
+Create an executable example with
+`wb_operation_pack_scaffold(path, package, namespace, author, email, template="native_matrix")`.
+Call `wb_operation_pack_capabilities(pack_abi_version="5")` for the support inventory.
+The manifest declares scientific input/output kinds and axes; core derives storage,
+source binding, output grants and publication dependencies. Authors do not construct
+receipts, hashes, source paths, parent schedules or database records.
+
+A matrix input declares `alignment="cell_and_feature_ordered"`,
+`participation="cell_filter"` (intersects operation cell selection) or `"reference"`
+(does not reduce the operation cell selection), `access="logical_cell_blocks_v1"`,
+`reference_policy="optional_current_provenance_v1"`, and a `block_size_parameter`
+naming a positive integer parameter. Use `cell_axis_policy="selected"` for selected
+cell operations. `context$inputs[[name]]` supplies `features`, `cells`, their counts
+and order identities. These are the resolved logical axes, independent of physical
+fragment layout. All reads must consume the full feature order and consecutive,
+nonempty ordered cell blocks no larger than the declared block size, exactly once.
+
+```r
+input <- context$inputs$matrix
+output <- writers$open_matrix("matrix")
+for (cells in scworkbench::wb_partition_axis(input$cells, params$chunk_size)) {
+  block <- readers$matrix(features=input$features, cells=cells)
+  result <- as.matrix(block$values) * params$factor
+  output$write_block(result, block$feature_id, block$cell_id)
+}
+output$finish()
+```
+
+An output declares `kind="matrix"`, `axis_source` naming a matrix input,
+`matrix_id_parameter` naming a required nonempty string parameter, `layer` naming
+its scientific layer, and `depends_on` naming scientific inputs. The target must
+be new and distinct from all inputs. Replacement and partial output axes are
+unsupported. Values must be finite real doubles with exact dimensions and axes;
+NA, NaN and infinity reject the run. Output block boundaries need not match input
+or physical source boundaries. Core streams completed blocks into its continuous
+double codec and registers the final logical matrix through existing owners.
+
+For an already owned output, call
+`writers$write_matrix(name, wb_prim_matrix_values(values, feature_ids, cell_ids))`.
+This uses the same writer and validation; it does not require fabricated durable
+identifiers. Owned inputs use the same public constructor; backed inputs use a
+matrix identifier or `wb_prim_matrix(id)`. Core retains an owned intake once as a
+native payload. The returned `run$inputs$user_inputs[[name]]` is an opaque reusable
+input reference: pass it as an input in later sessions or use `wb_slice(bundle,
+reference, ...)` to inspect it. Reuse requires the original retained invocation
+and payload. Do not construct or modify these reference objects.
+
+This first slice requires at least one declared terminal table output alongside
+matrix output. Return a meaningful scientific summary through
+`writers$write_terminal_primitive()` and promote that terminal with
+`wb_session_promote_current(bundle, session, outputs="summary")`; core includes
+its matrix dependency. Matrix-only terminal publication is unsupported.
+The scaffold contains a complete manifest and executable selected-cell test.
+`wb_operation_pack_sdk_matrix_fixture(path, "fragmented")` creates a small public
+fixture whose selected cells cross physical boundaries.
+
+The trust policy is stable foundations, deliberately supersedable. Core binds the
+source occurrence and selection once, checks source-state consistency at dispatch
+and publication, checks read completion and output coverage/validity, and seals the
+new output. Ordinary reads do not repeatedly hash source values or carry numerical
+JSON/per-block axis proofs. Invocation records retain method/version, input and
+output references, selections, parameters, runtime and completion in the existing
+DAG. Original owned intake and output payloads are inspected against their recorded
+seals at explicit retained-record/recipient boundaries. Changed bytes are detectable
+there when the recorded identity and bytes remain available. Transient changes
+restored before inspection are outside this guarantee. A missing or superseded
+basis can make reproduction unavailable; an identity cannot restore missing data.
+Matrix inputs have artifact reference status `unavailable` with reason
+`not_an_artifact_reference`; this does not imply missing matrix data or authenticate
+an artifact producer. Table artifact ancestry facts above remain separate.
+
+ABI2/3/4 continue to use their existing adapters. Native matrix correctness and
+performance evidence is candidate-specific; capability admission alone does not
+establish performance, broad backend parity or fresh-author acceptance.

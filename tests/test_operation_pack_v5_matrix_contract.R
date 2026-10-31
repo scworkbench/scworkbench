@@ -124,7 +124,11 @@ test_operation_pack_v5_matrix_source_binding_contract <- function() {
       if(what=='unavailable') DBI::dbExecute(work$con,"DELETE FROM matrix_fragments WHERE matrix_id='source';")
     }}))
     result<-wb_operation_pack_sdk_run(f$bundle,'nativematrixfixture::transform',.native_matrix_inputs(f,paste0('bad_',mode)))
-    stopifnot(!result$ok,result$unchanged)
+    # The test deliberately changes the private source registry after binding;
+    # that adversarial edit is not engine rollback work. Durable source remains
+    # unchanged and the failed private workspace must be discarded.
+    stopifnot(!result$ok,identical(result$before,result$after),
+      !dir.exists(captured$value$bundle$dir))
     if(mode=='substitute') stopifnot(identical(result$error$code,'PRIMITIVE_SOURCE_STALE'))
   }
   options(scworkbench.operation_pack_v2_test_hook=oldhook)
@@ -155,6 +159,18 @@ test_operation_pack_v5_matrix_explicit_inspection_contract <- function() {
   .native_flip_value_byte(value_file)
   stopifnot(!isTRUE(.wb_operation_pack_v2_record_validate(copy,load_payloads=TRUE)$ok))
   unlink(copy,recursive=TRUE)
+  owned_inputs <- .native_matrix_inputs(f,'owned_result')
+  owned_inputs$matrix <- wb_prim_matrix_values(f$values)
+  owned <- wb_operation_pack_sdk_run(f$bundle,'nativematrixfixture::transform',owned_inputs)
+  stopifnot(owned$ok)
+  owned_record <- file.path(owned$result$session$staging_bundle$dir,'operation_pack_v2',
+    owned$result$run$operation_pack_transition$transition_id)
+  intake_copy <- tempfile('native_corrupt_intake_');dir.create(intake_copy)
+  stopifnot(all(file.copy(list.files(owned_record,full.names=TRUE,all.files=TRUE,no..=TRUE),
+    intake_copy,recursive=TRUE)),isTRUE(.wb_operation_pack_v2_record_validate(intake_copy,load_payloads=TRUE)$ok))
+  .native_flip_value_byte(file.path(intake_copy,'inputs','matrix','matrix','val'))
+  stopifnot(!isTRUE(.wb_operation_pack_v2_record_validate(intake_copy,load_payloads=TRUE)$ok))
+  unlink(intake_copy,recursive=TRUE);invisible(wb_session_discard(owned$result$session))
   wb_session_promote_current(f$bundle,result$result$session,outputs='summary')
   invisible(wb_session_discard(result$result$session))
   stopifnot(wb_finalize_recipient_bundle(f$bundle)$ready)
