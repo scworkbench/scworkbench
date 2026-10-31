@@ -2,16 +2,18 @@
 
 .wb_matrix_write_continuous <- function(mat, out_dir) {
   .wb_require_pkg("BPCells", "continuous matrix fragment publication")
-  # Matrix() preserves structural classes such as dtCMatrix, dsCMatrix, and
-  # ddiMatrix when their values happen to be triangular, symmetric, or
-  # diagonal.  Those are valid fragment values, but BPCells accepts a general
-  # compressed sparse matrix at this boundary.  Normalize the representation,
-  # not the values or axes, so chunk shape cannot select a storage class.
-  sparse <- Matrix::Matrix(mat, sparse = TRUE)
-  if (!inherits(sparse, "dgCMatrix"))
-    sparse <- methods::as(sparse, "generalMatrix")
-  .wb_assert(inherits(sparse, "dgCMatrix"),
-    "Continuous matrix fragments must normalize to dgCMatrix storage.")
+  # Native logical output consolidation passes an IterableMatrix so the codec
+  # streams retained blocks without constructing the full numerical matrix.
+  if (inherits(mat, "IterableMatrix")) {
+    sparse <- mat
+  } else {
+    # Normalize structural Matrix classes without changing values or axes.
+    sparse <- Matrix::Matrix(mat, sparse = TRUE)
+    if (!inherits(sparse, "dgCMatrix"))
+      sparse <- methods::as(sparse, "generalMatrix")
+    .wb_assert(inherits(sparse, "dgCMatrix"),
+      "Continuous matrix fragments must normalize to dgCMatrix storage.")
+  }
   typed <- BPCells::convert_matrix_type(sparse, "double")
   BPCells::write_matrix_dir(typed, out_dir, compress = FALSE)
   .wb_bp_open_matrix_dir(out_dir)

@@ -158,20 +158,15 @@
       ordinal <- length(state$parts)+1L
       hook <- getOption("scworkbench.operation_pack_v3_fragment_test_hook",NULL)
       if (is.function(hook)) hook(event="before_fragment_write",output=name,fragment_ordinal=ordinal)
-      relative <- file.path("outputs",name,"fragments",sprintf("part_%06d",ordinal))
+      relative <- file.path("outputs",name,".logical_blocks",sprintf("part_%06d",ordinal))
       path <- file.path(stage_root,relative);dir.create(dirname(path),recursive=TRUE,showWarnings=FALSE)
       dimnames(values) <- list(features,cell_ids)
       persisted <- .wb_matrix_write_continuous(values,path)
       if (!identical(rownames(persisted),features) || !identical(colnames(persisted),cell_ids))
         .wb_operation_pack_v3_error("PRIMITIVE_OUTPUT_AXIS_INVALID","Persisted matrix axes differ from the declared output.","audit")
-      state$parts[[ordinal]] <- list(ordinal=ordinal,cell_start=state$cursor,
-        cell_count=length(cell_ids),dimensions=list(length(features),length(cell_ids)),
-        feature_order_identity=grant$feature_order_identity,
-        cell_order_identity=.wb_operation_pack_v2_identity_plain("scworkbench.cell_order.v1",cell_ids),
-        content_identity=.wb_operation_pack_v3_matrix_slice_content(values,features,cell_ids),
-        payload_manifest_identity=.wb_operation_pack_v2_identity_scoped(
-          "scworkbench.operation_pack.payload_manifest.v2","matrix fragment payload tree",
-          list(path=relative,sha256=.wb_prov_file_tree_sha256(path))))
+      # Logical callback boundaries are transient. Physical registration and
+      # output sealing happen once after complete ordered coverage.
+      state$parts[[ordinal]] <- relative
       state$cursor <- end+1L
       if (is.function(hook)) hook(event="after_fragment_write",output=name,fragment_ordinal=ordinal)
       invisible(NULL)
@@ -184,6 +179,34 @@
       if (!is.null(supplied) && !identical(supplied,layer))
         .wb_operation_pack_v3_error("PRIMITIVE_OUTPUT_LAYER_INVALID","Output layer contradicts its scientific declaration.","audit")
       semantic_metadata[[.wb_matrix_layer_field()]] <- layer
+      relative <- file.path("outputs",name,"fragments","part_000001")
+      path <- file.path(stage_root,relative)
+      dir.create(dirname(path),recursive=TRUE,showWarnings=FALSE)
+      if (length(state$parts)==1L) {
+        if (!file.rename(file.path(stage_root,state$parts[[1]]),path))
+          stop("Could not finalize the logical matrix output.",call.=FALSE)
+        persisted <- .wb_bp_open_matrix_dir(path)
+      } else {
+        blocks <- lapply(state$parts,function(part)
+          .wb_bp_open_matrix_dir(file.path(stage_root,part)))
+        joined <- Reduce(function(x,y) cbind(x,y),blocks)
+        persisted <- .wb_matrix_write_continuous(joined,path)
+      }
+      if (!identical(rownames(persisted),features) || !identical(colnames(persisted),cells))
+        .wb_operation_pack_v3_error("PRIMITIVE_OUTPUT_AXIS_INVALID",
+          "Consolidated output axes differ from its logical grant.","audit")
+      # Keep the existing scientific content scheme and bounded numerical scan.
+      # No full output is materialized to compute this once-per-output seal.
+      content <- .wb_operation_pack_matrix_stream_identity(features,cells,
+        function(columns) methods::as(persisted[,columns,drop=FALSE],"dgCMatrix"),128L)
+      unlink(file.path(stage_root,"outputs",name,".logical_blocks"),recursive=TRUE)
+      state$parts <- list(list(ordinal=1L,cell_start=1L,cell_count=length(cells),
+        dimensions=list(length(features),length(cells)),
+        feature_order_identity=grant$feature_order_identity,
+        cell_order_identity=grant$cell_order_identity,content_identity=content,
+        payload_manifest_identity=.wb_operation_pack_v2_identity_scoped(
+          "scworkbench.operation_pack.payload_manifest.v2","matrix fragment payload tree",
+          list(path=relative,sha256=.wb_prov_file_tree_sha256(path)))))
       manifest <- list(schema="scworkbench.operation_pack.logical_matrix_manifest.v5",
         logical_grant_identity=.wb_operation_pack_v3_unscoped_identity(grant$grant_identity),
         dimensions=list(length(features),length(cells)),feature_order_identity=grant$feature_order_identity,
