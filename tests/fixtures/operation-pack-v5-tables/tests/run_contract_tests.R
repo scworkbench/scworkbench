@@ -24,7 +24,7 @@ refs <- function(pair,summary=pair) list(loadings=wb_ref_artifact(pair$ids[['loa
 expect_error <- function(expr, pattern=NULL) {
   value <- tryCatch(force(expr),error=identity)
   stopifnot(inherits(value,'error'))
-  if (!is.null(pattern)) stopifnot(grepl(pattern,conditionMessage(value),fixed=TRUE))
+  if (!is.null(pattern)) stopifnot(identical(value$code,pattern))
   invisible(value)
 }
 cases <- list()
@@ -57,11 +57,11 @@ cases$A_incidental_cell_id_and_delimiter_collision <- function() {
 }
 cases$A_bad_keys_types_and_explicit_selection <- function() {
   base <- list(left=owned(f$keyed$left),right=owned(f$keyed$right),keys=c('panel','unit'),value='value')
-  bad <- base;bad$right$table <- rbind(bad$right$table,bad$right$table[1L,])
+  bad <- base;bad$right <- owned(rbind(f$keyed$right,f$keyed$right[1L,]))
   expect_error(run(b,'keyed_contrast',bad))
-  bad <- base;bad$right$table$unit[[1]] <- 'missing'
+  bad <- base;table <- f$keyed$right;table$unit[[1]] <- 'missing';bad$right <- owned(table)
   expect_error(run(b,'keyed_contrast',bad))
-  bad <- base;bad$right$table$value <- as.character(bad$right$table$value)
+  bad <- base;table <- f$keyed$right;table$value <- as.character(table$value);bad$right <- owned(table)
   expect_error(run(b,'keyed_contrast',bad))
   bad <- base;bad$cell_ids <- 'foreign'
   expect_error(run(b,'keyed_contrast',bad),'PRIMITIVE_CELL_SELECTION_FORBIDDEN')
@@ -86,7 +86,7 @@ cases$B_real_sibling_occurrences_and_literal_projection <- function() {
 cases$B_scaled_metadata_wrong_feature_order_and_owned_proof <- function() {
   scaled <- retain_pair(f$fit$unsupported_summary)
   expect_error(run(b,'reconstruct',refs(scaled)))
-  bad <- refs(pair_a);bad$delta$table <- bad$delta$table[,c('comparison_id','f1','f3','f2')]
+  bad <- refs(pair_a);bad$delta <- owned(delta[,c('comparison_id','f1','f3','f2')])
   expect_error(run(b,'reconstruct',bad))
   bad <- refs(pair_a);bad$summary <- owned(f$fit$summary)
   expect_error(run(b,'reconstruct',bad),'PRIMITIVE_REFERENCE_REQUIRED')

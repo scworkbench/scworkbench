@@ -20,6 +20,7 @@ test_operation_pack_v5_manifest_boundary_contract <- function() {
 test_operation_pack_v5_public_table_lifecycle_contract <- function() {
   result <- wb_operation_pack_check('tests/fixtures/operation-pack-v5-tables',
     level = 'contract', trusted = TRUE, lib.loc = .libPaths())
+  cat(paste(result$diagnostics$contract, collapse = '\n'), '\n')
   stopifnot(isTRUE(result$qualified), result$tests$executed == 6L,
     result$tests$passed == 6L, result$tests$failed == 0L, result$tests$skipped == 0L)
   TRUE
