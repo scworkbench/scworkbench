@@ -24,9 +24,15 @@
       "name": "retain_fit",
       "qualified_name": "fitassociationfixture::retain_fit",
       "title": "Retain associated synthetic fit",
-      "description": "Actual existing-space input with sibling retained tables.",
+      "description": "Existing ABI3 space writer publishes a fitted-space fixture with real sibling tables.",
       "runner": ".retain_fit",
       "inputs": [
+        {
+          "name": "matrix",
+          "kind": "matrix",
+          "required": true,
+          "alignment": "cell_and_feature_ordered"
+        },
         {
           "name": "seed_loadings",
           "kind": "feature_table",
@@ -66,12 +72,37 @@
           "required": true,
           "promotion_group": "fit",
           "table_type": "pca_fixture_summary"
+        },
+        {
+          "name": "space",
+          "category": "materialization",
+          "kind": "space",
+          "storage_profile": "space_dense_v1",
+          "allocated_id_key": "space_id",
+          "required": true,
+          "promotion_group": "fit",
+          "materialized_by_terminals": [
+            "loadings",
+            "summary"
+          ]
         }
       ],
       "params_schema": {
         "type": "object",
         "additionalProperties": false,
-        "properties": {}
+        "properties": {
+          "fitted_space_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "overwrite": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "fitted_space_id"
+        ]
       },
       "dimension_policies": [
         {
@@ -87,17 +118,30 @@
       "promotion_closure": {
         "loadings": [
           "loadings",
+          "space",
           "summary"
         ],
         "summary": [
           "loadings",
+          "space",
           "summary"
         ]
       },
       "replay_equivalence": {
         "loadings": "exact_canonical_value",
-        "summary": "exact_canonical_value"
-      }
+        "summary": "exact_canonical_value",
+        "space": "exact_canonical_value"
+      },
+      "publication_policies": [
+        {
+          "output": "space",
+          "policy": "authenticated_add_or_replace_v1",
+          "target_kind": "space",
+          "target_id_parameter": "fitted_space_id",
+          "overwrite_parameter": "overwrite",
+          "transaction_scope": "promotion_group_v1"
+        }
+      ]
     }
   ]
 }

@@ -10,12 +10,12 @@
 }
 
 # Bounded association facts come from the authenticated producer occurrence's
-# existing input bindings. These are identities/status, never space coordinates.
+# existing output bindings. These are identities/status, never space coordinates.
 .wb_operation_pack_v5_source_associations <- function(bundle,occurrence) {
   rows <- DBI::dbGetQuery(bundle$con,paste0(
     "SELECT DISTINCT entity_id,content_hash,content_identity_scheme ",
     "FROM prov_run_entity_bindings WHERE snapshot_id=? AND run_id=? ",
-    "AND direction='input' AND entity_kind='space' ORDER BY entity_id,content_hash;"),
+    "AND direction='output' AND entity_kind='space' ORDER BY entity_id,content_hash;"),
     params=list(occurrence$source_snapshot_id,occurrence$source_run_id))
   lapply(seq_len(nrow(rows)),function(i) {
     id <- as.character(rows$entity_id[[i]])
@@ -30,9 +30,10 @@
       list(scheme=identity$content_identity_scheme,sha256=identity$content_sha256)
     },error=function(error) NULL)
     life <- DBI::dbGetQuery(bundle$con,
-      "SELECT lifecycle_state FROM entity_lifecycle WHERE entity_kind='space' AND entity_id=?;",params=list(id))
+      "SELECT lifecycle_state,provenance_bound FROM entity_lifecycle WHERE entity_kind='space' AND entity_id=?;",params=list(id))
     status <- if (is.null(original) || is.null(current)) "unavailable" else
-      if (nrow(life)!=1L || life$lifecycle_state[[1]]!='current') "not_current" else
+      if (nrow(life)!=1L || life$lifecycle_state[[1]]!='current' ||
+          life$provenance_bound[[1]]!=1L) "not_current" else
       if (identical(original,current)) "current" else "changed"
     list(kind="space",source_id=id,source_content_identity=original,
       current_content_identity=current,status=status)

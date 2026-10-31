@@ -1,6 +1,6 @@
 # Native R scientific primitive packs
 
-Generated from the installed ABI 5 native R table template. Edit the scientific
+Use the installed ABI5 native R table and matrix templates. Edit the scientific
 input/output declarations and runner; core generates grants and retention.
 Run `wb_operation_pack_check(path, "static")`, then trusted installed and
 contract checks. No dependency downloads are performed.
@@ -23,8 +23,8 @@ replacement may make dependent validation or reproduction stale/unavailable.
 No permanent immutability or mandatory historical ground-data copy is promised.
 If old ground remains available, historical reproduction is distinct from
 validation against new ground. Existing consistency, inspection, recovery and
-recipient checks remain authoritative. This table checkpoint still uses the
-existing table canonical identities; it makes no matrix performance claim.
+recipient checks remain authoritative. Table IO keeps its existing canonical identities; performance qualification is
+specific to the measured route and candidate.
 The `primitives` scaffold demonstrates tables. The `native_matrix` scaffold
 demonstrates logical matrix IO. Space, model and Python inputs remain unsupported
 on ABI5; their existing ABI routes are unchanged.
@@ -118,11 +118,11 @@ establish performance, broad backend parity or fresh-author acceptance.
 ## Optional current-source association assertions
 
 A verified retained table reference may include `source_associations`, derived
-from its actual producer occurrence's existing input-space bindings. Each fact
+from its actual producer occurrence's existing output-space bindings. Each fact
 contains `kind`, `source_id`, the original `source_content_identity`, the
 `current_content_identity`, and status `current`, `changed`, `not_current`, or
-`unavailable`. Core captures available original input identities at promotion;
-older records without those identities remain unavailable. It never fills an
+`unavailable`. Existing promotion records original output identities;
+records without those identities remain unavailable. It never fills an
 unknown historical identity from a current logical name or matching dimensions.
 These are bounded association facts, not space coordinates or scientific validity.
 
@@ -138,3 +138,8 @@ This does not add ABI5 space/model primitive IO or relax existing public space
 replacement policy. The bounded replacement discriminator uses the existing
 space owner in an isolated negative fixture; it changes real same-ID payload
 content without manufacturing a model_ref or producer-label table.
+
+The generated ABI5 inventory's `schema_sha256` identifies the native manifest;
+`transition_schema_sha256` identifies its actual request and receipt schemas.
+Candidate source hashes are separate from independent review status. Historical
+ABI3 audit records do not certify the native ABI5 fields or read policy.

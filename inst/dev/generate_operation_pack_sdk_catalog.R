@@ -331,12 +331,15 @@ matrix_capability$declaration_examples <- list("templates/native-matrix-R/inst/s
 association_capability <- reference_capability
 association_capability$id <- "retained_source_association_facts"
 association_capability$callback_signature <- "context$inputs[[input]]$reference$source_associations"
-association_capability$source_binding <- "Existing authenticated producer occurrence input-space bindings: original retained identity and current source identity/status, bound by native invocation capabilities."
+association_capability$source_binding <- "Existing authenticated producer occurrence output-space bindings: original retained identity and current source identity/status, bound by native invocation capabilities."
 association_capability$call_discipline <- "Optional current-basis assertion compares a real source association and its identities; names or equal shape alone confer no proof. Original current artifacts remain separately eligible."
 association_capability$limits <- "No space/model primitive IO; missing original identities remain unavailable. No public replacement-policy relaxation or scientific validity certificate."
 association_capability$evidence <- list("tests/test_operation_pack_v5_tables_contract.R:test_operation_pack_v5_retained_space_association_contract")
 catalog_v5 <- list(sdk_version = "1.2.0", pack_abi_version = "5",
   schema_sha256 = digest::digest(file = schema_v5_path, algo = "sha256"),
+  transition_schema_sha256 = list(
+    request = digest::digest(file="inst/protocol/operation-pack-transition-request-v5.schema.json",algo="sha256"),
+    receipt = digest::digest(file="inst/protocol/operation-pack-transition-receipt-v5.schema.json",algo="sha256")),
   primitive_kinds = list("matrix", "feature_table", "obs_table"),
   storage_profiles = list("terminal_primitive_v1","matrix_native_v1","matrix_ordinary_v1","matrix_backed_chunked_v1"),
   operation_declaration_fields = as.list(names(schema_v5[["$defs"]]$operation$properties)),

@@ -113,18 +113,22 @@ test_operation_pack_v5_retained_space_association_contract <- function() {
   on.exit({try(wb_close_bundle(b),silent=TRUE);unlink(root,recursive=TRUE)},add=TRUE)
   cells<-paste0('fit_cell_',1:3);wb_define_cells(b,cells)
   coordinates<-matrix(as.double(1:6),nrow=3L,dimnames=list(cells,c('PC1','PC2')))
-  wb_add_space(b,'logical_fit',coordinates,source='fit_association_contract')
+  wb_add_space(b,'fit_input',coordinates,source='fit_association_contract')
   loadings<-data.frame(feature_id=rownames(oracle$loadings),oracle$loadings,check.names=FALSE)
+  wb_attach_matrix(b,'fit_source',matrix(as.double(1:9),nrow=3L,
+    dimnames=list(rownames(oracle$loadings),cells)),feature_type='feature')
   seeds<-list(seed_loadings=wb_prim_feature_table(loadings),seed_summary=wb_prim_obs_table(oracle$summary))
   producer<-wb_session_run_op(wb_session_new(),b,'fitassociationfixture::retain_fit',
-    inputs=c(seeds,list(space='logical_fit',min_cells=1L)))
+    inputs=c(list(matrix='fit_source'),seeds,list(space='fit_input',fitted_space_id='logical_fit',min_cells=1L)))
+  fitted_id<-as.character(producer$run$outputs$space$space_id)
   promoted<-wb_session_promote_current(b,producer$session,outputs=c('loadings','summary'))
   ids<-stats::setNames(as.character(promoted$promoted$artifact_id),promoted$promoted$output)
+  coordinates<-.wb_as_coord_matrix(wb_space(b,fitted_id))
   invisible(wb_session_discard(producer$session))
   inputs<-list(loadings=wb_ref_artifact(ids[['loadings']],'loadings'),
     summary=wb_ref_artifact(ids[['summary']],'summary'),
     delta=wb_prim_obs_table(data.frame(comparison_id=rownames(oracle$delta),oracle$delta,check.names=FALSE)))
-  current<-inputs;current$current_space_id<-'logical_fit'
+  current<-inputs;current$current_space_id<-fitted_id
   good<-wb_operation_pack_sdk_run(b,'nativetablesfixture::reconstruct',current)
   stopifnot(good$ok)
   record<-.wb_operation_pack_v2_record_validate(file.path(.wb_operation_pack_v2_store(wb_session_view(good$result$session)),
@@ -132,9 +136,33 @@ test_operation_pack_v5_retained_space_association_contract <- function() {
   stopifnot(isTRUE(record$ok))
   references<-Filter(function(x) x$name=='loadings',record$request$input_contracts)[[1]]$reference
   association<-references$source_associations[[1]]
-  stopifnot(association$kind=='space',association$source_id=='logical_fit',association$status=='current',
+  stopifnot(association$kind=='space',association$source_id==fitted_id,association$status=='current',
     identical(association$source_content_identity,association$current_content_identity))
   invisible(wb_session_discard(good$result$session))
+  capture<-new.env(parent=emptyenv());capture$bundle<-NULL;capture$changed<-FALSE
+  oldoptions<-options(scworkbench.association_test_capture=capture)
+  traced<-TRUE
+  trace('.wb_operation_pack_v5_sources_assert_current',where=asNamespace('scworkbench'),print=FALSE,
+    tracer=quote({collector<-getOption('scworkbench.association_test_capture');
+      if(is.environment(collector)) collector$bundle<-bundle}))
+  on.exit({if(traced)untrace('.wb_operation_pack_v5_sources_assert_current',where=asNamespace('scworkbench'));
+    options(oldoptions)},add=TRUE)
+  oldhook<-getOption('scworkbench.operation_pack_v2_test_hook',NULL)
+  on.exit(options(scworkbench.operation_pack_v2_test_hook=oldhook),add=TRUE)
+  options(scworkbench.operation_pack_v2_test_hook=function(event,...) {
+    if(event=='before_dispatch') {
+      DBI::dbExecute(capture$bundle$con,
+        "UPDATE space_payloads SET content_sha256=? WHERE space_id=?;",
+        params=list(paste(rep('0',64),collapse=''),fitted_id))
+      capture$changed<-TRUE
+    }
+  })
+  stale<-wb_operation_pack_sdk_run(b,'nativetablesfixture::reconstruct',current)
+  stopifnot(!stale$ok,capture$changed,identical(stale$before,stale$after),
+    stale$error$code=='PRIMITIVE_SOURCE_STALE',!dir.exists(capture$bundle$dir))
+  options(scworkbench.operation_pack_v2_test_hook=oldhook)
+  untrace('.wb_operation_pack_v5_sources_assert_current',where=asNamespace('scworkbench'));traced<-FALSE
+  options(oldoptions)
   # A producer lacking a real space binding cannot assert this association.
   unassociated<-wb_session_run_op(wb_session_new(),b,'nativetablesfixture::retain_tables',inputs=seeds)
   promoted<-wb_session_promote_current(b,unassociated$session,outputs=c('loadings','summary'))
@@ -145,11 +173,13 @@ test_operation_pack_v5_retained_space_association_contract <- function() {
   # a model/ref/table producer label. The actual same-ID payload changes.
   replacement<-coordinates+100
   .wb_with_mutation_context(bundle=b,route='ingestion',code={
-    .wb_space_payload_write(b,'logical_fit',replacement,source='owned_association_fault',
+    .wb_space_payload_write(b,fitted_id,replacement,source='owned_association_fault',
       overwrite=TRUE,authenticated_replace=TRUE,provenance_identity='owned_association_fault')
   })
-  stopifnot(identical(dim(wb_space(b,'logical_fit')),dim(coordinates)),
-    !identical(as.matrix(wb_space(b,'logical_fit')),coordinates),
+  observed<-.wb_as_coord_matrix(wb_space(b,fitted_id))
+  stopifnot(identical(dim(observed),dim(coordinates)),
+    identical(rownames(observed),rownames(coordinates)),
+    identical(as.double(observed),as.double(replacement)),
     all(wb_entity_lifecycle(b,entity_kind='artifact',entity_id=unname(ids))$lifecycle_state=='current'))
   bad<-wb_operation_pack_sdk_run(b,'nativetablesfixture::reconstruct',current)
   stopifnot(!bad$ok,bad$unchanged)

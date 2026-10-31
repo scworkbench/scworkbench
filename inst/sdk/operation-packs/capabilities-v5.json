@@ -2,6 +2,10 @@
   "sdk_version": "1.2.0",
   "pack_abi_version": "5",
   "schema_sha256": "fcf222e9c0c9acc63832d52aeecca09540d2b8fcc0238036499cb3afa190c811",
+  "transition_schema_sha256": {
+    "request": "b87284b35356a5bcb4ed920eeb84ac84c54b9d52ca10cb38fd854fe2196e3698",
+    "receipt": "48c11bd21512b014a1400f9f72e30ca4fac493ffbf219fd20b403ee086e79c60"
+  },
   "primitive_kinds": [
     "matrix",
     "feature_table",
@@ -153,7 +157,7 @@
         "R"
       ],
       "callback_signature": "context$inputs[[input]]$reference$source_associations",
-      "source_binding": "Existing authenticated producer occurrence input-space bindings: original retained identity and current source identity/status, bound by native invocation capabilities.",
+      "source_binding": "Existing authenticated producer occurrence output-space bindings: original retained identity and current source identity/status, bound by native invocation capabilities.",
       "call_discipline": "Optional current-basis assertion compares a real source association and its identities; names or equal shape alone confer no proof. Original current artifacts remain separately eligible.",
       "empty_na_rules": "Only the admitted declaration permits empties or canonical null; otherwise reject. Scientific finite-value rules remain the pack's responsibility.",
       "limits": "No space/model primitive IO; missing original identities remain unavailable. No public replacement-policy relaxation or scientific validity certificate.",

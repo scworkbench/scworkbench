@@ -3,7 +3,7 @@ Title: Synthetic Producer Input Association Fixture
 Version: 0.1.0
 Authors@R: person("Core", "Contracts", email="contracts@example.org", role=c("aut","cre"))
 Description: Uses the existing ABI3 space reader and terminal writer to retain
-    synthetic sibling fit tables with an actual producer input-space binding.
+    synthetic sibling fit tables with an actual producer output-space binding.
 License: MIT
 Encoding: UTF-8
 Imports: scworkbench (>= 0.1.1)

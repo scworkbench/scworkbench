@@ -55,7 +55,8 @@ test_operation_pack_v5_matrix_selection_rejection_contract <- function() {
   stopifnot(inherits(tryCatch(wb_prim_matrix_values(values),error=identity),'error'))
   good<-wb_operation_pack_sdk_run(f$bundle,'nativematrixfixture::transform',.native_matrix_inputs(f))
   stopifnot(good$ok)
-  wb_session_promote_current(f$bundle,good$result$session,outputs='summary')
+  legacy_default<-wb_session_promote_current(f$bundle,good$result$session)
+  stopifnot(identical(as.character(legacy_default$promoted$output),'summary'))
   invisible(wb_session_discard(good$result$session))
   conflict<-wb_operation_pack_sdk_run(f$bundle,'nativematrixfixture::transform',.native_matrix_inputs(f))
   stopifnot(!conflict$ok,conflict$unchanged)
@@ -247,7 +248,11 @@ test_operation_pack_v5_matrix_direct_retention_contract <- function() {
   stopifnot(promoted$session$durable$state=='promoted',
     length(promoted$session$durable$promotion_receipt$artifact_ids)==0L,
     all(promoted$promoted$status=='ok'),nrow(wb_art_list(f$bundle))==0L)
-  invisible(wb_session_discard(promoted$session))
+  wb_close_bundle(promoted$session$staging_bundle)
+  reopened<-wb_session_open(promoted$session$durable$workspace)
+  stopifnot(reopened$durable$state=='promoted',
+    length(reopened$durable$promotion_receipt$artifact_ids)==0L)
+  invisible(wb_session_discard(reopened))
   stopifnot(wb_finalize_recipient_bundle(f$bundle)$ready)
   TRUE
 }
