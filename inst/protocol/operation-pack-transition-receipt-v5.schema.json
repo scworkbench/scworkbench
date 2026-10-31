@@ -302,6 +302,13 @@
           }
         }
       }
+    },
+    "publication_observations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/publication_observation"
+      },
+      "minItems": 1
     }
   },
   "allOf": [
@@ -1912,6 +1919,148 @@
         },
         "sha256": {
           "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "publication_observation": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "schema",
+            "publication_grant_identity",
+            "mode",
+            "preimage_identity",
+            "output_observed_descriptor_identity",
+            "closure_output_identities",
+            "status",
+            "observation_identity"
+          ],
+          "properties": {
+            "schema": {
+              "const": "scworkbench.operation_pack.observed_materialization_publication.v1"
+            },
+            "publication_grant_identity": {
+              "$ref": "#/$defs/identity"
+            },
+            "mode": {
+              "enum": [
+                "add",
+                "replace"
+              ]
+            },
+            "preimage_identity": {
+              "$ref": "#/$defs/identity"
+            },
+            "output_observed_descriptor_identity": {
+              "$ref": "#/$defs/identity"
+            },
+            "closure_output_identities": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "observed_descriptor_identity"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "observed_descriptor_identity": {
+                    "$ref": "#/$defs/identity"
+                  }
+                }
+              },
+              "minItems": 1
+            },
+            "status": {
+              "const": "validated_not_published"
+            },
+            "observation_identity": {
+              "$ref": "#/$defs/self_identity"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/space_2d_publication_observation"
+        }
+      ]
+    },
+    "space_2d_publication_observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "publication_grant_identity",
+        "mode",
+        "preimage_identity",
+        "source_model_binding_identity",
+        "candidate_observed_descriptor_identity",
+        "selected_cell_order_identity",
+        "expected_final_cell_order_identity",
+        "closure_output_identities",
+        "status",
+        "observation_identity"
+      ],
+      "properties": {
+        "schema": {
+          "const": "scworkbench.operation_pack.observed_space_2d_publication.v1"
+        },
+        "publication_grant_identity": {
+          "$ref": "#/$defs/identity"
+        },
+        "mode": {
+          "enum": [
+            "add",
+            "selected_cell_merge",
+            "full_replace"
+          ]
+        },
+        "preimage_identity": {
+          "$ref": "#/$defs/identity"
+        },
+        "source_model_binding_identity": {
+          "$ref": "#/$defs/identity"
+        },
+        "candidate_observed_descriptor_identity": {
+          "$ref": "#/$defs/identity"
+        },
+        "selected_cell_order_identity": {
+          "$ref": "#/$defs/identity"
+        },
+        "expected_final_cell_order_identity": {
+          "$ref": "#/$defs/identity"
+        },
+        "closure_output_identities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "observed_descriptor_identity"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "observed_descriptor_identity": {
+                "$ref": "#/$defs/identity"
+              }
+            }
+          },
+          "minItems": 1
+        },
+        "status": {
+          "const": "validated_not_published"
+        },
+        "observation_identity": {
+          "$ref": "#/$defs/self_identity"
         }
       }
     }
