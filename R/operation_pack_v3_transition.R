@@ -1092,6 +1092,11 @@
     if (inherits(registration, "wb_operation_pack_registration_v4") &&
       identical(descriptor$kind, "graph")) next
     policy <- policies[[name]]
+    # The frozen v3/v4 relation grant records observed row order at sealing;
+    # it deliberately has no up-front exact cell-row order promise. Preserve
+    # v2's different contract at its existing owner.
+    if (identical(descriptor$kind, "relation_family"))
+      descriptor["expected_cell_order_identity"] <- list(NULL)
     if (!is.null(policy) && identical(as.character(policy$policy)[1],
         "standalone_sparse_cell_family_v1")) {
       descriptor$expected_dimensions <- list(0L, 3L)

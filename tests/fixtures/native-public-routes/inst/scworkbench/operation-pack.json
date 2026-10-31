@@ -1,0 +1,308 @@
+{
+  "schema_version": "scworkbench.operation_pack.v4",
+  "pack_abi_version": "4",
+  "identity_scheme": "scworkbench.operation_pack.canonical_json.v1",
+  "namespace": "publicroutesfixture",
+  "package": {
+    "name": "scwbPublicPrimitiveRoutes",
+    "version": "0.1.0"
+  },
+  "backend": "R",
+  "compatibility": {
+    "scworkbench": {
+      "minimum": "0.1.2",
+      "maximum_exclusive": "0.2.0"
+    },
+    "pack_abi": {
+      "minimum": "4",
+      "maximum": "4"
+    }
+  },
+  "entry_point": "scwbPublicPrimitiveRoutes::register_operation_pack",
+  "operations": [
+    {
+      "name": "shift_vector",
+      "qualified_name": "publicroutesfixture::shift_vector",
+      "title": "shift_vector",
+      "description": "Tiny exact public cell_vector transform.",
+      "runner": ".shift_vector",
+      "inputs": [
+        {
+          "name": "x",
+          "kind": "cell_vector",
+          "required": true,
+          "alignment": "cell_ordered"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "category": "terminal_artifact",
+          "kind": "cell_vector",
+          "storage_profile": "terminal_primitive_v1",
+          "allocated_id_key": "result_id",
+          "required": true,
+          "promotion_group": "result",
+          "value_kind": "continuous"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "properties": {
+          "delta": {
+            "type": "number",
+            "default": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "dependencies": [],
+      "promotion_closure": {
+        "result": [
+          "result"
+        ]
+      },
+      "replay_equivalence": {
+        "result": "exact_canonical_value"
+      }
+    },
+    {
+      "name": "shift_family",
+      "qualified_name": "publicroutesfixture::shift_family",
+      "title": "shift_family",
+      "description": "Tiny exact public cell_vector_family transform.",
+      "runner": ".shift_family",
+      "inputs": [
+        {
+          "name": "x",
+          "kind": "cell_vector_family",
+          "required": true,
+          "alignment": "cell_ordered"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "category": "terminal_artifact",
+          "kind": "cell_vector_family",
+          "storage_profile": "terminal_primitive_v1",
+          "allocated_id_key": "result_id",
+          "required": true,
+          "promotion_group": "result",
+          "value_kind": "continuous"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "properties": {
+          "delta": {
+            "type": "number",
+            "default": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "dependencies": [],
+      "promotion_closure": {
+        "result": [
+          "result"
+        ]
+      },
+      "replay_equivalence": {
+        "result": "exact_canonical_value"
+      }
+    },
+    {
+      "name": "scale_relation",
+      "qualified_name": "publicroutesfixture::scale_relation",
+      "title": "scale_relation",
+      "description": "Tiny exact public relation_family transform.",
+      "runner": ".scale_relation",
+      "inputs": [
+        {
+          "name": "x",
+          "kind": "relation_family",
+          "required": true,
+          "alignment": "cell_ordered"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "category": "terminal_artifact",
+          "kind": "relation_family",
+          "storage_profile": "terminal_primitive_v1",
+          "allocated_id_key": "result_id",
+          "required": true,
+          "promotion_group": "result"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "properties": {
+          "delta": {
+            "type": "number",
+            "default": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "dependencies": [],
+      "promotion_closure": {
+        "result": [
+          "result"
+        ]
+      },
+      "replay_equivalence": {
+        "result": "exact_canonical_value"
+      }
+    },
+    {
+      "name": "shift_2d",
+      "qualified_name": "publicroutesfixture::shift_2d",
+      "title": "shift_2d",
+      "description": "Tiny exact public space_2d transform.",
+      "runner": ".shift_2d",
+      "inputs": [
+        {
+          "name": "x",
+          "kind": "space_2d",
+          "required": true,
+          "alignment": "cell_ordered"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "category": "terminal_artifact",
+          "kind": "space_2d",
+          "storage_profile": "space_2d_dense_v1",
+          "allocated_id_key": "result_id",
+          "required": true,
+          "promotion_group": "result"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "properties": {
+          "delta": {
+            "type": "number",
+            "default": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "dependencies": [],
+      "promotion_closure": {
+        "result": [
+          "result"
+        ]
+      },
+      "replay_equivalence": {
+        "result": "exact_canonical_value"
+      }
+    },
+    {
+      "name": "shift_path",
+      "qualified_name": "publicroutesfixture::shift_path",
+      "title": "shift_path",
+      "description": "Tiny exact public path_2d_family transform.",
+      "runner": ".shift_path",
+      "inputs": [
+        {
+          "name": "x",
+          "kind": "path_2d_family",
+          "required": true,
+          "alignment": "canonical_row_ordered"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "category": "terminal_artifact",
+          "kind": "path_2d_family",
+          "storage_profile": "path_2d_family_v1",
+          "allocated_id_key": "result_id",
+          "required": true,
+          "promotion_group": "result"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "properties": {
+          "delta": {
+            "type": "number",
+            "default": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "dependencies": [],
+      "promotion_closure": {
+        "result": [
+          "result"
+        ]
+      },
+      "replay_equivalence": {
+        "result": "exact_canonical_value"
+      },
+      "dimension_policies": [
+        {
+          "output": "result",
+          "policy": "data_dependent_family_v1"
+        }
+      ]
+    },
+    {
+      "name": "shift_space_path",
+      "qualified_name": "publicroutesfixture::shift_space_path",
+      "title": "shift_space_path",
+      "description": "Tiny exact public space_path_family transform.",
+      "runner": ".shift_space_path",
+      "inputs": [
+        {
+          "name": "x",
+          "kind": "space_path_family",
+          "required": true,
+          "alignment": "associated_space"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "category": "terminal_artifact",
+          "kind": "space_path_family",
+          "storage_profile": "space_path_family_v1",
+          "allocated_id_key": "result_id",
+          "required": true,
+          "promotion_group": "result"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "properties": {
+          "delta": {
+            "type": "number",
+            "default": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "dependencies": [],
+      "promotion_closure": {
+        "result": [
+          "result"
+        ]
+      },
+      "replay_equivalence": {
+        "result": "exact_canonical_value"
+      },
+      "dimension_policies": [
+        {
+          "output": "result",
+          "policy": "data_dependent_family_v1"
+        }
+      ]
+    }
+  ]
+}

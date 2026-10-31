@@ -184,7 +184,7 @@
       keep <- as.character(value$cell_id) %in% retained
       order_index <- order(match(as.character(value$cell_id[keep]), retained),
         seq_along(value$cell_id)[keep], method = "radix")
-      slots <- c("cell_id", "key", "value")
+      slots <- c("cell_id", "key", "value", "weight", "distance")
       for (slot in intersect(slots, names(value))) value[[slot]] <- value[[slot]][keep][order_index]
     }
     value

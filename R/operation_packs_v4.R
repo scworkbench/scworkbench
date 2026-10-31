@@ -128,7 +128,10 @@
   definition$v4_definition <- op
   definition$v3_definition <- NULL
   definition$cell_axis_policy <- "optional_if_no_cell_aligned_inputs"
-  reference_inputs <- vapply(Filter(function(input) input$alignment == "none",
+  # Canonical path rows are not a cell axis. The existing optional-cell
+  # policy must treat them as references just as it does other non-cell IO.
+  reference_inputs <- vapply(Filter(function(input) input$alignment == "none" ||
+    input$kind == "path_2d_family",
     op$inputs), `[[`, character(1), "name")
   definition$coverage[reference_inputs] <- rep("reference_only", length(reference_inputs))
   definition
