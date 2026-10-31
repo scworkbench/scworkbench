@@ -417,7 +417,8 @@
     operation = operation)
 }
 
-.wb_operation_pack_v2_semantic_validate <- function(manifest, allow_graph_replay = FALSE) {
+.wb_operation_pack_v2_semantic_validate <- function(manifest, allow_graph_replay = FALSE,
+    allow_native_terminal_materialization = FALSE) {
   namespace <- as.character(manifest$namespace)[1]
   operations <- manifest$operations
   short <- vapply(operations, function(x) as.character(x$name)[1], character(1))
@@ -589,7 +590,12 @@
     }
     groups <- vapply(op$outputs, function(x) as.character(x$promotion_group)[1], character(1))
     categories <- vapply(op$outputs, function(x) as.character(x$category)[1], character(1))
-    terminal_names <- output_names[categories == "terminal_artifact"]
+    if (any(categories == "terminal_materialization") &&
+        (!isTRUE(allow_native_terminal_materialization) ||
+         any(vapply(op$outputs[categories == "terminal_materialization"],
+           function(x) !identical(x$kind,"matrix"),logical(1)))))
+      .wb_operation_pack_v2_declaration_error(opname,"Native terminal materializations require the ABI5 matrix contract.")
+    terminal_names <- output_names[categories %in% c("terminal_artifact", "terminal_materialization")]
     closure <- op$promotion_closure
     invalid_closure <- !setequal(names(closure), terminal_names) || anyDuplicated(names(closure))
     if (!invalid_closure) for (terminal in terminal_names) {
@@ -615,7 +621,7 @@
       category <- as.character(output$category)[1]; kind <- as.character(output$kind)[1]
       if (allow_graph_replay && identical(kind, "graph") &&
           identical(category, "terminal_artifact")) return("exact_graph_descriptor")
-      if (identical(category, "materialization") && kind %in% c("matrix", "space")) return("exact_canonical_value")
+      if (category %in% c("materialization", "terminal_materialization") && kind %in% c("matrix", "space")) return("exact_canonical_value")
       if (kind == "space_2d" && category %in% c("materialization", "terminal_artifact")) return(c("exact_canonical_value", "cell_aligned_embedding"))
       if (identical(category, "terminal_artifact") && identical(kind, "model_ref")) return("loadable_reference")
       if (identical(category, "terminal_artifact")) return("exact_canonical_value")
@@ -749,7 +755,7 @@
   optional_requires <- stats::setNames(lapply(optional, `[[`, "kind"), vapply(optional, `[[`, character(1), "name"))
   ordinary <- Filter(function(x) !identical(as.character(x$category)[1], "core_registry_request"), op$outputs)
   produces <- stats::setNames(lapply(ordinary, `[[`, "kind"), vapply(ordinary, `[[`, character(1), "name"))
-  terminals <- vapply(Filter(function(x) identical(as.character(x$category)[1], "terminal_artifact"), ordinary), `[[`, character(1), "name")
+  terminals <- vapply(Filter(function(x) as.character(x$category)[1] %in% c("terminal_artifact","terminal_materialization"), ordinary), `[[`, character(1), "name")
   public <- op$public_interface %||% NULL
   public_inputs <- if (is.null(public)) list() else stats::setNames(public$inputs,
     vapply(public$inputs, `[[`, character(1), "name"))

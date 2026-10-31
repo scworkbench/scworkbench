@@ -35,8 +35,8 @@ test_operation_pack_v5_matrix_public_lifecycle_contract <- function() {
   report<-wb_operation_pack_check('tests/fixtures/operation-pack-v5-matrix',
     level='contract',trusted=TRUE,lib.loc=.libPaths())
   cat(paste(report$diagnostics$contract,collapse='\n'),'\n')
-  stopifnot(isTRUE(report$qualified),report$tests$executed==4L,
-    report$tests$passed==4L,report$tests$failed==0L,report$tests$skipped==0L)
+  stopifnot(isTRUE(report$qualified),report$tests$executed==5L,
+    report$tests$passed==5L,report$tests$failed==0L,report$tests$skipped==0L)
   TRUE
 }
 
@@ -210,5 +210,44 @@ test_operation_pack_v5_matrix_minimal_read_contract <- function() {
   text<-paste(readLines(file.path(path,'request.json')),collapse='\n')
   stopifnot(!grepl('"values":',text,fixed=TRUE))
   invisible(wb_session_discard(result$result$session))
+  TRUE
+}
+
+
+test_operation_pack_v5_matrix_direct_retention_contract <- function() {
+  cleanup<-.native_matrix_pack();on.exit(cleanup(),add=TRUE)
+  f<-wb_operation_pack_sdk_matrix_fixture(tempfile('native_direct_'));on.exit(.native_matrix_close(f),add=TRUE)
+  operation<-'nativematrixfixture::matrix_only'
+  stopifnot(isTRUE(.wb_validate_promotion_output_contract()))
+  for(fault in c('after_first_block','before_publication','published')) {
+    inputs<-.native_matrix_inputs(f,paste0('direct_bad_',fault),
+      if(fault=='after_first_block') fault else 'none')
+    bad<-wb_operation_pack_sdk_run(f$bundle,operation,inputs,
+      fault=if(fault=='after_first_block') NULL else fault)
+    stopifnot(!bad$ok,bad$unchanged)
+  }
+  good<-wb_operation_pack_sdk_run(f$bundle,operation,.native_matrix_inputs(f,'direct_saved'))
+  stopifnot(good$ok)
+  before<-wb_operation_pack_sdk_state(f$bundle)
+  old<-options(scworkbench.promotion_transaction_test_hook=function(event,...) {
+    if(event=='after_payload_move_before_database_commit') stop('direct matrix promotion move fault')
+  });on.exit(options(old),add=TRUE)
+  bad<-tryCatch(wb_session_promote_current(f$bundle,good$result$session,outputs='matrix'),error=identity)
+  stopifnot(inherits(bad,'error'),identical(before,wb_operation_pack_sdk_state(f$bundle)))
+  options(old)
+  promoted<-wb_session_promote_current(f$bundle,good$result$session)
+  stopifnot(all(promoted$promoted$status=='ok'),all(is.na(promoted$promoted$artifact_id)),
+    nrow(wb_art_list(f$bundle))==0L,all(wb_prov_list_heads(f$bundle)$n_artifacts==0L))
+  invisible(wb_session_discard(good$result$session))
+  workspace<-tempfile('native_direct_durable_');on.exit(unlink(workspace,recursive=TRUE),add=TRUE)
+  session<-wb_session_create(f$bundle,workspace,'direct_matrix')
+  inputs<-.native_matrix_inputs(f,'direct_durable');inputs$matrix<-'direct_saved'
+  durable<-wb_session_run_op(session,f$bundle,operation,inputs=inputs)
+  promoted<-wb_session_promote_current(f$bundle,durable$session,outputs='matrix')
+  stopifnot(promoted$session$durable$state=='promoted',
+    length(promoted$session$durable$promotion_receipt$artifact_ids)==0L,
+    all(promoted$promoted$status=='ok'),nrow(wb_art_list(f$bundle))==0L)
+  invisible(wb_session_discard(promoted$session))
+  stopifnot(wb_finalize_recipient_bundle(f$bundle)$ready)
   TRUE
 }

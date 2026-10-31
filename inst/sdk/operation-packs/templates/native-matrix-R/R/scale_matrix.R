@@ -11,8 +11,5 @@
   }
   if (is.null(handle)) writers$write_matrix("matrix",
     scworkbench::wb_prim_matrix_values(do.call(cbind, collected))) else handle$finish()
-  writers$write_terminal_primitive("summary", scworkbench::wb_prim_obs_table(
-    data.frame(feature_count = input$feature_count, cell_count = input$cell_count),
-    table_type = "matrix_scaling", entity_kind = "matrix"))
   invisible(NULL)
 }

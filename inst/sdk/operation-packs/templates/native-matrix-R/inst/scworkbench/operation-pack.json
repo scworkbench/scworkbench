@@ -50,15 +50,6 @@
           "depends_on": [
             "matrix"
           ]
-        },
-        {
-          "name": "summary",
-          "kind": "obs_table",
-          "table_type": "matrix_scaling",
-          "entity_kind": "matrix",
-          "depends_on": [
-            "matrix"
-          ]
         }
       ],
       "params_schema": {

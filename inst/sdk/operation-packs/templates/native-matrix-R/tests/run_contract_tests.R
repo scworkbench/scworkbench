@@ -12,7 +12,7 @@ cases <- list(logical_matrix_lifecycle = function() {
   observed <- as.matrix(wb_slice(r$session$staging_bundle, "scaled",
     features = f$features, cells = f$selected))
   stopifnot(identical(observed, expected))
-  wb_session_promote_current(f$bundle, r$session, outputs = "summary")
+  wb_session_promote_current(f$bundle, r$session, outputs = "matrix")
   invisible(wb_session_discard(r$session))
   stopifnot(wb_finalize_recipient_bundle(f$bundle)$ready)
 })

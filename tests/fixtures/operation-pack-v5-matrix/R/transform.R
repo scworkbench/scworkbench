@@ -1,4 +1,4 @@
-.transform <- function(readers,writers,params,context) {
+.transform <- function(readers,writers,params,context,.emit_summary=TRUE) {
   input <- context$inputs$matrix
   parts <- scworkbench::wb_partition_axis(input$cells,params$chunk_size)
   handle <- if (params$output_mode == "stream") writers$open_matrix("matrix") else NULL
@@ -30,8 +30,11 @@
   }
   if (is.null(handle)) writers$write_matrix("matrix",scworkbench::wb_prim_matrix_values(do.call(cbind,collected))) else if (fault == "wrong_layer")
     handle$finish(list(matrix_layer_semantics_v1=scworkbench::wb_matrix_layer_semantics("wrong"))) else handle$finish()
-  writers$write_terminal_primitive("summary",scworkbench::wb_prim_obs_table(
+  if (.emit_summary) writers$write_terminal_primitive("summary",scworkbench::wb_prim_obs_table(
     data.frame(feature_count=input$feature_count,cell_count=input$cell_count,
       block_count=length(parts)),table_type="native_matrix_fixture",entity_kind="matrix"))
   invisible(NULL)
 }
+
+.matrix_only <- function(readers,writers,params,context)
+  .transform(readers,writers,params,context,.emit_summary=FALSE)

@@ -1,6 +1,7 @@
 args<-commandArgs(TRUE)
 library(scworkbench)
-stopifnot(!'scwbNativeMatrixFixture' %in% loadedNamespaces(),
+stopifnot(!requireNamespace('scwbNativeMatrixFixture',quietly=TRUE),
+ !'scwbNativeMatrixFixture' %in% loadedNamespaces(),
  !'nativematrixfixture::transform' %in% wb_list_ops())
 root<-args[[1]];expected<-readRDS(args[[2]])
 fingerprint<-function() {

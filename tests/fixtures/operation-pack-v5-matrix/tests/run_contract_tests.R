@@ -83,6 +83,49 @@ cases$E_chain_same_ground_and_native_input_refs <- function() {
   dag$edges$label=='input:matrix'))
  for(target in c('intake_first','intake_second','intake_third')) expected[[target]]<<-f$selected_expected
 }
+cases$matrix_only_owned_stream_retention_reuse_recipient <- function() {
+ bare<-wb_operation_pack_sdk_matrix_fixture(tempfile('matrix_only_contract_'))
+ on.exit({try(wb_close_bundle(bare$bundle),silent=TRUE);unlink(bare$bundle$dir,recursive=TRUE)},add=TRUE)
+ result_values<-list(source=f$input)
+ invoke<-function(target,matrix='source',mode='stream',session=wb_session_new())
+  wb_session_run_op(session,bare$bundle,'nativematrixfixture::matrix_only',inputs=list(
+   matrix=matrix,output_matrix_id=target,output_mode=mode,cell_set=bare$cell_set,
+   min_cells=1L,chunk_size=2L))
+ stopifnot(identical(names(wb_op_interface('nativematrixfixture::matrix_only')$produces),'matrix'),
+  wb_op_interface('nativematrixfixture::matrix_only')$produces$matrix$promotable_directly,
+  wb_op_interface('nativematrixfixture::matrix_only')$produces$matrix$durability_role=='direct_materialization')
+ for(input in c('backed','owned')) for(mode in c('stream','owned')) {
+  target<-paste('only',input,mode,sep='_')
+  r<-invoke(target,if(input=='backed') 'source' else wb_prim_matrix_values(f$input),mode)
+  stopifnot(identical(names(r$run$outputs),'matrix'),
+   identical(as.matrix(wb_slice(wb_session_view(r$session),target)),f$selected_expected))
+  promoted<-wb_session_promote_current(bare$bundle,r$session,outputs='matrix')
+  stopifnot(all(promoted$promoted$status=='ok'),all(is.na(promoted$promoted$artifact_id)),
+   nrow(wb_art_list(bare$bundle))==0L,
+   all(wb_prov_list_heads(bare$bundle)$n_artifacts==0L),
+   identical(as.matrix(wb_slice(bare$bundle,target)),f$selected_expected))
+  invisible(wb_session_discard(r$session));result_values[[target]]<-f$selected_expected
+ }
+ first<-invoke('only_chain_first')
+ second<-invoke('only_chain_second',wb_ref_run(first$run$run_id,'matrix'),session=first$session)
+ stopifnot(first$run$run_id %in% second$run$inputs$parents)
+ wb_session_promote_current(bare$bundle,second$session,outputs='matrix')
+ invisible(wb_session_discard(second$session))
+ third<-invoke('only_fresh','only_chain_second')
+ wb_session_promote_current(bare$bundle,third$session)
+ invisible(wb_session_discard(third$session))
+ result_values$only_chain_first<-f$selected_expected
+ result_values$only_chain_second<-f$selected_expected*.25-.5
+ result_values$only_fresh<-(f$selected_expected*.25-.5)*.25-.5
+ received<-wb_operation_pack_sdk_recipient(bare$bundle,tempfile('matrix_only_recipient_'),
+  'nativematrixfixture::matrix_only')
+ expected_file<-tempfile(fileext='.rds');saveRDS(result_values,expected_file)
+ log<-tempfile(fileext='.log')
+ status<-system2(file.path(R.home('bin'),'Rscript'),c('--vanilla',
+  shQuote(normalizePath('tests/inspect_recipient.R')),shQuote(received$path),shQuote(expected_file)),
+  env=paste0('R_LIBS=',shQuote(paste(unique(c(dirname(find.package('scworkbench')),.Library.site,.Library)),collapse=.Platform$path.sep))),stdout=log,stderr=log)
+ cat(paste(readLines(log,warn=FALSE),collapse='\n'),'\n');stopifnot(status==0L)
+}
 cases$F_fresh_pack_free_read_only_recipient <- function() {
  path<-tempfile('native_matrix_recipient_')
  received<-wb_operation_pack_sdk_recipient(b,path,'nativematrixfixture::transform')
@@ -90,7 +133,7 @@ cases$F_fresh_pack_free_read_only_recipient <- function() {
  log<-tempfile(fileext='.log')
  status<-system2(file.path(R.home('bin'),'Rscript'),c('--vanilla',
   shQuote(normalizePath('tests/inspect_recipient.R')),shQuote(received$path),shQuote(reference_values)),
-  env=paste0('R_LIBS=',shQuote(paste(.libPaths(),collapse=.Platform$path.sep))),stdout=log,stderr=log)
+  env=paste0('R_LIBS=',shQuote(paste(unique(c(dirname(find.package('scworkbench')),.Library.site,.Library)),collapse=.Platform$path.sep))),stdout=log,stderr=log)
  cat(paste(readLines(log,warn=FALSE),collapse='\n'),'\n')
  stopifnot(status==0L)
 }

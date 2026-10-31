@@ -23,8 +23,10 @@
   out$inputs <- lapply(op$inputs, function(input) input[c("name", "kind", "required", "alignment")])
   output_names <- vapply(op$outputs, `[[`, character(1), "name")
   terminals <- vapply(Filter(function(x) x$kind != "matrix",op$outputs), `[[`, character(1), "name")
+  matrix_only <- !length(terminals)
+  if (matrix_only) terminals <- output_names
   out$outputs <- lapply(op$outputs, function(output) {
-    if (output$kind == "matrix") return(list(name = output$name, category = "materialization",
+    if (output$kind == "matrix") return(list(name = output$name, category = if (matrix_only) "terminal_materialization" else "materialization",
       kind = "matrix", storage_profile = "matrix_backed_chunked_v1",
       allocated_id_key = paste0(output$name, "_id"), required = TRUE, promotion_group = "primitives",
       materialized_by_terminals = unname(as.list(sort(terminals,method="radix")))))
@@ -71,8 +73,6 @@
   for (op in manifest$operations) {
     .wb_operation_pack_v2_param_profile_validate(op$params_schema, op$qualified_name)
     input_names <- vapply(op$inputs, `[[`, character(1), "name")
-    .wb_operation_pack_assert(any(vapply(op$outputs,function(x) x$kind != "matrix",logical(1))),
-      "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Matrix materializations require a declared terminal table in the existing retention closure.")
     matrix_inputs <- Filter(function(x) x$kind == "matrix", op$inputs)
     for (input in matrix_inputs) {
       size <- op$params_schema$properties[[input$block_size_parameter]]
@@ -104,7 +104,8 @@
   }
   lowered <- manifest
   lowered$operations <- lapply(manifest$operations, .wb_operation_pack_v5_lower_operation)
-  .wb_operation_pack_v2_semantic_validate(.wb_operation_pack_v3_v2_projection(lowered))
+  .wb_operation_pack_v2_semantic_validate(.wb_operation_pack_v3_v2_projection(lowered),
+    allow_native_terminal_materialization = TRUE)
   table_ops <- Filter(function(op) !any(vapply(c(op$inputs, op$outputs),
     function(x) x$kind == "matrix", logical(1))), lowered$operations)
   if (length(table_ops)) {

@@ -525,6 +525,7 @@ wb_promote_analysis <- function(bundle,
 
     # promote each promotable output that exists on the run
     promoted_ids <- list()
+    retained_matrices <- character()
     err <- NULL
     parent_artifacts <- list()
     for (parent_run_id in unique(as.character(run$inputs$parents %||% character(0)))) {
@@ -538,6 +539,16 @@ wb_promote_analysis <- function(bundle,
         prim <- run$outputs[[out_name]]
         .wb_assert(.wb_is_primitive(prim),
                    paste0("Run output '", out_name, "' is not a wb_primitive (kind missing)."))
+
+        definition <- .wb_operation_pack_registry$operations[[run$op_name]]$definition
+        if (identical(prim$kind,"matrix") &&
+            identical(definition$pack_abi_version %||% "","5")) {
+          # The existing matrix materializer and provenance snapshot are the
+          # durable anchor. A scientific matrix result needs no fake artifact.
+          .wb_assert(!is.null(staging_bundle),"Direct matrix retention requires its staged payload.")
+          retained_matrices <- c(retained_matrices,out_name)
+          next
+        }
 
         nm <- .wb_default_artifact_name(
           run = run,
@@ -607,7 +618,7 @@ wb_promote_analysis <- function(bundle,
           stringsAsFactors = FALSE
         )
       }
-    } else {
+    } else if (!length(retained_matrices)) {
       row_i <- row_i + 1L
       rows[[row_i]] <- data.frame(
         run_id = run$run_id,
@@ -619,6 +630,13 @@ wb_promote_analysis <- function(bundle,
         stringsAsFactors = FALSE
       )
     }
+    for (out_name in retained_matrices) {
+      row_i <- row_i+1L
+      rows[[row_i]] <- data.frame(run_id=run$run_id,op_name=run$op_name,
+        output=out_name,artifact_id=NA_character_,status="ok",error=NA_character_,
+        stringsAsFactors=FALSE)
+    }
+
   }
 
   promoted_df <- do.call(rbind, rows)

@@ -118,6 +118,96 @@
         ]
       },
       "dependencies": []
+    },
+    {
+      "name": "matrix_only",
+      "qualified_name": "nativematrixfixture::matrix_only",
+      "title": "Matrix-only logical transform",
+      "description": "Synthetic finite affine or relative transform through logical primitive IO.",
+      "runner": ".matrix_only",
+      "cell_axis_policy": "selected",
+      "trust_policy": "stable_foundation_inputs_v1",
+      "inputs": [
+        {
+          "name": "matrix",
+          "kind": "matrix",
+          "required": true,
+          "alignment": "cell_and_feature_ordered",
+          "participation": "cell_filter",
+          "access": "logical_cell_blocks_v1",
+          "reference_policy": "optional_current_provenance_v1",
+          "block_size_parameter": "chunk_size"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "matrix",
+          "kind": "matrix",
+          "axis_source": "matrix",
+          "matrix_id_parameter": "output_matrix_id",
+          "layer": "fixture_continuous",
+          "depends_on": [
+            "matrix"
+          ]
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "chunk_size": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 2
+          },
+          "output_matrix_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "output_mode": {
+            "type": "string",
+            "enum": [
+              "stream",
+              "owned"
+            ],
+            "default": "stream"
+          },
+          "transform": {
+            "type": "string",
+            "enum": [
+              "affine",
+              "relative"
+            ],
+            "default": "affine"
+          },
+          "test_fault": {
+            "type": "string",
+            "default": "none",
+            "enum": [
+              "none",
+              "incomplete",
+              "skip_read",
+              "repeat_read",
+              "overread",
+              "reverse_read",
+              "reverse_features",
+              "reverse_cells",
+              "foreign_cells",
+              "wrong_shape",
+              "na",
+              "nan",
+              "inf",
+              "repeat_block",
+              "after_first_block",
+              "wrong_layer"
+            ]
+          }
+        },
+        "required": [
+          "output_matrix_id"
+        ]
+      },
+      "dependencies": []
     }
   ]
 }

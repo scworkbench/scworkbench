@@ -34,7 +34,10 @@
       item <- produces[[nm]] %||% list()
       item$output_name <- nm
       item$primitive_kind <- as.character(item$kind %||% declared[[nm]])[1]
-      item$durability_role <- if (nm %in% terminals) "terminal_artifact" else "materialization"
+      item$durability_role <- if (nm %in% terminals &&
+        identical(as.character(.wb_operation_pack_registry$operations[[as.character(x$op_name)]]$definition$pack_abi_version %||% ""),"5") &&
+        identical(item$primitive_kind,"matrix")) "direct_materialization" else
+        if (nm %in% terminals) "terminal_artifact" else "materialization"
       item$promotable_directly <- nm %in% terminals
       item$materialized_by_terminals <- if (nm %in% terminals) nm else terminals
       item$replay_equivalence <- as.character(replay_equivalence[[nm]] %||% "not_comparable")[1]

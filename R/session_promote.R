@@ -160,7 +160,7 @@ wb_session_promote_current <- function(bundle,
     session$durable$promotion_receipt <- list(
       schema = "scworkbench.durable_session.promotion.v1",
       promoted_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS6%z"),
-      artifact_ids = as.character(promoted$promoted$artifact_id %||% character(0)),
+      artifact_ids = as.character(stats::na.omit(promoted$promoted$artifact_id %||% character(0))),
       statuses = as.character(promoted$promoted$status %||% character(0))
     )
     session <- .wb_session_checkpoint(session, "promoted", allow_uncheckpointed_state = TRUE)
