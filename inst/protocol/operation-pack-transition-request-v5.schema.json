@@ -231,7 +231,7 @@
       ],
       "properties": {
         "scheme": {
-          "const": "scworkbench.operation_pack.transition_request.v3"
+          "const": "scworkbench.operation_pack.transition_request.v5"
         },
         "sha256": {
           "$ref": "#/$defs/sha256"
@@ -704,7 +704,7 @@
               ],
               "properties": {
                 "scheme": {
-                  "const": "scworkbench.operation_pack.output_grant.v3"
+                  "const": "scworkbench.operation_pack.output_grant.v5"
                 },
                 "sha256": {
                   "$ref": "#/$defs/sha256"
@@ -776,7 +776,7 @@
               ],
               "properties": {
                 "scheme": {
-                  "const": "scworkbench.operation_pack.output_grant.v3"
+                  "const": "scworkbench.operation_pack.output_grant.v5"
                 },
                 "sha256": {
                   "$ref": "#/$defs/sha256"
@@ -837,7 +837,7 @@
           ],
           "properties": {
             "scheme": {
-              "const": "scworkbench.operation_pack.pack.v3"
+              "const": "scworkbench.operation_pack.pack.v5"
             },
             "sha256": {
               "$ref": "#/$defs/sha256"
@@ -853,7 +853,7 @@
           ],
           "properties": {
             "scheme": {
-              "const": "scworkbench.operation_pack.manifest.v3"
+              "const": "scworkbench.operation_pack.manifest.v5"
             },
             "sha256": {
               "$ref": "#/$defs/sha256"
@@ -901,7 +901,7 @@
           ],
           "properties": {
             "scheme": {
-              "const": "scworkbench.operation_pack.definition.v3"
+              "const": "scworkbench.operation_pack.definition.v5"
             },
             "sha256": {
               "$ref": "#/$defs/sha256"
@@ -1188,7 +1188,7 @@
           ],
           "properties": {
             "scheme": {
-              "const": "scworkbench.operation_pack.pack.v3"
+              "const": "scworkbench.operation_pack.pack.v5"
             },
             "sha256": {
               "$ref": "#/$defs/sha256"
@@ -1236,7 +1236,7 @@
           ],
           "properties": {
             "scheme": {
-              "const": "scworkbench.operation_pack.definition.v3"
+              "const": "scworkbench.operation_pack.definition.v5"
             },
             "sha256": {
               "$ref": "#/$defs/sha256"
@@ -1421,7 +1421,7 @@
                 ],
                 "properties": {
                   "scheme": {
-                    "const": "scworkbench.operation_pack.output_grant.v3"
+                    "const": "scworkbench.operation_pack.output_grant.v5"
                   },
                   "sha256": {
                     "$ref": "#/$defs/sha256"
@@ -1447,7 +1447,7 @@
           ],
           "properties": {
             "scheme": {
-              "const": "scworkbench.operation_pack.capability.v3"
+              "const": "scworkbench.operation_pack.capability.v5"
             },
             "sha256": {
               "$ref": "#/$defs/sha256"
@@ -1560,7 +1560,7 @@
   },
   "examples": [
     {
-      "schema": "scworkbench.operation_pack.transition_request.v3",
+      "schema": "scworkbench.operation_pack.transition_request.v5",
       "message_type": "request",
       "process_protocol_version": "pybench-op-v3",
       "pack_abi_version": "2",
@@ -1583,11 +1583,11 @@
       "operation_authentication": {
         "name": "scwblatent::scvi_train",
         "pack_identity": {
-          "scheme": "scworkbench.operation_pack.pack.v3",
+          "scheme": "scworkbench.operation_pack.pack.v5",
           "sha256": "b9622936165520a054747b0d408001d19169a5e1440b121bf02c4746e77db9e8"
         },
         "manifest_identity": {
-          "scheme": "scworkbench.operation_pack.manifest.v3",
+          "scheme": "scworkbench.operation_pack.manifest.v5",
           "sha256": "9faf77099b4abf8e4fd89b296b84ce30993ca2faf057862479ad7910dd6b1898"
         },
         "manifest_source_identity": {
@@ -1599,7 +1599,7 @@
           "sha256": "7b366a32ffef3b3294e3d2aa6e0f841ce6c1fb8864a369d4bf26e0435605f08f"
         },
         "operation_definition_identity": {
-          "scheme": "scworkbench.operation_pack.definition.v3",
+          "scheme": "scworkbench.operation_pack.definition.v5",
           "sha256": "48681581d2a41a97467fc74e215bfb727d8500ad585d7acd808273519c021f70"
         },
         "entry_point": {
@@ -1706,7 +1706,7 @@
               "mode": "sibling_output",
               "reference_name": "model",
               "reference_identity": {
-                "scheme": "scworkbench.operation_pack.definition.v3",
+                "scheme": "scworkbench.operation_pack.definition.v5",
                 "sha256": "48681581d2a41a97467fc74e215bfb727d8500ad585d7acd808273519c021f70"
               }
             },
@@ -1719,7 +1719,7 @@
               "sha256": "d4a166459610f6b206e2743c8ca3c6a3ef6c694a8875a00d5dc0062ddb14d293"
             },
             "grant_identity": {
-              "scheme": "scworkbench.operation_pack.output_grant.v3",
+              "scheme": "scworkbench.operation_pack.output_grant.v5",
               "scope": "descriptor excluding grant_identity",
               "sha256": "262af4e44f835b3688312ca60eea8c6325a3911b018b81fba770a56f2f4c6162"
             }
@@ -1761,7 +1761,7 @@
               "manifest_scheme": "scworkbench.operation_pack.payload_manifest.v2"
             },
             "grant_identity": {
-              "scheme": "scworkbench.operation_pack.output_grant.v3",
+              "scheme": "scworkbench.operation_pack.output_grant.v5",
               "scope": "descriptor excluding grant_identity",
               "sha256": "ed00d69110cb798ec4d2b5ee60c4edc3b10c54c9d11c6fdadd63d68d6f984e0c"
             }
@@ -1793,7 +1793,7 @@
               "row_order": "canonical"
             },
             "grant_identity": {
-              "scheme": "scworkbench.operation_pack.output_grant.v3",
+              "scheme": "scworkbench.operation_pack.output_grant.v5",
               "scope": "descriptor excluding grant_identity",
               "sha256": "a5a5ce9dd403643219de064302c7a00517d25fb50ab89cf16303085b47648fc2"
             }
@@ -1821,7 +1821,7 @@
         },
         "lease_id": "lease_scvi_0001",
         "pack_identity": {
-          "scheme": "scworkbench.operation_pack.pack.v3",
+          "scheme": "scworkbench.operation_pack.pack.v5",
           "sha256": "b9622936165520a054747b0d408001d19169a5e1440b121bf02c4746e77db9e8"
         },
         "distribution_identity": {
@@ -1833,7 +1833,7 @@
           "sha256": "6240e60d363cf90d4b41acd5418528e320c3a4f51ac25e1d77a2de17bfa69d41"
         },
         "operation_definition_identity": {
-          "scheme": "scworkbench.operation_pack.definition.v3",
+          "scheme": "scworkbench.operation_pack.definition.v5",
           "sha256": "48681581d2a41a97467fc74e215bfb727d8500ad585d7acd808273519c021f70"
         },
         "entry_point_identity": {
@@ -1864,7 +1864,7 @@
             "output_name": "space",
             "writer": "write_space",
             "grant_identity": {
-              "scheme": "scworkbench.operation_pack.output_grant.v3",
+              "scheme": "scworkbench.operation_pack.output_grant.v5",
               "scope": "descriptor excluding grant_identity",
               "sha256": "262af4e44f835b3688312ca60eea8c6325a3911b018b81fba770a56f2f4c6162"
             }
@@ -1873,7 +1873,7 @@
             "output_name": "model",
             "writer": "write_model_ref",
             "grant_identity": {
-              "scheme": "scworkbench.operation_pack.output_grant.v3",
+              "scheme": "scworkbench.operation_pack.output_grant.v5",
               "scope": "descriptor excluding grant_identity",
               "sha256": "ed00d69110cb798ec4d2b5ee60c4edc3b10c54c9d11c6fdadd63d68d6f984e0c"
             }
@@ -1882,7 +1882,7 @@
             "output_name": "fit_summary",
             "writer": "write_terminal_primitive",
             "grant_identity": {
-              "scheme": "scworkbench.operation_pack.output_grant.v3",
+              "scheme": "scworkbench.operation_pack.output_grant.v5",
               "scope": "descriptor excluding grant_identity",
               "sha256": "a5a5ce9dd403643219de064302c7a00517d25fb50ab89cf16303085b47648fc2"
             }
@@ -1890,19 +1890,19 @@
         ],
         "single_use": true,
         "capability_identity": {
-          "scheme": "scworkbench.operation_pack.capability.v3",
+          "scheme": "scworkbench.operation_pack.capability.v5",
           "scope": "capability excluding capability_identity",
           "sha256": "6a6d11ca1663a0a1b1fc14bd284515498492506f1d51fb7bd47116ba4392112c"
         }
       },
       "request_identity": {
-        "scheme": "scworkbench.operation_pack.transition_request.v3",
+        "scheme": "scworkbench.operation_pack.transition_request.v5",
         "scope": "request excluding request_identity",
         "sha256": "82fbd44723826be1749d837ff29a7c6f9e15b3d4d878357c9c5e960460865934"
       }
     },
     {
-      "schema": "scworkbench.operation_pack.transition_request.v3",
+      "schema": "scworkbench.operation_pack.transition_request.v5",
       "message_type": "request",
       "process_protocol_version": "pybench-op-v3",
       "pack_abi_version": "2",
@@ -1925,11 +1925,11 @@
       "operation_authentication": {
         "name": "scwbatac::chromvar",
         "pack_identity": {
-          "scheme": "scworkbench.operation_pack.pack.v3",
+          "scheme": "scworkbench.operation_pack.pack.v5",
           "sha256": "6f1c2151e225d19c185088d191a79b3b163f61cbaeb8ef659881e00def73f0a4"
         },
         "manifest_identity": {
-          "scheme": "scworkbench.operation_pack.manifest.v3",
+          "scheme": "scworkbench.operation_pack.manifest.v5",
           "sha256": "aae092d65c2d0e7b31d5f1ed8f48ee6bc1814b25be608ade0eb6e1caa05f3bb5"
         },
         "manifest_source_identity": {
@@ -1941,7 +1941,7 @@
           "sha256": "7d6731f577147b6cfb9e51ed802d00178eddc1fe1f0fa9818fe240a3b631fa1a"
         },
         "operation_definition_identity": {
-          "scheme": "scworkbench.operation_pack.definition.v3",
+          "scheme": "scworkbench.operation_pack.definition.v5",
           "sha256": "7c7777109d9636916e9fbb059bead1d63084caff2c502d5572484885b3103dca"
         },
         "entry_point": {
@@ -2092,7 +2092,7 @@
               "sha256": "4fa2ac4ca91b0e997c458eff9ca39fddb58e8058ad12dcbdd702846f2113c8ad"
             },
             "grant_identity": {
-              "scheme": "scworkbench.operation_pack.output_grant.v3",
+              "scheme": "scworkbench.operation_pack.output_grant.v5",
               "scope": "descriptor excluding grant_identity",
               "sha256": "d59bb48869c15f45b234b9f40fab60b502fe2e9c2b3df43fcdbb146ff5912662"
             }
@@ -2128,7 +2128,7 @@
               "sha256": "4fa2ac4ca91b0e997c458eff9ca39fddb58e8058ad12dcbdd702846f2113c8ad"
             },
             "grant_identity": {
-              "scheme": "scworkbench.operation_pack.output_grant.v3",
+              "scheme": "scworkbench.operation_pack.output_grant.v5",
               "scope": "descriptor excluding grant_identity",
               "sha256": "2f75235ce6f9541ebf0275b9327d6f21b29d07f75de66fcaacc55b611a3543dc"
             }
@@ -2160,7 +2160,7 @@
               "row_order": "canonical"
             },
             "grant_identity": {
-              "scheme": "scworkbench.operation_pack.output_grant.v3",
+              "scheme": "scworkbench.operation_pack.output_grant.v5",
               "scope": "descriptor excluding grant_identity",
               "sha256": "8b37e9696a0ba451d51cb6e7464482d2b7c33ef32617192932279a94a0529e45"
             }
@@ -2188,7 +2188,7 @@
         },
         "lease_id": "lease_chromvar_0001",
         "pack_identity": {
-          "scheme": "scworkbench.operation_pack.pack.v3",
+          "scheme": "scworkbench.operation_pack.pack.v5",
           "sha256": "6f1c2151e225d19c185088d191a79b3b163f61cbaeb8ef659881e00def73f0a4"
         },
         "distribution_identity": {
@@ -2200,7 +2200,7 @@
           "sha256": "34900f0fd1e449dc2b95fd058b18543b73b0f640ad3ddc2a9ebf0095515c5cc6"
         },
         "operation_definition_identity": {
-          "scheme": "scworkbench.operation_pack.definition.v3",
+          "scheme": "scworkbench.operation_pack.definition.v5",
           "sha256": "7c7777109d9636916e9fbb059bead1d63084caff2c502d5572484885b3103dca"
         },
         "entry_point_identity": {
@@ -2231,7 +2231,7 @@
             "output_name": "deviation_raw",
             "writer": "write_terminal_primitive",
             "grant_identity": {
-              "scheme": "scworkbench.operation_pack.output_grant.v3",
+              "scheme": "scworkbench.operation_pack.output_grant.v5",
               "scope": "descriptor excluding grant_identity",
               "sha256": "d59bb48869c15f45b234b9f40fab60b502fe2e9c2b3df43fcdbb146ff5912662"
             }
@@ -2240,7 +2240,7 @@
             "output_name": "deviation_z",
             "writer": "write_terminal_primitive",
             "grant_identity": {
-              "scheme": "scworkbench.operation_pack.output_grant.v3",
+              "scheme": "scworkbench.operation_pack.output_grant.v5",
               "scope": "descriptor excluding grant_identity",
               "sha256": "2f75235ce6f9541ebf0275b9327d6f21b29d07f75de66fcaacc55b611a3543dc"
             }
@@ -2249,7 +2249,7 @@
             "output_name": "motif_summary",
             "writer": "write_terminal_primitive",
             "grant_identity": {
-              "scheme": "scworkbench.operation_pack.output_grant.v3",
+              "scheme": "scworkbench.operation_pack.output_grant.v5",
               "scope": "descriptor excluding grant_identity",
               "sha256": "8b37e9696a0ba451d51cb6e7464482d2b7c33ef32617192932279a94a0529e45"
             }
@@ -2257,13 +2257,13 @@
         ],
         "single_use": true,
         "capability_identity": {
-          "scheme": "scworkbench.operation_pack.capability.v3",
+          "scheme": "scworkbench.operation_pack.capability.v5",
           "scope": "capability excluding capability_identity",
           "sha256": "8c696fe80ec094f0d4d24411d37f46a01d55884f7159a3032fc7237a300d4e87"
         }
       },
       "request_identity": {
-        "scheme": "scworkbench.operation_pack.transition_request.v3",
+        "scheme": "scworkbench.operation_pack.transition_request.v5",
         "scope": "request excluding request_identity",
         "sha256": "2b1f597614f59e082af94e4472bc6da2fd432e4da056c6b68a2f7fe7ad90f761"
       }

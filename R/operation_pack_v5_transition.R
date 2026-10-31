@@ -12,7 +12,8 @@
 .wb_operation_pack_v5_input_contracts <- function(request, operation, inputs) {
   primitive <- attr(operation, "primitive_contract", exact = TRUE)
   values <- attr(request, "operation_pack_v3_provenance_read_values") %||% list()
-  lapply(primitive$inputs, function(input) {
+  declarations <- primitive$inputs[order(vapply(primitive$inputs, `[[`, character(1), "name"), method = "radix")]
+  lapply(declarations, function(input) {
     name <- input$name
     reference <- .wb_operation_pack_v5_reference(values[[paste0("core_reference_", name)]],
       request$execution_capability$source_state_identity)
@@ -40,9 +41,8 @@
   # Feature axes are declared scientifically rather than inherited from input 1.
   for (i in seq_along(request$outputs)) {
     output <- primitive$outputs[[i]]
-    if (output$kind != "feature_table") next
     descriptor <- request$outputs[[i]]$descriptor
-    descriptor$expected_feature_order_identity <- .wb_operation_pack_v2_identity_plain(
+    if (output$kind == "feature_table") descriptor$expected_feature_order_identity <- .wb_operation_pack_v2_identity_plain(
       "scworkbench.feature_order.v1", .wb_operation_pack_v2_primitive_features(inputs[[output$axis_source]]))
     descriptor$grant_identity <- NULL
     descriptor$grant_identity <- .wb_operation_pack_v2_identity_scoped(

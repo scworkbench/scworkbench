@@ -17,7 +17,7 @@
     hits[[1L]]
   }, integer(1))
   left[[value]] <- left[[value]] - right[[value]][index]
-  writers$contrast(scworkbench::wb_prim_obs_table(left,
+  writers$write_terminal_primitive("contrast", scworkbench::wb_prim_obs_table(left,
     table_type = "keyed_contrast", entity_kind = "comparison"))
   invisible(NULL)
 }
