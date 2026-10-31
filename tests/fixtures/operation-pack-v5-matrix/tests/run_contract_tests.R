@@ -71,6 +71,11 @@ cases$E_chain_same_ground_and_native_input_refs <- function() {
  stopifnot(identical(as.matrix(wb_slice(third$session$staging_bundle,'intake_third')),f$selected_expected),
   identical(as.matrix(wb_slice(b,reference)),f$input[,f$selected_cells,drop=FALSE]))
  wb_session_promote_current(b,third$session,outputs='summary');invisible(wb_session_discard(third$session))
+ dag<-wb_prov_bundle_dag(b)
+ for(child in c(second$run$run_id,third$run$run_id)) stopifnot(any(
+  dag$edges$from==paste0('run:',first$run$run_id) &
+  dag$edges$to==paste0('run:',child) & dag$edges$edge_type=='input_scope_ref' &
+  dag$edges$label=='input:matrix'))
  for(target in c('intake_first','intake_second','intake_third')) expected[[target]]<<-f$selected_expected
 }
 cases$F_fresh_pack_free_read_only_recipient <- function() {

@@ -292,7 +292,7 @@ writeLines(c("# ABI4 graph capability extension", "",
   "See [GRAPH_GUIDE.md](GRAPH_GUIDE.md) and the public graph scaffold. Schema parity alone never grants execution authority."),
   "inst/sdk/operation-packs/CAPABILITIES_V4.md")
 
-# Native ABI5 table checkpoint. Do not advertise matrix support from ABI3.
+# Native ABI5 scientific primitive contract, independent of legacy adapters.
 schema_v5_path <- "inst/protocol/operation-pack-v5.schema.json"
 schema_v5 <- jsonlite::read_json(schema_v5_path)
 table_capability <- entry("noncell_table_primitives", c("inputs", "outputs", "cell_axis_policy", "trust_policy"),
@@ -300,7 +300,7 @@ table_capability <- entry("noncell_table_primitives", c("inputs", "outputs", "ce
   "readers[[input]](); writers$write_terminal_primitive(name, primitive)",
   "Whole owned table read; no cell selection; each required terminal exactly once.",
   "Explicit reference participation; existing typed resolution and retained ancestry owners.",
-  "Whole-table memory; feature outputs name their feature-table axis source. No matrix or Python contract is admitted.",
+  "Whole-table memory; feature outputs name their feature-table axis source. Python is unsupported; matrix IO uses its separate logical capability.",
   "Existing table codec, complete promotion closure, retained record audit and atomic publication.",
   "unsupported; rejected before dispatch", "tests/test_operation_pack_v5_tables_contract.R")
 table_capability$backends <- list("R")
@@ -315,15 +315,29 @@ reference_capability$callback_signature <- "context$inputs[[input]]$reference"
 reference_capability$source_binding <- paste("Existing authenticated current provenance-bound nonsuperseded artifact ancestry;",
   "verified producer occurrence is the source_snapshot_id/source_run_id tuple scoped to the same invocation source.")
 reference_capability$call_discipline <- "Core consumes ancestry proof; author receives bounded facts. Owned/unretained input is explicitly unavailable."
+matrix_capability <- entry("logical_matrix_primitives",
+  c("inputs","outputs","cell_axis_policy","trust_policy"),"matrix",
+  "readers[[input]](features,cells); writers$open_matrix(name)$write_block(values,feature_ids,cell_ids); finish(); writers$write_matrix(name,wb_prim_matrix_values(...))",
+  "Read full feature order and next ordered bounded cells exactly once; output complete ordered axes with independent block boundaries. Core consolidates physical output before registration.",
+  "Existing getter/registry foundation or retained native intake occurrence, bound once with exact selection identities.",
+  "Add-only full-axis output and declared terminal table required. No replacement, matrix-only terminal, space/model or Python route. Matrix references provide no artifact producer facts.",
+  "One owned intake seal; completion/coverage and output seal; existing transaction/promotion/explicit recipient inspection. No per-block source value proof.",
+  "unsupported; rejected before dispatch","tests/test_operation_pack_v5_matrix_contract.R")
+matrix_capability$backends <- list("R")
+matrix_capability$Python <- table_capability$Python
+matrix_capability$empty_na_rules <- "Nonempty unique axes and finite real values; NA, NaN and infinity reject."
+matrix_capability$recipe <- "PRIMITIVES_GUIDE.md"
+matrix_capability$declaration_examples <- list("templates/native-matrix-R/inst/scworkbench/operation-pack.json")
 catalog_v5 <- list(sdk_version = "1.2.0", pack_abi_version = "5",
   schema_sha256 = digest::digest(file = schema_v5_path, algo = "sha256"),
-  primitive_kinds = list("feature_table", "obs_table"), storage_profiles = list("terminal_primitive_v1"),
+  primitive_kinds = list("matrix", "feature_table", "obs_table"),
+  storage_profiles = list("terminal_primitive_v1","matrix_native_v1","matrix_ordinary_v1","matrix_backed_chunked_v1"),
   operation_declaration_fields = as.list(names(schema_v5[["$defs"]]$operation$properties)),
-  capabilities = list(table_capability, reference_capability),
-  authoring_interface = list(scaffold_template = "primitives", capability_inventory_argument = "pack_abi_version='5'"),
+  capabilities = list(table_capability, reference_capability, matrix_capability),
+  authoring_interface = list(scaffold_template = "primitives", scaffold_templates = list("primitives","native_matrix"), capability_inventory_argument = "pack_abi_version='5'"),
   trust_policy = "stable_foundation_inputs_v1",
-  limitations = list("Native R, whole non-cell tables only; matrix/space/model/Python contracts rejected.",
-    "Existing table identities and retained audits remain; no new matrix performance qualification.",
+  limitations = list("Native R tables and logical matrix IO only; space/model/Python contracts rejected.",
+    "Matrix output is add-only and requires a terminal table; fitted-space replacement remains unsupported and unqualified.",
     "The complete matrix decoupling slice and fresh-author acceptance are separate gates."))
 jsonlite::write_json(catalog_v5, "inst/sdk/operation-packs/capabilities-v5.json",
   auto_unbox = TRUE, pretty = TRUE, null = "null", digits = NA)

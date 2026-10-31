@@ -3,11 +3,15 @@
   "pack_abi_version": "5",
   "schema_sha256": "38910e345d9d7941cb90d40825840bff806f3eb3df617c7b0bba3b688ab2ec13",
   "primitive_kinds": [
+    "matrix",
     "feature_table",
     "obs_table"
   ],
   "storage_profiles": [
-    "terminal_primitive_v1"
+    "terminal_primitive_v1",
+    "matrix_native_v1",
+    "matrix_ordinary_v1",
+    "matrix_backed_chunked_v1"
   ],
   "operation_declaration_fields": [
     "name",
@@ -42,7 +46,7 @@
       "source_binding": "Explicit reference participation; existing typed resolution and retained ancestry owners.",
       "call_discipline": "Whole owned table read; no cell selection; each required terminal exactly once.",
       "empty_na_rules": "Only the admitted declaration permits empties or canonical null; otherwise reject. Scientific finite-value rules remain the pack's responsibility.",
-      "limits": "Whole-table memory; feature outputs name their feature-table axis source. No matrix or Python contract is admitted.",
+      "limits": "Whole-table memory; feature outputs name their feature-table axis source. Python is unsupported; matrix IO uses its separate logical capability.",
       "seal_close_timing": "Existing table codec, complete promotion closure, retained record audit and atomic publication.",
       "R": {
         "manifest_admission": "supported",
@@ -78,7 +82,7 @@
       "source_binding": "Existing authenticated current provenance-bound nonsuperseded artifact ancestry; verified producer occurrence is the source_snapshot_id/source_run_id tuple scoped to the same invocation source.",
       "call_discipline": "Core consumes ancestry proof; author receives bounded facts. Owned/unretained input is explicitly unavailable.",
       "empty_na_rules": "Only the admitted declaration permits empties or canonical null; otherwise reject. Scientific finite-value rules remain the pack's responsibility.",
-      "limits": "Whole-table memory; feature outputs name their feature-table axis source. No matrix or Python contract is admitted.",
+      "limits": "Whole-table memory; feature outputs name their feature-table axis source. Python is unsupported; matrix IO uses its separate logical capability.",
       "seal_close_timing": "Existing table codec, complete promotion closure, retained record audit and atomic publication.",
       "R": {
         "manifest_admission": "supported",
@@ -97,16 +101,58 @@
       "declaration_examples": [
         "templates/primitives-R/inst/scworkbench/operation-pack.json"
       ]
+    },
+    {
+      "id": "logical_matrix_primitives",
+      "manifest_locations": [
+        "inputs",
+        "outputs",
+        "cell_axis_policy",
+        "trust_policy"
+      ],
+      "kinds": [
+        "matrix"
+      ],
+      "backends": [
+        "R"
+      ],
+      "callback_signature": "readers[[input]](features,cells); writers$open_matrix(name)$write_block(values,feature_ids,cell_ids); finish(); writers$write_matrix(name,wb_prim_matrix_values(...))",
+      "source_binding": "Existing getter/registry foundation or retained native intake occurrence, bound once with exact selection identities.",
+      "call_discipline": "Read full feature order and next ordered bounded cells exactly once; output complete ordered axes with independent block boundaries. Core consolidates physical output before registration.",
+      "empty_na_rules": "Nonempty unique axes and finite real values; NA, NaN and infinity reject.",
+      "limits": "Add-only full-axis output and declared terminal table required. No replacement, matrix-only terminal, space/model or Python route. Matrix references provide no artifact producer facts.",
+      "seal_close_timing": "One owned intake seal; completion/coverage and output seal; existing transaction/promotion/explicit recipient inspection. No per-block source value proof.",
+      "R": {
+        "manifest_admission": "supported",
+        "request_admission": "supported",
+        "executable_runtime": "supported"
+      },
+      "Python": {
+        "manifest_admission": "unsupported",
+        "request_admission": "unsupported",
+        "executable_runtime": "unsupported; rejected before dispatch"
+      },
+      "evidence": [
+        "tests/test_operation_pack_v5_matrix_contract.R"
+      ],
+      "recipe": "PRIMITIVES_GUIDE.md",
+      "declaration_examples": [
+        "templates/native-matrix-R/inst/scworkbench/operation-pack.json"
+      ]
     }
   ],
   "authoring_interface": {
     "scaffold_template": "primitives",
+    "scaffold_templates": [
+      "primitives",
+      "native_matrix"
+    ],
     "capability_inventory_argument": "pack_abi_version='5'"
   },
   "trust_policy": "stable_foundation_inputs_v1",
   "limitations": [
-    "Native R, whole non-cell tables only; matrix/space/model/Python contracts rejected.",
-    "Existing table identities and retained audits remain; no new matrix performance qualification.",
+    "Native R tables and logical matrix IO only; space/model/Python contracts rejected.",
+    "Matrix output is add-only and requires a terminal table; fitted-space replacement remains unsupported and unqualified.",
     "The complete matrix decoupling slice and fresh-author acceptance are separate gates."
   ]
 }
