@@ -49,6 +49,9 @@ scwb_documentation_policy <- function(root = ".") {
     "inst/protocol/operation-pack-transition-receipt-v2.schema.json",
     "inst/protocol/operation-pack-v3.schema.json",
     "inst/protocol/graph-v1.schema.json",
+    "inst/protocol/operation-pack-v5.schema.json",
+    "inst/protocol/operation-pack-transition-request-v5.schema.json",
+    "inst/protocol/operation-pack-transition-receipt-v5.schema.json",
     "inst/protocol/operation-pack-v4.schema.json",
     "inst/protocol/operation-pack-transition-request-v4.schema.json",
     "inst/protocol/operation-pack-transition-receipt-v4.schema.json",
@@ -60,7 +63,7 @@ scwb_documentation_policy <- function(root = ".") {
   )
   sdk_files <- sort(list.files(file.path(root, "inst", "sdk", "operation-packs"),
     recursive = TRUE, full.names = FALSE))
-  sdk_generated <- sdk_files[grepl("^(capabilities(-v4)?[.]json$|CAPABILITIES(_V4)?[.]md$|RECIPES[.]md$|recipes/)", sdk_files)]
+  sdk_generated <- sdk_files[grepl("^(capabilities(-v[45])?[.]json$|CAPABILITIES(_V4)?[.]md$|RECIPES[.]md$|recipes/)", sdk_files)]
   canonical <- c(canonical, file.path("inst/sdk/operation-packs", setdiff(sdk_files, sdk_generated)))
   operation_pack_fixtures <- sort(list.files(
     file.path(root, "inst", "protocol", "fixtures", "operation-pack-v1"),
