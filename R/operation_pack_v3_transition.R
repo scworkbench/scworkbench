@@ -3028,7 +3028,7 @@
 .wb_operation_pack_v3_record_validate <- function(request, receipt, path,
                                                     load_payloads = FALSE,
                                                     graph_connections = list(),
-                                                    .defer_graph_payloads = FALSE, .defer_native_sources = FALSE) {
+                                                    .defer_graph_payloads = FALSE) {
   fail <- function(code, output = NULL) list(ok = FALSE, code = code,
     output = output)
   checked <- tryCatch({
@@ -3042,7 +3042,7 @@
       "PYBENCH_REOPEN_VALIDATION_FAILED")
     if (identical(request$pack_abi_version, "7"))
       .wb_operation_pack_v7_contract_assert(request, receipt, path = path,
-        code = "PYBENCH_REOPEN_VALIDATION_FAILED", defer_sources = .defer_native_sources)
+        code = "PYBENCH_REOPEN_VALIDATION_FAILED")
     if (identical(request$pack_abi_version, "5"))
       .wb_operation_pack_v5_contract_assert(request, receipt, path = path,
         code = "PYBENCH_REOPEN_VALIDATION_FAILED")

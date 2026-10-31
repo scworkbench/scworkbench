@@ -71,3 +71,20 @@ test_native_space_original_source_guard_contract <- function() {
     identical(as.numeric(wb_space(b,'new_answer')),as.double(1:9)+100))
   TRUE
 }
+
+test_native_payload_file_identity_contract <- function() {
+  # Literal preimage oracle from the unchanged ABI2 seal at core1ccc098.
+  # It includes relative role/path and byte size, never an absolute bundle path.
+  payload<-tempfile('native_payload_');copy<-tempfile('native_payload_copy_')
+  on.exit(unlink(c(payload,copy)),add=TRUE)
+  writeBin(as.raw(c(0,255,1,127)),payload)
+  expected<-list(scheme='scworkbench.operation_pack.payload_manifest.v2',
+    sha256='fb939edae2d7f5eac3ccfda1b4a68f9fa033263e4e471a89b9a50d6b9541c7d5')
+  actual<-.wb_operation_pack_v2_payload_file_identity(payload,'outputs/result/payload.rds')
+  stopifnot(identical(actual,expected),file.copy(payload,copy),
+    identical(.wb_operation_pack_v2_payload_file_identity(copy,'outputs/result/payload.rds'),expected),
+    !identical(.wb_operation_pack_v2_payload_file_identity(payload,'outputs/other/payload.rds'),expected))
+  writeBin(as.raw(c(0,255,2,127)),payload)
+  stopifnot(!identical(.wb_operation_pack_v2_payload_file_identity(payload,'outputs/result/payload.rds'),expected))
+  TRUE
+}

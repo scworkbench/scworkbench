@@ -20,12 +20,17 @@
   fail <- function(message) .wb_operation_pack_v3_error("PRIMITIVE_REFERENCE_REQUIRED", message, "resolution")
   occurrence <- reference$producer_occurrence
   if (!grepl("^transition_[A-Za-z0-9]+$", occurrence$transition_id)) fail("Invalid staged occurrence identifier.")
-  parent <- if (integrity) .wb_operation_pack_v2_record_validate(path, load_payloads = FALSE,
-    .defer_native_sources = TRUE) else NULL
-  if (integrity && !isTRUE(parent$ok)) fail("Staged producer record or payload integrity is unavailable.")
   request <- jsonlite::read_json(file.path(path, "request.json"), simplifyVector = FALSE)
   receipt <- jsonlite::read_json(file.path(path, "receipt.json"), simplifyVector = FALSE)
   state <- jsonlite::read_json(file.path(path, "state.json"), simplifyVector = FALSE)
+  schema_assert <- switch(as.character(request$pack_abi_version)[1],
+    `3` = .wb_operation_pack_v3_schema_assert, `4` = .wb_operation_pack_v4_schema_assert,
+    `5` = .wb_operation_pack_v5_schema_assert, `7` = .wb_operation_pack_v7_schema_assert,
+    fail("Staged producer contract is unsupported; use an R ABI3/4/5/7 table producer."))
+  schema_assert(request, "request", "PRIMITIVE_REFERENCE_REQUIRED")
+  schema_assert(receipt, "receipt", "PRIMITIVE_REFERENCE_REQUIRED")
+  if (!identical(receipt$runtime_attestation$backend, "R"))
+    fail("Staged table proof requires a supported native R producer.")
   for (pair in list(list(request, "request_identity"), list(receipt, "receipt_identity"),
       list(request$execution_capability, "capability_identity")))
     .wb_operation_pack_v3_assert_self_identity(pair[[1]], pair[[2]], "PRIMITIVE_REFERENCE_REQUIRED", "resolution")
@@ -45,6 +50,19 @@
   scope <- .wb_operation_pack_v2_identity_plain("scworkbench.operation_pack.staged_source_scope.v7", occurrence)
   if (!isTRUE(valid) || !identical(reference$source_scope_identity, scope))
     fail("Staged input differs from the actual selected producer output.")
+  grant <- Filter(function(x) identical(x$name, reference$output_role), request$outputs)
+  if (length(grant) != 1L || !identical(grant[[1]]$descriptor$grant_identity,
+      output[[1]]$descriptor$grant_identity)) fail("Staged output differs from its issued grant.")
+  .wb_operation_pack_v3_assert_self_identity(output[[1]]$descriptor,
+    "observed_descriptor_identity", "PRIMITIVE_REFERENCE_REQUIRED", "resolution")
+  if (isTRUE(integrity)) {
+    relative <- paste0("outputs/", reference$output_role, "/payload.rds")
+    payload <- file.path(path, relative)
+    if (!file.exists(payload) || !identical(
+        .wb_operation_pack_v2_payload_file_identity(payload, relative),
+        output[[1]]$descriptor$payload_manifest_identity))
+      fail("Selected staged table payload integrity is unavailable.")
+  }
   invisible(TRUE)
 }
 .wb_operation_pack_v7_input_contracts <- function(request, operation, inputs, bundle, integrity = TRUE) {
@@ -142,7 +160,7 @@
   invisible(TRUE)
 }
 .wb_operation_pack_v7_contract_assert <- function(request, receipt = NULL, values = NULL,
-    path = NULL, code = "PYBENCH_CAPABILITY_MISMATCH", defer_sources = FALSE) {
+    path = NULL, code = "PYBENCH_CAPABILITY_MISMATCH") {
   expected <- .wb_operation_pack_v2_identity_plain("scworkbench.operation_pack.input_contracts.v7", request$input_contracts)
   fail <- function(message) .wb_operation_pack_v3_error(code, message, "primitive_contract")
   if (!identical(expected, request$execution_capability$input_contracts_identity) ||
@@ -163,7 +181,7 @@
     if (!identical(.wb_operation_pack_canonical_json(actual), .wb_operation_pack_canonical_json(bound)))
       fail("Primitive retained reference differs from authenticated ancestry.")
   }
-  if (!isTRUE(defer_sources) && !is.null(path)) .wb_operation_pack_v7_staged_sources_assert(request,
+  if (!is.null(path)) .wb_operation_pack_v7_staged_sources_assert(request,
     path = path, integrity = TRUE)
   invisible(TRUE)
 }

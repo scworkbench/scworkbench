@@ -977,6 +977,14 @@
     observed_batches = unname(batches))
 }
 
+# One ordinary-file seal owner, shared by writers, full record validation and
+# selected staged-table intake. The original v2 preimage and scheme are intact.
+.wb_operation_pack_v2_payload_file_identity <- function(payload, relative_path) {
+  .wb_operation_pack_v2_identity_plain("scworkbench.operation_pack.payload_manifest.v2",
+    list(path = relative_path, size = as.numeric(file.info(payload)$size),
+      sha256 = .wb_operation_pack_v2_file_sha256(payload)))
+}
+
 .wb_operation_pack_v2_observed_descriptor <- function(grant, write) {
   value <- write$value; descriptor <- grant$descriptor
   kind <- descriptor$kind
@@ -1073,8 +1081,8 @@
     ancestry_identity = descriptor$expected_ancestry_identity,
     model_linkage = descriptor$expected_model_linkage,
     content_identity = .wb_operation_pack_v2_identity_plain(paste0("scworkbench.", kind, ".content.v1"), unclass(value)),
-    payload_manifest_identity = .wb_operation_pack_v2_identity_plain("scworkbench.operation_pack.payload_manifest.v2",
-      list(path = paste0("outputs/", grant$name, "/payload.rds"), size = as.numeric(file.info(write$payload)$size), sha256 = .wb_operation_pack_v2_file_sha256(write$payload))),
+    payload_manifest_identity = .wb_operation_pack_v2_payload_file_identity(write$payload,
+      paste0("outputs/", grant$name, "/payload.rds")),
     semantic_metadata_identity = .wb_operation_pack_v2_identity_plain("scworkbench.operation_pack.semantic_metadata.v2", write$semantic_metadata),
     semantic_validation = list(constraints_identity = .wb_operation_pack_v2_identity_plain(
       "scworkbench.operation_pack.semantic_constraints.v2", descriptor$semantic_constraints), status = "passed"))
@@ -1170,7 +1178,7 @@
 .wb_operation_pack_v2_record_validate <- function(path, load_payloads = FALSE,
     graph_connections = list(), fresh_rds_outputs = character(),
     .retain_payloads = character(), .retain_graph_payload = FALSE,
-    .expected_graph_identities = NULL, .defer_native_sources = FALSE) {
+    .expected_graph_identities = NULL) {
   retained_payloads <- list()
   computed_matrix_layers <- list()
   receipt_path <- file.path(path, "receipt.json")
@@ -1202,7 +1210,7 @@
     receipt$receipt_identity <- receipt_id
     v3 <- .wb_operation_pack_v3_record_validate(request, receipt, path,
       load_payloads = load_payloads, graph_connections = graph_connections,
-      .defer_graph_payloads = defer_graph, .defer_native_sources = .defer_native_sources)
+      .defer_graph_payloads = defer_graph)
     if (!isTRUE(v3$ok)) return(v3)
     request$request_identity <- NULL
     receipt$receipt_identity <- NULL
@@ -1253,9 +1261,8 @@
           fragment_payload_identities = lapply(
             fragment_manifest$fragments, `[[`,
             "payload_manifest_identity")))
-      } else .wb_operation_pack_sha256(list(path = paste0(payload_root, "/",
-        item$name, "/", if (python_payload) "payload.json" else "payload.rds"),
-        size = as.numeric(file.info(payload)$size), sha256 = .wb_operation_pack_v2_file_sha256(payload)))
+      } else .wb_operation_pack_v2_payload_file_identity(payload, paste0(payload_root, "/",
+        item$name, "/", if (python_payload) "payload.json" else "payload.rds"))$sha256
       if (!identical(expected, actual)) return(list(ok = FALSE, code = "payload_identity_mismatch", output = item$name))
       if (!is.null(fragment_manifest)) {
         fragment_ok <- tryCatch({

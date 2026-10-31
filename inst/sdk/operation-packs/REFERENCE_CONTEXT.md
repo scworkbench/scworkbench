@@ -35,7 +35,11 @@ run is rejected. This retained policy and its meaning remain unchanged.
 ABI7 table inputs may instead declare `current_staged_or_retained_v1`. They
 require `verified` or `verified_staged`. Staged authority requires an actual
 session dependency, producer run, reopened transition, selected output role,
-matching content and available transition payload. Equal values, caller labels,
+matching content and an intact selected table payload. Intake validates that
+selected output and its genuine producer headers; unrelated producer payloads
+are inspected by the normal full record/recipient owners. Native R producer
+contracts3/4/5/7 are supported; other backend/version combinations remain
+unqualified. Equal values, caller labels,
 manual runs without a sealed transition, and opting out of retained proof do not
 qualify. ABI7 registered-space inputs currently support only the optional policy.
 A raw run reference requires its available original native-space binding; core rejects

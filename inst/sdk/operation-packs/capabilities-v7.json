@@ -49,6 +49,8 @@
   "limitations": [
     "Legacy3/4/5 delegates retain their own contracts; ABI4 graph readers require independently promoted retained artifacts.",
     "Current fitted-source association is distinct from staged producer occurrence.",
-    "No universal historical foundation copy, scale or backend parity claim."
+    "No universal historical foundation copy, scale or backend parity claim.",
+    "Staged table authority authenticates the selected table and genuine producer headers, not unrelated output availability/current fitted-basis validity. Native R producers3/4/5/7 only.",
+    "Native-space lifecycle/performance qualification here uses cell_filter participation; reference-only space participation is admitted but not separately qualified."
   ]
 }

@@ -210,7 +210,13 @@
         "summary": "exact_canonical_value"
       },
       "runner": ".graph_and_cell_metadata",
-      "title": "graph_and_cell_metadata"
+      "title": "graph_and_cell_metadata",
+      "dimension_policies": [
+        {
+          "output": "summary",
+          "policy": "data_dependent_table_v1"
+        }
+      ]
     },
     {
       "name": "scale_matrix",
