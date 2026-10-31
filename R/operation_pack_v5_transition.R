@@ -28,7 +28,7 @@
       cell_order_identity = .wb_operation_pack_v2_identity_plain("scworkbench.cell_order.v1", cells),
       reference = reference)
     if (input$kind == "matrix") {
-      result$features <- features; result$cells <- cells
+      result$features <- unname(as.list(features)); result$cells <- unname(as.list(cells))
       result$max_block_cells <- as.integer(request$params[[input$block_size_parameter]])
     }
     result
@@ -127,9 +127,16 @@
 }
 
 .wb_operation_pack_v5_context <- function(request) {
-  list(inputs = stats::setNames(.wb_operation_pack_v2_deep_copy(request$input_contracts),
-    vapply(request$input_contracts, `[[`, character(1), "name")),
-    trust_policy = request$trust_policy)
+  inputs <- .wb_operation_pack_v2_deep_copy(request$input_contracts)
+  inputs <- lapply(inputs,function(input) {
+    if (input$kind == "matrix") {
+      input$features <- as.character(unlist(input$features,use.names=FALSE))
+      input$cells <- as.character(unlist(input$cells,use.names=FALSE))
+    }
+    input
+  })
+  list(inputs=stats::setNames(inputs,vapply(inputs,`[[`,character(1),"name")),
+    trust_policy=request$trust_policy)
 }
 
 .wb_operation_pack_v5_receipt <- function(request, registration, operation,

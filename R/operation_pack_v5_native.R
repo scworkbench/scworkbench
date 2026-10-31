@@ -224,6 +224,7 @@
     request$execution_capability$source_state_identity,inputs)
   features <- source$feature_id;cells <- source$cell_id
   type <- if (is.null(source$values)) as.character(wb_matrix_info(bundle,source$matrix_id)$feature_type[[1]]) else "feature"
+  if (length(type)!=1L || is.na(type) || !nzchar(type)) type <- "feature"
   logical <- list(schema="scworkbench.operation_pack.logical_matrix_grant.v5",
     source_input=output$axis_source,dimensions=list(length(features),length(cells)),
     feature_order_identity=.wb_operation_pack_v2_identity_plain("scworkbench.feature_order.v1",features),

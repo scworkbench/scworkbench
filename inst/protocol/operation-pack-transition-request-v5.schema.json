@@ -850,7 +850,24 @@
               "$ref": "#/$defs/identity"
             },
             "descriptor_identity": {
-              "$ref": "#/$defs/identity"
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "scheme",
+                "scope",
+                "sha256"
+              ],
+              "properties": {
+                "scheme": {
+                  "const": "scworkbench.operation_pack.input_descriptor.v5"
+                },
+                "sha256": {
+                  "$ref": "#/$defs/sha256"
+                },
+                "scope": {
+                  "const": "descriptor excluding descriptor_identity"
+                }
+              }
             }
           }
         }
@@ -1141,7 +1158,24 @@
                   "minLength": 1
                 },
                 "grant_identity": {
-                  "$ref": "#/$defs/identity"
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "scheme",
+                    "scope",
+                    "sha256"
+                  ],
+                  "properties": {
+                    "scheme": {
+                      "const": "scworkbench.operation_pack.logical_matrix_grant.v5"
+                    },
+                    "sha256": {
+                      "$ref": "#/$defs/sha256"
+                    },
+                    "scope": {
+                      "const": "grant excluding grant_identity"
+                    }
+                  }
                 }
               }
             }
@@ -1755,7 +1789,24 @@
                     "const": "read_primitive"
                   },
                   "descriptor_identity": {
-                    "$ref": "#/$defs/identity"
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "scheme",
+                      "scope",
+                      "sha256"
+                    ],
+                    "properties": {
+                      "scheme": {
+                        "const": "scworkbench.operation_pack.input_descriptor.v5"
+                      },
+                      "sha256": {
+                        "$ref": "#/$defs/sha256"
+                      },
+                      "scope": {
+                        "const": "descriptor excluding descriptor_identity"
+                      }
+                    }
                   }
                 }
               }

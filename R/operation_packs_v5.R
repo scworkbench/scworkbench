@@ -86,6 +86,7 @@
       .wb_operation_pack_assert(all(unlist(output$depends_on) %in% input_names),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Output dependency names an undeclared input.")
       if (output$kind == "matrix") {
+        wb_matrix_layer_semantics(output$layer)
         source <- Filter(function(x) identical(x$name, output$axis_source), op$inputs)
         target <- op$params_schema$properties[[output$matrix_id_parameter]]
         .wb_operation_pack_assert(length(source) == 1L && source[[1]]$kind == "matrix" &&
