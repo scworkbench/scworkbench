@@ -387,8 +387,6 @@
               "feature_order_identity",
               "cell_order_identity",
               "reference",
-              "features",
-              "cells",
               "max_block_cells"
             ],
             "properties": {
@@ -437,24 +435,6 @@
                     "const": "not_an_artifact_reference"
                   }
                 }
-              },
-              "features": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "minItems": 1,
-                "uniqueItems": true
-              },
-              "cells": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "minItems": 1,
-                "uniqueItems": true
               },
               "max_block_cells": {
                 "type": "integer",

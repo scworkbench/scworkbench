@@ -380,12 +380,17 @@
   if (!valid) .wb_operation_pack_v3_error("PRIMITIVE_SOURCE_UNAVAILABLE",
     "Native intake reference does not match its retained invocation input.","resolution")
   original <- record[[1]]$descriptor$source_reference
-  features <- as.character(unlist(contract[[1]]$features,use.names=FALSE))
-  cells <- as.character(unlist(contract[[1]]$cells,use.names=FALSE))
   if (!identical(original$reference,paste0("inputs/",input,"/matrix")))
     .wb_operation_pack_v3_error("PRIMITIVE_SOURCE_UNAVAILABLE","Native intake root is outside its declared input.","resolution")
   root <- file.path(relative,original$reference)
   .wb_bundle_path_require(bundle,root,expected_type="directory",purpose="native intake payload")
+  payload <- .wb_bp_open_matrix_dir(file.path(bundle$dir,root))
+  features <- rownames(payload);cells <- colnames(payload)
+  if (length(features)!=contract[[1]]$feature_count || length(cells)!=contract[[1]]$cell_count ||
+      !identical(.wb_operation_pack_v2_identity_plain("scworkbench.feature_order.v1",features),contract[[1]]$feature_order_identity) ||
+      !identical(.wb_operation_pack_v2_identity_plain("scworkbench.cell_order.v1",cells),contract[[1]]$cell_order_identity))
+    .wb_operation_pack_v3_error("PRIMITIVE_SOURCE_UNAVAILABLE",
+      "Retained native intake axes contradict its invocation input.","resolution")
   source <- list(source_kind="retained_intake",reference=paste0("transition:",transition,"/input/",input),
     content_identity=original$content_identity,state_identity=original$state_identity,
     authority_identity=.wb_operation_pack_v3_unscoped_identity(receipt$receipt_identity))

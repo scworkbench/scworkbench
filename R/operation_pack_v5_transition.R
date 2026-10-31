@@ -29,7 +29,7 @@
       cell_order_identity = .wb_operation_pack_v2_identity_plain("scworkbench.cell_order.v1", cells),
       reference = reference)
     if (input$kind == "matrix") {
-      result$features <- unname(as.list(features)); result$cells <- unname(as.list(cells))
+      attr(result,"native_features") <- features; attr(result,"native_cells") <- cells
       result$max_block_cells <- as.integer(request$params[[input$block_size_parameter]])
     }
     result
@@ -132,8 +132,9 @@
   inputs <- .wb_operation_pack_v2_deep_copy(request$input_contracts)
   inputs <- lapply(inputs,function(input) {
     if (input$kind == "matrix") {
-      input$features <- as.character(unlist(input$features,use.names=FALSE))
-      input$cells <- as.character(unlist(input$cells,use.names=FALSE))
+      input$features <- attr(input,"native_features",exact=TRUE)
+      input$cells <- attr(input,"native_cells",exact=TRUE)
+      attr(input,"native_features") <- NULL;attr(input,"native_cells") <- NULL
     }
     input
   })

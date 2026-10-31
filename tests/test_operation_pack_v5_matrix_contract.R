@@ -82,7 +82,7 @@ test_operation_pack_v5_matrix_atomicity_contract <- function() {
     if(event=='before_reopened') {
       work<-captured$value$bundle
       stopifnot(!is.null(work))
-      DBI::dbExecute(work$con,paste0("CREATE TEMP TRIGGER native_membership_fail ",
+      DBI::dbExecute(work$con,paste0("CREATE TRIGGER native_membership_fail ",
         "BEFORE INSERT ON matrix_cells WHEN NEW.matrix_id='fault_member' ",
         "BEGIN SELECT RAISE(ABORT,'actual native membership failure'); END;"))
     }
