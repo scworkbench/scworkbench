@@ -5,6 +5,8 @@
   value <- params$value
   stopifnot(all(c(keys, value) %in% names(left)),
     all(c(keys, value) %in% names(right)), nrow(left) == nrow(right),
+    all(vapply(left[keys], is.character, logical(1))),
+    all(vapply(right[keys], is.character, logical(1))),
     !anyNA(left[keys]), !anyNA(right[keys]),
     !anyDuplicated(left[keys]), !anyDuplicated(right[keys]),
     is.numeric(left[[value]]), is.numeric(right[[value]]),

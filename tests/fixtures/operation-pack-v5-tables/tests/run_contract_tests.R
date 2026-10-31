@@ -63,6 +63,8 @@ cases$A_bad_keys_types_and_explicit_selection <- function() {
   expect_error(run(b,'keyed_contrast',bad))
   bad <- base;table <- f$keyed$right;table$value <- as.character(table$value);bad$right <- owned(table)
   expect_error(run(b,'keyed_contrast',bad))
+  bad <- base;table <- f$keyed$right;table$unit <- seq_len(nrow(table));bad$right <- owned(table)
+  expect_error(run(b,'keyed_contrast',bad))
   bad <- base;bad$cell_ids <- 'foreign'
   expect_error(run(b,'keyed_contrast',bad),'PRIMITIVE_CELL_SELECTION_FORBIDDEN')
   bad <- base;bad$cell_set <- 'set:unused'
