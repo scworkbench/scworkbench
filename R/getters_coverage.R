@@ -230,6 +230,13 @@ wb_cells_with_matrix <- function(bundle, matrix_id) {
 
 .wb_typed_effective_cells <- function(bundle, cell_set, inputs, resolved, requirements,
                                       op_name, min_cells = 10L, coverage_modes = list()) {
+  if (identical(.wb_op(op_name)$cell_axis_policy, "none")) {
+    return(list(cells = character(), diagnostics = list(
+      schema_version = "scworkbench.effective_cell_coverage.v1",
+      requested_source = "explicit_no_cell_axis", cell_set = "all",
+      requested_n = 0L, per_input = list(), effective_n = 0L,
+      dropped_n = 0L, percent = 0)))
+  }
   if (identical(.wb_op(op_name)$cell_axis_policy,
       "optional_if_no_cell_aligned_inputs") && is.null(inputs$cell_ids) &&
       all(vapply(names(resolved), function(name) identical(coverage_modes[[name]],

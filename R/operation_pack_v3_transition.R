@@ -3027,12 +3027,16 @@
   fail <- function(code, output = NULL) list(ok = FALSE, code = code,
     output = output)
   checked <- tryCatch({
-    schema_assert <- if (identical(request$pack_abi_version, "4"))
+    schema_assert <- if (identical(request$pack_abi_version, "5"))
+      .wb_operation_pack_v5_schema_assert else if (identical(request$pack_abi_version, "4"))
       .wb_operation_pack_v4_schema_assert else .wb_operation_pack_v3_schema_assert
     schema_assert(request, "request",
       "PYBENCH_REOPEN_VALIDATION_FAILED")
     schema_assert(receipt, "receipt",
       "PYBENCH_REOPEN_VALIDATION_FAILED")
+    if (identical(request$pack_abi_version, "5"))
+      .wb_operation_pack_v5_contract_assert(request, receipt, path = path,
+        code = "PYBENCH_REOPEN_VALIDATION_FAILED")
     if (identical(request$pack_abi_version, "4"))
       .wb_operation_pack_v4_graph_record_assert(request, receipt, path,
         load_payloads && !isTRUE(.defer_graph_payloads),

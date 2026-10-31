@@ -1,0 +1,151 @@
+# ABI5 uses the same executor, ancestry owner, writers and retained-record audit.
+.wb_operation_pack_v5_reference <- function(value, source_scope_identity) {
+  if (is.null(value)) return(list(status = "unavailable", reason = "owned_or_unretained_input"))
+  list(status = "verified", artifact_id = value$artifact_id,
+    producer_occurrence = list(source_snapshot_id = value$source_snapshot_id,
+      source_run_id = value$source_run_id), output_role = value$source_output_name,
+    content_identity = value$source_output_content_identity,
+    source_run_identity = value$source_run_identity,
+    source_scope_identity = source_scope_identity)
+}
+
+.wb_operation_pack_v5_input_contracts <- function(request, operation, inputs) {
+  primitive <- attr(operation, "primitive_contract", exact = TRUE)
+  values <- attr(request, "operation_pack_v3_provenance_read_values") %||% list()
+  lapply(primitive$inputs, function(input) {
+    name <- input$name
+    reference <- .wb_operation_pack_v5_reference(values[[paste0("core_reference_", name)]],
+      request$execution_capability$source_state_identity)
+    if (input$reference_policy == "current_provenance_bound_v1" && reference$status != "verified")
+      .wb_operation_pack_v3_error("PRIMITIVE_REFERENCE_REQUIRED",
+        paste0("Input '", name, "' requires a current provenance-bound retained artifact."), "resolution")
+    features <- if (input$kind == "feature_table") .wb_operation_pack_v2_primitive_features(inputs[[name]]) else character()
+    list(name = name, kind = input$kind, participation = input$participation,
+      access = input$access, feature_count = length(features), cell_count = 0L,
+      feature_order_identity = .wb_operation_pack_v2_identity_plain("scworkbench.feature_order.v1", features),
+      cell_order_identity = .wb_operation_pack_v2_identity_plain("scworkbench.cell_order.v1", character()),
+      reference = reference)
+  })
+}
+
+.wb_operation_pack_v5_request <- function(bundle, registration, operation,
+    inputs, params, transition_id, session_id, run_id, generation, preflight,
+    stage_root, effective_cells = NULL, source_refs = list()) {
+  request <- .wb_operation_pack_v3_request(bundle, registration, operation,
+    inputs, params, transition_id, session_id, run_id, generation, preflight,
+    stage_root, effective_cells, source_refs)
+  primitive <- attr(operation, "primitive_contract", exact = TRUE)
+  request$input_contracts <- .wb_operation_pack_v5_input_contracts(request, operation, inputs)
+  request$trust_policy <- primitive$trust_policy
+  # Feature axes are declared scientifically rather than inherited from input 1.
+  for (i in seq_along(request$outputs)) {
+    output <- primitive$outputs[[i]]
+    if (output$kind != "feature_table") next
+    descriptor <- request$outputs[[i]]$descriptor
+    descriptor$expected_feature_order_identity <- .wb_operation_pack_v2_identity_plain(
+      "scworkbench.feature_order.v1", .wb_operation_pack_v2_primitive_features(inputs[[output$axis_source]]))
+    descriptor$grant_identity <- NULL
+    descriptor$grant_identity <- .wb_operation_pack_v2_identity_scoped(
+      "scworkbench.operation_pack.output_grant.v5", "descriptor excluding grant_identity", descriptor)
+    request$outputs[[i]]$descriptor <- descriptor
+  }
+  capability <- request$execution_capability
+  capability$input_contracts_identity <- .wb_operation_pack_v2_identity_plain(
+    "scworkbench.operation_pack.input_contracts.v5", request$input_contracts)
+  capability$writer_grants <- lapply(request$outputs, function(x) list(
+    output_name = x$name, writer = x$descriptor$writer, grant_identity = x$descriptor$grant_identity))
+  capability$capability_identity <- NULL
+  capability$capability_identity <- .wb_operation_pack_v2_identity_scoped(
+    "scworkbench.operation_pack.capability.v5", "capability excluding capability_identity", capability)
+  request$execution_capability <- capability
+  request$schema <- "scworkbench.operation_pack.transition_request.v5"
+  request$pack_abi_version <- "5"
+  request$process_protocol_version <- "native-r-primitive-v1"
+  request$engine_contract$reader_api <- "scworkbench.operation_pack.primitive_readers.v1"
+  request$engine_contract$writer_api <- "scworkbench.operation_pack.primitive_writers.v1"
+  request$request_identity <- NULL
+  request$request_identity <- .wb_operation_pack_v2_identity_scoped(
+    "scworkbench.operation_pack.transition_request.v5", "request excluding request_identity", request)
+  request
+}
+
+.wb_operation_pack_v5_contract_assert <- function(request, receipt = NULL,
+    values = NULL, path = NULL, code = "PYBENCH_CAPABILITY_MISMATCH") {
+  fail <- function(message) .wb_operation_pack_v3_error(code, message, "primitive_contract")
+  expected <- .wb_operation_pack_v2_identity_plain(
+    "scworkbench.operation_pack.input_contracts.v5", request$input_contracts)
+  if (!identical(expected, request$execution_capability$input_contracts_identity))
+    fail("Primitive input contracts differ from the issued capability.")
+  if (!is.null(receipt) && (!identical(receipt$input_contracts_identity, expected) ||
+      !identical(receipt$trust_policy, request$trust_policy)))
+    fail("Primitive receipt differs from the issued input contracts or trust policy.")
+  contracts <- request$input_contracts
+  if (!identical(vapply(contracts, `[[`, character(1), "name"),
+      vapply(request$inputs, `[[`, character(1), "name")))
+    fail("Primitive input contracts do not cover the exact ordered input closure.")
+  for (contract in contracts) {
+    name <- paste0("core_reference_", contract$name)
+    value <- if (!is.null(values)) values[[name]] else {
+      records <- Filter(function(x) identical(x$name, name), request$provenance_reads %||% list())
+      if (length(records)) jsonlite::read_json(file.path(path, "provenance_reads", name, "payload.json"),
+        simplifyVector = FALSE) else NULL
+    }
+    actual <- .wb_operation_pack_v5_reference(value, request$execution_capability$source_state_identity)
+    if (!identical(.wb_operation_pack_canonical_json(actual),
+        .wb_operation_pack_canonical_json(contract$reference)))
+      fail("Bounded primitive reference facts differ from authenticated retained ancestry.")
+  }
+  invisible(TRUE)
+}
+
+.wb_operation_pack_v5_request_audit <- function(request, registration, operation,
+    bundle, inputs, params) {
+  .wb_operation_pack_v3_request_audit(request, registration, operation, bundle, inputs, params)
+  expected <- .wb_operation_pack_v5_input_contracts(request, operation, inputs)
+  if (!identical(expected, request$input_contracts)) .wb_operation_pack_v3_error(
+    "PYBENCH_CAPABILITY_MISMATCH", "Primitive declarations differ from resolved inputs.", "staging")
+  .wb_operation_pack_v5_contract_assert(request,
+    values = attr(request, "operation_pack_v3_provenance_read_values") %||% list())
+}
+
+.wb_operation_pack_v5_adapter <- function(adapter, request) {
+  # Existing authenticated ancestry readers are consumed by core. The author
+  # receives only the bounded projection, never paths, envelopes or callbacks.
+  for (record in request$provenance_reads %||% list()) adapter$readers[[record$name]]()
+  names <- vapply(request$inputs, `[[`, character(1), "name")
+  adapter$readers <- adapter$readers[names]
+  adapter
+}
+
+.wb_operation_pack_v5_context <- function(request) {
+  list(inputs = stats::setNames(.wb_operation_pack_v2_deep_copy(request$input_contracts),
+    vapply(request$input_contracts, `[[`, character(1), "name")),
+    trust_policy = request$trust_policy)
+}
+
+.wb_operation_pack_v5_receipt <- function(request, registration, operation,
+    writes, preflight, inputs, ...) {
+  primitive <- attr(operation, "primitive_contract", exact = TRUE)
+  for (output in primitive$outputs) if (output$kind == "obs_table" &&
+      !identical(writes[[output$name]]$value$entity_kind, output$entity_kind))
+    .wb_operation_pack_v3_error("PYBENCH_OUTPUT_INVALID", "Observation table entity kind differs from its declaration.", "audit")
+  receipt <- .wb_operation_pack_v3_receipt(request, registration, operation,
+    writes, preflight, inputs, ...)
+  receipt$schema <- "scworkbench.operation_pack.transition_receipt.v5"
+  receipt$pack_abi_version <- "5"
+  receipt$process_protocol_version <- "native-r-primitive-v1"
+  receipt$trust_policy <- request$trust_policy
+  receipt$input_contracts_identity <- request$execution_capability$input_contracts_identity
+  receipt$receipt_identity <- NULL
+  receipt$receipt_identity <- .wb_operation_pack_v2_identity_scoped(
+    "scworkbench.operation_pack.transition_receipt.v5", "receipt excluding receipt_identity", receipt)
+  receipt
+}
+
+.wb_operation_pack_v5_receipt_audit <- function(receipt, request, registration,
+    operation, preflight) {
+  .wb_operation_pack_v3_receipt_audit(receipt, request, registration, operation, preflight)
+  .wb_operation_pack_v5_contract_assert(request, receipt,
+    values = attr(request, "operation_pack_v3_provenance_read_values") %||% list(),
+    code = "PYBENCH_RECEIPT_MISMATCH")
+}

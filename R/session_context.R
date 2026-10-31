@@ -413,6 +413,10 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
   }
   op_name <- .wb_operation_name_resolve(op_name)
   op <- .wb_op(op_name)
+  if (identical(op$cell_axis_policy, "none") &&
+      (!is.null(inputs$cell_ids) || !identical(inputs$cell_set %||% "all", "all")))
+    .wb_operation_pack_v3_error("PRIMITIVE_CELL_SELECTION_FORBIDDEN",
+      "This operation declares no cell axis; explicit cell selection is unsupported.", "resolution")
   validated <- .wb_validate_op_inputs_contract(op_name = op_name, inputs = inputs, session = session)
   inputs <- validated$inputs
   graph_operation <- (.wb_operation_pack_registry$operations[[op_name]] %||% list())$definition$v4_definition

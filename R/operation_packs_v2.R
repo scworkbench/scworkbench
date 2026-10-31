@@ -182,6 +182,8 @@
     probe <- tryCatch(jsonlite::fromJSON(text, simplifyVector = FALSE), error = identity)
     schema_version <- if (inherits(probe, "error")) "" else
       as.character(probe$schema_version %||% "")[1]
+    if (identical(schema_version, "scworkbench.operation_pack.v5"))
+      return(.wb_operation_pack_v3_read_manifest(path))
     if (identical(schema_version, "scworkbench.operation_pack.v4"))
       return(.wb_operation_pack_v4_read_manifest(path))
     if (identical(schema_version, "scworkbench.operation_pack.v3"))

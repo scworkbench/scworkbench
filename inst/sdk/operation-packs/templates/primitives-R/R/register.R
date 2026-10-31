@@ -1,0 +1,5 @@
+register_operation_pack <- function() {
+  scworkbench::wb_operation_pack_register(
+    system.file("scworkbench", "operation-pack.json", package = "@PACKAGE@"),
+    list(`@NAMESPACE@::keyed_contrast` = .keyed_contrast))
+}

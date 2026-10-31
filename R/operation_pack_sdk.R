@@ -27,13 +27,15 @@
 #' @param email Maintainer email address.
 #' @param license Supported template license, currently `"MIT"`.
 #' @param backend Supported installed template backend, currently `"R"`.
-#' @param template `"matrix_cell_sum"` (ABI3) or `"graph"` (ABI4).
+#' @param template `"matrix_cell_sum"` (ABI3), `"graph"` (ABI4), or
+#'   `"primitives"` (ABI5 native R non-cell tables).
 #' @return Descriptor with SDK version, project, package, namespace and manifest.
 #' @export
 wb_operation_pack_scaffold <- function(path, package, namespace, author, email,
                                        license = "MIT", backend = "R",
                                        template = c("matrix_cell_sum", "graph")) {
-  template <- match.arg(template)
+  template <- if (missing(template)) "matrix_cell_sum" else
+    match.arg(template, c("matrix_cell_sum", "graph", "primitives"))
   path <- .wb_sdk_text(path, "path")
   package <- .wb_sdk_text(package, "package")
   namespace <- .wb_sdk_text(namespace, "namespace")
@@ -58,7 +60,7 @@ wb_operation_pack_scaffold <- function(path, package, namespace, author, email,
   stage <- tempfile(".scwb-sdk-", tmpdir = parent)
   if (!dir.create(stage)) stop("Cannot create scaffold staging directory.", call. = FALSE)
   on.exit(if (dir.exists(stage)) unlink(stage, recursive = TRUE, force = TRUE), add = TRUE)
-  template_root <- .wb_sdk_asset("templates", if (template == "graph") "graph-R" else "R")
+  template_root <- .wb_sdk_asset("templates", if (template == "primitives") "primitives-R" else if (template == "graph") "graph-R" else "R")
   paths <- sort(list.files(template_root, recursive = TRUE, all.files = TRUE,
     no.. = TRUE, include.dirs = FALSE))
   replacements <- c("@PACKAGE@" = package, "@NAMESPACE@" = namespace,
@@ -82,8 +84,8 @@ wb_operation_pack_scaffold <- function(path, package, namespace, author, email,
   publish_hook <- getOption("scworkbench.sdk_scaffold_publication_test_hook", NULL)
   if (is.function(publish_hook)) publish_hook(stage, destination)
   .Call(C_scwb_sdk_publish_noreplace, stage, destination)
-  list(sdk_version = if (template == "graph") "1.1.0" else "1.0.0",
-    pack_abi_version = if (template == "graph") "4" else "3",
+  list(sdk_version = if (template == "primitives") "1.2.0" else if (template == "graph") "1.1.0" else "1.0.0",
+    pack_abi_version = if (template == "primitives") "5" else if (template == "graph") "4" else "3",
     path = destination, package = package,
     namespace = namespace, manifest = file.path(destination, "inst",
       "scworkbench", "operation-pack.json"))

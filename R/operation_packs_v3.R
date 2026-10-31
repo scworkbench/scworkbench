@@ -1022,10 +1022,10 @@
     }
   }
   content <- .wb_operation_pack_v2_content_identity(installed_path)
-  identity <- (if (abi == "4") .wb_operation_pack_v4_identity else .wb_operation_pack_v3_identity)(manifest,
+  identity <- (if (abi == "5") .wb_operation_pack_v5_identity else if (abi == "4") .wb_operation_pack_v4_identity else .wb_operation_pack_v3_identity)(manifest,
     .wb_operation_pack_v2_file_sha256(manifest_path), content)
   definitions <- stats::setNames(lapply(manifest$operations,
-    if (abi == "4") .wb_operation_pack_v4_catalog_definition else .wb_operation_pack_v3_catalog_definition), expected)
+    if (abi == "5") .wb_operation_pack_v5_catalog_definition else if (abi == "4") .wb_operation_pack_v4_catalog_definition else .wb_operation_pack_v3_catalog_definition), expected)
   structure(list(manifest = manifest, runners = runners,
     identity = identity, definitions = definitions, protocol_version = abi,
     manifest_path = manifest_path, installed_path = installed_path,
@@ -1036,7 +1036,7 @@
         NA_character_)[1], distribution_identity = content,
       manifest_source_identity = identity$manifest_source_identity,
       entry_point_identity = identity$entry_point_identity)),
-    class = c(if (abi == "4") "wb_operation_pack_registration_v4", "wb_operation_pack_registration_v3",
+    class = c(if (abi == "5") "wb_operation_pack_registration_v5", if (abi == "4") "wb_operation_pack_registration_v4", "wb_operation_pack_registration_v3",
       "wb_operation_pack_registration_v2", "wb_operation_pack_registration",
       "list"))
 }
@@ -1046,7 +1046,7 @@
 .wb_operation_pack_v3_invoke <- function(package, lib.loc = NULL, abi = "3") {
   manifest_path <- .wb_operation_pack_v3_manifest_path(package, lib.loc)
   description <- utils::packageDescription(package, lib.loc = lib.loc)
-  manifest <- (if (abi == "4") .wb_operation_pack_v4_normalize else .wb_operation_pack_v3_normalize)(
+  manifest <- (if (abi == "5") .wb_operation_pack_v5_normalize else if (abi == "4") .wb_operation_pack_v4_normalize else .wb_operation_pack_v3_normalize)(
     (if (abi == "4") .wb_operation_pack_v4_read_manifest else .wb_operation_pack_v3_read_manifest)(manifest_path), package,
     description)
   if (!identical(as.character(manifest$backend)[1], "R"))
