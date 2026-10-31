@@ -28,7 +28,7 @@ Constructor: `wb_prim_matrix`
 
 Title: Matrix Reference
 
-Description: Symbolic reference to a feature-by-cell matrix stored in the bundle.
+Description: Symbolic reference to a feature-by-cell matrix stored in the bundle, or finite owned values through wb_prim_matrix_values for native primitive IO.
 
 Shape: matrix_id
 

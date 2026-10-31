@@ -31,7 +31,7 @@ wb_operation_pack_scaffold(
 \item{backend}{Supported installed template backend, currently \code{"R"}.}
 
 \item{template}{\code{"matrix_cell_sum"} (ABI3), \code{"graph"} (ABI4), or
-\code{"primitives"} (ABI5 native R non-cell tables).}
+\code{"primitives"} (ABI5 tables), or \code{"native_matrix"} (ABI5 logical matrix IO).}
 }
 \value{
 Descriptor with SDK version, project, package, namespace and manifest.

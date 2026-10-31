@@ -1168,6 +1168,116 @@
       "installed_relative_path": "sdk/operation-packs/templates/graph-R/tests/run_contract_tests.R"
     },
     {
+      "path": "inst/sdk/operation-packs/templates/native-matrix-R/DESCRIPTION",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/sdk/operation-packs/templates/native-matrix-R/DESCRIPTION",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "sdk/operation-packs/templates/native-matrix-R/DESCRIPTION"
+    },
+    {
+      "path": "inst/sdk/operation-packs/templates/native-matrix-R/inst/scworkbench/operation-pack.json",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/sdk/operation-packs/templates/native-matrix-R/inst/scworkbench/operation-pack.json",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "sdk/operation-packs/templates/native-matrix-R/inst/scworkbench/operation-pack.json"
+    },
+    {
+      "path": "inst/sdk/operation-packs/templates/native-matrix-R/LICENSE",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/sdk/operation-packs/templates/native-matrix-R/LICENSE",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "sdk/operation-packs/templates/native-matrix-R/LICENSE"
+    },
+    {
+      "path": "inst/sdk/operation-packs/templates/native-matrix-R/LICENSE.md",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/sdk/operation-packs/templates/native-matrix-R/LICENSE.md",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "sdk/operation-packs/templates/native-matrix-R/LICENSE.md"
+    },
+    {
+      "path": "inst/sdk/operation-packs/templates/native-matrix-R/man/register_operation_pack.Rd",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/sdk/operation-packs/templates/native-matrix-R/man/register_operation_pack.Rd",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "sdk/operation-packs/templates/native-matrix-R/man/register_operation_pack.Rd"
+    },
+    {
+      "path": "inst/sdk/operation-packs/templates/native-matrix-R/NAMESPACE",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/sdk/operation-packs/templates/native-matrix-R/NAMESPACE",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "sdk/operation-packs/templates/native-matrix-R/NAMESPACE"
+    },
+    {
+      "path": "inst/sdk/operation-packs/templates/native-matrix-R/R/register.R",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/sdk/operation-packs/templates/native-matrix-R/R/register.R",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "sdk/operation-packs/templates/native-matrix-R/R/register.R"
+    },
+    {
+      "path": "inst/sdk/operation-packs/templates/native-matrix-R/R/scale_matrix.R",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/sdk/operation-packs/templates/native-matrix-R/R/scale_matrix.R",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "sdk/operation-packs/templates/native-matrix-R/R/scale_matrix.R"
+    },
+    {
+      "path": "inst/sdk/operation-packs/templates/native-matrix-R/README.md",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/sdk/operation-packs/templates/native-matrix-R/README.md",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "sdk/operation-packs/templates/native-matrix-R/README.md"
+    },
+    {
+      "path": "inst/sdk/operation-packs/templates/native-matrix-R/tests/run_contract_tests.R",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/sdk/operation-packs/templates/native-matrix-R/tests/run_contract_tests.R",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "sdk/operation-packs/templates/native-matrix-R/tests/run_contract_tests.R"
+    },
+    {
       "path": "inst/sdk/operation-packs/templates/primitives-R/DESCRIPTION",
       "class": "public_canonical",
       "audience": "public",
@@ -4809,6 +4919,17 @@
       "installed_relative_path": null
     },
     {
+      "path": "man/wb_operation_pack_sdk_matrix_fixture.Rd",
+      "class": "generated_public_reference",
+      "audience": "public",
+      "status": "generated",
+      "canonical_source": "R/ roxygen comments",
+      "generator": "devtools::document()",
+      "source_tarball": true,
+      "installed_package": false,
+      "installed_relative_path": null
+    },
+    {
       "path": "man/wb_operation_pack_sdk_recipient.Rd",
       "class": "generated_public_reference",
       "audience": "public",
@@ -5107,6 +5228,17 @@
     },
     {
       "path": "man/wb_prim_graph.Rd",
+      "class": "generated_public_reference",
+      "audience": "public",
+      "status": "generated",
+      "canonical_source": "R/ roxygen comments",
+      "generator": "devtools::document()",
+      "source_tarball": true,
+      "installed_package": false,
+      "installed_relative_path": null
+    },
+    {
+      "path": "man/wb_prim_matrix_values.Rd",
       "class": "generated_public_reference",
       "audience": "public",
       "status": "generated",

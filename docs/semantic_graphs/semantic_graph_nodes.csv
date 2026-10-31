@@ -245,7 +245,7 @@
 "primitive:cell_vector_family","primitive","cell_vector_family","Cell Vector Family","Long-form collection of keyed per-cell vectors."
 "primitive:feature_table","primitive","feature_table","Feature Table","Data frame where rows are feature-centric results such as genes, peaks, or markers."
 "primitive:graph","primitive","graph","Standalone Graph","Ordered domain-neutral nodes, edges, incidences and typed attributes with optional independently authenticated multi-axis associations."
-"primitive:matrix","primitive","matrix","Matrix Reference","Symbolic reference to a feature-by-cell matrix stored in the bundle."
+"primitive:matrix","primitive","matrix","Matrix Reference","Symbolic reference to a feature-by-cell matrix stored in the bundle, or finite owned values through wb_prim_matrix_values for native primitive IO."
 "primitive:model_ref","primitive","model_ref","Model Reference","Reference to a stored model artifact and the spaces it maps between."
 "primitive:obs_table","primitive","obs_table","Observation Table","Generic observation-style data frame specialized by table_type and entity_kind."
 "primitive:path_2d_family","primitive","path_2d_family","2D Path Family","Lineage or curve coordinates in a 2D plotting space."

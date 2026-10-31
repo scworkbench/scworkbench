@@ -16,8 +16,9 @@
     {
       "primitive_kind": "matrix",
       "constructor": "wb_prim_matrix",
+      "constructor_aliases": "wb_prim_matrix_values",
       "title": "Matrix Reference",
-      "description": "Symbolic reference to a feature-by-cell matrix stored in the bundle.",
+      "description": "Symbolic reference to a feature-by-cell matrix stored in the bundle, or finite owned values through wb_prim_matrix_values for native primitive IO.",
       "shape": "matrix_id",
       "payload_level": "reference",
       "use_when": ["select expression/accessibility matrix", "pass matrix identity to ops"],

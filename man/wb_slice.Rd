@@ -9,7 +9,7 @@ wb_slice(bundle, matrix_id, features = NULL, cells = NULL)
 \arguments{
 \item{bundle}{Bundle handle from \code{wb_bundle_open()}.}
 
-\item{matrix_id}{Matrix identifier (exact match).}
+\item{matrix_id}{Matrix identifier, or a core-returned native intake reference.}
 
 \item{features}{Optional character vector of feature_ids to subset rows (order and repeats preserved).}
 

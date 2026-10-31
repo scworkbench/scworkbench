@@ -702,11 +702,16 @@ wb_semantic_catalog_audit <- function(bundle = NULL) {
   promoter_kinds <- names(.wb_promoters_by_kind())
   missing_promoter_primitives <- setdiff(promoter_kinds, primitive_catalog_kinds)
   primitive_catalog <- wb_primitive_catalog_semantic()$primitives %||% list()
-  primitive_constructors <- vapply(primitive_catalog, function(x) as.character(x$constructor %||% ""), character(1))
-  primitive_constructors <- primitive_constructors[nzchar(primitive_constructors)]
+  constructor_kinds <- unlist(lapply(primitive_catalog,function(entry) {
+    constructors <- c(entry$constructor %||% character(),entry$constructor_aliases %||% character())
+    stats::setNames(rep(entry$primitive_kind,length(constructors)),constructors)
+  }))
+  primitive_constructors <- names(constructor_kinds)
   missing_primitive_constructor_exports <- setdiff(primitive_constructors, exports)
   exported_primitive_constructors <- exports[grepl("^wb_prim_", exports)]
-  exported_primitive_kinds <- sub("^wb_prim_", "", exported_primitive_constructors)
+  exported_primitive_kinds <- unname(constructor_kinds[exported_primitive_constructors])
+  unknown <- is.na(exported_primitive_kinds)
+  exported_primitive_kinds[unknown] <- sub("^wb_prim_", "", exported_primitive_constructors[unknown])
   missing_constructor_primitives <- setdiff(exported_primitive_kinds, primitive_catalog_kinds)
 
   getter_catalog_names <- vapply(wb_getter_catalog_semantic()$getters, function(x) as.character(x$function_name %||% ""), character(1))
