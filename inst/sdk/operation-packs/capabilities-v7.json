@@ -29,7 +29,7 @@
         "space_2d"
       ],
       "manifest_admission": "native ABI7 scientific table/space declarations, exhaustive operation_abis",
-      "executable_runtime": "candidate pending qualification; existing R executor/getter/writer/materializer",
+      "executable_runtime": "Existing R executor and HDF5 getter/materializer; native whole tables or registered spaces. Qualification is per finite public fixture.",
       "reference_context": "REFERENCE_CONTEXT.md",
       "limits": "Staged verified authority for tables only. Registered HDF5 space inputs, add-only outputs with declared source axes; 2D uses first two dimensions. No Python/native matrix/native graph IO under7.",
       "evidence": [
@@ -47,7 +47,7 @@
     "scaffold_template": "native_space"
   },
   "limitations": [
-    "Legacy3/4/5 delegates retain their own contracts; root7 coexistence execution qualification pending.",
+    "Legacy3/4/5 delegates retain their own contracts; ABI4 graph readers require independently promoted retained artifacts.",
     "Current fitted-source association is distinct from staged producer occurrence.",
     "No universal historical foundation copy, scale or backend parity claim."
   ]

@@ -10,10 +10,13 @@ The additive ABI4 graph reference is documented in [GRAPH_GUIDE.md](GRAPH_GUIDE.
 Use `template = "graph"` when scaffolding and `pack_abi_version = "4"` when
 inspecting capabilities. Existing ABI3 defaults and authority remain unchanged.
 
-The native R non-cell table checkpoint uses `template = "primitives"` and
-`pack_abi_version = "5"`. See [PRIMITIVES_GUIDE.md](PRIMITIVES_GUIDE.md) for
-explicit participation and verified reference facts. This route currently
-admits whole tables only; matrix decoupling remains unqualified.
+The native R table and matrix routes use `template = "primitives"` or
+`"native_matrix"` and `pack_abi_version = "5"`. See
+[PRIMITIVES_GUIDE.md](PRIMITIVES_GUIDE.md) for explicit participation and retained
+reference facts. `template="native_space"` provides ABI7 computed spaces and
+distinct staged-table authority; [REFERENCE_CONTEXT.md](REFERENCE_CONTEXT.md)
+documents every reference field and its limits. ABI7 owning packs can explicitly
+delegate existing ABI3, ABI4 graph and ABI5 operations without rewriting them.
 
 ## Quick start and trust
 
