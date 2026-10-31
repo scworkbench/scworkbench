@@ -127,8 +127,9 @@ test_operation_pack_v5_retained_space_association_contract <- function() {
   current<-inputs;current$current_space_id<-'logical_fit'
   good<-wb_operation_pack_sdk_run(b,'nativetablesfixture::reconstruct',current)
   stopifnot(good$ok)
-  record<-wb_operation_pack_transition_load(wb_session_view(good$result$session),
-    good$result$run$operation_pack_transition$transition_id)
+  record<-.wb_operation_pack_v2_record_validate(file.path(.wb_operation_pack_v2_store(wb_session_view(good$result$session)),
+    good$result$run$operation_pack_transition$transition_id),load_payloads=FALSE)
+  stopifnot(isTRUE(record$ok))
   references<-Filter(function(x) x$name=='loadings',record$request$input_contracts)[[1]]$reference
   association<-references$source_associations[[1]]
   stopifnot(association$kind=='space',association$source_id=='logical_fit',association$status=='current',
@@ -154,8 +155,9 @@ test_operation_pack_v5_retained_space_association_contract <- function() {
   stopifnot(!bad$ok,bad$unchanged)
   historical<-wb_operation_pack_sdk_run(b,'nativetablesfixture::reconstruct',inputs)
   stopifnot(historical$ok)
-  record<-wb_operation_pack_transition_load(wb_session_view(historical$result$session),
-    historical$result$run$operation_pack_transition$transition_id)
+  record<-.wb_operation_pack_v2_record_validate(file.path(.wb_operation_pack_v2_store(wb_session_view(historical$result$session)),
+    historical$result$run$operation_pack_transition$transition_id),load_payloads=FALSE)
+  stopifnot(isTRUE(record$ok))
   association_after<-Filter(function(x) x$name=='loadings',record$request$input_contracts)[[1]]$reference$source_associations[[1]]
   stopifnot(association_after$status=='changed',
     identical(association_after$source_content_identity,association$source_content_identity),
