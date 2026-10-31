@@ -1,0 +1,201 @@
+{
+  "schema_version": "scworkbench.operation_pack.v5",
+  "pack_abi_version": "5",
+  "identity_scheme": "scworkbench.operation_pack.canonical_json.v1",
+  "namespace": "nativetablesfixture",
+  "package": {
+    "name": "scwbNativeTablesFixture",
+    "version": "0.1.0"
+  },
+  "backend": "R",
+  "compatibility": {
+    "scworkbench": {
+      "minimum": "0.1.0",
+      "maximum_exclusive": "0.2.0"
+    },
+    "pack_abi": {
+      "minimum": "5",
+      "maximum": "5"
+    }
+  },
+  "entry_point": "scwbNativeTablesFixture::register_operation_pack",
+  "operations": [
+    {
+      "name": "keyed_contrast",
+      "qualified_name": "nativetablesfixture::keyed_contrast",
+      "title": "Keyed table contrast",
+      "description": "Subtracts matched rows using exact key tuples and preserves left row order.",
+      "runner": ".keyed_contrast",
+      "cell_axis_policy": "none",
+      "trust_policy": "sealed_immutable_inputs_v1",
+      "inputs": [
+        {
+          "name": "left",
+          "kind": "obs_table",
+          "required": true,
+          "alignment": "none",
+          "participation": "reference",
+          "access": "whole_owned_primitive_v1",
+          "reference_policy": "optional_current_provenance_v1"
+        },
+        {
+          "name": "right",
+          "kind": "obs_table",
+          "required": true,
+          "alignment": "none",
+          "participation": "reference",
+          "access": "whole_owned_primitive_v1",
+          "reference_policy": "optional_current_provenance_v1"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "contrast",
+          "kind": "obs_table",
+          "table_type": "keyed_contrast",
+          "entity_kind": "comparison",
+          "depends_on": [
+            "left",
+            "right"
+          ]
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "properties": {
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "keys",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "dependencies": []
+    },
+    {
+      "name": "retain_tables",
+      "qualified_name": "nativetablesfixture::retain_tables",
+      "title": "Retain Tables",
+      "description": "Synthetic public primitive authority fixture.",
+      "runner": ".retain_tables",
+      "cell_axis_policy": "none",
+      "trust_policy": "sealed_immutable_inputs_v1",
+      "inputs": [
+        {
+          "name": "seed_summary",
+          "kind": "obs_table",
+          "required": true,
+          "alignment": "none",
+          "participation": "reference",
+          "access": "whole_owned_primitive_v1",
+          "reference_policy": "optional_current_provenance_v1"
+        },
+        {
+          "name": "seed_loadings",
+          "kind": "feature_table",
+          "required": true,
+          "alignment": "feature_ordered",
+          "participation": "reference",
+          "access": "whole_owned_primitive_v1",
+          "reference_policy": "optional_current_provenance_v1"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "loadings",
+          "kind": "feature_table",
+          "table_type": "pca_fixture_loadings",
+          "axis_source": "seed_loadings",
+          "depends_on": [
+            "seed_loadings"
+          ]
+        },
+        {
+          "name": "summary",
+          "kind": "obs_table",
+          "table_type": "pca_fixture_summary",
+          "entity_kind": "fit",
+          "depends_on": [
+            "seed_summary"
+          ]
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "dependencies": []
+    },
+    {
+      "name": "reconstruct",
+      "qualified_name": "nativetablesfixture::reconstruct",
+      "title": "Reconstruct",
+      "description": "Synthetic public primitive authority fixture.",
+      "runner": ".reconstruct",
+      "cell_axis_policy": "none",
+      "trust_policy": "sealed_immutable_inputs_v1",
+      "inputs": [
+        {
+          "name": "loadings",
+          "kind": "feature_table",
+          "required": true,
+          "alignment": "feature_ordered",
+          "participation": "reference",
+          "access": "whole_owned_primitive_v1",
+          "reference_policy": "current_provenance_bound_v1"
+        },
+        {
+          "name": "summary",
+          "kind": "obs_table",
+          "required": true,
+          "alignment": "none",
+          "participation": "reference",
+          "access": "whole_owned_primitive_v1",
+          "reference_policy": "current_provenance_bound_v1"
+        },
+        {
+          "name": "delta",
+          "kind": "obs_table",
+          "required": true,
+          "alignment": "none",
+          "participation": "reference",
+          "access": "whole_owned_primitive_v1",
+          "reference_policy": "optional_current_provenance_v1"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "reconstructed",
+          "kind": "obs_table",
+          "table_type": "pca_fixture_reconstructed",
+          "entity_kind": "comparison",
+          "depends_on": [
+            "loadings",
+            "summary",
+            "delta"
+          ]
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "dependencies": []
+    }
+  ]
+}

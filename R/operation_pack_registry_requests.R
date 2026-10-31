@@ -418,8 +418,8 @@
         transition_id), phase = "promotion",
       class = "wb_operation_pack_v2_error"
     )
-    if (identical(as.character(record$request$schema %||% "")[1],
-        "scworkbench.operation_pack.transition_request.v3")) {
+    if (as.character(record$request$schema %||% "")[1] %in%
+        c("scworkbench.operation_pack.transition_request.v3", "scworkbench.operation_pack.transition_request.v5")) {
       .wb_operation_pack_v3_retained_provenance_assert_current(bundle,
         record$request, source)
       .wb_operation_pack_v3_genomic_retained_assert_current(bundle,
