@@ -1,7 +1,7 @@
 # Staged association has a distinct status and scope. It authenticates the
 # selected engine-produced table occurrence, never a fabricated snapshot or a
 # claim that the producer's fitted foundations are still current.
-.wb_operation_pack_v7_staged_reference <- function(bundle, name, record) {
+.wb_operation_pack_v7_staged_reference <- function(bundle, name, record, integrity = TRUE) {
   binding <- bundle$pybench_session_binding$source_runs[[name]]
   if (is.null(binding) || is.null(binding$transition)) return(NULL)
   occurrence <- list(source_session_id = as.character(binding$session_id),
@@ -13,7 +13,7 @@
   reference$source_scope_identity <- .wb_operation_pack_v2_identity_plain(
     "scworkbench.operation_pack.staged_source_scope.v7", occurrence[c("source_session_id", "source_run_id", "transition_id")])
   .wb_operation_pack_v7_staged_reference_assert(reference, record,
-    file.path(.wb_operation_pack_v2_store(bundle), occurrence$transition_id), integrity = TRUE)
+    file.path(.wb_operation_pack_v2_store(bundle), occurrence$transition_id), integrity = integrity)
   reference
 }
 .wb_operation_pack_v7_staged_reference_assert <- function(reference, input, path, integrity = FALSE) {
@@ -47,7 +47,7 @@
     fail("Staged input differs from the actual selected producer output.")
   invisible(TRUE)
 }
-.wb_operation_pack_v7_input_contracts <- function(request, operation, inputs, bundle) {
+.wb_operation_pack_v7_input_contracts <- function(request, operation, inputs, bundle, integrity = TRUE) {
   declarations <- attr(operation, "primitive_contract")$inputs
   values <- attr(request, "operation_pack_v3_provenance_read_values") %||% list()
   lapply(request$inputs, function(record) {
@@ -59,7 +59,7 @@
       if (length(associations)) reference$source_associations <- associations
     }
     if (input$reference_policy == "current_staged_or_retained_v1" && reference$status != "verified")
-      reference <- .wb_operation_pack_v7_staged_reference(bundle, name, record) %||% reference
+      reference <- .wb_operation_pack_v7_staged_reference(bundle, name, record, integrity) %||% reference
     allowed <- if (input$reference_policy == "optional_current_provenance_v1")
       c("unavailable", "verified") else if (input$reference_policy == "current_provenance_bound_v1")
       "verified" else c("verified", "verified_staged")
@@ -81,6 +81,11 @@
     stage_root, effective_cells, source_refs)
   primitive <- attr(operation, "primitive_contract")
   request$input_contracts <- .wb_operation_pack_v7_input_contracts(request, operation, inputs, bundle)
+  attr(request, "native_staged_guards") <- stats::setNames(lapply(
+    Filter(function(x) x$reference$status == "verified_staged", request$input_contracts), function(x)
+      .wb_operation_pack_v7_staged_guard(x$reference, .wb_operation_pack_v2_store(bundle))),
+    vapply(Filter(function(x) x$reference$status == "verified_staged", request$input_contracts),
+      `[[`, character(1), "name"))
   request$trust_policy <- primitive$trust_policy
   for (i in seq_along(request$outputs)) {
     output <- primitive$outputs[[i]]; descriptor <- request$outputs[[i]]$descriptor
@@ -125,9 +130,13 @@
 .wb_operation_pack_v7_staged_sources_assert <- function(request, bundle = NULL, path = NULL,
     integrity = FALSE) {
   root <- if (!is.null(bundle)) .wb_operation_pack_v2_store(bundle) else dirname(path)
+  guards <- attr(request, "native_staged_guards", exact = TRUE) %||% list()
   for (contract in request$input_contracts) if (contract$reference$status == "verified_staged") {
     record <- Filter(function(x) identical(x$name, contract$name), request$inputs)[[1]]
     parent_path <- file.path(root, contract$reference$producer_occurrence$transition_id)
+    if (!is.null(guards[[contract$name]]) && !identical(guards[[contract$name]],
+        .wb_operation_pack_v7_staged_guard(contract$reference, root)))
+      .wb_operation_pack_v3_error("PRIMITIVE_SOURCE_STALE", "Selected staged source changed after admission.", "execution")
     .wb_operation_pack_v7_staged_reference_assert(contract$reference, record, parent_path, integrity)
   }
   invisible(TRUE)
@@ -160,7 +169,7 @@
 }
 .wb_operation_pack_v7_request_audit <- function(request, registration, operation, bundle, inputs, params) {
   .wb_operation_pack_v3_request_audit(request, registration, operation, bundle, inputs, params)
-  expected <- .wb_operation_pack_v7_input_contracts(request, operation, inputs, bundle)
+  expected <- .wb_operation_pack_v7_input_contracts(request, operation, inputs, bundle, integrity = FALSE)
   if (!identical(expected, request$input_contracts)) .wb_operation_pack_v3_error(
     "PYBENCH_CAPABILITY_MISMATCH", "Resolved inputs differ from declared native contracts.", "staging")
   .wb_operation_pack_v7_contract_assert(request,
@@ -185,4 +194,16 @@
   .wb_operation_pack_v3_receipt_audit(receipt, request, registration, operation, preflight)
   .wb_operation_pack_v7_contract_assert(request, receipt,
     values = attr(request, "operation_pack_v3_provenance_read_values") %||% list(), code = "PYBENCH_RECEIPT_MISMATCH")
+}
+
+# Invocation-local availability guard. Explicit input and recipient checks own
+# byte integrity; dispatch/publication compare metadata without scanning values.
+.wb_operation_pack_v7_staged_guard <- function(reference, root) {
+  path <- file.path(root, reference$producer_occurrence$transition_id)
+  files <- file.path(path, c("request.json", "receipt.json", "state.json",
+    file.path("outputs", reference$output_role, "payload.rds")))
+  info <- file.info(files)
+  .wb_operation_pack_assert(all(file.exists(files)) && !any(info$isdir) &&
+    !anyNA(info$size), "PRIMITIVE_SOURCE_UNAVAILABLE", "Staged source files are unavailable.")
+  list(size = unname(info$size), mtime = unname(as.numeric(info$mtime)))
 }
