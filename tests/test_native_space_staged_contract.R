@@ -57,8 +57,17 @@ test_native_space_original_source_guard_contract <- function() {
     list(kind='space',space_id='answer',cell_id=cells,dimensions=c(3L,3L)),class='wb_primitive'))))
   original<-result$outputs$result
   stopifnot(identical(.wb_operation_pack_v7_bind_space(b,original)$cell_id,cells))
-  wb_add_space(b,'answer',values+100,overwrite=TRUE)
-  error<-tryCatch(.wb_operation_pack_v7_bind_space(b,original),error=identity)
+  immutable<-try(wb_add_space(b,'answer',values+100,overwrite=TRUE),silent=TRUE)
+  stopifnot(inherits(immutable,'try-error'))
+  wb_add_space(b,'new_answer',values+100)
+  redirected<-original;redirected$space_id<-'new_answer'
+  error<-tryCatch(.wb_operation_pack_v7_bind_space(b,redirected),error=identity)
   stopifnot(inherits(error,'error'),identical(error$code,'PRIMITIVE_SOURCE_STALE'))
+  wb_entity_supersede(b,'space','new_answer','answer',reason='fixture explicit successor')
+  old<-wb_entity_lifecycle(b,'space','answer')
+  stopifnot(identical(old$lifecycle_state,'superseded'),
+    identical(.wb_operation_pack_v7_bind_space(b,original)$space_id,'answer'),
+    identical(as.numeric(wb_space(b,'answer')),as.double(1:9)),
+    identical(as.numeric(wb_space(b,'new_answer')),as.double(1:9)+100))
   TRUE
 }

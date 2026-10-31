@@ -15,6 +15,11 @@ spaces<-setNames(lapply(c('shift_space','project_2d','shift_2d'),function(name)f
  actual<-wb_space(stage,'answer');if(is.data.frame(actual))actual<-as.matrix(actual[,-1,drop=FALSE])
  stopifnot(identical(as.numeric(actual),as.numeric(expected)),identical(dim(actual),dim(expected)))
  reuse_op<-if(name=='project_2d')'@NAMESPACE@::shift_2d' else op
+ unbound<-wb_new_run(first$result$run$op_name,outputs=list(result=if(name=='shift_space')wb_prim_space('answer') else wb_prim_space_2d('answer')))
+ unbound_session<-wb_session_add_run(first$result$session,unbound)
+ rejected_binding<-tryCatch(wb_session_run_op(unbound_session,b,reuse_op,inputs=list(x=wb_ref_run(unbound$run_id,'result'),target_id='unbound_copy',delta=0,min_cells=1L)),error=identity)
+ stopifnot(inherits(rejected_binding,'error'),identical(rejected_binding$code,'PRIMITIVE_SOURCE_UNAVAILABLE'))
+
  child<-wb_session_run_op(first$result$session,b,reuse_op,inputs=list(x=wb_ref_run(first$result$run$run_id,'result'),target_id='answer2',delta=0,min_cells=1L))
  p<-wb_session_promote_current(b,child$session,outputs='result');stopifnot(all(p$promoted$status %in% c('ok','skipped')),all(p$promoted$status[p$promoted$run_id==child$run$run_id & p$promoted$output=='result']=='ok'),all(is.na(p$promoted$artifact_id)))
  wb_session_discard(child$session)

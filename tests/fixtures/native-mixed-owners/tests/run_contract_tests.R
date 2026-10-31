@@ -15,7 +15,7 @@ report<-wb_operation_pack_sdk_cases(list(mixed_actual_dependencies=function(){
  graph_p<-wb_session_promote_current(b,graph$session,outputs='result')
  graph_id<-graph_p$promoted$artifact_id[graph_p$promoted$run_id==graph$run$run_id & graph_p$promoted$output=='result']
  wb_session_discard(graph$session)
- vector<-wb_session_run_op(wb_session_new(),b,'nativemixed::shift_vector',inputs=list(x=wb_prim_cell_vector(setNames(c(1,2,3),cells),'continuous'),delta=1,min_cells=1L))
+ vector<-wb_session_run_op(wb_session_new(),b,'nativemixed::shift_vector',inputs=list(x=wb_prim_cell_vector(setNames(c(1,2,3),cells),'continuous'),delta=1,cell_set='set:chosen',min_cells=1L))
  vector_p<-wb_session_promote_current(b,vector$session,outputs='result')
  vector_id<-vector_p$promoted$artifact_id[vector_p$promoted$run_id==vector$run$run_id & vector_p$promoted$output=='result']
  wb_session_discard(vector$session)
