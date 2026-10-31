@@ -272,6 +272,36 @@
     },
     "input_contracts_identity": {
       "$ref": "#/$defs/identity"
+    },
+    "native_reads": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "call_count",
+          "cell_count",
+          "completion"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "call_count": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "cell_count": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "completion": {
+            "const": "complete"
+          }
+        }
+      }
     }
   },
   "allOf": [
@@ -1180,6 +1210,312 @@
               }
             }
           }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "category",
+            "kind",
+            "storage_profile",
+            "writer",
+            "grant_identity",
+            "dimensions",
+            "alignment",
+            "ancestry_identity",
+            "model_linkage",
+            "content_identity",
+            "payload_manifest_identity",
+            "semantic_metadata_identity",
+            "semantic_validation",
+            "observed_descriptor_identity",
+            "cell_order_identity",
+            "feature_order_identity",
+            "matrix_fragment_manifest",
+            "matrix_fragment_manifest_identity"
+          ],
+          "properties": {
+            "category": {
+              "const": "materialization"
+            },
+            "kind": {
+              "const": "matrix"
+            },
+            "storage_profile": {
+              "const": "matrix_backed_chunked_v1"
+            },
+            "writer": {
+              "const": "write_matrix"
+            },
+            "grant_identity": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "scheme",
+                "scope",
+                "sha256"
+              ],
+              "properties": {
+                "scheme": {
+                  "const": "scworkbench.operation_pack.output_grant.v5"
+                },
+                "sha256": {
+                  "$ref": "#/$defs/sha256"
+                },
+                "scope": {
+                  "const": "descriptor excluding grant_identity"
+                }
+              }
+            },
+            "dimensions": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "alignment": {
+              "const": "cell_and_feature_ordered"
+            },
+            "ancestry_identity": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "scheme",
+                "sha256"
+              ],
+              "properties": {
+                "scheme": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "scope": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sha256": {
+                  "$ref": "#/$defs/sha256"
+                }
+              }
+            },
+            "model_linkage": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "mode"
+                  ],
+                  "properties": {
+                    "mode": {
+                      "const": "none"
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "mode",
+                    "reference_name",
+                    "reference_identity"
+                  ],
+                  "properties": {
+                    "mode": {
+                      "enum": [
+                        "input",
+                        "sibling_output"
+                      ]
+                    },
+                    "reference_name": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]*$"
+                    },
+                    "reference_identity": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "scheme",
+                        "sha256"
+                      ],
+                      "properties": {
+                        "scheme": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "scope": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "sha256": {
+                          "$ref": "#/$defs/sha256"
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "content_identity": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "scheme",
+                "sha256"
+              ],
+              "properties": {
+                "scheme": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "scope": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sha256": {
+                  "$ref": "#/$defs/sha256"
+                }
+              }
+            },
+            "payload_manifest_identity": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "scheme",
+                "sha256"
+              ],
+              "properties": {
+                "scheme": {
+                  "const": "scworkbench.operation_pack.payload_manifest.v2"
+                },
+                "sha256": {
+                  "$ref": "#/$defs/sha256"
+                }
+              }
+            },
+            "semantic_metadata_identity": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "scheme",
+                "sha256"
+              ],
+              "properties": {
+                "scheme": {
+                  "const": "scworkbench.operation_pack.semantic_metadata.v2"
+                },
+                "sha256": {
+                  "$ref": "#/$defs/sha256"
+                }
+              }
+            },
+            "semantic_validation": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "constraints_identity",
+                "status"
+              ],
+              "properties": {
+                "constraints_identity": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "scheme",
+                    "sha256"
+                  ],
+                  "properties": {
+                    "scheme": {
+                      "const": "scworkbench.operation_pack.semantic_constraints.v2"
+                    },
+                    "sha256": {
+                      "$ref": "#/$defs/sha256"
+                    }
+                  }
+                },
+                "status": {
+                  "const": "passed"
+                }
+              }
+            },
+            "observed_descriptor_identity": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "scheme",
+                "scope",
+                "sha256"
+              ],
+              "properties": {
+                "scheme": {
+                  "const": "scworkbench.operation_pack.observed_output.v3"
+                },
+                "sha256": {
+                  "$ref": "#/$defs/sha256"
+                },
+                "scope": {
+                  "const": "descriptor excluding observed_descriptor_identity"
+                }
+              }
+            },
+            "cell_order_identity": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "scheme",
+                "sha256"
+              ],
+              "properties": {
+                "scheme": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "scope": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sha256": {
+                  "$ref": "#/$defs/sha256"
+                }
+              }
+            },
+            "feature_order_identity": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "scheme",
+                "sha256"
+              ],
+              "properties": {
+                "scheme": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "scope": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "sha256": {
+                  "$ref": "#/$defs/sha256"
+                }
+              }
+            },
+            "matrix_fragment_manifest": {
+              "$ref": "#/$defs/matrix_fragment_manifest"
+            },
+            "matrix_fragment_manifest_identity": {
+              "$ref": "#/$defs/identity"
+            }
+          }
         }
       ]
     },
@@ -1457,6 +1793,125 @@
               "const": "observation excluding observed_descriptor_identity"
             }
           }
+        }
+      }
+    },
+    "matrix_fragment_manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "dimensions",
+        "feature_order_identity",
+        "cell_order_identity",
+        "fragment_count",
+        "fragments",
+        "fragment_manifest_identity",
+        "logical_grant_identity"
+      ],
+      "properties": {
+        "schema": {
+          "const": "scworkbench.operation_pack.logical_matrix_manifest.v5"
+        },
+        "dimensions": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "feature_order_identity": {
+          "$ref": "#/$defs/identity"
+        },
+        "cell_order_identity": {
+          "$ref": "#/$defs/identity"
+        },
+        "fragment_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "fragments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ordinal",
+              "cell_start",
+              "cell_count",
+              "dimensions",
+              "feature_order_identity",
+              "cell_order_identity",
+              "content_identity",
+              "payload_manifest_identity"
+            ],
+            "properties": {
+              "ordinal": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "cell_start": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "cell_count": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "dimensions": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "feature_order_identity": {
+                "$ref": "#/$defs/identity"
+              },
+              "cell_order_identity": {
+                "$ref": "#/$defs/identity"
+              },
+              "content_identity": {
+                "$ref": "#/$defs/identity"
+              },
+              "payload_manifest_identity": {
+                "$ref": "#/$defs/self_identity"
+              }
+            }
+          },
+          "minItems": 1
+        },
+        "fragment_manifest_identity": {
+          "$ref": "#/$defs/self_identity"
+        },
+        "logical_grant_identity": {
+          "$ref": "#/$defs/identity"
+        }
+      }
+    },
+    "self_identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scheme",
+        "scope",
+        "sha256"
+      ],
+      "properties": {
+        "scheme": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
         }
       }
     }

@@ -20,12 +20,18 @@
     if (input$reference_policy == "current_provenance_bound_v1" && reference$status != "verified")
       .wb_operation_pack_v3_error("PRIMITIVE_REFERENCE_REQUIRED",
         paste0("Input '", name, "' requires a current provenance-bound retained artifact."), "resolution")
-    features <- if (input$kind == "feature_table") .wb_operation_pack_v2_primitive_features(inputs[[name]]) else character()
-    list(name = name, kind = input$kind, participation = input$participation,
-      access = input$access, feature_count = length(features), cell_count = 0L,
+    features <- if (input$kind %in% c("feature_table", "matrix")) .wb_operation_pack_v2_primitive_features(inputs[[name]]) else character()
+    cells <- if (input$kind == "matrix") inputs[[name]]$cell_id else character()
+    result <- list(name = name, kind = input$kind, participation = input$participation,
+      access = input$access, feature_count = length(features), cell_count = length(cells),
       feature_order_identity = .wb_operation_pack_v2_identity_plain("scworkbench.feature_order.v1", features),
-      cell_order_identity = .wb_operation_pack_v2_identity_plain("scworkbench.cell_order.v1", character()),
+      cell_order_identity = .wb_operation_pack_v2_identity_plain("scworkbench.cell_order.v1", cells),
       reference = reference)
+    if (input$kind == "matrix") {
+      result$features <- features; result$cells <- cells
+      result$max_block_cells <- as.integer(request$params[[input$block_size_parameter]])
+    }
+    result
   })
 }
 
@@ -41,6 +47,8 @@
   # Feature axes are declared scientifically rather than inherited from input 1.
   for (i in seq_along(request$outputs)) {
     output <- primitive$outputs[[i]]
+    if (output$kind == "matrix") request$outputs[[i]] <-
+      .wb_operation_pack_v5_matrix_output_grant(bundle,request,operation,output,inputs,params,request$outputs[[i]])
     descriptor <- request$outputs[[i]]$descriptor
     if (output$kind == "feature_table") descriptor$expected_feature_order_identity <- .wb_operation_pack_v2_identity_plain(
       "scworkbench.feature_order.v1", .wb_operation_pack_v2_primitive_features(inputs[[output$axis_source]]))
@@ -95,6 +103,7 @@
         .wb_operation_pack_canonical_json(contract$reference)))
       fail("Bounded primitive reference facts differ from authenticated retained ancestry.")
   }
+  if (!is.null(receipt)) .wb_operation_pack_v5_native_record_assert(request,receipt,path)
   invisible(TRUE)
 }
 
@@ -134,6 +143,9 @@
   receipt$schema <- "scworkbench.operation_pack.transition_receipt.v5"
   receipt$pack_abi_version <- "5"
   receipt$process_protocol_version <- "native-r-primitive-v1"
+  state <- list(...)$derived_fitted_axis_state
+  if (length(state$native_readers %||% list())) receipt$native_reads <-
+    unname(lapply(state$native_readers, function(x) x$completion()))
   receipt$trust_policy <- request$trust_policy
   receipt$input_contracts_identity <- request$execution_capability$input_contracts_identity
   receipt$receipt_identity <- NULL

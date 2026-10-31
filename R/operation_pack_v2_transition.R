@@ -598,6 +598,10 @@
     if (identical(inputs[[name]]$kind, "graph") &&
       inherits(registration, "wb_operation_pack_registration_v4"))
       return(.wb_operation_pack_v4_graph_input(bundle, name, inputs[[name]], declarations[[name]]))
+    if (inherits(registration, "wb_operation_pack_registration_v5") &&
+        identical(inputs[[name]]$kind, "matrix"))
+      return(.wb_operation_pack_v5_matrix_input_descriptor(bundle,name,inputs[[name]],
+        declarations[[name]],stage_root))
     .wb_operation_pack_v2_input_descriptor(name, inputs[[name]], declarations[[name]],
       if (python_backend) transport_inputs[[name]] else NULL,
       g1_model_read = name %in% g1_model_inputs,
@@ -1652,6 +1656,7 @@
   if (abi_v3) .wb_operation_pack_v3_rf_source_assert_current(bundle,
     request, inputs, "audit")
   if (abi_v4) .wb_operation_pack_v4_sources_assert_current(bundle, request)
+  if (abi_v5) .wb_operation_pack_v5_sources_assert_current(bundle,request,inputs)
   .wb_operation_pack_v2_fault("before_dispatch", transition_id = transition_id)
   if (python_backend) {
     process_result <- if (abi_v3) .wb_operation_pack_v3_python_dispatch(
@@ -1673,7 +1678,10 @@
         stage, bundle = bundle, registry_read_values = attr(request,
           "operation_pack_v2_registry_read_values") %||% list())
     if (abi_v3) on.exit(adapter$close_matrix_readers(), add = TRUE)
-    if (abi_v5) adapter <- .wb_operation_pack_v5_adapter(adapter, request)
+    if (abi_v5) {
+      adapter <- .wb_operation_pack_v5_adapter(adapter, request)
+      adapter <- .wb_operation_pack_v5_native_adapter(adapter,request,operation,inputs,bundle,stage)
+    }
     if (abi_v4) adapter <- .wb_operation_pack_v4_graph_adapter(adapter, request, bundle, stage)
     if (abi_v4) on.exit(adapter$consume(), add = TRUE, after = FALSE)
     runner <- registration$runners[[op_name]]
@@ -1892,9 +1900,12 @@
       "/fragments/")
     model_roots <- paste0("outputs/", names(Filter(function(x)
       !is.null(x$tree_manifest), adapter$state$writes)), "/model_tree/")
-    allowed_dynamic <- if (length(c(fragment_roots, model_roots)))
+    intake_roots <- if (abi_v5) vapply(Filter(function(x)
+      identical(x$descriptor$source_reference$source_kind, "owned_intake"),request$inputs),
+      function(x) paste0(x$descriptor$source_reference$reference,"/"),character(1)) else character()
+    allowed_dynamic <- if (length(c(fragment_roots, model_roots,intake_roots)))
       vapply(inventory, function(path) any(startsWith(path,
-        c(fragment_roots, model_roots))), logical(1)) else
+        c(fragment_roots, model_roots,intake_roots))), logical(1)) else
         rep(FALSE, length(inventory))
     observed_fixed <- sort(inventory[!allowed_dynamic], method = "radix")
     if (!identical(observed_fixed, expected_inventory)) .wb_operation_pack_v2_error(
@@ -1927,6 +1938,7 @@
   if (abi_v3) .wb_operation_pack_v3_rf_source_assert_current(bundle,
     request, inputs, "publication")
   if (abi_v4) .wb_operation_pack_v4_sources_assert_current(bundle, request)
+  if (abi_v5) .wb_operation_pack_v5_sources_assert_current(bundle,request,inputs)
   .wb_operation_pack_v2_fault("before_publication", transition_id = transition_id)
   moved <- try(file.rename(stage, final), silent = TRUE)
   if (!isTRUE(moved) || !dir.exists(final)) .wb_operation_pack_v2_error("PYBENCH_PUBLICATION_FAILED",

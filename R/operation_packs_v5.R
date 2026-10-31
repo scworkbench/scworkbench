@@ -1,6 +1,5 @@
 # Native primitive declarations lower into the existing transition machinery.
-# This first checkpoint admits only whole, non-cell table primitives. Matrix
-# contracts are deliberately unavailable pending the serial trust review.
+# Native declarations keep scientific IO separate from physical scheduling.
 .wb_operation_pack_v5_schema <- function(kind = c("manifest", "request", "receipt")) {
   kind <- match.arg(kind)
   name <- if (kind == "manifest") "operation-pack-v5.schema.json" else
@@ -23,21 +22,32 @@
   out$cell_axis_policy <- out$trust_policy <- NULL
   out$inputs <- lapply(op$inputs, function(input) input[c("name", "kind", "required", "alignment")])
   output_names <- vapply(op$outputs, `[[`, character(1), "name")
-  out$outputs <- lapply(op$outputs, function(output) list(
+  terminals <- vapply(Filter(function(x) x$kind != "matrix",op$outputs), `[[`, character(1), "name")
+  out$outputs <- lapply(op$outputs, function(output) {
+    if (output$kind == "matrix") return(list(name = output$name, category = "materialization",
+      kind = "matrix", storage_profile = "matrix_backed_chunked_v1",
+      allocated_id_key = paste0(output$name, "_id"), required = TRUE, promotion_group = "primitives",
+      materialized_by_terminals = unname(as.list(sort(terminals,method="radix")))))
+    list(
     name = output$name, category = "terminal_artifact", kind = output$kind,
     storage_profile = "terminal_primitive_v1", allocated_id_key = paste0(output$name, "_id"),
-    required = TRUE, promotion_group = "primitives", table_type = output$table_type))
-  out$dimension_policies <- lapply(op$outputs, function(output)
+    required = TRUE, promotion_group = "primitives", table_type = output$table_type)
+  })
+  out$dimension_policies <- lapply(Filter(function(x) x$kind != "matrix", op$outputs), function(output)
     list(output = output$name, policy = "data_dependent_table_v1"))
-  out$promotion_closure <- stats::setNames(lapply(output_names, function(x)
-    unname(as.list(output_names))), output_names)
+  out$promotion_closure <- stats::setNames(lapply(terminals, function(x)
+    unname(as.list(sort(output_names,method="radix")))), terminals)
   out$replay_equivalence <- stats::setNames(as.list(rep("exact_canonical_value",
     length(output_names))), output_names)
-  out$provenance_reads <- lapply(op$inputs, function(input) list(
+  out$provenance_reads <- lapply(Filter(function(x) x$kind != "matrix", op$inputs), function(input) list(
     name = paste0("core_reference_", input$name),
     category = "authenticated_core_provenance_snapshot", kind = "artifact_ancestry",
     reader = "read_artifact_ancestry", input = input$name,
     activation = "when_resolved_from_artifact", lifecycle_policy = "require_current"))
+  matrices <- Filter(function(x) x$kind == "matrix", op$outputs)
+  if (length(matrices)) out$retained_parameters <- lapply(matrices, function(output)
+    list(name = paste0(output$name, "_layer"), source = "output_meta", output = output$name,
+      field = .wb_matrix_layer_field(), required = TRUE))
   attr(out, "primitive_contract") <- op
   out
 }
@@ -61,9 +71,28 @@
   for (op in manifest$operations) {
     .wb_operation_pack_v2_param_profile_validate(op$params_schema, op$qualified_name)
     input_names <- vapply(op$inputs, `[[`, character(1), "name")
+    .wb_operation_pack_assert(any(vapply(op$outputs,function(x) x$kind != "matrix",logical(1))),
+      "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Matrix materializations require a declared terminal table in the existing retention closure.")
+    matrix_inputs <- Filter(function(x) x$kind == "matrix", op$inputs)
+    for (input in matrix_inputs) {
+      size <- op$params_schema$properties[[input$block_size_parameter]]
+      .wb_operation_pack_assert(identical(size$type, "integer") && (size$minimum %||% 0) >= 1,
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Matrix block size must name a positive integer parameter.")
+    }
+    .wb_operation_pack_assert(!identical(op$cell_axis_policy, "none") ||
+      !any(vapply(op$inputs, function(x) x$participation == "cell_filter", logical(1))),
+      "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "A no-cell operation cannot declare cell-filter participation.")
     for (output in op$outputs) {
       .wb_operation_pack_assert(all(unlist(output$depends_on) %in% input_names),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Output dependency names an undeclared input.")
+      if (output$kind == "matrix") {
+        source <- Filter(function(x) identical(x$name, output$axis_source), op$inputs)
+        target <- op$params_schema$properties[[output$matrix_id_parameter]]
+        .wb_operation_pack_assert(length(source) == 1L && source[[1]]$kind == "matrix" &&
+          output$axis_source %in% unlist(output$depends_on) && identical(target$type, "string") &&
+          output$matrix_id_parameter %in% unlist(op$params_schema$required),
+          "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Matrix output needs a matrix axis-source dependency and required string ID parameter.")
+      }
       if (output$kind == "feature_table") {
         source <- Filter(function(x) identical(x$name, output$axis_source), op$inputs)
         .wb_operation_pack_assert(length(source) == 1L && source[[1]]$kind == "feature_table" &&
@@ -74,7 +103,13 @@
   }
   lowered <- manifest
   lowered$operations <- lapply(manifest$operations, .wb_operation_pack_v5_lower_operation)
-  .wb_operation_pack_v3_semantic_validate(lowered, validated_successor = TRUE)
+  .wb_operation_pack_v2_semantic_validate(.wb_operation_pack_v3_v2_projection(lowered))
+  table_ops <- Filter(function(op) !any(vapply(c(op$inputs, op$outputs),
+    function(x) x$kind == "matrix", logical(1))), lowered$operations)
+  if (length(table_ops)) {
+    lowered$operations <- table_ops
+    .wb_operation_pack_v3_semantic_validate(lowered, validated_successor = TRUE)
+  }
   manifest
 }
 
@@ -108,8 +143,9 @@
   definition <- .wb_operation_pack_v3_catalog_definition(.wb_operation_pack_v5_lower_operation(op))
   definition$pack_abi_version <- "5"
   definition$v5_definition <- op
-  definition$cell_axis_policy <- "none"
+  definition$cell_axis_policy <- op$cell_axis_policy
   names <- vapply(op$inputs, `[[`, character(1), "name")
-  definition$coverage <- stats::setNames(as.list(rep("reference_only", length(names))), names)
+  definition$coverage <- stats::setNames(lapply(op$inputs, function(input)
+    if (input$participation == "reference") "reference_only" else "cell_indexed"), names)
   definition
 }

@@ -704,6 +704,51 @@
               ]
             }
           }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind",
+            "required",
+            "alignment",
+            "participation",
+            "access",
+            "reference_policy",
+            "block_size_parameter"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "kind": {
+              "const": "matrix"
+            },
+            "required": {
+              "const": true
+            },
+            "alignment": {
+              "const": "cell_and_feature_ordered"
+            },
+            "participation": {
+              "enum": [
+                "cell_filter",
+                "reference"
+              ]
+            },
+            "access": {
+              "const": "logical_cell_blocks_v1"
+            },
+            "reference_policy": {
+              "const": "optional_current_provenance_v1"
+            },
+            "block_size_parameter": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            }
+          }
         }
       ]
     },
@@ -780,6 +825,48 @@
               "pattern": "^[a-z][a-z0-9_]*$"
             }
           }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "depends_on",
+            "kind",
+            "axis_source",
+            "matrix_id_parameter",
+            "layer"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "depends_on": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "uniqueItems": true
+            },
+            "kind": {
+              "const": "matrix"
+            },
+            "axis_source": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "matrix_id_parameter": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "layer": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^\\r\\n]+$"
+            }
+          }
         }
       ]
     },
@@ -821,7 +908,10 @@
           "minLength": 1
         },
         "cell_axis_policy": {
-          "const": "none"
+          "enum": [
+            "none",
+            "selected"
+          ]
         },
         "trust_policy": {
           "const": "stable_foundation_inputs_v1"

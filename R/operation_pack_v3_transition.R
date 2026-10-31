@@ -3999,6 +3999,9 @@
     }
     typed_inputs <- unique(vapply(operation$typed_slice_reads %||% list(),
       `[[`, character(1), "input"))
+    if (abi == "5") typed_inputs <- unique(c(typed_inputs,vapply(Filter(
+      function(x) x$kind == "matrix",attr(operation,"primitive_contract")$inputs),
+      `[[`,character(1),"name")))
     typed_space_inputs <- unique(vapply(operation$typed_space_reads %||%
       list(), `[[`, character(1), "input"))
     record <- .wb_operation_pack_registry$operations[[op_name]]
@@ -4051,7 +4054,14 @@
         return(.wb_operation_pack_v2_bind_inputs(
             bundle, stats::setNames(list(value), name),
             effective_cells)[[name]])
-      .wb_operation_pack_v3_bind_typed_matrix(bundle, value, effective_cells)
+      selection <- effective_cells
+      if (abi == "5") {
+        declaration <- Filter(function(x) identical(x$name,name),
+          attr(operation,"primitive_contract")$inputs)[[1L]]
+        if (declaration$participation == "reference") selection <- NULL
+      }
+      if (abi == "5") .wb_operation_pack_v5_bind_matrix(bundle,value,selection) else
+        .wb_operation_pack_v3_bind_typed_matrix(bundle, value, selection)
     }), names(resolved))
     attr(bound, "operation_pack_v3_source_refs") <- source_refs
     attr(bound, "operation_pack_v4_matrix_source_selections") <-
@@ -4111,6 +4121,12 @@
       operation_pack_runtime = result$receipt$runtime_attestation,
       operation_pack_transition = list(transition_id = result$transition_id,
         receipt_identity = result$receipt$receipt_identity),
-      operation_pack_registry_requests = registry_requests)
+      operation_pack_registry_requests = registry_requests,
+      primitive_input_references = if (abi == "5") stats::setNames(lapply(
+        Filter(function(x) x$descriptor$kind == "matrix",result$request$inputs),
+        function(x) list(ref_type="native_intake",transition_id=result$transition_id,
+          input=x$name,source=x$descriptor$source_reference)),
+        vapply(Filter(function(x) x$descriptor$kind == "matrix",result$request$inputs),
+          `[[`,character(1),"name")) else NULL)
   }
 }

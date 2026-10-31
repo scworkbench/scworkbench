@@ -644,19 +644,21 @@
     output, value$meta)
   layer <- if (is.null(layer_semantics))
     paste0("log1p_cp", result$request$params$scale_factor) else layer_semantics$layer
-  source_input <- as.character(result$request$outputs[[match(output,
-    vapply(result$request$outputs, `[[`, character(1), "name"))]]$descriptor$
-      matrix_fragment_grant$source_input)[1]
+  descriptor <- result$request$outputs[[match(output,vapply(result$request$outputs, `[[`, character(1), "name"))]]$descriptor
+  native <- descriptor$logical_matrix_grant %||% NULL
+  source_input <- as.character((native %||% descriptor$matrix_fragment_grant)$source_input)[1]
   input_record <- result$request$inputs[[match(source_input,
     vapply(result$request$inputs, `[[`, character(1), "name"))]]
   typed <- Filter(function(x) identical(as.character(x$input_name)[1],
     source_input), result$request$typed_slice_grants %||% list())
-  if (length(typed) != 1L)
+  if (is.null(native) && length(typed) != 1L)
     .wb_operation_pack_v3_error("PYBENCH_PUBLICATION_FAILED",
       "Matrix publication cannot resolve one authenticated source matrix.",
       "publication")
-  source_id <- as.character(typed[[1]]$source_reference$matrix_id)[1]
-  source_info <- wb_matrix_info(bundle, source_id)
+  source_id <- if (is.null(native)) as.character(typed[[1]]$source_reference$matrix_id)[1] else
+    input_record$descriptor$matrix_id %||% NULL
+  source_info <- if (!is.null(source_id)) wb_matrix_info(bundle,source_id) else
+    data.frame(feature_type=native$feature_type)
   # The native writer obtains this exact axis from its issued fragment grant.
   # Check that binding before establishing canonical registry membership;
   # fragment unions and the complete bundle axis are not membership authority.
@@ -664,8 +666,9 @@
   fragment_grant <- result$request$outputs[[match(output,
     vapply(result$request$outputs, `[[`, character(1), "name"))]]$descriptor$
       matrix_fragment_grant
+  if (!is.null(native)) fragment_grant <- native
   if (!identical(.wb_operation_pack_v2_identity_plain(
-      "scworkbench.cell_order.v1", unname(as.list(cells))),
+      "scworkbench.cell_order.v1", if (is.null(native)) unname(as.list(cells)) else cells),
       fragment_grant$cell_order_identity))
     .wb_operation_pack_v3_error("PYBENCH_PUBLICATION_FAILED",
       "Matrix membership differs from the issued selected cell axis.",
@@ -700,9 +703,9 @@
     .wb_db_append_chunked(bundle$con, "matrix_cells", data.frame(
       matrix_id = rep(matrix_id, length(cells)), cell_id = cells,
       stringsAsFactors = FALSE))
-    source_features <- DBI::dbGetQuery(bundle$con,
+    source_features <- if (!is.null(source_id)) DBI::dbGetQuery(bundle$con,
       "SELECT * FROM features WHERE matrix_id=? ORDER BY rowid;",
-      params = list(source_id))
+      params = list(source_id)) else data.frame(matrix_id=matrix_id,feature_id=value$feature_id,feature_type=native$feature_type)
     source_features <- source_features[match(value$feature_id,
       source_features$feature_id), , drop = FALSE]
     source_features$matrix_id <- matrix_id

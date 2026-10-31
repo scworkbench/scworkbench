@@ -567,6 +567,10 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
   prod <- op$produces %||% list()
   .wb_validate_op_outputs(op_name, out)
 
+  recorded_inputs <- inputs
+  for (name in names(res$primitive_input_references %||% list()))
+    if (.wb_is_primitive(recorded_inputs[[name]]) && !is.null(recorded_inputs[[name]]$values))
+      recorded_inputs[[name]] <- res$primitive_input_references[[name]]
   run_inputs <- list(
     cell_set = cell_set,
     effective_n = length(effective_cells),
@@ -574,8 +578,9 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
     provenance_refs = prov_refs,
     coverage = coverage$diagnostics,
     cell_set_resolutions = cell_set_resolutions,
-    user_inputs = inputs,
-    symbolic_inputs = .wb_symbolic_inputs_snapshot(op_name = op_name, inputs = inputs),
+    user_inputs = recorded_inputs,
+    primitive_input_references = res$primitive_input_references %||% NULL,
+    symbolic_inputs = .wb_symbolic_inputs_snapshot(op_name = op_name, inputs = recorded_inputs),
     execution_inputs = .wb_execution_inputs_snapshot(
       resolved = resolved,
       effective_cells = effective_cells

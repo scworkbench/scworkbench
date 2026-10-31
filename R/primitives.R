@@ -272,3 +272,33 @@ wb_prim_obs_table <- function(table, table_type = "generic", entity_kind = "gene
     class = "wb_primitive"
   )
 }
+
+#' Construct An Owned Matrix Primitive
+#'
+#' Supply a computed matrix to a native primitive writer, or an anonymous owned
+#' input to a native operation. Core owns intake, storage and publication.
+#' Symbolic registered matrices continue to use [wb_prim_matrix()].
+#' @param values Numeric matrix or numeric sparse Matrix.
+#' @param feature_ids Unique feature axis, defaulting to row names.
+#' @param cell_ids Unique cell axis, defaulting to column names.
+#' @param meta Scientific metadata.
+#' @return An owned `wb_primitive` matrix, with no fabricated durable identifier.
+#' @export
+wb_prim_matrix_values <- function(values, feature_ids = rownames(values),
+    cell_ids = colnames(values), meta = list()) {
+  valid <- (is.matrix(values) && is.numeric(values) && !is.complex(values)) ||
+    inherits(values, "dMatrix")
+  .wb_assert(valid && length(dim(values)) == 2L,
+    "Owned matrix values must be an ordinary numeric matrix or numeric Matrix.")
+  axis <- function(ids, n) is.character(ids) && length(ids) == n && n > 0L &&
+    !anyNA(ids) && all(nzchar(ids)) && !anyDuplicated(ids)
+  .wb_assert(axis(feature_ids, nrow(values)) && axis(cell_ids, ncol(values)),
+    "Owned matrix axes must be complete unique nonempty identifiers.")
+  numbers <- if (inherits(values, "sparseMatrix")) values@x else values
+  .wb_assert(all(is.finite(numbers)), "Owned matrix values must be finite.")
+  dimnames(values) <- list(feature_ids, cell_ids)
+  structure(list(kind = "matrix", values = values,
+    dimensions = as.integer(dim(values)), feature_id = feature_ids,
+    cell_id = cell_ids, storage_profile = "matrix_ordinary_v1",
+    meta = meta %||% list()), class = "wb_primitive")
+}
