@@ -31,13 +31,13 @@ wb_operation_pack_scaffold(
 \item{backend}{Supported installed template backend, currently \code{"R"}.}
 
 \item{template}{\code{"matrix_cell_sum"} (ABI3), \code{"graph"} (ABI4), or
-\code{"primitives"} (ABI5 tables), or \code{"native_matrix"} (ABI5 logical matrix IO).}
+\code{"primitives"} (ABI5 tables), or \code{"native_matrix"} (ABI5 logical matrix IO), or \code{"coexistence"} (ABI3/5 in one ABI6 pack).}
 }
 \value{
 Descriptor with SDK version, project, package, namespace and manifest.
 }
 \description{
-Generate an ABI3 matrix, ABI4 graph, or ABI5 native primitive R project without installation,
+Generate an ABI3 matrix, ABI4 graph, ABI5 native primitive, or ABI6 mixed R project without installation,
 activation, network access or Git mutation. The destination must not exist
 and its parent must exist. Generation is published by one directory rename.
 Publication uses Linux \code{renameat2(RENAME_NOREPLACE)} and atomically refuses

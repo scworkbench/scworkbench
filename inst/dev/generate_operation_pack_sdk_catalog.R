@@ -351,3 +351,22 @@ catalog_v5 <- list(sdk_version = "1.2.0", pack_abi_version = "5",
     "The complete matrix decoupling slice and fresh-author acceptance are separate gates."))
 jsonlite::write_json(catalog_v5, "inst/sdk/operation-packs/capabilities-v5.json",
   auto_unbox = TRUE, pretty = TRUE, null = "null", digits = NA)
+
+# ABI6 is a container selecting unchanged existing operation contracts.
+catalog_v6 <- list(sdk_version = "1.3.0", pack_abi_version = "6",
+  minimum_scworkbench = "0.1.2", backend = "R", operation_abis = list("3", "5"),
+  schema_sha256 = digest::digest(file = "inst/protocol/operation-pack-v6.schema.json", algo = "sha256"),
+  primitive_kinds = as.list(unique(c(kinds, "matrix", "feature_table", "obs_table"))),
+  capabilities = list(list(id = "owning_pack_coexistence", backends = list("R"), kinds = as.list(kinds),
+    manifest_admission = "supported with exhaustive operation_abis map and existing per-route validation",
+    executable_runtime = "existing ABI3 and ABI5 R routes; no ABI6 primitive/execution protocol",
+    source_binding = "One actual installed manifest/distribution; unchanged per-operation definition schemes and authenticated route projections.",
+    limits = "Only operation ABI3/5 and R; unsupported ABI5 primitive kinds remain rejected. No blanket backend/policy qualification.",
+    evidence = list("tests/test_operation_pack_v6_contract.R"), recipe = "COEXISTENCE_GUIDE.md")),
+  operation_capability_inventories = list("capabilities.json", "capabilities-v5.json"),
+  authoring_interface = list(scaffold_template = "coexistence"),
+  limitations = list("ABI2/4 and Python coexistence are not admitted by this finite container.",
+    "Existing primitive semantics, route-specific guarantees and original-source availability requirements remain.",
+    "Changing the owning package changes its distribution/pack identity; old retained records remain inspectable without package activation."))
+jsonlite::write_json(catalog_v6, "inst/sdk/operation-packs/capabilities-v6.json",
+  auto_unbox = TRUE, pretty = TRUE, null = "null", digits = NA)

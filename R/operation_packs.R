@@ -1170,6 +1170,21 @@
 #' @export
 wb_operation_pack_manifest_validate <- function(manifest, runtime_identity = NULL) {
   input <- .wb_operation_pack_manifest_input_any(manifest)
+  if (identical(input$schema_version, "scworkbench.operation_pack.v6")) {
+    .wb_operation_pack_assert(is.null(runtime_identity), "OPERATION_PACK_RUNTIME_IDENTITY_UNTRUSTED",
+      "ABI6 structural validation accepts no caller runtime claims.")
+    normalized <- .wb_operation_pack_v6_normalize(input)
+    source_sha <- attr(input, "operation_pack_v3_source_sha256", exact = TRUE) %||%
+      .wb_operation_pack_sha256(normalized)
+    content <- .wb_operation_pack_v2_id("scworkbench.operation_pack.content.v1",
+      list(structural_manifest_only = TRUE, manifest_source_sha256 = source_sha))
+    return(structure(list(schema_version = "scworkbench.operation_pack.manifest_conformance.v6",
+      ok = TRUE, activated = FALSE, structural_only = TRUE, backend = normalized$backend,
+      identity = .wb_operation_pack_v6_identity(normalized, source_sha, content), manifest = normalized,
+      claims = list(structurally_validated = TRUE, runtime_activated = FALSE,
+        scientifically_validated = FALSE, host_sandboxed = FALSE, bundle_mutated = FALSE)),
+      class = c("wb_operation_pack_manifest_conformance_v6", "wb_operation_pack_manifest_conformance", "list")))
+  }
   if (identical(input$schema_version, "scworkbench.operation_pack.v5")) {
     .wb_operation_pack_assert(is.null(runtime_identity), "OPERATION_PACK_RUNTIME_IDENTITY_UNTRUSTED",
       "ABI5 structural validation accepts no caller runtime claims.")
@@ -1290,7 +1305,7 @@ wb_operation_pack_activate <- function(manifest, runtime_identity = NULL, lib.lo
   } else NULL
   input <- .wb_operation_pack_manifest_input_any(manifest)
   if (as.character(input$schema_version %||% "")[1] %in%
-      c("scworkbench.operation_pack.v3", "scworkbench.operation_pack.v4", "scworkbench.operation_pack.v5")) {
+      c("scworkbench.operation_pack.v3", "scworkbench.operation_pack.v4", "scworkbench.operation_pack.v5", "scworkbench.operation_pack.v6")) {
     abi <- sub("scworkbench.operation_pack.v", "", input$schema_version, fixed = TRUE)
     .wb_operation_pack_assert(is.null(runtime_identity),
       "OPERATION_PACK_RUNTIME_IDENTITY_UNTRUSTED",
@@ -1300,7 +1315,7 @@ wb_operation_pack_activate <- function(manifest, runtime_identity = NULL, lib.lo
       "OPERATION_PACK_MANIFEST_SOURCE_REQUIRED",
       "ABI v3 activation requires original installed manifest bytes.",
       class = "wb_operation_pack_identity_error")
-    validated_v3 <- (if (abi == "5") .wb_operation_pack_v5_normalize else if (abi == "4") .wb_operation_pack_v4_normalize else .wb_operation_pack_v3_normalize)(input)
+    validated_v3 <- (if (abi == "6") .wb_operation_pack_v6_normalize else if (abi == "5") .wb_operation_pack_v5_normalize else if (abi == "4") .wb_operation_pack_v4_normalize else .wb_operation_pack_v3_normalize)(input)
     backend <- as.character(validated_v3$backend)[1]
     if (identical(backend, "R")) {
       .wb_operation_pack_assert(is.null(python), "OPERATION_PACK_BACKEND_MISMATCH",
@@ -1433,7 +1448,13 @@ wb_operation_pack_register <- function(manifest, operations) {
   path <- normalizePath(.wb_operation_pack_scalar(manifest, "manifest"), winslash = "/", mustWork = TRUE)
   .wb_operation_pack_assert(identical(path, context$manifest_path), "OPERATION_PACK_MANIFEST_IDENTITY_MISMATCH",
                             "Entry point attempted to register a manifest other than the installed manifest.")
-  if (identical(as.character(context$abi %||% "1")[1], "5")) {
+  if (identical(as.character(context$abi %||% "1")[1], "6")) {
+    validated <- .wb_operation_pack_v6_normalize(.wb_operation_pack_v3_read_manifest(path),
+      package = context$package, package_description = context$package_description)
+    registration <- .wb_operation_pack_v3_registration(validated, operations,
+      package_description = context$package_description, installed_path = context$installed_path,
+      manifest_path = path, abi = "6")
+  } else if (identical(as.character(context$abi %||% "1")[1], "5")) {
     validated <- .wb_operation_pack_v5_normalize(.wb_operation_pack_v3_read_manifest(path),
       package = context$package, package_description = context$package_description)
     registration <- .wb_operation_pack_v3_registration(validated, operations,
@@ -1474,6 +1495,8 @@ wb_operation_pack_register <- function(manifest, operations) {
   package <- .wb_operation_pack_scalar(package, "package", "^[A-Za-z][A-Za-z0-9.]*$")
   manifest_path <- .wb_operation_pack_manifest_path(package, lib.loc = lib.loc)
   probe <- jsonlite::read_json(manifest_path, simplifyVector = FALSE)
+  if (identical(probe$schema_version, "scworkbench.operation_pack.v6"))
+    return(.wb_operation_pack_v3_invoke(package, lib.loc, abi = "6"))
   if (identical(probe$schema_version, "scworkbench.operation_pack.v5"))
     return(.wb_operation_pack_v3_invoke(package, lib.loc, abi = "5"))
   if (identical(probe$schema_version, "scworkbench.operation_pack.v4"))
@@ -1638,7 +1661,8 @@ wb_operation_pack_validate <- function(package, lib.loc = NULL) {
     raw_runner <- registration$runners[[op_name]]
     definition$runner <- if (inherits(registration, "wb_operation_pack_registration_v3")) {
       .wb_operation_pack_runner(op_name, .wb_operation_pack_v3_runner(op_name,
-        abi = registration$protocol_version))
+        abi = if (inherits(registration, "wb_operation_pack_registration_v6"))
+          registration$manifest$operation_abis[[op_name]] else registration$protocol_version))
     } else if (inherits(registration, "wb_operation_pack_registration_v2")) {
       .wb_operation_pack_runner(op_name, .wb_operation_pack_v2_runner(op_name))
     } else .wb_operation_pack_runner(op_name, raw_runner)

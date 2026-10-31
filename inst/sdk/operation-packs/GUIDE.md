@@ -275,3 +275,7 @@ diagnostics and any temporary logs before process exit.
 - Inspect finalized relocated outputs in a fresh pack-free process.
 - Record exact identities, counts, skips, exits and trust decisions.
 - Run independent author review and package qualification before distribution.
+
+For an existing R package adding native methods alongside unchanged ABI3 methods,
+see [COEXISTENCE_GUIDE.md](COEXISTENCE_GUIDE.md). The ABI6 container selects each
+operation's existing ABI3/5 contract explicitly; it requires core>=0.1.2.

@@ -150,3 +150,8 @@ The old artifacts remain independently inspectable. Missing association facts af
 that retirement cannot be filled from the new current producer by name or shape;
 a requested current-basis assertion must fail closed. The bounded B case exercises
 this lawful public ABI3 replacement and promotion as well as isolated source faults.
+
+A native method can coexist with unchanged ABI3 methods in its owning R package
+using the explicit ABI6 container (core>=0.1.2). See COEXISTENCE_GUIDE.md and the
+`coexistence` scaffold. This preserves each method's own declaration/execution
+contract; it does not widen ABI5's native primitive support.

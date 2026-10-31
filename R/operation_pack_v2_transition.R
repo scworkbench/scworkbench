@@ -1519,6 +1519,7 @@
   if (is.null(registration) || !inherits(registration, "wb_operation_pack_registration_v2")) {
     .wb_operation_pack_v2_error("OPERATION_PACK_INCOMPATIBLE", "Activated handler is not ABI v2.", "resolution")
   }
+  registration <- .wb_operation_pack_registration_for_operation(registration, op_name)
   abi_v3 <- inherits(registration, "wb_operation_pack_registration_v3")
   abi_v4 <- inherits(registration, "wb_operation_pack_registration_v4")
   abi_v5 <- inherits(registration, "wb_operation_pack_registration_v5")
