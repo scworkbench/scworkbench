@@ -84,3 +84,86 @@ test_operation_pack_v5_ancestry_lifecycle_contract <- function() {
     inherits(tryCatch(dispatch(),error=identity),'error'))
   TRUE
 }
+
+
+test_operation_pack_v5_retained_space_association_contract <- function() {
+  oldlibs<-.libPaths();lib<-tempfile('fit_association_lib_');dir.create(lib)
+  packages<-c('scwbNativeTablesFixture','scwbFitAssociationFixture')
+  namespaces<-c('nativetablesfixture','fitassociationfixture')
+  on.exit({
+    for(namespace in namespaces) {
+      pack<-.wb_operation_pack_registry$packs[[namespace]]
+      for(name in pack$operation_names %||% character()) .wb_operation_pack_registry$operations[[name]]<-NULL
+      .wb_operation_pack_registry$packs[[namespace]]<-NULL
+    }
+    for(package in packages) if(package %in% loadedNamespaces()) try(unloadNamespace(package),silent=TRUE)
+    .libPaths(oldlibs);unlink(lib,recursive=TRUE)
+  },add=TRUE)
+  for(path in c('tests/fixtures/operation-pack-v5-tables','tests/fixtures/operation-pack-v3-space-association')) {
+    log<-tempfile(fileext='.log')
+    status<-system2(file.path(R.home('bin'),'R'),c('CMD','INSTALL',paste0('--library=',shQuote(lib)),
+      shQuote(normalizePath(path))),stdout=log,stderr=log)
+    if(status!=0L) stop(paste(readLines(log),collapse='\n'))
+  }
+  .libPaths(c(lib,oldlibs))
+  for(package in packages) wb_operation_pack_load(package,lib.loc=lib)
+  f<-new.env();sys.source('tests/fixtures/operation-pack-v5-tables/tests/oracle_fixtures.R',f)
+  oracle<-f$decoupling_oracle_fixtures()$fit
+  root<-tempfile('fit_space_association_');b<-wb_init_bundle(root)
+  on.exit({try(wb_close_bundle(b),silent=TRUE);unlink(root,recursive=TRUE)},add=TRUE)
+  cells<-paste0('fit_cell_',1:3);wb_define_cells(b,cells)
+  coordinates<-matrix(as.double(1:6),nrow=3L,dimnames=list(cells,c('PC1','PC2')))
+  wb_add_space(b,'logical_fit',coordinates,source='fit_association_contract')
+  loadings<-data.frame(feature_id=rownames(oracle$loadings),oracle$loadings,check.names=FALSE)
+  seeds<-list(seed_loadings=wb_prim_feature_table(loadings),seed_summary=wb_prim_obs_table(oracle$summary))
+  producer<-wb_session_run_op(wb_session_new(),b,'fitassociationfixture::retain_fit',
+    inputs=c(seeds,list(space='logical_fit',min_cells=1L)))
+  promoted<-wb_session_promote_current(b,producer$session,outputs=c('loadings','summary'))
+  ids<-stats::setNames(as.character(promoted$promoted$artifact_id),promoted$promoted$output)
+  invisible(wb_session_discard(producer$session))
+  inputs<-list(loadings=wb_ref_artifact(ids[['loadings']],'loadings'),
+    summary=wb_ref_artifact(ids[['summary']],'summary'),
+    delta=wb_prim_obs_table(data.frame(comparison_id=rownames(oracle$delta),oracle$delta,check.names=FALSE)))
+  current<-inputs;current$current_space_id<-'logical_fit'
+  good<-wb_operation_pack_sdk_run(b,'nativetablesfixture::reconstruct',current)
+  stopifnot(good$ok)
+  record<-wb_operation_pack_transition_load(wb_session_view(good$result$session),
+    good$result$run$operation_pack_transition$transition_id)
+  references<-Filter(function(x) x$name=='loadings',record$request$input_contracts)[[1]]$reference
+  association<-references$source_associations[[1]]
+  stopifnot(association$kind=='space',association$source_id=='logical_fit',association$status=='current',
+    identical(association$source_content_identity,association$current_content_identity))
+  invisible(wb_session_discard(good$result$session))
+  # A producer lacking a real space binding cannot assert this association.
+  unassociated<-wb_session_run_op(wb_session_new(),b,'nativetablesfixture::retain_tables',inputs=seeds)
+  promoted<-wb_session_promote_current(b,unassociated$session,outputs=c('loadings','summary'))
+  other<-stats::setNames(as.character(promoted$promoted$artifact_id),promoted$promoted$output)
+  invisible(wb_session_discard(unassociated$session))
+  # This owned negative fixture invokes the EXISTING authenticated replacement
+  # owner. It does not relax the public writer's bound-identity guard or invent
+  # a model/ref/table producer label. The actual same-ID payload changes.
+  replacement<-coordinates+100
+  .wb_with_mutation_context(bundle=b,route='ingestion',code={
+    .wb_space_payload_write(b,'logical_fit',replacement,source='owned_association_fault',
+      overwrite=TRUE,authenticated_replace=TRUE,provenance_identity='owned_association_fault')
+  })
+  stopifnot(identical(dim(wb_space(b,'logical_fit')),dim(coordinates)),
+    !identical(as.matrix(wb_space(b,'logical_fit')),coordinates),
+    all(wb_entity_lifecycle(b,entity_kind='artifact',entity_id=unname(ids))$lifecycle_state=='current'))
+  bad<-wb_operation_pack_sdk_run(b,'nativetablesfixture::reconstruct',current)
+  stopifnot(!bad$ok,bad$unchanged)
+  historical<-wb_operation_pack_sdk_run(b,'nativetablesfixture::reconstruct',inputs)
+  stopifnot(historical$ok)
+  record<-wb_operation_pack_transition_load(wb_session_view(historical$result$session),
+    historical$result$run$operation_pack_transition$transition_id)
+  association_after<-Filter(function(x) x$name=='loadings',record$request$input_contracts)[[1]]$reference$source_associations[[1]]
+  stopifnot(association_after$status=='changed',
+    identical(association_after$source_content_identity,association$source_content_identity),
+    !identical(association_after$source_content_identity,association_after$current_content_identity))
+  invisible(wb_session_discard(historical$result$session))
+  current$loadings<-wb_ref_artifact(other[['loadings']],'loadings')
+  current$summary<-wb_ref_artifact(other[['summary']],'summary')
+  unavailable<-wb_operation_pack_sdk_run(b,'nativetablesfixture::reconstruct',current)
+  stopifnot(!unavailable$ok,unavailable$unchanged)
+  TRUE
+}

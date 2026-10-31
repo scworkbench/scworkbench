@@ -15,6 +15,13 @@
     identical(a$producer_occurrence, b$producer_occurrence),
     identical(a$source_scope_identity, b$source_scope_identity),
     a$output_role == "loadings", b$output_role == "summary")
+  if (!is.null(params$current_space_id)) {
+    associations <- a$source_associations
+    stopifnot(identical(associations,b$source_associations),length(associations)>0L)
+    selected <- Filter(function(x) identical(x$source_id,params$current_space_id),associations)
+    stopifnot(length(selected)==1L,selected[[1]]$status=="current",
+      identical(selected[[1]]$source_content_identity,selected[[1]]$current_content_identity))
+  }
   summary <- readers$summary()$table
   stopifnot(nrow(summary) == 1L, summary$fit_schema == "pca_fixture.v1",
     isTRUE(summary$centered), identical(summary$scaled, FALSE),

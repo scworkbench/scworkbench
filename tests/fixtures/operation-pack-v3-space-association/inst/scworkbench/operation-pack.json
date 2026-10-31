@@ -1,0 +1,103 @@
+{
+  "schema_version": "scworkbench.operation_pack.v3",
+  "pack_abi_version": "3",
+  "identity_scheme": "scworkbench.operation_pack.canonical_json.v1",
+  "namespace": "fitassociationfixture",
+  "package": {
+    "name": "scwbFitAssociationFixture",
+    "version": "0.1.0"
+  },
+  "backend": "R",
+  "compatibility": {
+    "scworkbench": {
+      "minimum": "0.1.1",
+      "maximum_exclusive": "0.2.0"
+    },
+    "pack_abi": {
+      "minimum": "3",
+      "maximum": "3"
+    }
+  },
+  "entry_point": "scwbFitAssociationFixture::register_operation_pack",
+  "operations": [
+    {
+      "name": "retain_fit",
+      "qualified_name": "fitassociationfixture::retain_fit",
+      "title": "Retain associated synthetic fit",
+      "description": "Actual existing-space input with sibling retained tables.",
+      "runner": ".retain_fit",
+      "inputs": [
+        {
+          "name": "seed_loadings",
+          "kind": "feature_table",
+          "required": true,
+          "alignment": "feature_ordered"
+        },
+        {
+          "name": "seed_summary",
+          "kind": "obs_table",
+          "required": true,
+          "alignment": "none"
+        },
+        {
+          "name": "space",
+          "kind": "space",
+          "required": true,
+          "alignment": "cell_ordered"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "loadings",
+          "category": "terminal_artifact",
+          "kind": "feature_table",
+          "storage_profile": "terminal_primitive_v1",
+          "allocated_id_key": "loadings_id",
+          "required": true,
+          "promotion_group": "fit",
+          "table_type": "pca_fixture_loadings"
+        },
+        {
+          "name": "summary",
+          "category": "terminal_artifact",
+          "kind": "obs_table",
+          "storage_profile": "terminal_primitive_v1",
+          "allocated_id_key": "summary_id",
+          "required": true,
+          "promotion_group": "fit",
+          "table_type": "pca_fixture_summary"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "dimension_policies": [
+        {
+          "output": "loadings",
+          "policy": "data_dependent_table_v1"
+        },
+        {
+          "output": "summary",
+          "policy": "data_dependent_table_v1"
+        }
+      ],
+      "dependencies": [],
+      "promotion_closure": {
+        "loadings": [
+          "loadings",
+          "summary"
+        ],
+        "summary": [
+          "loadings",
+          "summary"
+        ]
+      },
+      "replay_equivalence": {
+        "loadings": "exact_canonical_value",
+        "summary": "exact_canonical_value"
+      }
+    }
+  ]
+}

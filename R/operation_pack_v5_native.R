@@ -73,6 +73,13 @@
 }
 
 .wb_operation_pack_v5_sources_assert_current <- function(bundle,request,inputs) {
+  for (contract in request$input_contracts) {
+    expected <- contract$reference$source_associations
+    if (!length(expected)) next
+    observed <- .wb_operation_pack_v5_source_associations(bundle,contract$reference$producer_occurrence)
+    if (!identical(observed,expected)) .wb_operation_pack_v3_error(
+      "PRIMITIVE_SOURCE_STALE","Producer source association changed after invocation binding.","execution")
+  }
   for (record in request$inputs) {
     if (record$descriptor$kind!='matrix' || record$descriptor$source_reference$source_kind=='owned_intake') next
     value <- inputs[[record$name]]

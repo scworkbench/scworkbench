@@ -1613,6 +1613,16 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
             } else ""
           } else tryCatch(.wb_bundle_path_require(bundle,binding_path,expected_type="either",purpose="model provenance input"),error=function(e) "")
           if (nzchar(absolute) && (file.exists(absolute) || dir.exists(absolute))) .wb_prov_path_identity(absolute) else list(content_sha256=NA_character_,content_identity_scheme=NA_character_)
+        } else if (identical(binding$entity_kind,"space") &&
+            !any(vapply(run$outputs %||% list(),function(output)
+              .wb_is_primitive(output) && output$kind %in% c("space","space_2d") &&
+                identical(as.character(output$space_id),as.character(binding$entity_id)),logical(1))) &&
+            .wb_space_payload_exists(bundle,binding$entity_id)) {
+          # Existing producer-input association, captured at promotion while
+          # this source remains available. Never infer an old identity from
+          # an output that replaces the same logical input.
+          .wb_prov_payload_identity(bundle,wb_prim_space(binding$entity_id),
+            workspace=workspace,staging_bundle=staging_bundle)
         } else list(content_sha256=NA_character_,content_identity_scheme=NA_character_)
         .wb_prov_insert_entity_binding(con, sid, commit_id, rid, "input", binding$binding_name, binding$entity_kind, binding$entity_id, "CONSUMES", path=binding_path, content_hash=binding_identity$content_sha256, content_identity_scheme=binding_identity$content_identity_scheme, source = "resolved_operation_input")
       }

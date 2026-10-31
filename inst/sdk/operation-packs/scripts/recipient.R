@@ -11,7 +11,8 @@ stopifnot(!args[[2L]] %in% wb_list_ops())
 bundle <- wb_open_bundle(args[[1L]], read_only = TRUE)
 stopifnot(isTRUE(wb_validate_bundle(args[[1L]], read_only = TRUE)))
 artifacts <- wb_art_list(bundle)
-stopifnot(nrow(artifacts) >= 2L)
+# A retained primitive may have no public artifact rows (for example a
+# directly promoted matrix). Bundle validation owns required-entity checks.
 for (id in artifacts$artifact_id) stopifnot(inherits(wb_art_load(bundle, id), "wb_primitive"))
 wb_close_bundle(bundle)
 stopifnot(identical(before, fingerprint(args[[1L]])))

@@ -9,7 +9,37 @@
     source_scope_identity = source_scope_identity)
 }
 
-.wb_operation_pack_v5_input_contracts <- function(request, operation, inputs) {
+# Bounded association facts come from the authenticated producer occurrence's
+# existing input bindings. These are identities/status, never space coordinates.
+.wb_operation_pack_v5_source_associations <- function(bundle,occurrence) {
+  rows <- DBI::dbGetQuery(bundle$con,paste0(
+    "SELECT DISTINCT entity_id,content_hash,content_identity_scheme ",
+    "FROM prov_run_entity_bindings WHERE snapshot_id=? AND run_id=? ",
+    "AND direction='input' AND entity_kind='space' ORDER BY entity_id,content_hash;"),
+    params=list(occurrence$source_snapshot_id,occurrence$source_run_id))
+  lapply(seq_len(nrow(rows)),function(i) {
+    id <- as.character(rows$entity_id[[i]])
+    original <- if (!is.na(rows$content_hash[[i]]) &&
+      grepl("^[0-9a-f]{64}$",rows$content_hash[[i]]) &&
+      !is.na(rows$content_identity_scheme[[i]]) && nzchar(rows$content_identity_scheme[[i]]))
+      list(scheme=as.character(rows$content_identity_scheme[[i]]),sha256=as.character(rows$content_hash[[i]])) else NULL
+    current <- tryCatch({
+      payload <- .wb_space_payload_registry_row(bundle,id)
+      .wb_bundle_path_require(bundle,as.character(payload$path[[1]]),expected_type="file",purpose="current source association")
+      identity <- .wb_prov_payload_identity(bundle,wb_prim_space(id))
+      list(scheme=identity$content_identity_scheme,sha256=identity$content_sha256)
+    },error=function(error) NULL)
+    life <- DBI::dbGetQuery(bundle$con,
+      "SELECT lifecycle_state FROM entity_lifecycle WHERE entity_kind='space' AND entity_id=?;",params=list(id))
+    status <- if (is.null(original) || is.null(current)) "unavailable" else
+      if (nrow(life)!=1L || life$lifecycle_state[[1]]!='current') "not_current" else
+      if (identical(original,current)) "current" else "changed"
+    list(kind="space",source_id=id,source_content_identity=original,
+      current_content_identity=current,status=status)
+  })
+}
+
+.wb_operation_pack_v5_input_contracts <- function(request, operation, inputs, bundle) {
   primitive <- attr(operation, "primitive_contract", exact = TRUE)
   values <- attr(request, "operation_pack_v3_provenance_read_values") %||% list()
   declarations <- primitive$inputs[order(vapply(primitive$inputs, `[[`, character(1), "name"), method = "radix")]
@@ -17,6 +47,10 @@
     name <- input$name
     reference <- .wb_operation_pack_v5_reference(values[[paste0("core_reference_", name)]],
       request$execution_capability$source_state_identity)
+    if (reference$status=="verified") {
+      associations <- .wb_operation_pack_v5_source_associations(bundle,reference$producer_occurrence)
+      if (length(associations)) reference$source_associations <- associations
+    }
     if (input$reference_policy == "current_provenance_bound_v1" && reference$status != "verified")
       .wb_operation_pack_v3_error("PRIMITIVE_REFERENCE_REQUIRED",
         paste0("Input '", name, "' requires a current provenance-bound retained artifact."), "resolution")
@@ -43,7 +77,7 @@
     inputs, params, transition_id, session_id, run_id, generation, preflight,
     stage_root, effective_cells, source_refs)
   primitive <- attr(operation, "primitive_contract", exact = TRUE)
-  request$input_contracts <- .wb_operation_pack_v5_input_contracts(request, operation, inputs)
+  request$input_contracts <- .wb_operation_pack_v5_input_contracts(request, operation, inputs, bundle)
   request$trust_policy <- primitive$trust_policy
   # Feature axes are declared scientifically rather than inherited from input 1.
   for (i in seq_along(request$outputs)) {
@@ -101,8 +135,13 @@
     }
     actual <- if (contract$kind == "matrix") list(status="unavailable",reason="not_an_artifact_reference") else
       .wb_operation_pack_v5_reference(value, request$execution_capability$source_state_identity)
+    # Association facts are separately core-derived during request admission,
+    # bound by the input-contract/capability identities and checked for current
+    # consistency at dispatch/publication. The old ancestry envelope is intact.
+    bound_reference <- contract$reference
+    bound_reference$source_associations <- NULL
     if (!identical(.wb_operation_pack_canonical_json(actual),
-        .wb_operation_pack_canonical_json(contract$reference)))
+        .wb_operation_pack_canonical_json(bound_reference)))
       fail("Bounded primitive reference facts differ from authenticated retained ancestry.")
   }
   if (!is.null(receipt)) .wb_operation_pack_v5_native_record_assert(request,receipt,path)
@@ -112,7 +151,7 @@
 .wb_operation_pack_v5_request_audit <- function(request, registration, operation,
     bundle, inputs, params) {
   .wb_operation_pack_v3_request_audit(request, registration, operation, bundle, inputs, params)
-  expected <- .wb_operation_pack_v5_input_contracts(request, operation, inputs)
+  expected <- .wb_operation_pack_v5_input_contracts(request, operation, inputs, bundle)
   if (!identical(expected, request$input_contracts)) .wb_operation_pack_v3_error(
     "PYBENCH_CAPABILITY_MISMATCH", "Primitive declarations differ from resolved inputs.", "staging")
   .wb_operation_pack_v5_contract_assert(request,
