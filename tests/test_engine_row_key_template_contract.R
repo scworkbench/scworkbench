@@ -22,8 +22,10 @@
 test_engine_row_key_template_complete_typed_bytes_and_positive_contract <- function() {
   fast <- scworkbench:::.wb_object_row_key_tokens_template
   actual <- scworkbench:::.wb_object_row_key_tokens
-  eligible <- identical(as.character(getRversion()), "4.4.1") &&
-    identical(as.character(getNamespaceVersion("jsonlite")), "1.8.8")
+  eligible <- (identical(as.character(getRversion()), "4.4.1") &&
+    identical(as.character(getNamespaceVersion("jsonlite")), "1.8.8") ||
+    (identical(as.character(getRversion()), "4.5.2") &&
+     identical(as.character(getNamespaceVersion("jsonlite")), "2.0.0")))
   for (n in c(0L, 1L, 2L, 1001L, 50000L)) {
     keys <- data.frame(key = rep(c("key_50", "key_01"), length.out = n),
       cell_id = if (n) paste0("cell_", seq_len(n)) else character(), stringsAsFactors = FALSE)

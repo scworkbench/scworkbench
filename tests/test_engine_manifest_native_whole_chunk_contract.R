@@ -90,8 +90,10 @@ test_engine_manifest_native_whole_original_integer_boundaries_contract <- functi
   on.exit({DBI::dbDisconnect(con); unlink(path)}, add = TRUE)
   DBI::dbExecute(con, "CREATE TABLE entries(id INTEGER,label TEXT);")
   policy <- .engine_manifest_whole_policy()
-  known <- identical(as.character(getRversion()), "4.4.1") &&
-    identical(as.character(getNamespaceVersion("jsonlite")), "1.8.8")
+  known <- (identical(as.character(getRversion()), "4.4.1") &&
+    identical(as.character(getNamespaceVersion("jsonlite")), "1.8.8") ||
+    (identical(as.character(getRversion()), "4.5.2") &&
+     identical(as.character(getNamespaceVersion("jsonlite")), "2.0.0")))
   whole_hits <- 0L; chunks <- integer(); reference_chunks <- list()
   old <- options(scworkbench.graph_storage_test_hook = function(event, state) {
     if (event == "manifest_native_whole_chunk") {
@@ -192,8 +194,10 @@ test_engine_manifest_native_whole_resources_fault_mutation_contract <- function(
   before <- list(cache = DBI::dbGetQuery(con, "PRAGMA cache_size;"), temp = DBI::dbGetQuery(con, "PRAGMA temp_store;"),
     policy = con@ref$wb_graph_policy, reservation = con@ref$wb_graph_cache_kib)
   expected <- scworkbench:::.wb_manifest_table_identity_materialized(con, "entries")
-  known <- identical(as.character(getRversion()), "4.4.1") &&
-    identical(as.character(getNamespaceVersion("jsonlite")), "1.8.8")
+  known <- (identical(as.character(getRversion()), "4.4.1") &&
+    identical(as.character(getNamespaceVersion("jsonlite")), "1.8.8") ||
+    (identical(as.character(getRversion()), "4.5.2") &&
+     identical(as.character(getNamespaceVersion("jsonlite")), "2.0.0")))
   old <- options(scworkbench.graph_storage_test_hook = function(event, state) {
     if (event == "manifest_native_whole_chunk") stop("WHOLE_NATIVE_FAULT")
   })

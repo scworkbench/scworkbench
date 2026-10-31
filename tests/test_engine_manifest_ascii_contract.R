@@ -57,8 +57,10 @@ test_engine_manifest_ascii_actual_fold_mutation_and_purity_contract <- function(
   });on.exit(options(old),add=TRUE)
   expected <- scworkbench:::.wb_manifest_table_identity_materialized(con,'membership')
   actual <- scworkbench:::.wb_manifest_table_identity(con,'membership')
-  known <- identical(as.character(getRversion()),'4.4.1')&&
-    identical(as.character(getNamespaceVersion('jsonlite')),'1.8.8')
+  known <- (identical(as.character(getRversion()),'4.4.1')&&
+    identical(as.character(getNamespaceVersion('jsonlite')),'1.8.8') ||
+    (identical(as.character(getRversion()), "4.5.2") &&
+     identical(as.character(getNamespaceVersion("jsonlite")), "2.0.0")))
   stopifnot(identical(actual,expected),if(known)hits>0L else hits==0L,
     identical(before,digest::digest(file=path,algo='sha256')))
   DBI::dbExecute(con,'UPDATE membership SET description=? WHERE rowid=5001;',params=list('changed=label'))

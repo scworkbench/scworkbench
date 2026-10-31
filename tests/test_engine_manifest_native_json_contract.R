@@ -109,8 +109,10 @@ test_engine_manifest_native_json_actual_identity_fault_retry_contract <- functio
     temp = DBI::dbGetQuery(con, "PRAGMA temp_store;"), policy = con@ref$wb_graph_policy,
     reservation = con@ref$wb_graph_cache_kib)
   hits <- 0L; misses <- 0L
-  known_pair <- identical(as.character(getRversion()), "4.4.1") &&
-    identical(as.character(getNamespaceVersion("jsonlite")), "1.8.8")
+  known_pair <- (identical(as.character(getRversion()), "4.4.1") &&
+    identical(as.character(getNamespaceVersion("jsonlite")), "1.8.8") ||
+    (identical(as.character(getRversion()), "4.5.2") &&
+     identical(as.character(getNamespaceVersion("jsonlite")), "2.0.0")))
   old <- options(scworkbench.graph_storage_test_hook = function(event, state) {
     if (event == "manifest_native_json") {
       if (state$mode == "native") {

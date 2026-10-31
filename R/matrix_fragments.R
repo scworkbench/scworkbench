@@ -149,7 +149,8 @@ wb_register_matrix_fragment <- function(
   n <- length(ids)
   cap <- min(32 * 1024^2, limit * 1024^2 / 8)
   if (128 * n > cap) return(FALSE)
-  if (!identical(as.character(getNamespaceVersion("jsonlite")), "1.8.8")) return(FALSE)
+  if (!identical(as.character(getNamespaceVersion("jsonlite")), "1.8.8") &&
+      !.wb_literal_json_runtime_supported()) return(FALSE)
   if (any(Encoding(ids) != "unknown") || any(grepl("[^ -~]", ids, useBytes = TRUE))) return(FALSE)
   encoded_bound <- 2 * sum(nchar(ids, type = "bytes")) + 3 * n + 2
   working_bound <- 128 * n + 8 * encoded_bound

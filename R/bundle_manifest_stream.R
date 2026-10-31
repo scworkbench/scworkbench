@@ -71,8 +71,7 @@
                                        observer = NULL, budgets = list(), windows = NULL) {
   budgets <- .wb_graph_effective_budgets(con, budgets)
   native_json <- exists("C_scwb_manifest_scalar_json", inherits = TRUE) &&
-    identical(as.character(getRversion()), "4.4.1") &&
-    identical(as.character(getNamespaceVersion("jsonlite")), "1.8.8")
+    .wb_literal_json_runtime_supported()
   if (RSQLite::sqliteIsTransacting(con) || con@dbname %in% c("", ":memory:")) {
     .wb_graph_require(is.null(con@ref$wb_graph_policy), "GRAPH_RESOURCE_ACCOUNTING_UNAVAILABLE",
       "Bounded manifest observation requires committed file-backed state.")
