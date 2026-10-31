@@ -42,14 +42,14 @@
   rec <- function(v, pth) {
     if (!is.list(v)) return(invisible(NULL))
     rt <- as.character(v$ref_type %||% "")[1]
-    if (rt %in% c("run", "artifact")) {
+    if (rt %in% c("run", "artifact", "native_intake")) {
       i <<- i + 1L
       out[[i]] <<- data.frame(
         path = as.character(pth),
         ref_type = rt,
         run_id = as.character(v$run_id %||% NA_character_)[1],
         artifact_id = as.character(v$artifact_id %||% NA_character_)[1],
-        output = as.character(v$output %||% NA_character_)[1],
+        output = if (rt == "native_intake") paste0("input:",v$input) else as.character(v$output %||% NA_character_)[1],
         stringsAsFactors = FALSE
       )
       return(invisible(NULL))
@@ -168,7 +168,7 @@ wb_session_dag <- function(session,
     parents <- as.character(run$inputs$parents %||% character(0))
     parents <- parents[nzchar(parents)]
     for (pid in unique(parents)) {
-      if (!pid %in% names(runs)) next
+      if (!pid %in% names(runs) || (refs$ref_type[[j]] == "native_intake" && pid == rid)) next
       add_edge(
         from = paste0("run:", pid),
         to = paste0("run:", rid),
@@ -183,7 +183,7 @@ wb_session_dag <- function(session,
     if (is.null(run) || !wb_is_run(run)) next
     refs <- .wb_dag_collect_refs(run$inputs$user_inputs %||% list(), path = "inputs$user_inputs")
     if (!nrow(refs)) next
-    refs <- refs[refs$ref_type == "run" & nzchar(refs$run_id), , drop = FALSE]
+    refs <- refs[refs$ref_type %in% c("run","native_intake") & nzchar(refs$run_id), , drop = FALSE]
     if (!nrow(refs)) next
     for (j in seq_len(nrow(refs))) {
       pid <- as.character(refs$run_id[j])
@@ -191,7 +191,7 @@ wb_session_dag <- function(session,
       add_edge(
         from = paste0("run:", pid),
         to = paste0("run:", rid),
-        edge_type = "input_run_ref",
+        edge_type = if (refs$ref_type[[j]] == "native_intake") "input_scope_ref" else "input_run_ref",
         label = as.character(refs$output[j] %||% NA_character_)
       )
     }

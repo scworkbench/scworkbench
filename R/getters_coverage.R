@@ -179,7 +179,11 @@ wb_cells_with_matrix <- function(bundle, matrix_id) {
   source_id <- NULL
   dims <- NULL
   if (kind == "matrix") {
-    if (!is.null(primitive$values)) {
+    if (!is.null(primitive$native_reference)) {
+      cells <- .wb_coverage_validate_ids(as.character(primitive$cell_id),canonical,
+        paste0("Native intake input ",name))
+      dims <- primitive$dimensions
+    } else if (!is.null(primitive$values)) {
       cells <- as.character(primitive$cell_id %||%
         colnames(primitive$values) %||% character())
       .wb_assert(ncol(primitive$values) == length(cells), paste0(

@@ -73,6 +73,14 @@
 .wb_validate_reference_shape <- function(x, label) {
   .wb_assert(is.list(x), paste0(label, " must be a reference list."))
   ref_type <- as.character(x$ref_type %||% "")[1]
+  if (identical(ref_type,"native_intake")) {
+    .wb_assert(setequal(names(x),c("ref_type","run_id","transition_id","input","source")) && !anyDuplicated(names(x)),
+      paste0(label," must be the complete core-returned native intake reference."))
+    for (field in c("run_id","transition_id","input"))
+      .wb_assert_nonempty_character(x[[field]],paste0(label,"$",field),scalar=TRUE)
+    .wb_assert(is.list(x$source),paste0(label," has no native source binding."))
+    return(x)
+  }
   .wb_assert(ref_type %in% c("run", "artifact"), paste0(label, " has invalid ref_type; expected 'run' or 'artifact'."))
   expected <- if (identical(ref_type, "run")) c("ref_type", "run_id", "output") else c("ref_type", "artifact_id", "output")
   .wb_assert(!is.null(names(x)) && !anyDuplicated(names(x)) && setequal(names(x), expected),
@@ -259,6 +267,9 @@
   .wb_assert(!anyDuplicated(names(resolved)), paste0("Op '", op_name, "' resolved duplicate input names."))
   .wb_assert(all(names(resolved) %in% names(declared)), paste0("Op '", op_name, "' resolved undeclared typed inputs."))
   for (nm in names(op$requires %||% list())) .wb_assert(nm %in% names(resolved), paste0("Op '", op_name, "' did not resolve required input '", nm, "'."))
+  if (!identical(op$pack_abi_version,"5") && any(vapply(resolved,
+      function(x) !is.null(x$native_reference),logical(1))))
+    .wb_assert(FALSE,"Native intake references require the native primitive contract.")
   for (nm in names(resolved)) .wb_assert_kind(resolved[[nm]], declared[[nm]], where = paste0(" for resolved input '", nm, "'"))
   invisible(TRUE)
 }

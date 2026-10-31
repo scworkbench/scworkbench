@@ -1574,9 +1574,10 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
 
       refs <- .wb_dag_collect_refs(run$inputs$user_inputs %||% list(), path = "inputs$user_inputs")
       if (nrow(refs)) {
-        refs <- refs[refs$ref_type == "run" & nzchar(refs$run_id), , drop = FALSE]
+        refs <- refs[refs$ref_type %in% c("run","native_intake") & nzchar(refs$run_id), , drop = FALSE]
         if (nrow(refs)) {
           for (j in seq_len(nrow(refs))) {
+            if (refs$ref_type[[j]] == "native_intake" && refs$run_id[[j]] == rid) next
             DBI::dbExecute(
               con,
               "INSERT OR IGNORE INTO prov_run_edges(snapshot_id, parent_run_id, child_run_id, edge_type, edge_label)
@@ -1585,7 +1586,7 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
                 sid,
                 as.character(refs$run_id[j]),
                 as.character(rid),
-                "input_run_ref",
+                if (refs$ref_type[[j]] == "native_intake") "input_scope_ref" else "input_run_ref",
                 as.character(refs$output[j] %||% NA_character_)
               )
             )

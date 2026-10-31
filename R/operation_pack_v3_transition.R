@@ -4117,16 +4117,18 @@
           force = TRUE)
         stop(error)
       })
-    list(outputs = result$outputs, params = returned_params,
+    returned <- list(outputs = result$outputs, params = returned_params,
       operation_pack_runtime = result$receipt$runtime_attestation,
       operation_pack_transition = list(transition_id = result$transition_id,
         receipt_identity = result$receipt$receipt_identity),
-      operation_pack_registry_requests = registry_requests,
-      primitive_input_references = if (abi == "5") stats::setNames(lapply(
+      operation_pack_registry_requests = registry_requests)
+    if (abi == "5") returned$primitive_input_references <- stats::setNames(lapply(
         Filter(function(x) x$descriptor$kind == "matrix",result$request$inputs),
-        function(x) list(ref_type="native_intake",transition_id=result$transition_id,
+        function(x) list(ref_type=if (x$descriptor$source_reference$source_kind == "owned_intake") "native_intake" else "primitive_input",
+          run_id=result$request$transition$run_id,transition_id=result$transition_id,
           input=x$name,source=x$descriptor$source_reference)),
         vapply(Filter(function(x) x$descriptor$kind == "matrix",result$request$inputs),
-          `[[`,character(1),"name")) else NULL)
+          `[[`,character(1),"name"))
+    returned
   }
 }

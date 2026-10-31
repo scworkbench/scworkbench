@@ -234,3 +234,39 @@ wb_operation_pack_sdk_recipient <- function(bundle, destination, operation) {
   list(path = normalizePath(destination, mustWork = TRUE), exit = as.integer(status),
     log = log, evidence = readLines(log, warn = FALSE))
 }
+
+#' Assemble A Logical Matrix Fixture With Optional Physical Fragmentation
+#'
+#' Test-only assembly through existing ingestion/fragment owners. Pack runners
+#' receive the same logical matrix regardless of layout and need no fragment IDs.
+#' @param path New fixture bundle directory.
+#' @param layout `"single"` or `"fragmented"` physical input layout.
+#' @return Bundle, values, features, cells, requested and selected axes, source ID.
+#' @export
+wb_operation_pack_sdk_matrix_fixture <- function(path,layout=c("single","fragmented")) {
+  layout <- match.arg(layout)
+  if (file.exists(path)) stop("Fixture destination already exists.",call.=FALSE)
+  cells <- c("c4","c1","c5","c2","c3");features<-c("f4","f1","f3","f2")
+  values <- matrix(as.double(0:19),nrow=4L,dimnames=list(features,cells))
+  b <- wb_init_bundle(path);complete<-FALSE
+  on.exit(if(!complete)try(wb_close_bundle(b),silent=TRUE),add=TRUE)
+  wb_define_cells(b,cells)
+  groups <- if (layout=="single") list(cells) else list(cells[1:2],cells[3:5])
+  .wb_with_mutation_context(bundle=b,route="ingestion",code={
+    for (i in seq_along(groups)) {
+      # Existing assembly names physical leaves at second resolution. Both
+      # leaves are created before the single foundational ingestion seal.
+      if (i>1L) Sys.sleep(1.05)
+      ids<-groups[[i]]
+      wb_attach_to_cells(b,cell_ids=ids,matrices=list(source=list(
+        mat=values[,ids,drop=FALSE],layer="counts",feature_type="feature")),source="sdk_matrix_fixture")
+    }
+    .wb_record_declared_ingestion(b,transaction_name="sdk_matrix_fixture",
+      matrix_ids="source",source="sdk_matrix_fixture")
+  })
+  requested<-cells[c(4L,2L,5L)];selected<-cells[c(2L,4L,5L)]
+  wb_set_create(b,"sdk_selected",requested)
+  complete<-TRUE
+  list(bundle=b,values=values,features=features,cells=cells,requested=requested,
+    selected=selected,source="source",cell_set="set:sdk_selected")
+}

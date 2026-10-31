@@ -258,7 +258,12 @@ wb_session_add_run <- function(session, run) {
     if (!is.list(ref) || is.null(ref$ref_type)) {
       val <- ref
     } else {
-      if (identical(ref$ref_type, "run")) {
+      if (identical(ref$ref_type,"native_intake")) {
+        .wb_assert(identical(expected_kind,"matrix"),"Native intake kind does not match this input.")
+        val <- .wb_operation_pack_v5_resolve_intake(bundle,ref)
+        if (ref$run_id %in% names(session$runs)) parents <- unique(c(parents,ref$run_id))
+        prov_refs[[name]] <- ref
+      } else if (identical(ref$ref_type, "run")) {
         run <- .wb_get_run(session, ref$run_id)
         .wb_assert(ref$output %in% names(run$outputs),
                    paste0("Run ", ref$run_id, " has no output '", ref$output, "'."))
@@ -579,7 +584,6 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
     coverage = coverage$diagnostics,
     cell_set_resolutions = cell_set_resolutions,
     user_inputs = recorded_inputs,
-    primitive_input_references = res$primitive_input_references %||% NULL,
     symbolic_inputs = .wb_symbolic_inputs_snapshot(op_name = op_name, inputs = recorded_inputs),
     execution_inputs = .wb_execution_inputs_snapshot(
       resolved = resolved,
@@ -589,6 +593,8 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
       res$operation_pack_registry_requests %||% list()
   )
 
+  if (!is.null(res$primitive_input_references))
+    run_inputs$primitive_input_references <- res$primitive_input_references
   run <- wb_new_run(
     op_name = op_name,
     inputs  = run_inputs,

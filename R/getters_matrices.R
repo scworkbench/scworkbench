@@ -213,8 +213,9 @@ wb_matrix_read_features <- function(bundle,
 # rather than decoding the complete column-major source for every partition.
 # This is a disposable equivalent representation, not a new logical fragment.
 .wb_matrix_stream_reader <- function(bundle, matrix_id, chunk_axis,
-    features = NULL, cells = NULL, index_admit = NULL, plan_admit = NULL) {
-  fragments <- wb_matrix_fragments(bundle, matrix_id)
+    features = NULL, cells = NULL, index_admit = NULL, plan_admit = NULL,
+    .fragments = NULL) {
+  fragments <- .fragments %||% wb_matrix_fragments(bundle, matrix_id)
   selected_features <- if (is.null(features)) NULL else as.character(features)
   selected_cells <- if (is.null(cells)) NULL else as.character(cells)
   reservations <- list(); root <- NULL; closed <- FALSE; ready <- FALSE

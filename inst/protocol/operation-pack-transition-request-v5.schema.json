@@ -825,7 +825,8 @@
                   "enum": [
                     "retained_matrix",
                     "transition_output",
-                    "owned_intake"
+                    "owned_intake",
+                    "retained_intake"
                   ]
                 },
                 "reference": {

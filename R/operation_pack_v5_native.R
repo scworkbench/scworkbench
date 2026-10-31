@@ -46,7 +46,9 @@
 }
 
 .wb_operation_pack_v5_matrix_input_descriptor <- function(bundle,name,value,declaration,stage_root) {
-  if (is.null(value$values)) {
+  if (!is.null(value$native_reference)) {
+    source <- value$native_reference$source
+  } else if (is.null(value$values)) {
     source <- .wb_operation_pack_v5_matrix_source(bundle,value$matrix_id)
   } else {
     relative <- paste0("inputs/",name,"/matrix")
@@ -72,7 +74,10 @@
 .wb_operation_pack_v5_sources_assert_current <- function(bundle,request,inputs) {
   for (record in request$inputs) {
     if (record$descriptor$kind!='matrix' || record$descriptor$source_reference$source_kind=='owned_intake') next
-    actual <- .wb_operation_pack_v5_matrix_source(bundle,inputs[[record$name]]$matrix_id)
+    value <- inputs[[record$name]]
+    actual <- if (!is.null(value$native_reference))
+      .wb_operation_pack_v5_resolve_intake(bundle,value$native_reference$ref)$native_reference$source else
+      .wb_operation_pack_v5_matrix_source(bundle,value$matrix_id)
     if (!identical(actual,record$descriptor$source_reference))
       .wb_operation_pack_v3_error("PRIMITIVE_SOURCE_STALE",
         "Matrix foundation changed after reference/selection binding.","execution")
@@ -89,7 +94,8 @@
     contract <- Filter(function(x) identical(x$name,name),request$input_contracts)[[1]]
     value <- inputs[[name]]
     plan <- if (is.null(value$values)) .wb_matrix_stream_reader(bundle,value$matrix_id,
-      "cells",features=value$feature_id,cells=value$cell_id) else NULL
+      "cells",features=value$feature_id,cells=value$cell_id,
+      .fragments=attr(value,"native_intake_fragments",exact=TRUE)) else NULL
     if (!is.null(plan)) adapter$state$matrix_reader_plans[[name]] <- plan
     adapter$state$native_readers[[name]] <- local({
       value <- value; plan <- plan; name <- name; declaration <- declaration
@@ -223,7 +229,8 @@
   publication <- .wb_operation_pack_v3_publication_grant(bundle,policy,operation,params,
     request$execution_capability$source_state_identity,inputs)
   features <- source$feature_id;cells <- source$cell_id
-  type <- if (is.null(source$values)) as.character(wb_matrix_info(bundle,source$matrix_id)$feature_type[[1]]) else "feature"
+  type <- if (is.null(source$values) && is.null(source$native_reference))
+    as.character(wb_matrix_info(bundle,source$matrix_id)$feature_type[[1]]) else "feature"
   if (length(type)!=1L || is.na(type) || !nzchar(type)) type <- "feature"
   logical <- list(schema="scworkbench.operation_pack.logical_matrix_grant.v5",
     source_input=output$axis_source,dimensions=list(length(features),length(cells)),
@@ -263,6 +270,9 @@
     manifest <- observed[[1]]$descriptor$matrix_fragment_manifest
     .wb_operation_pack_v3_assert_self_identity(grant,"grant_identity","PYBENCH_REOPEN_VALIDATION_FAILED","reopen")
     .wb_operation_pack_v3_assert_self_identity(manifest,"fragment_manifest_identity","PYBENCH_REOPEN_VALIDATION_FAILED","reopen")
+    if (!identical(observed[[1]]$descriptor$feature_order_identity,grant$feature_order_identity) ||
+        !identical(observed[[1]]$descriptor$cell_order_identity,grant$cell_order_identity))
+      fail("Observed logical output axes differ from the issued selection.")
     if (!identical(manifest$logical_grant_identity,.wb_operation_pack_v3_unscoped_identity(grant$grant_identity)) ||
         !identical(manifest$dimensions,grant$dimensions) ||
         !identical(manifest$feature_order_identity,grant$feature_order_identity) ||
@@ -290,6 +300,8 @@
   if (!is.null(path)) for (record in request$inputs) {
     source <- record$descriptor$source_reference
     if (!identical(source$source_kind,"owned_intake")) next
+    if (!identical(source$reference,paste0("inputs/",record$name,"/matrix")))
+      fail("Native intake payload root differs from its declared input closure.")
     actual <- .wb_operation_pack_v2_identity_plain("scworkbench.operation_pack.native_intake.v5",
       list(relative_root=source$reference,sha256=.wb_prov_file_tree_sha256(file.path(path,source$reference))))
     if (!identical(actual,source$state_identity)) fail("Native owned intake payload differs from its retained identity.")
@@ -301,9 +313,10 @@
   # Ordinary R copy-on-modify; do not serialize an owned numerical matrix merely
   # to bind its axes. A backed source remains a getter reference.
   out <- value
-  available <- if (is.null(value$values)) wb_cells_with_matrix(bundle,value$matrix_id) else value$cell_id
+  native <- !is.null(value$native_reference)
+  available <- if (is.null(value$values) && !native) wb_cells_with_matrix(bundle,value$matrix_id) else value$cell_id
   cells <- selection %||% available
-  features <- if (is.null(value$values)) wb_feature_ids(bundle,value$matrix_id) else value$feature_id
+  features <- if (is.null(value$values) && !native) wb_feature_ids(bundle,value$matrix_id) else value$feature_id
   if (!length(cells) || anyNA(cells) || anyDuplicated(cells) || any(!cells %in% available) ||
       !length(features) || anyNA(features) || anyDuplicated(features))
     .wb_operation_pack_v3_error("PRIMITIVE_SELECTION_INVALID","Native source selection has invalid axes.","resolution")
@@ -313,4 +326,45 @@
   out$dimensions<-as.integer(c(length(features),length(cells)))
   out$storage_profile<-if(is.null(value$values)) "matrix_backed_chunked_v1" else "matrix_ordinary_v1"
   out
+}
+
+.wb_operation_pack_v5_resolve_intake <- function(bundle,ref) {
+  transition <- .wb_operation_pack_v2_safe_component(ref$transition_id,"transition_id")
+  input <- .wb_operation_pack_v2_safe_component(ref$input,"input")
+  relative <- file.path("operation_pack_v2",transition)
+  path <- .wb_bundle_path_require(bundle,relative,expected_type="directory",purpose="retained native intake")
+  request <- jsonlite::read_json(file.path(path,"request.json"),simplifyVector=FALSE)
+  receipt <- jsonlite::read_json(file.path(path,"receipt.json"),simplifyVector=FALSE)
+  state <- jsonlite::read_json(file.path(path,"state.json"),simplifyVector=FALSE)
+  .wb_operation_pack_v3_assert_self_identity(request,"request_identity","PRIMITIVE_SOURCE_UNAVAILABLE","resolution")
+  .wb_operation_pack_v3_assert_self_identity(receipt,"receipt_identity","PRIMITIVE_SOURCE_UNAVAILABLE","resolution")
+  record <- Filter(function(x) identical(x$name,input),request$inputs)
+  contract <- Filter(function(x) identical(x$name,input),request$input_contracts %||% list())
+  valid <- identical(request$pack_abi_version,"5") && identical(state$state,"reopened") &&
+    identical(state$receipt_identity,receipt$receipt_identity) &&
+    identical(receipt$request_identity,request$request_identity) &&
+    identical(request$transition$run_id,ref$run_id) && length(record)==1L && length(contract)==1L &&
+    identical(record[[1]]$descriptor$kind,"matrix") &&
+    identical(record[[1]]$descriptor$source_reference$source_kind,"owned_intake") &&
+    identical(.wb_operation_pack_canonical_json(record[[1]]$descriptor$source_reference),
+      .wb_operation_pack_canonical_json(ref$source))
+  if (!valid) .wb_operation_pack_v3_error("PRIMITIVE_SOURCE_UNAVAILABLE",
+    "Native intake reference does not match its retained invocation input.","resolution")
+  original <- record[[1]]$descriptor$source_reference
+  features <- as.character(unlist(contract[[1]]$features,use.names=FALSE))
+  cells <- as.character(unlist(contract[[1]]$cells,use.names=FALSE))
+  if (!identical(original$reference,paste0("inputs/",input,"/matrix")))
+    .wb_operation_pack_v3_error("PRIMITIVE_SOURCE_UNAVAILABLE","Native intake root is outside its declared input.","resolution")
+  root <- file.path(relative,original$reference)
+  .wb_bundle_path_require(bundle,root,expected_type="directory",purpose="native intake payload")
+  source <- list(source_kind="retained_intake",reference=paste0("transition:",transition,"/input/",input),
+    content_identity=original$content_identity,state_identity=original$state_identity,
+    authority_identity=.wb_operation_pack_v3_unscoped_identity(receipt$receipt_identity))
+  value <- structure(list(kind="matrix",matrix_id=NULL,values=NULL,feature_id=features,cell_id=cells,
+    dimensions=as.integer(c(length(features),length(cells))),storage_profile="matrix_native_intake_v1",
+    native_reference=list(ref=ref,source=source),meta=list()),class="wb_primitive")
+  attr(value,"native_intake_fragments") <- data.frame(path=root,
+    feature_ids_json=.wb_matrix_fragment_axis_json(features),cell_ids_json=.wb_matrix_fragment_axis_json(cells),
+    stringsAsFactors=FALSE)
+  value
 }
