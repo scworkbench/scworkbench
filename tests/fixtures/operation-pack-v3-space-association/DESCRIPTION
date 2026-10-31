@@ -2,7 +2,7 @@ Package: scwbFitAssociationFixture
 Title: Synthetic Producer Input Association Fixture
 Version: 0.1.0
 Authors@R: person("Core", "Contracts", email="contracts@example.org", role=c("aut","cre"))
-Description: Uses the existing ABI3 space reader and terminal writer to retain
+Description: Uses existing ABI3 space readers and writers plus terminal writers to retain
     synthetic sibling fit tables with an actual producer output-space binding.
 License: MIT
 Encoding: UTF-8

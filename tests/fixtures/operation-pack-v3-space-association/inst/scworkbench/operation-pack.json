@@ -98,6 +98,10 @@
           "overwrite": {
             "type": "boolean",
             "default": false
+          },
+          "offset": {
+            "type": "number",
+            "default": 0
           }
         },
         "required": [

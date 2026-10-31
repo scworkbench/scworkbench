@@ -197,5 +197,38 @@ test_operation_pack_v5_retained_space_association_contract <- function() {
   current$summary<-wb_ref_artifact(other[['summary']],'summary')
   unavailable<-wb_operation_pack_sdk_run(b,'nativetablesfixture::reconstruct',current)
   stopifnot(!unavailable$ok,unavailable$unchanged)
+  # Restore the owned fault, then exercise a LAWFUL public registered
+  # replacement through the unchanged ABI3 publication policy and promotion.
+  .wb_with_mutation_context(bundle=b,route='ingestion',code={
+    .wb_space_payload_write(b,fitted_id,coordinates,source='owned_association_restore',
+      overwrite=TRUE,authenticated_replace=TRUE,provenance_identity='owned_association_restore')
+  })
+  replacement_fit<-wb_session_run_op(wb_session_new(),b,'fitassociationfixture::retain_fit',
+    inputs=c(list(matrix='fit_source'),seeds,list(space='fit_input',
+      fitted_space_id=fitted_id,overwrite=TRUE,offset=100,min_cells=1L)))
+  replacement_commit<-wb_session_promote_current(b,replacement_fit$session,outputs=c('loadings','summary'))
+  replacement_ids<-stats::setNames(as.character(replacement_commit$promoted$artifact_id),replacement_commit$promoted$output)
+  invisible(wb_session_discard(replacement_fit$session))
+  actual<-.wb_as_coord_matrix(wb_space(b,fitted_id))
+  stopifnot(identical(dim(actual),dim(coordinates)),identical(rownames(actual),rownames(coordinates)),
+    identical(colnames(actual),colnames(coordinates)),identical(as.double(actual),as.double(coordinates+100)),
+    all(wb_entity_lifecycle(b,entity_kind='artifact',entity_id=unname(ids))$lifecycle_state=='current'))
+  old_current<-inputs;old_current$current_space_id<-fitted_id
+  rejected<-wb_operation_pack_sdk_run(b,'nativetablesfixture::reconstruct',old_current)
+  stopifnot(!rejected$ok,rejected$unchanged)
+  old_pair<-wb_operation_pack_sdk_run(b,'nativetablesfixture::reconstruct',inputs)
+  stopifnot(old_pair$ok)
+  invisible(wb_session_discard(old_pair$result$session))
+  new_current<-old_current
+  new_current$loadings<-wb_ref_artifact(replacement_ids[['loadings']],'loadings')
+  new_current$summary<-wb_ref_artifact(replacement_ids[['summary']],'summary')
+  accepted<-wb_operation_pack_sdk_run(b,'nativetablesfixture::reconstruct',new_current)
+  stopifnot(accepted$ok,
+    identical(wb_art_load(b,ids[['loadings']])$table,wb_art_load(b,replacement_ids[['loadings']])$table),
+    identical(wb_art_load(b,ids[['summary']])$table,wb_art_load(b,replacement_ids[['summary']])$table))
+  invisible(wb_session_discard(accepted$result$session))
+  new_current$loadings<-inputs$loadings
+  cross_pair<-wb_operation_pack_sdk_run(b,'nativetablesfixture::reconstruct',new_current)
+  stopifnot(!cross_pair$ok,cross_pair$unchanged,wb_finalize_recipient_bundle(b)$ready)
   TRUE
 }

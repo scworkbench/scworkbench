@@ -143,3 +143,10 @@ The generated ABI5 inventory's `schema_sha256` identifies the native manifest;
 `transition_schema_sha256` identifies its actual request and receipt schemas.
 Candidate source hashes are separate from independent review status. Historical
 ABI3 audit records do not certify the native ABI5 fields or read policy.
+
+Existing authenticated replacement can retire a logical space's old name-to-content
+binding while retaining its immutable producer output record and materialization.
+The old artifacts remain independently inspectable. Missing association facts after
+that retirement cannot be filled from the new current producer by name or shape;
+a requested current-basis assertion must fail closed. The bounded B case exercises
+this lawful public ABI3 replacement and promotion as well as isolated source faults.
