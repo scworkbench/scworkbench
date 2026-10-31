@@ -324,3 +324,37 @@ wb_prim_matrix_values <- function(values, feature_ids = rownames(values),
     cell_id = cell_ids, storage_profile = "matrix_ordinary_v1",
     meta = meta %||% list()), class = "wb_primitive")
 }
+
+#' Create an owned computed space
+#'
+#' Native ABI7 writers allocate the durable identity and publish coordinates.
+#' Register input foundations with `wb_add_space()` before passing a reference.
+#' @param values Finite real matrix, cells by dimensions, with dimension labels.
+#' @param cell_ids Ordered unique cell identifiers, defaulting to row names.
+#' @param meta Scientific metadata.
+#' @return A computed `wb_primitive` of kind `space` or `space_2d`.
+#' @export
+wb_prim_space_values <- function(values, cell_ids = rownames(values), meta = list()) {
+  .wb_assert(is.matrix(values) && is.numeric(values) && !is.complex(values) &&
+    all(is.finite(values)) && nrow(values) > 0L && ncol(values) > 0L,
+    "Space values must be a nonempty finite real matrix.")
+  .wb_assert(is.character(cell_ids) && length(cell_ids) == nrow(values) &&
+    !anyNA(cell_ids) && all(nzchar(cell_ids)) && !anyDuplicated(cell_ids),
+    "Space cells must be unique nonempty strings in row order.")
+  labels <- colnames(values)
+  .wb_assert(is.character(labels) && length(labels) == ncol(values) &&
+    !anyNA(labels) && all(nzchar(labels)) && !anyDuplicated(labels),
+    "Space dimension labels must be unique nonempty strings.")
+  attributes(values) <- list(dim = dim(values), dimnames = list(cell_ids, labels))
+  structure(list(kind = "space", values = values, cell_id = cell_ids,
+    dimensions = as.integer(dim(values)), storage_profile = "space_dense_v1",
+    meta = meta %||% list()), class = "wb_primitive")
+}
+#' @rdname wb_prim_space_values
+#' @export
+wb_prim_space_2d_values <- function(values, cell_ids = rownames(values), meta = list()) {
+  out <- wb_prim_space_values(values, cell_ids, meta)
+  .wb_assert(ncol(values) == 2L, "space_2d requires exactly two coordinate dimensions.")
+  out$kind <- "space_2d"
+  out
+}

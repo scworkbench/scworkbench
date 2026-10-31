@@ -3028,17 +3028,21 @@
 .wb_operation_pack_v3_record_validate <- function(request, receipt, path,
                                                     load_payloads = FALSE,
                                                     graph_connections = list(),
-                                                    .defer_graph_payloads = FALSE) {
+                                                    .defer_graph_payloads = FALSE, .defer_native_sources = FALSE) {
   fail <- function(code, output = NULL) list(ok = FALSE, code = code,
     output = output)
   checked <- tryCatch({
-    schema_assert <- if (identical(request$pack_abi_version, "5"))
+    schema_assert <- if (identical(request$pack_abi_version, "7"))
+      .wb_operation_pack_v7_schema_assert else if (identical(request$pack_abi_version, "5"))
       .wb_operation_pack_v5_schema_assert else if (identical(request$pack_abi_version, "4"))
       .wb_operation_pack_v4_schema_assert else .wb_operation_pack_v3_schema_assert
     schema_assert(request, "request",
       "PYBENCH_REOPEN_VALIDATION_FAILED")
     schema_assert(receipt, "receipt",
       "PYBENCH_REOPEN_VALIDATION_FAILED")
+    if (identical(request$pack_abi_version, "7"))
+      .wb_operation_pack_v7_contract_assert(request, receipt, path = path,
+        code = "PYBENCH_REOPEN_VALIDATION_FAILED", defer_sources = .defer_native_sources)
     if (identical(request$pack_abi_version, "5"))
       .wb_operation_pack_v5_contract_assert(request, receipt, path = path,
         code = "PYBENCH_REOPEN_VALIDATION_FAILED")
@@ -4023,6 +4027,12 @@
     bound <- stats::setNames(lapply(names(resolved), function(name) {
       value <- resolved[[name]]
       if (abi == "4" && identical(value$kind, "graph")) return(value)
+      if (abi == "7" && value$kind %in% c("space", "space_2d")) {
+        declaration <- Filter(function(x) identical(x$name, name),
+          attr(operation, "primitive_contract")$inputs)[[1L]]
+        return(.wb_operation_pack_v7_bind_space(bundle, value,
+          if (declaration$participation == "reference") NULL else effective_cells))
+      }
       if (name %in% typed_space_inputs && identical(value$kind, "space")) {
         out <- .wb_operation_pack_v2_deep_copy(value)
         # Fresh core-created map only: ordinary incoming primitive attributes

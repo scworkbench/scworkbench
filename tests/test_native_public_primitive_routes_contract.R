@@ -14,8 +14,8 @@ test_native_public_primitive_routes_contract <- function() {
   result<-wb_operation_pack_check('tests/fixtures/native-public-routes',
     level='contract',trusted=TRUE,lib.loc=.libPaths())
   cat(paste(result$diagnostics$contract,collapse='\n'),'\n')
-  stopifnot(result$qualified,result$tests$executed==6L,
-    result$tests$passed==6L,result$tests$failed==0L,result$tests$skipped==0L)
+  stopifnot(result$qualified,result$tests$executed==5L,
+    result$tests$passed==5L,result$tests$failed==0L,result$tests$skipped==0L)
   TRUE
 }
 
@@ -25,12 +25,12 @@ test_native_path_domain_validation_contract <- function() {
   good <- wb_prim_path_2d_family(c("a|1", "a", "a|1"), c(1L, 11L, 2L),
     c(0, 2, 3), c(3, 1, 0))
   stopifnot(isTRUE(.wb_path_2d_family_validate(good)))
-  invalid <- list(
-    within(good, { point[3] <- point[1] }),
-    within(good, { x[1] <- Inf }),
-    within(good, { y <- y[-1] }),
-    within(good, { key[1] <- NA_character_ }),
-    within(good, { point[1] <- 1.5 }))
+  invalid <- rep(list(good), 5L)
+  invalid[[1]]$point[3] <- good$point[1]
+  invalid[[2]]$x[1] <- Inf
+  invalid[[3]]$y <- good$y[-1]
+  invalid[[4]]$key[1] <- NA_character_
+  invalid[[5]]$point[1] <- 1.5
   for (bad in invalid) {
     rejected <- try(.wb_operation_pack_v2_writer_value(
       list(kind = "path_2d_family", name = "path"), bad), silent = TRUE)

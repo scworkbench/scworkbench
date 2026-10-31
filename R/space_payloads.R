@@ -689,3 +689,21 @@
                           description = description, overwrite = TRUE,
                           provenance_identity = source)
 }
+
+# Native whole-space delivery binds an already admitted foundation's recorded
+# content identity. This metadata-only plan replaces ordinary primitive JSON;
+# explicit recipient/recovery validation still checks the retained file bytes.
+.wb_space_payload_native_plan <- function(bundle, space_id) {
+  registry <- .wb_space_payload_registry_row(bundle, space_id)
+  path <- .wb_space_payload_path(bundle, registry, must_exist = TRUE)
+  meta <- .wb_space_payload_validate_file(path, expected = registry,
+    verify_hash = FALSE, validate_values = FALSE)
+  info <- file.info(path)
+  source <- list(source_kind = "registered_space", reference = paste0("space:", space_id),
+    content_identity = list(scheme = as.character(registry$content_identity_scheme[[1]]),
+      sha256 = as.character(registry$content_sha256[[1]])),
+    state_identity = .wb_operation_pack_v2_identity_plain(
+      "scworkbench.operation_pack.space_source_state.v7",
+      list(registry = as.list(registry), size = info$size, mtime = as.numeric(info$mtime))))
+  list(registry = registry, path = path, meta = meta, source = source)
+}

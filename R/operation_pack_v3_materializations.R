@@ -103,7 +103,8 @@
   target_kind <- as.character(policy$target_kind)[1]
   target_id <- as.character(params[[as.character(
     policy$target_id_parameter)[1]]])[1]
-  overwrite <- isTRUE(params[[as.character(policy$overwrite_parameter)[1]]])
+  native_space <- identical(policy$policy, "native_space_add_v7")
+  overwrite <- if (native_space) FALSE else isTRUE(params[[as.character(policy$overwrite_parameter)[1]]])
   preimage <- .wb_operation_pack_v3_materialization_preimage(bundle,
     target_kind, target_id, source_state_identity)
   if (identical(preimage$state, "present") && !overwrite)
@@ -123,8 +124,9 @@
     conflict_policy = if (identical(preimage$state, "present"))
       "replace_exact_preimage_v1" else "require_absent_v1",
     preimage = preimage)
+  if (native_space) grant$schema <- "scworkbench.operation_pack.native_space_publication_grant.v7"
   grant$publication_grant_identity <- .wb_operation_pack_v2_identity_scoped(
-    "scworkbench.operation_pack.materialization_publication_grant.v1",
+    grant$schema,
     "grant excluding publication_grant_identity", grant)
   grant
 }

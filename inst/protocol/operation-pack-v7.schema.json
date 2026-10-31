@@ -1,0 +1,957 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scworkbench.org/schemas/operation-pack-v7.schema.json",
+  "title": "Native space and staged-reference owning pack ABI7",
+  "description": "R container with explicit unchanged ABI3/4/5 routes and native ABI7 table/space routes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "pack_abi_version",
+    "identity_scheme",
+    "namespace",
+    "package",
+    "backend",
+    "compatibility",
+    "entry_point",
+    "operations",
+    "operation_abis"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "scworkbench.operation_pack.v7"
+    },
+    "pack_abi_version": {
+      "const": "7"
+    },
+    "identity_scheme": {
+      "const": "scworkbench.operation_pack.canonical_json.v1"
+    },
+    "namespace": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$"
+    },
+    "package": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "backend": {
+      "const": "R"
+    },
+    "compatibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scworkbench",
+        "pack_abi"
+      ],
+      "properties": {
+        "scworkbench": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "minimum",
+            "maximum_exclusive"
+          ],
+          "properties": {
+            "minimum": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maximum_exclusive": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "pack_abi": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "minimum",
+            "maximum"
+          ],
+          "properties": {
+            "minimum": {
+              "const": "7"
+            },
+            "maximum": {
+              "const": "7"
+            }
+          }
+        },
+        "process_protocol": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "minimum",
+            "maximum"
+          ],
+          "properties": {
+            "minimum": {
+              "const": "pybench-op-v5"
+            },
+            "maximum": {
+              "const": "pybench-op-v5"
+            }
+          }
+        }
+      }
+    },
+    "entry_point": {
+      "type": "string",
+      "minLength": 1
+    },
+    "operations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object"
+      }
+    },
+    "operation_abis": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "enum": [
+          "3",
+          "4",
+          "5",
+          "7"
+        ]
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "backend": {
+            "const": "Python"
+          }
+        },
+        "required": [
+          "backend"
+        ]
+      },
+      "then": {
+        "properties": {
+          "compatibility": {
+            "required": [
+              "process_protocol"
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "compatibility": {
+            "not": {
+              "required": [
+                "process_protocol"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
+  "x-document-status": "CANDIDATE_REVIEW_PENDING",
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "dependency": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/language_dependency"
+        },
+        {
+          "$ref": "#/$defs/system_dependency"
+        },
+        {
+          "$ref": "#/$defs/device_dependency"
+        },
+        {
+          "$ref": "#/$defs/dynamic_input_metadata_dependency"
+        },
+        {
+          "$ref": "#/$defs/dynamic_matrix_registry_dependency"
+        }
+      ]
+    },
+    "dynamic_matrix_registry_dependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requirement_id",
+        "kind",
+        "matrix_input",
+        "registry_read",
+        "metadata_field",
+        "ecosystem",
+        "package_name_scheme",
+        "probe",
+        "disposition",
+        "version_policy"
+      ],
+      "properties": {
+        "requirement_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "kind": {
+          "const": "dynamic_matrix_registry_package"
+        },
+        "matrix_input": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "registry_read": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "metadata_field": {
+          "const": "genome_provider"
+        },
+        "ecosystem": {
+          "const": "R"
+        },
+        "package_name_scheme": {
+          "const": "r_package_name_v1"
+        },
+        "probe": {
+          "const": "r_namespace_exports_v1"
+        },
+        "disposition": {
+          "const": "required"
+        },
+        "version_policy": {
+          "const": "record_resolved_installed_version_v1"
+        }
+      }
+    },
+    "selector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "parameter",
+        "equals"
+      ],
+      "properties": {
+        "parameter": {
+          "type": "string",
+          "minLength": 1
+        },
+        "equals": {
+          "type": [
+            "string",
+            "number",
+            "integer",
+            "boolean",
+            "null"
+          ]
+        }
+      }
+    },
+    "language_dependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requirement_id",
+        "kind",
+        "name",
+        "version",
+        "disposition",
+        "import_probe"
+      ],
+      "properties": {
+        "requirement_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "kind": {
+          "enum": [
+            "r_package",
+            "python_distribution"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "version": {
+          "$ref": "#/$defs/language_version"
+        },
+        "disposition": {
+          "enum": [
+            "required",
+            "optional"
+          ]
+        },
+        "selected_when": {
+          "$ref": "#/$defs/selector"
+        },
+        "import_probe": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_.]*$"
+        },
+        "approved_content_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "disposition": {
+                "const": "optional"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "selected_when"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "r_package"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "version": {
+                "properties": {
+                  "scheme": {
+                    "const": "r_package_version_constraint_v1"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "python_distribution"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "version": {
+                "properties": {
+                  "scheme": {
+                    "const": "pep440_specifier_v1"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "language_version": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scheme",
+        "specifier"
+      ],
+      "properties": {
+        "scheme": {
+          "enum": [
+            "r_package_version_constraint_v1",
+            "pep440_specifier_v1"
+          ]
+        },
+        "specifier": {
+          "type": "string",
+          "pattern": "^[^\\s,]+(?:,[^\\s,]+)*$"
+        }
+      }
+    },
+    "system_dependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requirement_id",
+        "kind",
+        "name",
+        "version",
+        "disposition",
+        "probe"
+      ],
+      "properties": {
+        "requirement_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "kind": {
+          "const": "system_library"
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]*$"
+        },
+        "version": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "scheme",
+            "specifier"
+          ],
+          "properties": {
+            "scheme": {
+              "const": "core_system_version_constraint_v1"
+            },
+            "specifier": {
+              "type": "string",
+              "pattern": "^[^\\s,]+(?:,[^\\s,]+)*$"
+            }
+          }
+        },
+        "disposition": {
+          "enum": [
+            "required",
+            "optional"
+          ]
+        },
+        "selected_when": {
+          "$ref": "#/$defs/selector"
+        },
+        "probe": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "target"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "dynamic_library_symbol",
+                "executable_version",
+                "pkg_config_version"
+              ]
+            },
+            "target": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "disposition": {
+                "const": "optional"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "selected_when"
+            ]
+          }
+        }
+      ]
+    },
+    "device_dependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requirement_id",
+        "kind",
+        "name",
+        "disposition",
+        "probe"
+      ],
+      "properties": {
+        "requirement_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "kind": {
+          "const": "device_runtime"
+        },
+        "name": {
+          "enum": [
+            "cpu",
+            "cuda",
+            "metal"
+          ]
+        },
+        "disposition": {
+          "enum": [
+            "required",
+            "optional"
+          ]
+        },
+        "selected_when": {
+          "$ref": "#/$defs/selector"
+        },
+        "probe": {
+          "enum": [
+            "core_device_availability_v1"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "disposition": {
+                "const": "optional"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "selected_when"
+            ]
+          }
+        }
+      ]
+    },
+    "dynamic_input_metadata_dependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requirement_id",
+        "kind",
+        "input_name",
+        "metadata_field",
+        "ecosystem",
+        "package_name_scheme",
+        "probe",
+        "disposition",
+        "version_policy"
+      ],
+      "properties": {
+        "requirement_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "kind": {
+          "const": "dynamic_input_metadata_package"
+        },
+        "input_name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "metadata_field": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_.-]*$"
+        },
+        "ecosystem": {
+          "enum": [
+            "R",
+            "Python"
+          ]
+        },
+        "package_name_scheme": {
+          "enum": [
+            "r_package_name_v1",
+            "python_distribution_name_v1"
+          ]
+        },
+        "probe": {
+          "enum": [
+            "r_namespace_available_v1",
+            "r_namespace_exports_v1",
+            "python_import_spec_v1"
+          ]
+        },
+        "disposition": {
+          "const": "required"
+        },
+        "version_policy": {
+          "const": "record_resolved_installed_version_v1"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ecosystem": {
+                "const": "R"
+              }
+            },
+            "required": [
+              "ecosystem"
+            ]
+          },
+          "then": {
+            "properties": {
+              "package_name_scheme": {
+                "const": "r_package_name_v1"
+              },
+              "probe": {
+                "enum": [
+                  "r_namespace_available_v1",
+                  "r_namespace_exports_v1"
+                ]
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "package_name_scheme": {
+                "const": "python_distribution_name_v1"
+              },
+              "probe": {
+                "const": "python_import_spec_v1"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "input": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind",
+            "required",
+            "alignment",
+            "participation",
+            "access",
+            "reference_policy"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "kind": {
+              "const": "obs_table"
+            },
+            "required": {
+              "const": true
+            },
+            "alignment": {
+              "const": "none"
+            },
+            "participation": {
+              "const": "reference"
+            },
+            "access": {
+              "const": "whole_owned_primitive_v1"
+            },
+            "reference_policy": {
+              "enum": [
+                "optional_current_provenance_v1",
+                "current_provenance_bound_v1",
+                "current_staged_or_retained_v1"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind",
+            "required",
+            "alignment",
+            "participation",
+            "access",
+            "reference_policy"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "kind": {
+              "const": "feature_table"
+            },
+            "required": {
+              "const": true
+            },
+            "alignment": {
+              "const": "feature_ordered"
+            },
+            "participation": {
+              "const": "reference"
+            },
+            "access": {
+              "const": "whole_owned_primitive_v1"
+            },
+            "reference_policy": {
+              "enum": [
+                "optional_current_provenance_v1",
+                "current_provenance_bound_v1",
+                "current_staged_or_retained_v1"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind",
+            "required",
+            "alignment",
+            "participation",
+            "access",
+            "reference_policy"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "kind": {
+              "enum": [
+                "space",
+                "space_2d"
+              ]
+            },
+            "required": {
+              "const": true
+            },
+            "alignment": {
+              "const": "cell_ordered"
+            },
+            "participation": {
+              "enum": [
+                "cell_filter",
+                "reference"
+              ]
+            },
+            "access": {
+              "const": "whole_getter_primitive_v1"
+            },
+            "reference_policy": {
+              "enum": [
+                "optional_current_provenance_v1"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "output": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind",
+            "table_type",
+            "depends_on",
+            "entity_kind"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "kind": {
+              "const": "obs_table"
+            },
+            "table_type": {
+              "type": "string",
+              "minLength": 1
+            },
+            "depends_on": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "uniqueItems": true
+            },
+            "entity_kind": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind",
+            "table_type",
+            "depends_on",
+            "axis_source"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "kind": {
+              "const": "feature_table"
+            },
+            "table_type": {
+              "type": "string",
+              "minLength": 1
+            },
+            "depends_on": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "uniqueItems": true
+            },
+            "axis_source": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind",
+            "depends_on",
+            "axis_source",
+            "space_id_parameter"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "kind": {
+              "enum": [
+                "space",
+                "space_2d"
+              ]
+            },
+            "depends_on": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "uniqueItems": true
+            },
+            "axis_source": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "space_id_parameter": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            }
+          }
+        }
+      ]
+    },
+    "operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "qualified_name",
+        "title",
+        "description",
+        "runner",
+        "cell_axis_policy",
+        "trust_policy",
+        "inputs",
+        "outputs",
+        "params_schema",
+        "dependencies"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "qualified_name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*::[a-z][a-z0-9_]*$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "runner": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cell_axis_policy": {
+          "enum": [
+            "none",
+            "selected"
+          ]
+        },
+        "trust_policy": {
+          "const": "stable_foundation_inputs_v1"
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/input"
+          }
+        },
+        "outputs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/output"
+          }
+        },
+        "params_schema": {
+          "type": "object"
+        },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/dependency"
+          }
+        }
+      }
+    }
+  }
+}

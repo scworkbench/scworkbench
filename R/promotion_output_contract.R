@@ -6,7 +6,7 @@
       z <- x[[nm]]; .wb_assert(nzchar(z$output_name) && nzchar(z$primitive_kind), paste0(op, ": invalid output ", nm))
       .wb_assert(z$durability_role %in% c("terminal_artifact","materialization","direct_materialization"), paste0(op, ": invalid durability role"))
       .wb_assert(identical(isTRUE(z$promotable_directly), nm %in% declared_terminals), paste0(op, ": promotability mismatch"))
-      .wb_assert(identical(z$durability_role, if(nm %in% declared_terminals && identical(z$primitive_kind,"matrix") && identical(as.character(.wb_operation_pack_registry$operations[[op]]$definition$pack_abi_version %||% ""),"5")) "direct_materialization" else if(nm %in% declared_terminals) "terminal_artifact" else "materialization"), paste0(op, ": durability mismatch"))
+      .wb_assert(identical(z$durability_role, if(nm %in% declared_terminals && .wb_operation_pack_direct_materialization(.wb_operation_pack_registry$operations[[op]]$definition,nm,z$primitive_kind)) "direct_materialization" else if(nm %in% declared_terminals) "terminal_artifact" else "materialization"), paste0(op, ": durability mismatch"))
       .wb_assert(length(z$materialized_by_terminals) > 0L && all(z$materialized_by_terminals %in% declared_terminals), paste0(op, ": stranded materialization ", nm))
       if (nm %in% declared_terminals) .wb_assert(identical(as.character(z$materialized_by_terminals), nm), paste0(op, ": terminal route mismatch"))
     }

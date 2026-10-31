@@ -158,51 +158,6 @@
       }
     },
     {
-      "name": "snapshot_2d",
-      "qualified_name": "publicroutesfixture::snapshot_2d",
-      "title": "snapshot_2d",
-      "description": "Public snapshot of an existing registered 2D space; computed-space publication is qualified separately.",
-      "runner": ".snapshot_2d",
-      "inputs": [
-        {
-          "name": "x",
-          "kind": "space_2d",
-          "required": true,
-          "alignment": "cell_ordered"
-        }
-      ],
-      "outputs": [
-        {
-          "name": "result",
-          "category": "terminal_artifact",
-          "kind": "space_2d",
-          "storage_profile": "space_2d_dense_v1",
-          "allocated_id_key": "result_id",
-          "required": true,
-          "promotion_group": "result"
-        }
-      ],
-      "params_schema": {
-        "type": "object",
-        "properties": {
-          "delta": {
-            "type": "number",
-            "default": 1
-          }
-        },
-        "additionalProperties": false
-      },
-      "dependencies": [],
-      "promotion_closure": {
-        "result": [
-          "result"
-        ]
-      },
-      "replay_equivalence": {
-        "result": "exact_canonical_value"
-      }
-    },
-    {
       "name": "shift_path",
       "qualified_name": "publicroutesfixture::shift_path",
       "title": "shift_path",

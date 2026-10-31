@@ -146,13 +146,16 @@
   type %in% types && (!nullable || "null" %in% types)
 }
 
-.wb_operation_pack_v3_semantic_validate <- function(manifest, validated_successor = FALSE) {
+.wb_operation_pack_v3_semantic_validate <- function(manifest, validated_successor = FALSE,
+    native_terminal_kinds = character()) {
   # Reuse the accepted v2 admission rules for unchanged fields, after removing
   # only the explicit v3 additions. This does not reinterpret a v2 document.
   projected <- .wb_operation_pack_v3_v2_projection(manifest)
   if (!validated_successor) .wb_operation_pack_v2_outer_validate(projected)
   .wb_operation_pack_v2_semantic_validate(projected,
-    allow_graph_replay = validated_successor)
+    allow_graph_replay = validated_successor,
+    allow_native_terminal_materialization = length(native_terminal_kinds) > 0L,
+    native_terminal_kinds = native_terminal_kinds)
 
   for (operation in manifest$operations) {
     opname <- as.character(operation$qualified_name)[1]
@@ -305,6 +308,15 @@
       output <- outputs[[as.character(item$output)[1]]]
       target <- properties[[as.character(item$target_id_parameter)[1]]]
       policy_name <- as.character(item$policy)[1]
+      if (identical(policy_name, "native_space_add_v7")) {
+        valid <- output$kind %in% native_terminal_kinds &&
+          identical(output$category, "terminal_materialization") &&
+          identical(output$kind, item$target_kind) &&
+          .wb_operation_pack_v3_param_is(properties, item$target_id_parameter, "string")
+        if (!isTRUE(valid)) .wb_operation_pack_v3_error(
+          "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Invalid native space publication.", "semantic_admission")
+        next
+      }
       if (identical(policy_name,
           "authenticated_space_2d_publication_v1")) {
         axis <- inputs[[as.character(item$cell_axis_input)[1]]]
@@ -1022,10 +1034,10 @@
     }
   }
   content <- .wb_operation_pack_v2_content_identity(installed_path)
-  identity <- (if (abi == "6") .wb_operation_pack_v6_identity else if (abi == "5") .wb_operation_pack_v5_identity else if (abi == "4") .wb_operation_pack_v4_identity else .wb_operation_pack_v3_identity)(manifest,
+  identity <- (if (abi == "7") .wb_operation_pack_v7_identity else if (abi == "6") .wb_operation_pack_v6_identity else if (abi == "5") .wb_operation_pack_v5_identity else if (abi == "4") .wb_operation_pack_v4_identity else .wb_operation_pack_v3_identity)(manifest,
     .wb_operation_pack_v2_file_sha256(manifest_path), content)
   definitions <- stats::setNames(lapply(manifest$operations,
-    if (abi == "6") function(op) .wb_operation_pack_v6_catalog_definition(op, manifest) else if (abi == "5") .wb_operation_pack_v5_catalog_definition else if (abi == "4") .wb_operation_pack_v4_catalog_definition else .wb_operation_pack_v3_catalog_definition), expected)
+    if (abi == "7") function(op) .wb_operation_pack_v7_catalog_definition(op, manifest) else if (abi == "6") function(op) .wb_operation_pack_v6_catalog_definition(op, manifest) else if (abi == "5") .wb_operation_pack_v5_catalog_definition else if (abi == "4") .wb_operation_pack_v4_catalog_definition else .wb_operation_pack_v3_catalog_definition), expected)
   structure(list(manifest = manifest, runners = runners,
     identity = identity, definitions = definitions, protocol_version = abi,
     manifest_path = manifest_path, installed_path = installed_path,
@@ -1036,7 +1048,7 @@
         NA_character_)[1], distribution_identity = content,
       manifest_source_identity = identity$manifest_source_identity,
       entry_point_identity = identity$entry_point_identity)),
-    class = c(if (abi == "6") "wb_operation_pack_registration_v6", if (abi == "5") "wb_operation_pack_registration_v5", if (abi == "4") "wb_operation_pack_registration_v4", "wb_operation_pack_registration_v3",
+    class = c(if (abi == "7") "wb_operation_pack_registration_v7", if (abi == "6") "wb_operation_pack_registration_v6", if (abi == "5") "wb_operation_pack_registration_v5", if (abi == "4") "wb_operation_pack_registration_v4", "wb_operation_pack_registration_v3",
       "wb_operation_pack_registration_v2", "wb_operation_pack_registration",
       "list"))
 }
@@ -1046,7 +1058,7 @@
 .wb_operation_pack_v3_invoke <- function(package, lib.loc = NULL, abi = "3") {
   manifest_path <- .wb_operation_pack_v3_manifest_path(package, lib.loc)
   description <- utils::packageDescription(package, lib.loc = lib.loc)
-  manifest <- (if (abi == "6") .wb_operation_pack_v6_normalize else if (abi == "5") .wb_operation_pack_v5_normalize else if (abi == "4") .wb_operation_pack_v4_normalize else .wb_operation_pack_v3_normalize)(
+  manifest <- (if (abi == "7") .wb_operation_pack_v7_normalize else if (abi == "6") .wb_operation_pack_v6_normalize else if (abi == "5") .wb_operation_pack_v5_normalize else if (abi == "4") .wb_operation_pack_v4_normalize else .wb_operation_pack_v3_normalize)(
     (if (abi == "4") .wb_operation_pack_v4_read_manifest else .wb_operation_pack_v3_read_manifest)(manifest_path), package,
     description)
   if (!identical(as.character(manifest$backend)[1], "R"))

@@ -182,7 +182,7 @@
     probe <- tryCatch(jsonlite::fromJSON(text, simplifyVector = FALSE), error = identity)
     schema_version <- if (inherits(probe, "error")) "" else
       as.character(probe$schema_version %||% "")[1]
-    if (schema_version %in% c("scworkbench.operation_pack.v5", "scworkbench.operation_pack.v6"))
+    if (schema_version %in% c("scworkbench.operation_pack.v5", "scworkbench.operation_pack.v6", "scworkbench.operation_pack.v7"))
       return(.wb_operation_pack_v3_read_manifest(path))
     if (identical(schema_version, "scworkbench.operation_pack.v4"))
       return(.wb_operation_pack_v4_read_manifest(path))
@@ -418,7 +418,8 @@
 }
 
 .wb_operation_pack_v2_semantic_validate <- function(manifest, allow_graph_replay = FALSE,
-    allow_native_terminal_materialization = FALSE) {
+    allow_native_terminal_materialization = FALSE,
+    native_terminal_kinds = "matrix") {
   namespace <- as.character(manifest$namespace)[1]
   operations <- manifest$operations
   short <- vapply(operations, function(x) as.character(x$name)[1], character(1))
@@ -593,8 +594,8 @@
     if (any(categories == "terminal_materialization") &&
         (!isTRUE(allow_native_terminal_materialization) ||
          any(vapply(op$outputs[categories == "terminal_materialization"],
-           function(x) !identical(x$kind,"matrix"),logical(1)))))
-      .wb_operation_pack_v2_declaration_error(opname,"Native terminal materializations require the ABI5 matrix contract.")
+           function(x) !x$kind %in% native_terminal_kinds,logical(1)))))
+      .wb_operation_pack_v2_declaration_error(opname,"Native terminal materialization kind is not permitted by the selected contract.")
     terminal_names <- output_names[categories %in% c("terminal_artifact", "terminal_materialization")]
     closure <- op$promotion_closure
     invalid_closure <- !setequal(names(closure), terminal_names) || anyDuplicated(names(closure))
@@ -621,7 +622,7 @@
       category <- as.character(output$category)[1]; kind <- as.character(output$kind)[1]
       if (allow_graph_replay && identical(kind, "graph") &&
           identical(category, "terminal_artifact")) return("exact_graph_descriptor")
-      if (category %in% c("materialization", "terminal_materialization") && kind %in% c("matrix", "space")) return("exact_canonical_value")
+      if (category %in% c("materialization", "terminal_materialization") && kind %in% c("matrix", "space", "space_2d")) return("exact_canonical_value")
       if (kind == "space_2d" && category %in% c("materialization", "terminal_artifact")) return(c("exact_canonical_value", "cell_aligned_embedding"))
       if (identical(category, "terminal_artifact") && identical(kind, "model_ref")) return("loadable_reference")
       if (identical(category, "terminal_artifact")) return("exact_canonical_value")

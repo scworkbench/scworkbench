@@ -525,7 +525,7 @@ wb_promote_analysis <- function(bundle,
 
     # promote each promotable output that exists on the run
     promoted_ids <- list()
-    retained_matrices <- character()
+    retained_materializations <- character()
     err <- NULL
     parent_artifacts <- list()
     for (parent_run_id in unique(as.character(run$inputs$parents %||% character(0)))) {
@@ -541,15 +541,14 @@ wb_promote_analysis <- function(bundle,
                    paste0("Run output '", out_name, "' is not a wb_primitive (kind missing)."))
 
         definition <- .wb_operation_pack_registry$operations[[run$op_name]]$definition
-        if (identical(prim$kind,"matrix") &&
-            identical(definition$pack_abi_version %||% "","5")) {
-          # The existing matrix materializer and provenance snapshot are the
-          # durable anchor. A scientific matrix result needs no fake artifact.
+        if (.wb_operation_pack_direct_materialization(definition, out_name, prim$kind)) {
+          # Existing materializers and the provenance snapshot are the durable
+          # anchors for explicitly declared native direct results.
           .wb_assert(!is.null(staging_bundle) &&
-            identical(as.character(op$produces[[out_name]]),"matrix") &&
+            identical(as.character(op$produces[[out_name]]),prim$kind) &&
             nzchar(as.character(run$operation_pack_transition$transition_id %||% "")),
-            "Direct matrix retention requires its declared sealed native invocation and staged payload.")
-          retained_matrices <- c(retained_matrices,out_name)
+            "Direct retention requires its declared sealed native invocation and staged payload.")
+          retained_materializations <- c(retained_materializations,out_name)
           next
         }
 
@@ -621,7 +620,7 @@ wb_promote_analysis <- function(bundle,
           stringsAsFactors = FALSE
         )
       }
-    } else if (!length(retained_matrices)) {
+    } else if (!length(retained_materializations)) {
       row_i <- row_i + 1L
       rows[[row_i]] <- data.frame(
         run_id = run$run_id,
@@ -633,7 +632,7 @@ wb_promote_analysis <- function(bundle,
         stringsAsFactors = FALSE
       )
     }
-    for (out_name in retained_matrices) {
+    for (out_name in retained_materializations) {
       row_i <- row_i+1L
       rows[[row_i]] <- data.frame(run_id=run$run_id,op_name=run$op_name,
         output=out_name,artifact_id=NA_character_,status="ok",error=NA_character_,

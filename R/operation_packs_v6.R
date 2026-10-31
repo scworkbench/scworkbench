@@ -79,14 +79,16 @@
 # manifest_source_identity is the actual container's original installed bytes.
 # No old schema, identity scheme, executor or retained-record format is changed.
 .wb_operation_pack_registration_for_operation <- function(registration, op_name) {
-  if (!inherits(registration, "wb_operation_pack_registration_v6")) return(registration)
+  if (!inherits(registration, "wb_operation_pack_registration_v6") &&
+      !inherits(registration, "wb_operation_pack_registration_v7")) return(registration)
   abi <- registration$manifest$operation_abis[[op_name]]
   .wb_operation_pack_assert(!is.null(abi), "OPERATION_PACK_INCOMPATIBLE",
     "Operation has no authenticated ABI selection.")
   registration$identity <- registration$identity$route_identities[[abi]]
   registration$manifest <- .wb_operation_pack_v6_project(registration$manifest, abi)
   registration$protocol_version <- abi
-  class(registration) <- c(if (abi == "5") "wb_operation_pack_registration_v5",
+  class(registration) <- c(if (abi == "7") "wb_operation_pack_registration_v7_native",
+    if (abi == "4") "wb_operation_pack_registration_v4", if (abi == "5") "wb_operation_pack_registration_v5",
     "wb_operation_pack_registration_v3", "wb_operation_pack_registration_v2",
     "wb_operation_pack_registration", "list")
   registration
