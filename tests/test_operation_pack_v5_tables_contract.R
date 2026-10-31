@@ -6,7 +6,7 @@ test_operation_pack_v5_manifest_boundary_contract <- function() {
   stopifnot(isTRUE(wb_operation_pack_manifest_validate(manifest)$ok))
   catalog <- wb_operation_pack_capabilities(pack_abi_version = '5')
   stopifnot(identical(catalog$pack_abi_version, '5'),
-    identical(unlist(catalog$primitive_kinds), c('feature_table', 'obs_table')),
+    identical(unlist(catalog$primitive_kinds), c('matrix', 'feature_table', 'obs_table')),
     identical(catalog$trust_policy, 'stable_foundation_inputs_v1'))
   reject <- function(value) stopifnot(inherits(tryCatch(
     wb_operation_pack_manifest_validate(value), error = identity), 'error'))
