@@ -203,6 +203,10 @@ test_operation_pack_v5_matrix_minimal_read_contract <- function() {
     receipt$native_reads[[1]]$cell_count==3L,receipt$native_reads[[1]]$completion=='complete',
     !dir.exists(file.path(path,'inputs')),
     request$inputs[[1]]$descriptor$source_reference$source_kind=='retained_matrix')
+  matrix_contract <- request$input_contracts[[1]]
+  stopifnot(is.null(matrix_contract$features),is.null(matrix_contract$cells),
+    nrow(wb_matrix_fragments(result$result$session$staging_bundle,'result'))==1L,
+    !dir.exists(file.path(path,'outputs','matrix','.logical_blocks')))
   text<-paste(readLines(file.path(path,'request.json')),collapse='\n')
   stopifnot(!grepl('"values":',text,fixed=TRUE))
   invisible(wb_session_discard(result$result$session))
