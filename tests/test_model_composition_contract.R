@@ -259,7 +259,7 @@ test_model_composition_old_owner_contract <- function() {
   read <- wb_session_run_op(fit$session, f$b,
     "scwbv3phase5::consume_self_linked_model", inputs = list(
       model = wb_ref_run(fit$run$run_id, "model"), cell_set = "all", min_cells = 1L))
-  f$track(read); stopifnot(read$run$outputs$summary$data$byte_count == 25L)
+  f$track(read); stopifnot(identical(read$run$outputs$summary$table$byte_count, 25L))
   .model_composition_record("old_owner", list(old_methods = 11L,
     definition_identities_exact = TRUE, callback_bodies_formals_exact = TRUE,
     unchanged_old_fit_and_staged_read = TRUE))
