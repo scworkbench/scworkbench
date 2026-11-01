@@ -33,7 +33,8 @@
       "reference_context": "REFERENCE_CONTEXT.md",
       "limits": "Staged verified authority for tables only. Registered HDF5 space inputs, add-only outputs with declared source axes; 2D uses first two dimensions. No Python/native matrix/native graph IO under7.",
       "evidence": [
-        "tests/test_native_space_staged_contract.R"
+        "tests/test_native_space_staged_contract.R",
+        "tests/test_reference_space_contract.R"
       ],
       "recipe": "templates/native-space-R/README.md"
     }
@@ -50,7 +51,7 @@
     "Legacy3/4/5 delegates retain their own contracts; ABI4 graph readers require independently promoted retained artifacts.",
     "Current fitted-source association is distinct from staged producer occurrence.",
     "No universal historical foundation copy, scale or backend parity claim.",
-    "Staged table authority authenticates the selected table and genuine producer headers, not unrelated output availability/current fitted-basis validity. Native R producers3/4/5/7 only.",
-    "Native-space lifecycle/performance qualification here uses cell_filter participation; reference-only space participation is admitted but not separately qualified."
+    "Staged table authority authenticates the selected table and genuine producer headers, not unrelated output availability/current fitted-basis validity. Native R producers3/4/5/7/8 only.",
+    "Reference-only space/space_2d correctness qualification covers an intrinsic65-cell retained source, disjoint two-cell query spaces and a genuine noncell table transform, including mixed promotion, reuse, rollback and relocated inspection. It adds no native7 cell_vector input, large-I/O or current fitted-basis validity claim."
   ]
 }

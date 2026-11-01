@@ -1,0 +1,8 @@
+Package: scwbNativeSpaceStaged
+Version: 0.1.0
+Title: Native Space and Staged Table Qualification Fixture
+Authors@R: person("Fixture", "Author", email="fixture@example.org", role=c("aut","cre"))
+Description: Public space transforms and explicit staged table occurrence inspection.
+License: MIT
+Encoding: UTF-8
+Imports: scworkbench

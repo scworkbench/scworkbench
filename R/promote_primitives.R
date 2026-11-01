@@ -673,9 +673,11 @@ wb_promote_analysis <- function(bundle,
   }
 
   if (!isTRUE(allow_detached)) {
-    bad <- promoted_df[
+    # Retained matrix/space materializations have no artifact lineage status.
+    # A logical NA subscript manufactures rows instead of selecting artifacts.
+    bad <- promoted_df[which(
       as.character(promoted_df$status %||% "") == "ok" &
-        as.character(promoted_df$lineage_status %||% "") == "detached",
+        as.character(promoted_df$lineage_status %||% "") == "detached"),
       ,
       drop = FALSE
     ]
