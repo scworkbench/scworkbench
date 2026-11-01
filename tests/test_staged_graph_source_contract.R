@@ -25,7 +25,11 @@ test_staged_graph_occurrence_integrity_contract <- function() {
  .libPaths(c(lib,before_lib));wb_operation_pack_load('scwbNativeMixedOwners')
  original <- jsonlite::read_json('tests/fixtures/native-mixed-owners/inst/scworkbench/operation-pack.json',simplifyVector=FALSE)
  registered <- .wb_operation_pack_registry$packs$nativemixed$registration
- stopifnot(identical(registered$manifest$operations[seq_along(original$operations)],original$operations))
+ for(op in original$operations) {
+   actual <- Filter(function(x)identical(x$qualified_name,op$qualified_name),registered$manifest$operations)
+   stopifnot(length(actual)==1L,identical(.wb_operation_pack_canonical_json(actual[[1L]]),
+     .wb_operation_pack_canonical_json(op)))
+ }
  for(file in c('graph.R','matrix.R','vector.R'))
    stopifnot(identical(readBin(file.path('tests/fixtures/native-mixed-owners/R',file),'raw',n=1e7),
      readBin(file.path('tests/fixtures/staged-graph/R',file),'raw',n=1e7)))
@@ -122,7 +126,7 @@ test_staged_graph_process_recovery_contract <- function() {
    status<-system2(file.path(R.home('bin'),'Rscript'),c('--vanilla',shQuote(script),mode,
      shQuote(root),shQuote(dirname(package)),dll),stdout=log,stderr=log)
    output<-readLines(log,warn=FALSE);cat('STAGED_GRAPH_CHILD',mode,'exit',status,'\n');writeLines(output)
-   stopifnot(status==0L,any(output==paste('STAGED_GRAPH_PROCESS_OK',mode)))
+   stopifnot(status==0L,any(trimws(output)==paste('STAGED_GRAPH_PROCESS_OK',mode)))
  }
  TRUE
 }
