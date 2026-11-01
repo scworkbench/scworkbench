@@ -58,7 +58,16 @@ cases$bound_staged_axis_transform <- function() {
    inputs=list(source=wb_ref_run(p$run$run_id,'result'),metadata=wb_ref_artifact(vid,'result'),cell_set='set:sdk_subset',min_cells=1L))
  r <- wb_session_run_op(q$session,b,'nativemixed::transform_bound_graph',
    inputs=list(source=wb_ref_run(q$run$run_id,'result')))
- promoted <- wb_session_promote_current(b,r$session,outputs='result')
+ strict <- wb_operation_pack_sdk_run(b,'nativemixed::strict_graph_table_scale',
+   list(x=wb_ref_run(q$run$run_id,'summary'),delta=2,min_cells=1L),session=r$session)
+ stopifnot(!strict$ok,strict$unchanged,grepl('PRIMITIVE_REFERENCE_REQUIRED',conditionMessage(strict$error),fixed=TRUE))
+ table <- wb_session_run_op(r$session,b,'nativemixed::graph_table_scale',
+   inputs=list(x=wb_ref_run(q$run$run_id,'summary'),delta=2,min_cells=1L))
+ stopifnot(identical(table$run$outputs$result$table$value,30))
+ dag <- wb_session_dag(table$session)
+ stopifnot(any(dag$edges$from==paste0('run:',q$run$run_id) & dag$edges$to==paste0('run:',table$run$run_id)))
+ promoted <- wb_session_promote_current(b,table$session,
+   outputs=list(wb_ref_run(r$run$run_id,'result'),wb_ref_run(table$run$run_id,'result')))
  bound_id <<- promoted$promoted$artifact_id[promoted$promoted$run_id==r$run$run_id & promoted$promoted$output=='result']
  bindings <- wb_art_graph_slice(b,bound_id,'bindings')
  mapping <- wb_art_graph_slice(b,bound_id,'binding_mappings')
@@ -67,7 +76,7 @@ cases$bound_staged_axis_transform <- function() {
    identical(vapply(mapping,`[[`,character(1),'axis_id'),f$selected),
    identical(vapply(attrs,`[[`,character(1),'value'),paste0('rank',seq_along(f$selected))),
    wb_art_graph_info(b,bound_id)$source_authority$status=='verified')
- wb_session_discard(r$session)
+ wb_session_discard(table$session)
 }
 # Reuse of a bound graph is a reader operation; the transform deliberately adds a unique field once.
 cases$retained_new_session_reuse <- function() {

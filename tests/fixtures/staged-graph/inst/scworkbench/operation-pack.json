@@ -511,7 +511,13 @@
         "summary": "exact_canonical_value"
       },
       "runner": ".staged_graph_and_cell_metadata",
-      "title": "graph_and_cell_metadata"
+      "title": "graph_and_cell_metadata",
+      "dimension_policies": [
+        {
+          "output": "summary",
+          "policy": "data_dependent_table_v1"
+        }
+      ]
     },
     {
       "dependencies": [],
@@ -794,6 +800,51 @@
       },
       "runner": ".matrix_to_topology",
       "title": "matrix_to_topology"
+    },
+    {
+      "name": "strict_graph_table_scale",
+      "qualified_name": "nativemixed::strict_graph_table_scale",
+      "title": "staged_table",
+      "description": "Tiny exact public obs_table qualification.",
+      "runner": ".graph_table_scale",
+      "cell_axis_policy": "none",
+      "trust_policy": "stable_foundation_inputs_v1",
+      "inputs": [
+        {
+          "name": "x",
+          "kind": "obs_table",
+          "required": true,
+          "alignment": "none",
+          "participation": "reference",
+          "access": "whole_owned_primitive_v1",
+          "reference_policy": "current_provenance_bound_v1"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "kind": "obs_table",
+          "depends_on": [
+            "x"
+          ],
+          "table_type": "native_public",
+          "entity_kind": "group"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "delta"
+        ],
+        "properties": {
+          "delta": {
+            "type": "number",
+            "default": 1
+          }
+        }
+      },
+      "dependencies": []
     }
   ],
   "operation_abis": {
@@ -809,6 +860,7 @@
     "nativemixed::transform_bound_graph": "8",
     "nativemixed::incomplete_graph": "8",
     "nativemixed::retired_graph": "8",
-    "nativemixed::matrix_to_topology": "8"
+    "nativemixed::matrix_to_topology": "8",
+    "nativemixed::strict_graph_table_scale": "7"
   }
 }

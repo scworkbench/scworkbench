@@ -26,29 +26,7 @@
   list(status = "ok")
 }
 
-.staged_graph_and_cell_metadata <- function(readers, writers, params, context) {
-  # The convenience collector enforces its materialization budget. It is not
-  # the large-graph authoring path demonstrated by open_graph/next_part above.
-  graph <- scworkbench::wb_graph_collect(readers$source())
-  vector <- readers$metadata()
-  cells <- vapply(graph$content$nodes, `[[`, character(1), "node_id")
-  stopifnot(identical(cells, vector$cell_id))
-  binding <- scworkbench::wb_graph_binding_from_source(
-    context$graph_source_axes$result[[1L]], "annotations",
-    lapply(cells, function(id) list(node_id = id, axis_id = id)))
-  writers$write_graph("result", scworkbench::wb_prim_graph(
-    graph$content$nodes, graph$content$edges, graph$content$incidences,
-    graph_attributes = graph$content$attributes$graph,
-    edge_attributes = graph$content$attributes$edge,
-    incidence_attributes = graph$content$attributes$incidence,
-    associations = list(binding), node_attributes = c(graph$content$attributes$node,
-      list(list(name = "annotation", type = "utf8", nullable = FALSE, values = as.list(vector$value)))),
-    direction_mode = graph$content$direction_mode))
-  writers$write_terminal_primitive("summary", scworkbench::wb_prim_obs_table(
-    data.frame(nodes = as.character(length(cells)), stringsAsFactors = FALSE),
-    table_type = "graph_summary"))
-  list(status = "ok")
-}
+.staged_graph_and_cell_metadata <- .graph_and_cell_metadata
 
 .transform_graph <- function(readers, writers, params, context) {
   graph <- scworkbench::wb_graph_collect(readers$source())

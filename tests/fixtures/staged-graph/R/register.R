@@ -12,6 +12,7 @@ register_operation_pack <- function() {
     `nativemixed::scale_matrix`=.scale_matrix,
     `nativemixed::shift_vector`=.shift_vector,
     `nativemixed::graph_table_scale`=.graph_table_scale,
+    `nativemixed::strict_graph_table_scale`=.graph_table_scale,
     `nativemixed::staged_graph_to_table`=.staged_graph_to_table,
     `nativemixed::staged_graph_and_cell_metadata`=.staged_graph_and_cell_metadata,
     `nativemixed::transform_graph`=.transform_graph,

@@ -49,3 +49,9 @@ and recovery owners validate original producer records and their actual graph
 payloads; an ordinary fresh consumer does not reimport its parent graph.
 It does not execute or recursively replay a dependency graph. Source loss is
 reported as unavailability; graph identity alone does not recreate missing data.
+
+An unchanged native7 ordinary table reader may consume an actual staged table
+summary emitted alongside the graph by a native8 producer. The existing selected
+ordinary-file seal and original producer receipt authenticate that table; this
+does not grant a retained snapshot, source associations or fitted-current status.
+Strict retained-reference policies continue to reject that staged summary.

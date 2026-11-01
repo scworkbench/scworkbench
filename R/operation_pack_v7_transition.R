@@ -26,7 +26,8 @@
   schema_assert <- switch(as.character(request$pack_abi_version)[1],
     `3` = .wb_operation_pack_v3_schema_assert, `4` = .wb_operation_pack_v4_schema_assert,
     `5` = .wb_operation_pack_v5_schema_assert, `7` = .wb_operation_pack_v7_schema_assert,
-    fail("Staged producer contract is unsupported; use an R ABI3/4/5/7 table producer."))
+    `8` = .wb_operation_pack_v8_schema_assert,
+    fail("Staged producer contract is unsupported; use an R ABI3/4/5/7/8 table producer."))
   schema_assert(request, "request", "PRIMITIVE_REFERENCE_REQUIRED")
   schema_assert(receipt, "receipt", "PRIMITIVE_REFERENCE_REQUIRED")
   if (!identical(receipt$runtime_attestation$backend, "R"))
