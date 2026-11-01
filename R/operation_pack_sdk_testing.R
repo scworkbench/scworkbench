@@ -51,11 +51,13 @@ wb_operation_pack_sdk_state <- function(bundle) {
 #'   `"published"` failure point; invalid schedules `"skip_partition"`,
 #'   `"repeat_partition"`, `"reversed_partition"`, `"oversized_partition"`,
 #'   `"foreign_partition"`; or `"missing_terminal"`, `"reordered_output"`.
+#' @param session Optional existing session for staged-input qualification. Failed
+#'   calls preserve caller-owned sessions; fresh helper-owned sessions are discarded.
 #' @return Captured result/error, before/after source state, actual audited
 #'   `read_observations`, and unchanged indicator. Failed calls additionally
 #'   require unchanged private staging state, which is then discarded.
 #' @export
-wb_operation_pack_sdk_run <- function(bundle, operation, inputs, fault = NULL) {
+wb_operation_pack_sdk_run <- function(bundle, operation, inputs, fault = NULL, session = NULL) {
   runner_faults <- c("after_first_terminal", "skip_partition", "repeat_partition",
     "reversed_partition", "oversized_partition", "foreign_partition",
     "missing_terminal", "reordered_output")
@@ -112,14 +114,15 @@ wb_operation_pack_sdk_run <- function(bundle, operation, inputs, fault = NULL) {
   }
   # Keep the existing engine's staging handle even when public dispatch throws,
   # so an isolated negative test can inspect and discard its own workspace.
-  staged <- .wb_session_stage_bundle(bundle, wb_session_new())
+  owns_session <- is.null(session)
+  staged <- .wb_session_stage_bundle(bundle, session %||% wb_session_new())
   stage_before <- wb_operation_pack_sdk_state(staged$bundle)
   value <- tryCatch(wb_session_run_op(staged$session, bundle, operation,
     inputs = inputs), error = identity)
   after <- wb_operation_pack_sdk_state(bundle)
   stage_unchanged <- if (inherits(value, "error")) identical(stage_before,
     wb_operation_pack_sdk_state(staged$bundle)) else FALSE
-  if (inherits(value, "error")) wb_session_discard(staged$session)
+  if (inherits(value, "error") && owns_session) wb_session_discard(staged$session)
   observations <- graph_observations <- graph_seals <- NULL
   if (!inherits(value, "error")) {
     id <- value$run$operation_pack_transition$transition_id

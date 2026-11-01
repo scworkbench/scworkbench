@@ -1,0 +1,96 @@
+args <- commandArgs(TRUE)
+if(length(args)) .libPaths(c(args[[1L]], .libPaths()))
+library(scworkbench)
+wb_operation_pack_load('scwbStagedGraph')
+f <- wb_operation_pack_sdk_fixture(tempfile('staged_graph_')); b <- f$bundle
+retained <- bound_id <- NULL
+cases <- list()
+cases$unbound_staged_graph_transform <- function() {
+ p <- wb_session_run_op(wb_session_new(), b, 'stagedgraph::matrix_to_graph',
+   inputs=list(matrix='counts',cell_set='set:sdk_subset',min_cells=1L))
+ q <- wb_session_run_op(p$session,b,'stagedgraph::transform_graph',
+   inputs=list(source=wb_ref_run(p$run$run_id,'result')))
+ r <- wb_session_run_op(q$session,b,'stagedgraph::graph_to_table',
+   inputs=list(source=wb_ref_run(q$run$run_id,'result')))
+ stopifnot(r$run$outputs$summary$table$nodes==as.character(length(f$selected)))
+ dag <- wb_session_dag(r$session)
+ for(pair in list(c(p$run$run_id,q$run$run_id),c(q$run$run_id,r$run$run_id)))
+   stopifnot(any(dag$edges$from==paste0('run:',pair[[1]]) & dag$edges$to==paste0('run:',pair[[2]])))
+ promotion <- wb_session_promote_current(b,r$session,
+   outputs=list(wb_ref_run(q$run$run_id,'result'),wb_ref_run(r$run$run_id,'summary')))
+ retained <<- promotion$promoted$artifact_id[promotion$promoted$run_id==q$run$run_id & promotion$promoted$output=='result']
+ g <- wb_art_load(b,retained)
+ stopifnot(identical(vapply(g$content$nodes,`[[`,character(1),'node_id'),f$selected),
+   identical(g$content$edges,list(list(edge_id='edge1',kind='ordinary',direction='undirected'))),
+   length(g$content$incidences)==2L,
+   identical(vapply(g$content$incidences,`[[`,character(1),'node_id'),f$selected[1:2]),
+   identical(unlist(g$content$attributes$node[[1L]]$values),paste0('rank',seq_along(f$selected))))
+ wb_session_discard(r$session)
+}
+cases$bound_staged_axis_transform <- function() {
+ v <- wb_session_run_op(wb_session_new(),b,'stagedgraph::shift_vector',
+   inputs=list(x=wb_prim_cell_vector(setNames(seq_along(f$selected),f$selected),'continuous'),
+     delta=1,cell_set='set:sdk_subset',min_cells=1L))
+ vp <- wb_session_promote_current(b,v$session,outputs='result')
+ vid <- vp$promoted$artifact_id[vp$promoted$run_id==v$run$run_id & vp$promoted$output=='result']
+ wb_session_discard(v$session)
+ p <- wb_session_run_op(wb_session_new(),b,'stagedgraph::matrix_to_graph',
+   inputs=list(matrix='counts',cell_set='set:sdk_subset',min_cells=1L))
+ q <- wb_session_run_op(p$session,b,'stagedgraph::graph_and_cell_metadata',
+   inputs=list(source=wb_ref_run(p$run$run_id,'result'),metadata=wb_ref_artifact(vid,'result'),cell_set='set:sdk_subset',min_cells=1L))
+ r <- wb_session_run_op(q$session,b,'stagedgraph::transform_bound_graph',
+   inputs=list(source=wb_ref_run(q$run$run_id,'result')))
+ promoted <- wb_session_promote_current(b,r$session,outputs='result')
+ bound_id <<- promoted$promoted$artifact_id[promoted$promoted$run_id==r$run$run_id & promoted$promoted$output=='result']
+ g <- wb_art_load(b,bound_id)
+ stopifnot(length(g$associations)==1L,identical(g$associations[[1L]]$binding_id,'annotations'),
+   identical(vapply(g$associations[[1L]]$mapping,`[[`,character(1),'axis_id'),f$selected),
+   identical(unlist(g$content$attributes$node[[2L]]$values),paste0('rank',seq_along(f$selected))),
+   wb_art_graph_info(b,bound_id)$source_authority$status=='verified')
+ wb_session_discard(r$session)
+}
+# Reuse of a bound graph is a reader operation; the transform deliberately adds a unique field once.
+cases$retained_new_session_reuse <- function() {
+ for(id in c(retained,bound_id)) {
+   r <- wb_session_run_op(wb_session_new(),b,'stagedgraph::graph_to_table',
+     inputs=list(source=wb_ref_artifact(id,'result')))
+   stopifnot(r$run$outputs$summary$table$nodes==as.character(length(f$selected)))
+   wb_session_promote_current(b,r$session,outputs='summary');wb_session_discard(r$session)
+ }
+}
+for(point in c('before_publication','published')) cases[[paste0('staged_rollback_',point)]] <- local({fault<-point;function(){
+ p <- wb_session_run_op(wb_session_new(),b,'stagedgraph::matrix_to_graph',
+   inputs=list(matrix='counts',cell_set='set:sdk_subset',min_cells=1L))
+ failed <- wb_operation_pack_sdk_run(b,'stagedgraph::transform_graph',
+   list(source=wb_ref_run(p$run$run_id,'result')),session=p$session,fault=fault)
+ stopifnot(!failed$ok,failed$unchanged,grepl('SDK injected publication failure',conditionMessage(failed$error),fixed=TRUE))
+ retry <- wb_session_run_op(p$session,b,'stagedgraph::transform_graph',
+   inputs=list(source=wb_ref_run(p$run$run_id,'result')))
+ wb_session_discard(retry$session)
+}})
+cases$manual_graph_not_a_staged_occurrence <- function() {
+ graph <- wb_prim_graph(lapply(f$selected,function(id)list(node_id=id)),list(),list(),direction_mode='undirected')
+ result <- wb_operation_pack_sdk_run(b,'stagedgraph::transform_graph',list(source=graph))
+ stopifnot(!result$ok,result$unchanged,grepl('GRAPH_SOURCE_AUTHORITY_REQUIRED',conditionMessage(result$error),fixed=TRUE))
+}
+cases$staged_reader_completion_and_lifetime <- function() {
+ p <- wb_session_run_op(wb_session_new(),b,'stagedgraph::matrix_to_graph',
+   inputs=list(matrix='counts',cell_set='set:sdk_subset',min_cells=1L))
+ for(name in c('incomplete_graph','retired_graph')) {
+   result <- wb_operation_pack_sdk_run(b,paste0('stagedgraph::',name),
+     list(source=wb_ref_run(p$run$run_id,'result')),session=p$session)
+   stopifnot(!result$ok,result$unchanged,
+     grepl(if(name=='incomplete_graph')'GRAPH_READER_INCOMPLETE' else 'GRAPH_READER_RETIRED',conditionMessage(result$error),fixed=TRUE))
+ }
+ wb_session_discard(p$session)
+}
+cases$relocated_recipient <- function() {
+ audit <- wb_operation_pack_sdk_recipient(b,tempfile('staged_graph_recipient_'),'stagedgraph::transform_graph')
+ b <<- NULL
+ report <- wb_bundle_validation_report(audit$path,level='recipient')
+ stopifnot(report$ok,identical(report$pre_validation_fingerprint,report$post_validation_fingerprint))
+}
+report<-wb_operation_pack_sdk_cases(cases)
+if(length(args)>=2L)saveRDS(report,args[[2L]])
+if(!is.null(b))wb_close_bundle(b)
+quit(status=if(report$qualified)0L else 1L)

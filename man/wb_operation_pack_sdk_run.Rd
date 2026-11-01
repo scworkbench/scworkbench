@@ -4,7 +4,7 @@
 \alias{wb_operation_pack_sdk_run}
 \title{Run a Registered Pack Through Public Dispatch in an SDK Test}
 \usage{
-wb_operation_pack_sdk_run(bundle, operation, inputs, fault = NULL)
+wb_operation_pack_sdk_run(bundle, operation, inputs, fault = NULL, session = NULL)
 }
 \arguments{
 \item{bundle}{Open isolated test bundle.}
@@ -12,6 +12,8 @@ wb_operation_pack_sdk_run(bundle, operation, inputs, fault = NULL)
 \item{operation}{Activated qualified operation name.}
 
 \item{inputs}{Normal public dispatcher inputs.}
+
+\item{session}{Optional existing session for staged-input checks; failures preserve caller custody.}
 
 \item{fault}{Optional \code{"after_first_terminal"}, \code{"before_publication"}, or
 \code{"published"} failure point; invalid schedules \code{"skip_partition"},
