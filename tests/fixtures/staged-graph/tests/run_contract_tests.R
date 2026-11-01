@@ -60,7 +60,7 @@ cases$bound_staged_axis_transform <- function() {
    inputs=list(source=wb_ref_run(q$run$run_id,'result')))
  strict <- wb_operation_pack_sdk_run(b,'nativemixed::strict_graph_table_scale',
    list(x=wb_ref_run(q$run$run_id,'summary'),delta=2,min_cells=1L),session=r$session)
- stopifnot(!strict$ok,strict$unchanged,grepl('PRIMITIVE_REFERENCE_REQUIRED',conditionMessage(strict$error),fixed=TRUE))
+ stopifnot(!strict$ok,strict$unchanged,identical(strict$error$code,'PRIMITIVE_REFERENCE_REQUIRED'))
  table <- wb_session_run_op(r$session,b,'nativemixed::graph_table_scale',
    inputs=list(x=wb_ref_run(q$run$run_id,'summary'),delta=2,min_cells=1L))
  stopifnot(identical(table$run$outputs$result$table$value,30))
