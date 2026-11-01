@@ -3,7 +3,7 @@
 test_staged_graph_public_source_contract <- function() {
  result <- wb_operation_pack_check('tests/fixtures/staged-graph',level='contract',trusted=TRUE,lib.loc=.libPaths())
  cat(paste(result$diagnostics$contract,collapse='\n'),'\n')
- stopifnot(result$qualified,result$tests$executed==8L,result$tests$passed==8L,
+ stopifnot(result$qualified,result$tests$executed==9L,result$tests$passed==9L,
    result$tests$failed==0L,result$tests$skipped==0L)
  TRUE
 }
@@ -54,11 +54,11 @@ test_staged_graph_occurrence_integrity_contract <- function() {
    changed_request$params$changed_after_production <- TRUE
    changed_request$request_identity <- NULL
    changed_request$request_identity <- .wb_operation_pack_v2_identity_scoped(
-     'scworkbench.operation_pack.transition_request.v8','request excluding request_identity',changed_request)
+     parent$request$request_identity$scheme,'request excluding request_identity',changed_request)
    changed_receipt$request_identity <- changed_request$request_identity
    changed_receipt$receipt_identity <- NULL
    changed_receipt$receipt_identity <- .wb_operation_pack_v2_identity_scoped(
-     'scworkbench.operation_pack.transition_receipt.v8','receipt excluding receipt_identity',changed_receipt)
+     parent$receipt$receipt_identity$scheme,'receipt excluding receipt_identity',changed_receipt)
    state <- jsonlite::read_json(files[[3L]],simplifyVector=FALSE);state$receipt_identity<-changed_receipt$receipt_identity
    for(i in seq_along(files))jsonlite::write_json(list(changed_request,changed_receipt,state)[[i]],files[[i]],auto_unbox=TRUE,null='null')
    error <- tryCatch(.wb_operation_pack_v8_source_current(work,grant,issued),error=identity)

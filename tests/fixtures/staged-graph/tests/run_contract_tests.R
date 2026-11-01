@@ -19,13 +19,28 @@ cases$unbound_staged_graph_transform <- function() {
  promotion <- wb_session_promote_current(b,r$session,
    outputs=list(wb_ref_run(q$run$run_id,'result'),wb_ref_run(r$run$run_id,'summary')))
  retained <<- promotion$promoted$artifact_id[promotion$promoted$run_id==q$run$run_id & promotion$promoted$output=='result']
- g <- wb_art_load(b,retained)
- stopifnot(identical(vapply(g$content$nodes,`[[`,character(1),'node_id'),f$selected),
-   identical(g$content$edges,list(list(edge_id='edge1',kind='ordinary',direction='undirected'))),
-   length(g$content$incidences)==2L,
-   identical(vapply(g$content$incidences,`[[`,character(1),'node_id'),f$selected[1:2]),
-   identical(unlist(g$content$attributes$node[[1L]]$values),paste0('rank',seq_along(f$selected))))
+ nodes <- wb_art_graph_slice(b,retained,'nodes')
+ attrs <- wb_art_graph_slice(b,retained,'attribute_values')
+ stopifnot(identical(vapply(nodes,`[[`,character(1),'node_id'),f$selected),
+   length(wb_art_graph_slice(b,retained,'edges'))==0L,length(wb_art_graph_slice(b,retained,'incidences'))==0L,
+   identical(vapply(attrs,`[[`,character(1),'value'),paste0('rank',seq_along(f$selected))))
  wb_session_discard(r$session)
+}
+cases$topology_staged_transform <- function() {
+ p <- wb_session_run_op(wb_session_new(),b,'stagedgraph::matrix_to_topology',
+   inputs=list(matrix='counts',cell_set='set:sdk_subset',min_cells=1L))
+ q <- wb_session_run_op(p$session,b,'stagedgraph::transform_graph',
+   inputs=list(source=wb_ref_run(p$run$run_id,'result')))
+ promotion <- wb_session_promote_current(b,q$session,outputs='result')
+ id <- promotion$promoted$artifact_id[promotion$promoted$run_id==q$run$run_id & promotion$promoted$output=='result']
+ edges <- wb_art_graph_slice(b,id,'edges');incidences <- wb_art_graph_slice(b,id,'incidences')
+ attrs <- wb_art_graph_slice(b,id,'attribute_values')
+ stopifnot(length(edges)==1L,identical(edges[[1L]]$edge_id,'edge1'),
+   identical(edges[[1L]]$kind,'ordinary'),identical(edges[[1L]]$direction,'undirected'),
+   length(incidences)==2L,
+   identical(vapply(incidences,`[[`,character(1),'node_id'),f$selected[1:2]),
+   identical(vapply(attrs,`[[`,character(1),'value'),paste0('rank',seq_along(f$selected))))
+ wb_session_discard(q$session)
 }
 cases$bound_staged_axis_transform <- function() {
  v <- wb_session_run_op(wb_session_new(),b,'stagedgraph::shift_vector',
@@ -42,10 +57,12 @@ cases$bound_staged_axis_transform <- function() {
    inputs=list(source=wb_ref_run(q$run$run_id,'result')))
  promoted <- wb_session_promote_current(b,r$session,outputs='result')
  bound_id <<- promoted$promoted$artifact_id[promoted$promoted$run_id==r$run$run_id & promoted$promoted$output=='result']
- g <- wb_art_load(b,bound_id)
- stopifnot(length(g$associations)==1L,identical(g$associations[[1L]]$binding_id,'annotations'),
-   identical(vapply(g$associations[[1L]]$mapping,`[[`,character(1),'axis_id'),f$selected),
-   identical(unlist(g$content$attributes$node[[2L]]$values),paste0('rank',seq_along(f$selected))),
+ bindings <- wb_art_graph_slice(b,bound_id,'bindings')
+ mapping <- wb_art_graph_slice(b,bound_id,'binding_mappings')
+ attrs <- Filter(function(x)x$scope=='node' && x$field_ordinal=='1',wb_art_graph_slice(b,bound_id,'attribute_values'))
+ stopifnot(length(bindings)==1L,identical(bindings[[1L]]$binding_id,'annotations'),
+   identical(vapply(mapping,`[[`,character(1),'axis_id'),f$selected),
+   identical(vapply(attrs,`[[`,character(1),'value'),paste0('rank',seq_along(f$selected))),
    wb_art_graph_info(b,bound_id)$source_authority$status=='verified')
  wb_session_discard(r$session)
 }

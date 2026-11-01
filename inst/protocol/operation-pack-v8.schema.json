@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://scworkbench.org/protocol/operation-pack-v8.schema.json",
   "title": "scworkbench operation-pack ABI v8 manifest with graph capability",
-  "description": "Native R staged graph source authority; unchanged graph output and retained-source contracts.",
+  "description": "Owning R container delegates unchanged3/4/5/7 and native8 completed staged graph reads. Native8 graph output remains ABI4.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -14,7 +14,8 @@
     "backend",
     "compatibility",
     "entry_point",
-    "operations"
+    "operations",
+    "operation_abis"
   ],
   "properties": {
     "schema_version": {
@@ -119,7 +120,20 @@
       "type": "array",
       "minItems": 1,
       "items": {
-        "$ref": "#/$defs/operation"
+        "type": "object"
+      }
+    },
+    "operation_abis": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "enum": [
+          "3",
+          "4",
+          "5",
+          "7",
+          "8"
+        ]
       }
     }
   },

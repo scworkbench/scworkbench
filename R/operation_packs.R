@@ -1709,7 +1709,8 @@ wb_operation_pack_validate <- function(package, lib.loc = NULL) {
     definition$runner <- if (inherits(registration, "wb_operation_pack_registration_v3")) {
       .wb_operation_pack_runner(op_name, .wb_operation_pack_v3_runner(op_name,
         abi = if (inherits(registration, "wb_operation_pack_registration_v6") ||
-          inherits(registration, "wb_operation_pack_registration_v7")) registration$manifest$operation_abis[[op_name]] else registration$protocol_version))
+          inherits(registration, "wb_operation_pack_registration_v7") ||
+          inherits(registration, "wb_operation_pack_registration_v8")) registration$manifest$operation_abis[[op_name]] else registration$protocol_version))
     } else if (inherits(registration, "wb_operation_pack_registration_v2")) {
       .wb_operation_pack_runner(op_name, .wb_operation_pack_v2_runner(op_name))
     } else .wb_operation_pack_runner(op_name, raw_runner)

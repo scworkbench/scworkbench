@@ -477,6 +477,64 @@
       },
       "runner": ".retired_graph",
       "title": "retired_graph"
+    },
+    {
+      "dependencies": [],
+      "description": "Public ABI4 graph SDK reference; no scientific interpretation is asserted.",
+      "inputs": [
+        {
+          "alignment": "cell_and_feature_ordered",
+          "kind": "matrix",
+          "name": "matrix",
+          "required": true
+        }
+      ],
+      "name": "matrix_to_topology",
+      "outputs": [
+        {
+          "allocated_id_key": "result_id",
+          "axis_sources": [],
+          "binding_policy": "optional",
+          "category": "terminal_artifact",
+          "kind": "graph",
+          "name": "result",
+          "promotion_group": "result",
+          "required": true,
+          "resource_budgets": {
+            "max_attribute_fields": "100000",
+            "max_collect_bytes": "16777216",
+            "max_edges": "1000000",
+            "max_incidences": "8000000",
+            "max_memory_bytes": "67108864",
+            "max_nodes": "1000000",
+            "max_published_bytes": "1073741824",
+            "max_spill_bytes": "1073741824",
+            "max_staged_bytes": "1073741824",
+            "max_wal_bytes": "1073741824",
+            "partition_limits": {
+              "max_decoded_bytes": "1048576",
+              "max_rows": "4096"
+            }
+          },
+          "storage_profile": "graph_sqlite_v1"
+        }
+      ],
+      "params_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "promotion_closure": {
+        "result": [
+          "result"
+        ]
+      },
+      "qualified_name": "stagedgraph::matrix_to_topology",
+      "replay_equivalence": {
+        "result": "exact_graph_descriptor"
+      },
+      "runner": ".matrix_to_topology",
+      "title": "matrix_to_topology"
     }
   ],
   "pack_abi_version": "8",
@@ -484,5 +542,16 @@
     "name": "scwbStagedGraph",
     "version": "0.1.0"
   },
-  "schema_version": "scworkbench.operation_pack.v8"
+  "schema_version": "scworkbench.operation_pack.v8",
+  "operation_abis": {
+    "stagedgraph::matrix_to_graph": "4",
+    "stagedgraph::graph_to_table": "8",
+    "stagedgraph::graph_and_cell_metadata": "8",
+    "stagedgraph::transform_graph": "8",
+    "stagedgraph::transform_bound_graph": "8",
+    "stagedgraph::shift_vector": "3",
+    "stagedgraph::incomplete_graph": "8",
+    "stagedgraph::retired_graph": "8",
+    "stagedgraph::matrix_to_topology": "8"
+  }
 }

@@ -7,7 +7,14 @@ its manifests, identities and full graph validation are unchanged. ABI8 uses
 the same registry, executor, graph cursor, writer, promotion and recovery owners.
 Python/PyBench ABI8 execution is not supported.
 
-Use the ABI4 graph declaration shape with schema_version
+The owning ABI8 R manifest requires `operation_abis`, mapping every qualified
+operation exactly once to `3`, `4`, `5`, `7`, or `8`. Existing operation objects
+and defaults keep their selected version and definition identity scheme. The
+existing registration owner authenticates the entire distribution and raw owning
+manifest bytes. Mixed operations use the same entry point and session DAG; no
+separate pack or scientific rewrite is needed.
+
+For an operation selecting native `8`, use the ABI4 graph declaration shape with schema_version
 `scworkbench.operation_pack.v8`, pack_abi_version `8`, compatibility.pack_abi
 minimum/maximum `8`, and an explicit scworkbench minimum of `0.1.4`. Add
 `source_policy` to every graph input: `retained_v1` or

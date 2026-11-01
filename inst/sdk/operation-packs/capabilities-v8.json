@@ -5698,6 +5698,14 @@
     ],
     "ordinary_reader": "header + next_part() through final NULL",
     "graph_write_contract": "unchanged ABI4 graph.write_grant.v1",
-    "guide": "docs/operation_pack_v8_staged_graph.md"
-  }
+    "guide": "docs/operation_pack_v8_staged_graph.md",
+    "owning_container": "operation_abis selects unchanged3/4/5/7 or native8; same namespace/package/entrypoint"
+  },
+  "operation_abis": [
+    "3",
+    "4",
+    "5",
+    "7",
+    "8"
+  ]
 }

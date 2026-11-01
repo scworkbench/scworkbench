@@ -1037,7 +1037,7 @@
   identity <- (if (abi == "8") .wb_operation_pack_v8_identity else if (abi == "7") .wb_operation_pack_v7_identity else if (abi == "6") .wb_operation_pack_v6_identity else if (abi == "5") .wb_operation_pack_v5_identity else if (abi == "4") .wb_operation_pack_v4_identity else .wb_operation_pack_v3_identity)(manifest,
     .wb_operation_pack_v2_file_sha256(manifest_path), content)
   definitions <- stats::setNames(lapply(manifest$operations,
-    if (abi == "8") .wb_operation_pack_v8_catalog_definition else if (abi == "7") function(op) .wb_operation_pack_v7_catalog_definition(op, manifest) else if (abi == "6") function(op) .wb_operation_pack_v6_catalog_definition(op, manifest) else if (abi == "5") .wb_operation_pack_v5_catalog_definition else if (abi == "4") .wb_operation_pack_v4_catalog_definition else .wb_operation_pack_v3_catalog_definition), expected)
+    if (abi == "8") function(op) .wb_operation_pack_v8_catalog_definition(op, manifest) else if (abi == "7") function(op) .wb_operation_pack_v7_catalog_definition(op, manifest) else if (abi == "6") function(op) .wb_operation_pack_v6_catalog_definition(op, manifest) else if (abi == "5") .wb_operation_pack_v5_catalog_definition else if (abi == "4") .wb_operation_pack_v4_catalog_definition else .wb_operation_pack_v3_catalog_definition), expected)
   structure(list(manifest = manifest, runners = runners,
     identity = identity, definitions = definitions, protocol_version = abi,
     manifest_path = manifest_path, installed_path = installed_path,
@@ -1048,7 +1048,7 @@
         NA_character_)[1], distribution_identity = content,
       manifest_source_identity = identity$manifest_source_identity,
       entry_point_identity = identity$entry_point_identity)),
-    class = c(if (abi == "8") "wb_operation_pack_registration_v8", if (abi == "7") "wb_operation_pack_registration_v7", if (abi == "6") "wb_operation_pack_registration_v6", if (abi == "5") "wb_operation_pack_registration_v5", if (abi %in% c("4", "8")) "wb_operation_pack_registration_v4", "wb_operation_pack_registration_v3",
+    class = c(if (abi == "8") "wb_operation_pack_registration_v8", if (abi == "7") "wb_operation_pack_registration_v7", if (abi == "6") "wb_operation_pack_registration_v6", if (abi == "5") "wb_operation_pack_registration_v5", if (abi == "4") "wb_operation_pack_registration_v4", "wb_operation_pack_registration_v3",
       "wb_operation_pack_registration_v2", "wb_operation_pack_registration",
       "list"))
 }

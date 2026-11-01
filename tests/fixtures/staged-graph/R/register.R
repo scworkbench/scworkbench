@@ -6,6 +6,18 @@
     schema = "scworkbench.graph.content.v1", direction_mode = "undirected"))
   for (ids in scworkbench::wb_partition_axis(matrix$cell_id, 128L))
     writer$write_part("nodes", lapply(ids, function(id) list(node_id = id)))
+  writer$finish()
+  list(status = "ok")
+}
+
+.matrix_to_topology <- function(readers, writers, params, context) {
+  # This deliberately small reference materializes the admitted matrix.
+  # For large matrices declare typed_slice_reads and consume its exact schedule.
+  matrix <- readers$matrix()
+  writer <- writers$open_graph("result", list(
+    schema = "scworkbench.graph.content.v1", direction_mode = "undirected"))
+  for (ids in scworkbench::wb_partition_axis(matrix$cell_id, 128L))
+    writer$write_part("nodes", lapply(ids, function(id) list(node_id = id)))
   writer$write_part("edges", list(list(edge_id = "edge1", kind = "ordinary", direction = "undirected")))
   writer$write_part("incidences", lapply(0:1, function(i) list(incidence_id = paste0("inc", i),
     edge_id = "edge1", node_id = matrix$cell_id[[i + 1L]], role = "member", ordinal = i)))
@@ -78,6 +90,7 @@ register_operation_pack <- function() {
       `stagedgraph::transform_bound_graph` = .transform_bound_graph,
       `stagedgraph::shift_vector` = .shift_vector,
       `stagedgraph::matrix_to_graph` = .matrix_to_graph,
+      `stagedgraph::matrix_to_topology` = .matrix_to_topology,
       `stagedgraph::graph_to_table` = .graph_to_table,
       `stagedgraph::graph_and_cell_metadata` = .graph_and_cell_metadata))
 }

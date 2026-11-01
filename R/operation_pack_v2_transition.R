@@ -597,7 +597,7 @@
   input_records <- lapply(names(inputs), function(name) {
     if (identical(inputs[[name]]$kind, "graph") &&
       inherits(registration, "wb_operation_pack_registration_v4"))
-      return((if (inherits(registration, "wb_operation_pack_registration_v8"))
+      return((if (inherits(registration, "wb_operation_pack_registration_v8_native"))
         .wb_operation_pack_v8_graph_input else .wb_operation_pack_v4_graph_input)(
           bundle, name, inputs[[name]], declarations[[name]]))
     if (inherits(registration, "wb_operation_pack_registration_v7_native") &&
@@ -1540,7 +1540,7 @@
   abi_v4 <- inherits(registration, "wb_operation_pack_registration_v4")
   abi_v5 <- inherits(registration, "wb_operation_pack_registration_v5")
   abi_v7 <- inherits(registration, "wb_operation_pack_registration_v7_native")
-  abi_v8 <- inherits(registration, "wb_operation_pack_registration_v8")
+  abi_v8 <- inherits(registration, "wb_operation_pack_registration_v8_native")
   operation <- if (abi_v4) record$definition$v4_definition else if (abi_v3) record$definition$v3_definition else
     record$definition$v2_definition
   declarations <- stats::setNames(operation$inputs, vapply(operation$inputs, `[[`, character(1), "name"))
