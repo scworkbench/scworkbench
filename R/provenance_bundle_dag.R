@@ -18,6 +18,10 @@
     lineage_status = character(0),
     canonical = logical(0),
     superseded = logical(0),
+    entity_id = character(0),
+    output_name = character(0),
+    content_sha256 = character(0),
+    content_identity_scheme = character(0),
     stringsAsFactors = FALSE
   )
 }
@@ -51,7 +55,9 @@
                                  status = NA_character_,
                                  lineage_status = NA_character_,
                                  canonical = NA,
-                                 superseded = NA) {
+                                 superseded = NA,
+                                 entity_id = NA_character_, output_name = NA_character_,
+                                 content_sha256 = NA_character_, content_identity_scheme = NA_character_) {
   snapshot_id <- as.character(snapshot_id %||% NA_character_)[1]
   data.frame(
     id = as.character(id)[1],
@@ -70,6 +76,10 @@
     lineage_status = as.character(lineage_status %||% NA_character_)[1],
     canonical = as.logical(canonical)[1],
     superseded = as.logical(superseded)[1],
+    entity_id = as.character(entity_id)[1],
+    output_name = as.character(output_name)[1],
+    content_sha256 = as.character(content_sha256)[1],
+    content_identity_scheme = as.character(content_identity_scheme)[1],
     stringsAsFactors = FALSE
   )
 }
@@ -950,9 +960,23 @@ wb_prov_bundle_dag <- function(bundle,
   if (.wb_table_exists(con, "prov_run_entity_bindings")) {
     bindings <- DBI::dbGetQuery(con, "SELECT * FROM prov_run_entity_bindings;")
     if (has_sid_filter && nrow(bindings)) bindings <- bindings[as.character(bindings$snapshot_id) %in% sid_filter, , drop = FALSE]
+    projected <- .wb_prov_historical_binding_projection(bundle, bindings)
     if (nrow(bindings)) for (i in seq_len(nrow(bindings))) {
       kind <- as.character(bindings$entity_kind[i]); id <- as.character(bindings$entity_id[i])
       node_id <- paste0(kind, ":", id)
+      if (!is.null(projected[[i]])) {
+        source <- projected[[i]]
+        nodes_df <- rbind(nodes_df, source$node)
+        if (!is.null(source$producer)) {
+          if (!source$producer$id %in% nodes_df$id) nodes_df <- rbind(nodes_df, source$producer)
+          edges_df <- rbind(edges_df, source$producer_edge)
+        }
+        edges_df <- rbind(edges_df, .wb_prov_bundle_edge(from=source$node$id,
+          to=paste0("run:",bindings$run_id[i]),edge_type=bindings$relationship_type[i],
+          label=bindings$binding_name[i],binding=bindings$binding_name[i],
+          run_id=bindings$run_id[i],snapshot_id=bindings$snapshot_id[i]))
+        next
+      }
       idx <- which(as.character(nodes_df$id) == node_id)
       binding_node <- if (length(idx)) {
         row <- nodes_df[idx[[1L]], , drop = FALSE]

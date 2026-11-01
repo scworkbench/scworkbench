@@ -140,7 +140,14 @@
   stopifnot(identical(current$producer$run_id,candidate$run$run_id),
     identical(after_child$producer$run_id,child$run$run_id),
     identical(after_child$identity$verification_status,'content_verified'),identical(after_child$lifecycle$state,'current'),
-    !any(vapply(after_child$relationships$upstream$items,function(z)z$kind==kind&&z$id=='answer',logical(1))))
+    any(vapply(after_child$relationships$upstream$items,function(z)z$kind==kind&&z$id=='answer'&&
+      identical(z$source_occurrence$run_id,first$run$run_id)&&identical(z$source_occurrence$output,f$output),logical(1))),
+    any(vapply(after_child$relationships$upstream$items,function(z)z$node_id==paste0('run:',first$run$run_id),logical(1))),
+    !any(vapply(after_child$relationships$upstream$items,function(z)z$node_id==paste0('run:',candidate$run$run_id),logical(1))))
+  original_inputs<-old_bindings[old_bindings$direction=='input',,drop=FALSE]
+  retained_inputs<-bindings();retained_inputs<-retained_inputs[retained_inputs$direction=='input'&retained_inputs$run_id==child$run$run_id,,drop=FALSE]
+  rownames(original_inputs)<-rownames(retained_inputs)<-NULL
+  stopifnot(identical(original_inputs,retained_inputs),all(is.na(retained_inputs$content_hash)))
   # Plain matrix primitives are logical current-name references; native spaces
   # carry an original authenticated content identity. Do not conflate them.
   if(kind=='space')original_reuse<-.replacement_error(f$native(original,'old_handle'),'superseded|stale') else {
@@ -157,11 +164,11 @@
     original_run_rows=old_run_rows,bindings_before=old_bindings,bindings_after=bindings(),dag_before=dag_before,
     retirement_owner=list(symbol='.wb_operation_pack_v3_retire_materialization_binding',
       file='R/operation_pack_v3_materializations.R',table='prov_run_entity_bindings',
-      predicate='entity_kind=? AND entity_id=? (includes historical direction=input rows)',
+      predicate="entity_kind=? AND entity_id=? AND direction='output' (historical inputs preserved)",
       staging_and_durable_callers=c('R/operation_pack_v3_materializations.R','R/promotion_transitive.R')),
     old_outputs=old_outputs,old_input_descriptor=input_record$request$inputs,old_request_sha256=digest::digest(input_record$bytes,algo='sha256',serialize=FALSE),
     old_certificate=before_certificate,old_child_before=before_child,replacement=current,old_child_after=after_child,
-    old_basis_current_association='unavailable_after_retirement_not_redirected',old_child_values=child_values,
+    old_basis_current_association='original_occurrence_preserved_not_current_not_redirected',old_child_values=child_values,
     conflict=conflict,native_add_only_conflict=native_conflict,publication_fault=publication_failure,
     authority_conflict=authority_failure,promotion_fault=failure,promoted=promoted$promoted,
     original_handle_reuse=original_reuse,dag=wb_prov_bundle_dag(b,include_superseded=TRUE)))
@@ -202,6 +209,8 @@ test_reusable_space_same_id_replacement_contract <- function() {
   f<-.replacement_fixture(kind);on.exit(f$close(),add=TRUE);b<-f$b
   first<-f$native(if(kind=='matrix')'source'else'basis','answer')
   wb_session_promote_current(b,first$session,outputs=f$output);invisible(wb_session_discard(first$session))
+  child<-f$native('answer','old_child');wb_session_promote_current(b,child$session,outputs=f$output)
+  invisible(wb_session_discard(child$session))
   # The successor actually consumes its predecessor through issued native IO.
   next_run<-f$native('answer','successor');wb_session_promote_current(b,next_run$session,outputs=f$output)
   invisible(wb_session_discard(next_run$session))
@@ -223,6 +232,9 @@ test_reusable_space_same_id_replacement_contract <- function() {
   DBI::dbExecute(b$con,'DROP TRIGGER replacement_supersession_fault')
   wb_entity_supersede(b,kind,'successor','answer',reason='actual native successor')
   old<-wb_entity_certificate(b,kind,'answer');current<-wb_entity_certificate(b,kind,'successor')
+  old_child<-wb_entity_certificate(b,kind,'old_child')
+  stopifnot(!any(vapply(old_child$relationships$upstream$items,function(z)z$node_id==paste0('run:',next_run$run$run_id)||z$node_id==paste0(kind,':successor'),logical(1))),
+    any(vapply(old_child$relationships$upstream$items,function(z)z$node_id==paste0('run:',first$run$run_id),logical(1))))
   stopifnot(old$lifecycle$state=='superseded',current$lifecycle$state=='current',
     identical(values$answer,f$values('answer')),identical(values$successor,f$values('successor')),
     identical(before$outputs,.replacement_output_rows(b,c(first$run$run_id,next_run$run$run_id))))
@@ -241,7 +253,7 @@ test_reusable_space_same_id_replacement_contract <- function() {
   expected<-if(kind=='matrix')values$successor*.25-.5 else values$successor+1
   stopifnot(identical(values$fresh_reuse,expected))
   .replacement_record(paste0(kind,'_supersession'),list(predecessor_run=first$run$run_id,successor_run=next_run$run$run_id,
-    output_role=f$output,immutable_output_rows=before$outputs,predecessor=old,successor=current,
+    output_role=f$output,immutable_output_rows=before$outputs,predecessor=old,successor=current,old_child=old_child,
     actual_edges=edges,invalid=invalid,transaction_fault=fault,old_basis=old_basis,
     dag=wb_prov_bundle_dag(b,include_superseded=TRUE)))
   stopifnot(wb_finalize_recipient_bundle(b)$ready)

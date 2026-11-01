@@ -50,10 +50,10 @@
 
 .wb_certificate_public_kind <- function(kind) ifelse(kind == "model_ref", "model", kind)
 
-.wb_certificate_relationship_item <- function(row, endpoint) {
+.wb_certificate_relationship_item <- function(row, endpoint, graph = NULL) {
   node_id <- as.character(row[[endpoint]])
   bits <- strsplit(node_id, ":", fixed = TRUE)[[1]]
-  list(
+  out <- list(
     kind = .wb_certificate_public_kind(bits[[1]]),
     id = paste(bits[-1L], collapse = ":"),
     node_id = sub("^model_ref:", "model:", node_id),
@@ -62,10 +62,29 @@
     run_id = .wb_certificate_scalar(row$run_id),
     snapshot_id = .wb_certificate_scalar(row$snapshot_id)
   )
+  context <- .wb_certificate_occurrence_context(graph, node_id)
+  if (!is.null(context)) out <- utils::modifyList(out, context)
+  out
+}
+
+.wb_certificate_occurrence_context <- function(graph, node_id) {
+  if (is.null(graph)) return(NULL)
+  row <- graph$nodes[graph$nodes$id == node_id, , drop=FALSE]
+  if (nrow(row)!=1L || !row$node_type %in% c("materialization", "input_binding")) return(NULL)
+  list(kind=as.character(row$primitive_kind),id=as.character(row$entity_id),
+    availability=as.character(row$status),
+    content_identity=list(scheme=.wb_certificate_scalar(row$content_identity_scheme),
+      sha256=.wb_certificate_scalar(row$content_sha256)),
+    source_occurrence=if(row$node_type=="materialization")list(status="recorded",
+      snapshot_ids=.wb_prov_snapshot_ids(row$snapshot_id,row$snapshot_ids),
+      run_id=.wb_certificate_scalar(row$run_id),output=.wb_certificate_scalar(row$output_name)) else
+      list(status="unknown",reason="original_source_occurrence_not_uniquely_recorded"))
 }
 
 .wb_certificate_reachable <- function(edges, start, upstream) {
   if (!nrow(edges)) return(character())
+  # Supersession records lifecycle history, not scientific derivation.
+  edges <- edges[edges$edge_type != "SUPERSEDES", , drop=FALSE]
   seen <- start; frontier <- start
   while (length(frontier)) {
     next_ids <- if (isTRUE(upstream)) edges$from[edges$to %in% frontier] else edges$to[edges$from %in% frontier]
@@ -85,11 +104,14 @@
   downstream <- .wb_certificate_reachable(edges, node_id, FALSE)
   node_item <- function(id) {
     bits <- strsplit(id, ":", fixed = TRUE)[[1]]
-    list(kind = .wb_certificate_public_kind(bits[[1]]), id = paste(bits[-1L], collapse = ":"), node_id = sub("^model_ref:", "model:", id))
+    item <- list(kind = .wb_certificate_public_kind(bits[[1]]), id = paste(bits[-1L], collapse = ":"), node_id = sub("^model_ref:", "model:", id))
+    context <- .wb_certificate_occurrence_context(graph,id)
+    if (!is.null(context)) item <- utils::modifyList(item,context)
+    item
   }
   list(
-    immediate_inputs = .wb_certificate_state("available", items = lapply(seq_len(nrow(incoming)), function(i) .wb_certificate_relationship_item(incoming[i, , drop = FALSE], "from"))),
-    immediate_outputs = .wb_certificate_state("available", items = lapply(seq_len(nrow(outgoing)), function(i) .wb_certificate_relationship_item(outgoing[i, , drop = FALSE], "to"))),
+    immediate_inputs = .wb_certificate_state("available", items = lapply(seq_len(nrow(incoming)), function(i) .wb_certificate_relationship_item(incoming[i, , drop = FALSE], "from",graph))),
+    immediate_outputs = .wb_certificate_state("available", items = lapply(seq_len(nrow(outgoing)), function(i) .wb_certificate_relationship_item(outgoing[i, , drop = FALSE], "to",graph))),
     upstream = .wb_certificate_state("available", count = length(upstream), items = lapply(sort(upstream), node_item)),
     downstream = .wb_certificate_state("available", count = length(downstream), items = lapply(sort(downstream), node_item))
   )

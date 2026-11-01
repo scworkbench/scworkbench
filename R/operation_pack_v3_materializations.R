@@ -633,7 +633,7 @@
   if (.wb_table_exists(con, "prov_run_entity_bindings"))
     DBI::dbExecute(con, paste0(
       "DELETE FROM prov_run_entity_bindings ",
-      "WHERE entity_kind=? AND entity_id=?;"), params = list(kind, id))
+      "WHERE entity_kind=? AND entity_id=? AND direction='output';"), params = list(kind, id))
   if (.wb_table_exists(con, "entity_lifecycle"))
     DBI::dbExecute(con, paste0(
       "DELETE FROM entity_lifecycle ",

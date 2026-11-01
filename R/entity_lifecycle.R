@@ -678,6 +678,10 @@
       )
     )
     if (nrow(persisted)) for (i in seq_len(nrow(persisted))) {
+      # Historical consumption records are not current materialization authority.
+      # Their original hashes (including NULL) survive lawful name replacement.
+      if (identical(as.character(persisted$direction[i]), "input") &&
+          as.character(persisted$entity_kind[i]) %in% c("matrix", "space")) next
       if (identical(as.character(persisted$direction[i]),"input") && identical(as.character(persisted$entity_kind[i]),"model_ref")) {
         registered <- .wb_model_ref_physical_presence(
           bundle, as.character(persisted$entity_id[i]), allow_pending = TRUE
