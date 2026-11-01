@@ -13,7 +13,7 @@ wb_operation_pack_sdk_run(bundle, operation, inputs, fault = NULL, session = NUL
 
 \item{inputs}{Normal public dispatcher inputs.}
 
-\item{session}{Optional existing session for staged-input checks; failures preserve caller custody.}
+\item{session}{Optional existing session for staged-input checks. Failures preserve pre-existing/durable workspaces; newly allocated transient workspaces are discarded without discarding borrowed graph stages.}
 
 \item{fault}{Optional \code{"after_first_terminal"}, \code{"before_publication"}, or
 \code{"published"} failure point; invalid schedules \code{"skip_partition"},
@@ -23,7 +23,8 @@ wb_operation_pack_sdk_run(bundle, operation, inputs, fault = NULL, session = NUL
 \value{
 Captured result/error, before/after source state, actual audited
 \code{read_observations}, and unchanged indicator. Failed calls additionally
-require unchanged private staging state, which is then discarded.
+require unchanged private staging state; newly allocated transient workspaces
+are then discarded while caller-owned workspaces remain.
 }
 \description{
 Fault injection is scoped to this call and restored on every exit. The

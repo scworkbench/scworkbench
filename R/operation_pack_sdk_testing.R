@@ -52,10 +52,12 @@ wb_operation_pack_sdk_state <- function(bundle) {
 #'   `"repeat_partition"`, `"reversed_partition"`, `"oversized_partition"`,
 #'   `"foreign_partition"`; or `"missing_terminal"`, `"reordered_output"`.
 #' @param session Optional existing session for staged-input qualification. Failed
-#'   calls preserve caller-owned sessions; fresh helper-owned sessions are discarded.
+#'   calls preserve pre-existing/durable workspaces. Newly allocated transient
+#'   workspaces are discarded; graph stages borrowed from existing runs survive.
 #' @return Captured result/error, before/after source state, actual audited
 #'   `read_observations`, and unchanged indicator. Failed calls additionally
-#'   require unchanged private staging state, which is then discarded.
+#'   require unchanged private staging state; newly allocated transient workspaces
+#'   are then discarded while caller-owned workspaces remain.
 #' @export
 wb_operation_pack_sdk_run <- function(bundle, operation, inputs, fault = NULL, session = NULL) {
   runner_faults <- c("after_first_terminal", "skip_partition", "repeat_partition",
@@ -114,17 +116,31 @@ wb_operation_pack_sdk_run <- function(bundle, operation, inputs, fault = NULL, s
   }
   # Keep the existing engine's staging handle even when public dispatch throws,
   # so an isolated negative test can inspect and discard its own workspace.
-  owns_session <- is.null(session)
-  staged <- .wb_session_stage_bundle(bundle, session %||% wb_session_new())
+  session <- session %||% wb_session_new()
+  # Same failed-workspace responsibility as wb_session_run_op(): ownership is
+  # established before staging, including for an explicitly supplied fresh session.
+  owns_failed_workspace <- is.null(session$staging_bundle) && is.null(session$durable) &&
+    !nzchar(as.character(session$staging_dir %||% "")[1L])
+  previous_run_ids <- names(session$runs %||% list())
+  staged <- .wb_session_stage_bundle(bundle, session)
+  cleanup_session <- staged$session
+  invocation_completed <- FALSE
+  on.exit(if (owns_failed_workspace && !invocation_completed) {
+    owned <- cleanup_session
+    # Pre-existing runs may borrow independently owned graph stages. Clean only
+    # this failed call's workspace and any runs it actually created.
+    owned$runs <- owned$runs[setdiff(names(owned$runs), previous_run_ids)]
+    wb_session_discard(owned)
+  }, add = TRUE)
   stage_before <- wb_operation_pack_sdk_state(staged$bundle)
   value <- tryCatch(wb_session_run_op(staged$session, bundle, operation,
     inputs = inputs), error = identity)
   after <- wb_operation_pack_sdk_state(bundle)
   stage_unchanged <- if (inherits(value, "error")) identical(stage_before,
     wb_operation_pack_sdk_state(staged$bundle)) else FALSE
-  if (inherits(value, "error") && owns_session) wb_session_discard(staged$session)
   observations <- graph_observations <- graph_seals <- NULL
   if (!inherits(value, "error")) {
+    cleanup_session <- value$session
     id <- value$run$operation_pack_transition$transition_id
     record <- .wb_operation_pack_v2_record_validate(file.path(
       .wb_operation_pack_v2_store(value$session$staging_bundle), id), load_payloads = FALSE)
@@ -133,6 +149,7 @@ wb_operation_pack_sdk_run <- function(bundle, operation, inputs, fault = NULL, s
     graph_observations <- record$receipt$graph_read_usage
     graph_seals <- record$receipt$graph_write_observations
   }
+  invocation_completed <- !inherits(value, "error")
   list(ok = !inherits(value, "error"), result = if (!inherits(value, "error")) value else NULL,
     error = if (inherits(value, "error")) value else NULL,
     before = before, after = after, unchanged = identical(before, after) &&
