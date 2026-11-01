@@ -137,7 +137,11 @@
          !identical(fact$producer_occurrence$output,as.character(current$binding_name))))reused<-TRUE
     explicit_unknown<-!is.null(fact)&&!identical(fact$status,'recorded')
     if(!reused&&!changed&&!explicit_unknown)next
-    candidates<-Filter(function(p)identical(p$kind,kind)&&identical(p$id,id)&&same(p$identity,source_identity),producers)
+    # A retained producer with matching content does not establish which
+    # occurrence an older call consumed. In particular, a later equal-content
+    # replacement must not become that legacy call's source by elimination.
+    # Only the immutable consumed-source tuple below can select a producer.
+    candidates<-list()
     if(!is.null(fact)){
       candidates<-list()
       occurrence<-fact$producer_occurrence
