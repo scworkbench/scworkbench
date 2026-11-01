@@ -1453,7 +1453,8 @@
       handoff <- .wb_operation_pack_v4_graph_handoff_create(path, request,
         receipt, request_id, receipt_id, graph_headers, graph_connections)
       if (is.null(handoff)) .wb_operation_pack_v4_graph_record_assert(request,
-        receipt, path, load_payloads = TRUE, connections = graph_connections)
+        receipt, path, load_payloads = TRUE, connections = graph_connections,
+        .staged_sources = identical(request$pack_abi_version, "8"))
       TRUE
     }, error = function(error) FALSE)
     if (!isTRUE(checked_graph)) return(list(ok = FALSE, code = "v3_request_receipt_invalid"))
@@ -1619,7 +1620,9 @@
       "PYBENCH_CAPABILITY_MISMATCH")
     .wb_operation_pack_v2_request_audit(request, registration, operation)
   }
-  graph_connections <- if (abi_v4) .wb_graph_bundle_connections(bundle) else list()
+  graph_connections <- if (abi_v4) c(.wb_graph_bundle_connections(bundle),
+    if (abi_v8) lapply(Filter(Negate(is.null), attr(request, "graph_sources")),
+      function(source) source$stage$con) else list()) else list()
   if (abi_v4 && length(request$graph_write_grants)) {
     graph_policy <- .wb_operation_pack_v4_lowest_graph_budgets(lapply(
       request$graph_write_grants, `[[`, "resource_budgets"))

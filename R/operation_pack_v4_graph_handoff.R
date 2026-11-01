@@ -2,7 +2,7 @@
 # No persisted freshness claim; ordinary/recovery/Python reads remain full.
 .wb_operation_pack_v4_graph_handoff_eligible <- function(request, receipt) {
   tryCatch({
-    identical(request$pack_abi_version, "4") &&
+    request$pack_abi_version %in% c("4", "8") &&
       identical(receipt$runtime_attestation$backend, "R") &&
       length(request$graph_write_grants) == 1L &&
       !length(receipt$registry_requests %||% list()) &&

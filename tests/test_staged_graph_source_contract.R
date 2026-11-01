@@ -53,8 +53,14 @@ test_staged_graph_occurrence_integrity_contract <- function() {
  f <- wb_operation_pack_sdk_fixture(root);b <- f$bundle
  p <- wb_session_run_op(wb_session_new(),b,'nativemixed::matrix_to_graph',
    inputs=list(matrix='counts',cell_set='set:sdk_subset',min_cells=1L))
- child <- wb_session_run_op(p$session,b,'nativemixed::staged_graph_to_table',
-   inputs=list(source=wb_ref_run(p$run$run_id,'result')));session <- child$session
+ ns <- asNamespace('scworkbench');original_import <- get('.wb_graph_import_parts',ns);calls <- 0L
+ replacement <- function(...) {calls <<- calls + 1L;original_import(...)}
+ unlockBinding('.wb_graph_import_parts',ns);assign('.wb_graph_import_parts',replacement,ns);lockBinding('.wb_graph_import_parts',ns)
+ child <- tryCatch(wb_session_run_op(p$session,b,'nativemixed::transform_graph',
+   inputs=list(source=wb_ref_run(p$run$run_id,'result'))),finally={
+     unlockBinding('.wb_graph_import_parts',ns);assign('.wb_graph_import_parts',original_import,ns);lockBinding('.wb_graph_import_parts',ns)
+   });session <- child$session
+ stopifnot(calls==1L)
  work <- session$staging_bundle
  path <- file.path(.wb_operation_pack_v2_store(work),child$run$operation_pack_transition$transition_id)
  checked <- .wb_operation_pack_v2_record_validate(path,load_payloads=TRUE)

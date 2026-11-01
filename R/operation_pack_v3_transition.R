@@ -3048,7 +3048,8 @@
       .wb_operation_pack_v5_contract_assert(request, receipt, path = path,
         code = "PYBENCH_REOPEN_VALIDATION_FAILED")
     if (identical(request$pack_abi_version, "8"))
-      .wb_operation_pack_v8_record_assert(request, receipt, path, load_payloads, graph_connections)
+      .wb_operation_pack_v8_record_assert(request, receipt, path,
+        load_payloads && !isTRUE(.defer_graph_payloads), graph_connections)
     if (identical(request$pack_abi_version, "4"))
       .wb_operation_pack_v4_graph_record_assert(request, receipt, path,
         load_payloads && !isTRUE(.defer_graph_payloads),
