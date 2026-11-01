@@ -102,3 +102,27 @@ test_staged_graph_occurrence_integrity_contract <- function() {
  stopifnot(inherits(error,'error'),identical(error$code,'GRAPH_SOURCE_AUTHORITY_INVALID'))
  TRUE
 }
+
+test_staged_graph_process_recovery_contract <- function() {
+ package <- normalizePath(find.package('scworkbench'),mustWork=TRUE)
+ stopifnot(file.exists(file.path(package,'Meta','package.rds')))
+ root <- tempfile('staged_graph_process_');dir.create(root);dir.create(file.path(root,'packs'))
+ on.exit(unlink(root,recursive=TRUE),add=TRUE)
+ log <- file.path(root,'install.log')
+ status <- system2(file.path(R.home('bin'),'R'),c('CMD','INSTALL',paste0('--library=',shQuote(file.path(root,'packs'))),
+   shQuote(normalizePath('tests/fixtures/staged-graph'))),stdout=log,stderr=log)
+ if(status!=0L)stop(paste(readLines(log),collapse='\n'))
+ script <- normalizePath('tests/fixtures/staged_graph_recovery_process.R')
+ dll <- digest::digest(file=getLoadedDLLs()[['scworkbench']][['path']],algo='sha256')
+ old <- Sys.getenv('R_LIBS',unset=NA_character_)
+ on.exit(if(is.na(old))Sys.unsetenv('R_LIBS')else Sys.setenv(R_LIBS=old),add=TRUE)
+ Sys.setenv(R_LIBS=paste(.libPaths(),collapse=.Platform$path.sep))
+ for(mode in c('writer','loader','attacks','resume')) {
+   log<-file.path(root,paste0(mode,'.log'))
+   status<-system2(file.path(R.home('bin'),'Rscript'),c('--vanilla',shQuote(script),mode,
+     shQuote(root),shQuote(dirname(package)),dll),stdout=log,stderr=log)
+   output<-readLines(log,warn=FALSE);cat('STAGED_GRAPH_CHILD',mode,'exit',status,'\n');writeLines(output)
+   stopifnot(status==0L,any(output==paste('STAGED_GRAPH_PROCESS_OK',mode)))
+ }
+ TRUE
+}
