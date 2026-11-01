@@ -51,6 +51,13 @@ retention. A logical identifier does not authenticate a producer or replace the
 core-allocated retained artifact ID. The source ID remains the real registered
 source and the linkage comes from the existing model writer grant.
 
+For a source-linked model transform, keep the fitted input's explicit cell and
+dimension order. The successor model policy declares the source input and its
+dimension parameter. Its authenticated view must match the recorded fitted
+order and content exactly, even when the registered source's default getter
+uses a different cell order. The full registered source snapshot is checked
+separately; changing source values, axes, or identity still rejects.
+
 A retained model also needs its recorded producer content scheme and SHA-256 to
 match the admitted source's canonical provenance identity. Missing identity fields
 or a contradiction reject before callback/writer issuance. Correct numerical

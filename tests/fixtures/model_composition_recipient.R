@@ -12,7 +12,10 @@ fingerprint <- function() {
 before <- fingerprint(); b <- wb_open_bundle(bundle, read_only = TRUE)
 source <- do.call(cbind, lapply(1:3, function(d) wb_space(b, "pca", dims = d)))
 attr(source, "scworkbench_payload_read") <- NULL
-stopifnot(identical(source, expected$values))
+stopifnot(identical(source, if (is.null(expected$source_values))
+  expected$values else expected$source_values))
+labels <- if (is.null(expected$dimension_labels)) c("PC2", "PC3") else
+  expected$dimension_labels
 for (i in seq_along(expected$runs)) {
   run <- expected$runs[[i]]
   rows <- expected$outputs[expected$outputs$run_id == run$run_id, , drop = FALSE]
@@ -21,7 +24,7 @@ for (i in seq_along(expected$runs)) {
   stopifnot(length(model_id) == 1L, length(vector_id) == 1L)
   model <- wb_art_load(b, model_id, expected_kind = "model_ref")
   state <- readBin(file.path(model$model_tree_root, model$model_primary_path),
-    "double", n = 3L, size = 8L, endian = "little")
+    "double", n = length(expected$states[[i]]), size = 8L, endian = "little")
   format <- readChar(file.path(model$model_tree_root, "support/format.txt"),
     nchars = file.info(file.path(model$model_tree_root, "support/format.txt"))$size,
     useBytes = TRUE)
@@ -38,17 +41,17 @@ for (i in seq_along(expected$runs)) {
     identical(model$model_tree_manifest, original$tree),
     identical(linkage, original$linkage),
     identical(strsplit(format, "\n", fixed = TRUE)[[1L]],
-      c("scwb.fixture.affine.v1", "little-endian-f64", as.character(i - 1L), "PC2", "PC3")),
+      c("scwb.fixture.affine.v1", "little-endian-f64", as.character(i - 1L), labels)),
     identical(model$engine, "fixture"), identical(model$model_type, "affine_fixture_model"),
     identical(model$model_space_id, paste0("fixture.affine.", run$run_id)),
     identical(model$in_space_id, "pca"), identical(linkage$source_space_id, "pca"),
-    linkage$selected_dimension_count == 2L,
+    linkage$selected_dimension_count == length(labels),
     model$model_tree_manifest$file_count == 2L)
   prediction <- wb_art_load(b, vector_id, expected_kind = "cell_vector")
   stopifnot(identical(prediction$cell_id, expected$cells),
     identical(as.numeric(prediction$value), expected$predictions[[i]]),
     identical(prediction$meta$generation, i - 1L),
-    identical(unname(unlist(prediction$meta$dimensions)), c("PC2", "PC3")))
+    identical(unname(unlist(prediction$meta$dimensions)), labels))
   certificate <- wb_entity_certificate(b, "artifact", model_id)
   stopifnot(identical(certificate$producer$run_id, run$run_id),
     identical(certificate$producer$output$output_name, "model"),

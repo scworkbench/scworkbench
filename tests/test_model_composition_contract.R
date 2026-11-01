@@ -1,6 +1,6 @@
 # Generic model authority and lifecycle conformance. Scientific transformations
 # live in the existing fixture owner and use only its issued public handles.
-.model_composition_fixture <- function() {
+.model_composition_fixture <- function(bundle_cells = NULL) {
   registry <- .wb_operation_pack_registry
   image <- list(packs = registry$packs, operations = registry$operations)
   oldlibs <- .libPaths(); lib <- tempfile("model-composition-pack-")
@@ -15,7 +15,7 @@
   cells <- c("c4", "c1", "c6", "c2", "c5", "c3")
   values <- matrix(as.double(1:18), 6L,
     dimnames = list(cells, c("PC3", "PC1", "PC2")))
-  wb_define_cells(b, cells); wb_add_space(b, "pca", values)
+  wb_define_cells(b, bundle_cells %||% cells); wb_add_space(b, "pca", values)
   wb_add_space(b, "foreign_source", values)
   sessions <- list(); track <- function(result) {
     sessions[[length(sessions) + 1L]] <<- result$session; result
@@ -396,5 +396,154 @@ test_model_composition_retained_link_authority_contract <- function() {
     source_artifact = id, existing_overlay = results,
     producer_content_identity_faults = identity_results, fresh_missing = fresh_missing,
     original_model_bytes_metadata_rows_headers_unchanged = TRUE))
+  TRUE
+}
+
+# The fitted input order is independent of the default registered getter order.
+# Use the same scientific fixture callbacks; only generic authority varies here.
+test_model_composition_selected_axis_contract <- function() {
+  canonical <- rev(c("c4", "c1", "c6", "c2", "c5", "c3"))
+  cases <- list(
+    all_123 = list(cells = rev(canonical), dims = 1:3,
+      beta = c(.4375, 1.1875, 1.9375), predictions = list(
+        c(35.4375, 39, 42.5625, 46.125, 49.6875, 53.25),
+        c(18.21875, 20, 21.78125, 23.5625, 25.34375, 27.125),
+        c(-13.71875, -15.5, -17.28125, -19.0625, -20.84375, -22.625),
+        c(-30.1875, -33.75, -37.3125, -40.875, -44.4375, -48))),
+    all_312 = list(cells = rev(canonical), dims = c(3L, 1L, 2L),
+      beta = c(1.9375, .4375, 1.1875), predictions = list(
+        c(35.4375, 39, 42.5625, 46.125, 49.6875, 53.25),
+        c(18.21875, 20, 21.78125, 23.5625, 25.34375, 27.125),
+        c(-13.71875, -15.5, -17.28125, -19.0625, -20.84375, -22.625),
+        c(-30.1875, -33.75, -37.3125, -40.875, -44.4375, -48))),
+    subset_312 = list(cells = c("c5", "c1", "c4", "c2"),
+      dims = c(3L, 1L, 2L), beta = c(1.875, .375, 1.125),
+      predictions = list(c(47.625, 37.5, 34.125, 44.25),
+        c(24.3125, 19.25, 17.5625, 22.625),
+        c(-19.8125, -14.75, -13.0625, -18.125),
+        c(-42.375, -32.25, -28.875, -39))))
+  root <- getOption("scworkbench.model_composition_evidence", tempfile("model-axis-"))
+  dir.create(root, recursive = TRUE, showWarnings = FALSE)
+  run_case <- function(case, name) {
+    f <- .model_composition_fixture(canonical); on.exit(f$close(), add = TRUE)
+    b <- f$b; before <- wb_space(b, "pca")
+    attr(before, "scworkbench_payload_read") <- NULL
+    stopifnot(identical(rownames(before), canonical))
+    args <- function(model = NULL, gain = .5, offset = -.25,
+        cells = case$cells, dims = case$dims, source = "pca") {
+      x <- list(source = wb_prim_space(source), dims = dims,
+        cell_ids = cells, min_cells = 1L)
+      if (!is.null(model)) x <- c(x, list(model = model, gain = gain, offset = offset))
+      x
+    }
+    run <- function(session, model = NULL, ...) f$track(wb_session_run_op(
+      session, b, if (is.null(model)) "scwbv3phase5::fit_numeric_model" else
+        "scwbv3phase5::transform_numeric_model", inputs = args(model, ...)))
+    seed <- run(wb_session_new()); seed_model <- .model_composition_state(
+      seed$session$staging_bundle, seed$run$outputs$model)
+    ref <- wb_ref_run(seed$run$run_id, "model")
+    durable <- wb_operation_pack_sdk_state(b)
+    staged <- wb_operation_pack_sdk_state(seed$session$staging_bundle)
+    rejections <- list()
+    for (fault in c("cell_order", "missing_cell", "dimension_order", "source_id")) {
+      events <- character()
+      hook <- options(scworkbench.operation_pack_v2_test_hook = function(event, ...)
+        events <<- c(events, event))
+      error <- tryCatch(.model_composition_error(switch(fault,
+        cell_order = run(seed$session, ref, cells = rev(case$cells)),
+        missing_cell = run(seed$session, ref, cells = case$cells[-1L]),
+        dimension_order = run(seed$session, ref, dims = rev(case$dims)),
+        source_id = run(seed$session, ref, source = "foreign_source"))),
+        finally = options(hook))
+      stopifnot(identical(error$code, "PYBENCH_INPUT_IDENTITY_MISMATCH"),
+        !any(events %in% c("staged", "before_dispatch", "receipt_received")),
+        identical(durable, wb_operation_pack_sdk_state(b)),
+        identical(staged, wb_operation_pack_sdk_state(seed$session$staging_bundle)))
+      rejections[[fault]] <- list(error = error, events = events,
+        before_callback_writer = TRUE, state_unchanged = TRUE)
+    }
+    # Mutate actual registered source bytes, then restore their exact original
+    # bytes. Do not generate a new source certificate or rewrite any old proof.
+    row <- DBI::dbGetQuery(b$con, "SELECT path FROM space_payloads WHERE space_id='pca';")
+    path <- file.path(b$dir, row$path[[1L]])
+    original <- readBin(path, "raw", n = file.info(path)$size)
+    for (fault in c("coordinates", "cell_ids", "dim_labels")) {
+      if (fault == "coordinates") rhdf5::h5write(999, path, fault,
+        index = list(1L, 1L)) else if (fault == "cell_ids")
+          rhdf5::h5write(c("c1", "c4"), path, fault, index = list(1:2)) else
+          rhdf5::h5write(c("PC1", "PC3"), path, fault, index = list(1:2))
+      fault_durable <- wb_operation_pack_sdk_state(b)
+      fault_stage <- wb_operation_pack_sdk_state(seed$session$staging_bundle)
+      error <- .model_composition_error(run(seed$session, ref))
+      stopifnot(identical(fault_durable, wb_operation_pack_sdk_state(b)),
+        identical(fault_stage, wb_operation_pack_sdk_state(seed$session$staging_bundle)))
+      writeBin(original, path)
+      stopifnot(identical(original, readBin(path, "raw", n = file.info(path)$size)),
+        identical(durable, wb_operation_pack_sdk_state(b)),
+        identical(staged, wb_operation_pack_sdk_state(seed$session$staging_bundle)))
+      rejections[[fault]] <- list(error = error, state_unchanged = TRUE,
+        exact_original_bytes_restored = TRUE)
+    }
+    one <- run(seed$session, ref)
+    stopifnot(identical(one$session$session_id, seed$session$session_id))
+    two <- run(one$session, wb_ref_run(one$run$run_id, "model"), gain = -1, offset = 2)
+    stopifnot(identical(seed_model, .model_composition_state(two$session$staging_bundle,
+      seed$run$outputs$model)))
+    first_runs <- list(seed$run, one$run, two$run)
+    states <- lapply(first_runs, function(x) .model_composition_state(
+      two$session$staging_bundle, x$outputs$model))
+    selected <- do.call(c, lapply(first_runs, function(x) lapply(c("model", "embedding"),
+      function(output) wb_ref_run(x$run_id, output))))
+    promoted <- wb_session_promote_current(b, two$session, outputs = selected)
+    invisible(wb_session_discard(two$session))
+    id <- promoted$promoted$artifact_id[promoted$promoted$run_id == two$run$run_id &
+      promoted$promoted$output == "model"][[1L]]
+    old <- .model_composition_old_records(b)
+    fresh <- run(wb_session_new(), wb_ref_artifact(id, "model"), gain = 2, offset = .5)
+    states[[4L]] <- .model_composition_state(fresh$session$staging_bundle,
+      fresh$run$outputs$model)
+    runs <- c(first_runs, list(fresh$run))
+    coefficients <- list(c(1.5, case$beta), c(1.25, case$beta / 2),
+      c(3.25, -case$beta / 2), c(3.75, -case$beta))
+    labels <- colnames(f$values)[case$dims]
+    for (i in seq_along(runs)) stopifnot(
+      identical(runs[[i]]$outputs$embedding$cell_id, case$cells),
+      identical(as.numeric(runs[[i]]$outputs$embedding$value), case$predictions[[i]]),
+      identical(states[[i]]$coefficients, coefficients[[i]]),
+      identical(states[[i]]$format[-(1:3)], labels))
+    retained <- wb_session_promote_current(b, fresh$session, outputs = c("model", "embedding"))
+    invisible(wb_session_discard(fresh$session)); .model_composition_assert_old_records(b, old)
+    after <- wb_space(b, "pca"); attr(after, "scworkbench_payload_read") <- NULL
+    stopifnot(identical(before, after))
+    outputs <- rbind(promoted$promoted[, c("run_id", "output", "artifact_id")],
+      retained$promoted[, c("run_id", "output", "artifact_id")])
+    names(outputs)[names(outputs) == "output"] <- "output_name"
+    expected <- list(cells = case$cells, source_values = before,
+      dimension_labels = labels, outputs = outputs, runs = runs,
+      model_metadata = states, states = coefficients, predictions = case$predictions)
+    destination <- file.path(root, paste0("recipient_", name)); dir.create(destination)
+    stopifnot(wb_finalize_recipient_bundle(b)$ready); wb_close_bundle(b)
+    fs::dir_copy(b$dir, file.path(destination, "bundle"))
+    saveRDS(expected, file.path(destination, "expected.rds"), version = 3L)
+    libs <- setdiff(.libPaths(), f$library)
+    status <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla",
+      shQuote(normalizePath("tests/fixtures/model_composition_recipient.R")),
+      shQuote(destination)), env = paste0("R_LIBS=",
+        shQuote(paste(libs, collapse = .Platform$path.sep))),
+      stdout = file.path(destination, "recipient.log"),
+      stderr = file.path(destination, "recipient.log"))
+    if (status != 0L) stop(paste(readLines(file.path(destination, "recipient.log")), collapse = "\n"))
+    report <- jsonlite::read_json(file.path(destination, "recipient.json"))
+    stopifnot(report$ok, report$values_metadata_source_DAG_exact,
+      report$pack_unavailable, report$readonly_fingerprint_unchanged)
+    list(canonical_cells = canonical, fitted_cells = case$cells,
+      dimensions = case$dims, dimension_labels = labels, runs = runs,
+      rejections = rejections, exact_same_session_retry = TRUE,
+      source_default_getter_unchanged = TRUE, prior_proofs_unchanged = TRUE,
+      recipient = report)
+  }
+  records <- lapply(names(cases), function(name) run_case(cases[[name]], name))
+  names(records) <- names(cases)
+  .model_composition_record("selected_axis", records)
   TRUE
 }
