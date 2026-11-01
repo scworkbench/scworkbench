@@ -23,6 +23,29 @@ test_staged_graph_occurrence_integrity_contract <- function() {
    shQuote(normalizePath('tests/fixtures/staged-graph'))),stdout=log,stderr=log)
  if(status!=0L)stop(paste(readLines(log),collapse='\n'))
  .libPaths(c(lib,before_lib));wb_operation_pack_load('scwbNativeMixedOwners')
+ original <- jsonlite::read_json('tests/fixtures/native-mixed-owners/inst/scworkbench/operation-pack.json',simplifyVector=FALSE)
+ registered <- .wb_operation_pack_registry$packs$nativemixed$registration
+ stopifnot(identical(registered$manifest$operations[seq_along(original$operations)],original$operations))
+ for(file in c('graph.R','matrix.R','vector.R'))
+   stopifnot(identical(readBin(file.path('tests/fixtures/native-mixed-owners/R',file),'raw',n=1e7),
+     readBin(file.path('tests/fixtures/staged-graph/R',file),'raw',n=1e7)))
+ for(op in original$operations) {
+   abi <- original$operation_abis[[op$qualified_name]]
+   expected <- .wb_operation_pack_v2_id(paste0('scworkbench.operation_pack.definition.v',abi),op)
+   stopifnot(identical(registered$identity$operation_definition_identities[[op$qualified_name]],expected),
+     identical(registered$identity$route_identities[[abi]]$distribution_identity,registered$identity$distribution_identity))
+ }
+ manifest_file <- system.file('scworkbench','operation-pack.json',package='scwbNativeMixedOwners')
+ stopifnot(identical(registered$identity$manifest_source_identity$sha256,
+   .wb_operation_pack_v2_file_sha256(manifest_file)))
+ for(change in c('missing','extra','unknown','wrong_contract')) {
+   manifest <- registered$manifest
+   if(change=='missing')manifest$operation_abis[[1L]]<-NULL
+   if(change=='extra')manifest$operation_abis$'nativemixed::absent'<-'8'
+   if(change=='unknown')manifest$operation_abis[[1L]]<-'9'
+   if(change=='wrong_contract')manifest$operation_abis$'nativemixed::transform_graph'<-'4'
+   stopifnot(inherits(try(.wb_operation_pack_v8_normalize(manifest),silent=TRUE),'try-error'))
+ }
  f <- wb_operation_pack_sdk_fixture(root);b <- f$bundle
  p <- wb_session_run_op(wb_session_new(),b,'nativemixed::matrix_to_graph',
    inputs=list(matrix='counts',cell_set='set:sdk_subset',min_cells=1L))
