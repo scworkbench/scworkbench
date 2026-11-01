@@ -35,7 +35,7 @@
 }
 
 .wb_operation_pack_v4_graph_record_assert <- function(request, receipt, path, load_payloads = FALSE,
-  connections = list()) {
+  connections = list(), .staged_sources = FALSE) {
   reads <- request$graph_read_grants %||% list()
   usage <- receipt$graph_read_usage %||% list()
   .wb_graph_require(identical(vapply(reads, `[[`, character(1), "input_name"),
@@ -43,7 +43,9 @@
   for (i in seq_along(reads)) {
     grant <- reads[[i]]; observation <- usage[[i]]
     .wb_operation_pack_v4_scoped_assert(grant, "grant_identity",
-      "scworkbench.operation_pack.graph_read_grant.v1", "grant excluding grant_identity")
+      if (isTRUE(.staged_sources) && identical(grant$schema, "scworkbench.graph.read_grant.v2"))
+        "scworkbench.operation_pack.graph_read_grant.v2" else
+        "scworkbench.operation_pack.graph_read_grant.v1", "grant excluding grant_identity")
     .wb_graph_require(isTRUE(observation$complete), "GRAPH_READER_INCOMPLETE", "Retained graph read was incomplete.")
     for (field in c("grant_identity", "content_identity", "binding_identity", "descriptor_identity", "selected_binding_ids"))
       .wb_graph_require(identical(.wb_operation_pack_canonical_json(observation[[field]]),
@@ -132,7 +134,7 @@
   items <- Filter(function(item) identical(item$name, output_name), checked$receipt$outputs)
   .wb_operation_pack_assert(length(items) == 1L &&
     identical(items[[1L]]$descriptor$kind, "graph") &&
-    identical(checked$request$pack_abi_version, "4"),
+    checked$request$pack_abi_version %in% c("4", "8"),
     "PYBENCH_REOPEN_VALIDATION_FAILED", "Retained output is not one declared ABI4 graph.",
     class = "wb_operation_pack_v2_error")
   value <- .wb_operation_pack_v4_graph_output_value(path, items[[1L]],

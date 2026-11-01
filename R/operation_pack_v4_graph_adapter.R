@@ -28,7 +28,9 @@
   .wb_graph_aggregate_connection_budget(connections,budgets)
 }
 
-.wb_operation_pack_v4_graph_cursor <- function(bundle, grant) {
+.wb_operation_pack_v4_graph_cursor <- function(bundle, grant, .source_id = grant$source_artifact_id,
+    .source_assert = function() .wb_operation_pack_v4_sources_assert_current(bundle,
+      list(graph_read_grants = list(grant)))) {
   components <- c("header", .wb_graph_components())
   state <- new.env(parent = emptyenv())
   state$component <- 1L; state$offset <- "0"; state$complete <- FALSE
@@ -50,12 +52,12 @@
     if (component == "end") return(NULL)
     if (component == "header") {
       mode <- DBI::dbGetQuery(bundle$con, paste0("SELECT direction_mode FROM artifact_graph_meta ",
-        "WHERE artifact_id=? AND octet_length(direction_mode)<=10;"), params = list(grant$source_artifact_id))
+        "WHERE artifact_id=? AND octet_length(direction_mode)<=10;"), params = list(.source_id))
       .wb_graph_require(nrow(mode) == 1L, "GRAPH_SOURCE_AUTHORITY_INVALID", "Graph source header changed.")
       return(.wb_graph_partition("header", "0", list(list(
         schema = "scworkbench.graph.content.v1", direction_mode = mode$direction_mode[[1L]]))))
     }
-    rows <- .wb_graph_page(bundle$con, grant$source_artifact_id, component, state$offset,
+    rows <- .wb_graph_page(bundle$con, .source_id, component, state$offset,
       state$limits$partition_rows, state$limits$partition_bytes - 1024)
     .wb_graph_require(nrow(rows) > 0L, "GRAPH_READER_INCOMPLETE", "Missing admitted graph partition.")
     part <- .wb_graph_partition(component, state$offset, lapply(rows$record_json, .wb_graph_parse))
@@ -66,7 +68,7 @@
     if (is.null(part)) {
       .wb_graph_require(state$expected() == "end" && !state$complete,
         "GRAPH_READER_INCOMPLETE", "Graph stream ended before its complete declared closure.")
-      .wb_operation_pack_v4_sources_assert_current(bundle, list(graph_read_grants = list(grant)))
+      .source_assert()
       state$complete <- TRUE
     } else {
       .wb_graph_require(!state$complete && identical(part$component, state$expected()) &&
@@ -88,7 +90,8 @@
   state
 }
 
-.wb_operation_pack_v4_graph_adapter <- function(base, request, bundle, stage_root) {
+.wb_operation_pack_v4_graph_adapter <- function(base, request, bundle, stage_root,
+    .cursor = function(grant) .wb_operation_pack_v4_graph_cursor(bundle, grant)) {
   state <- base$state; state$graph_cursors <- list(); state$graph_opened <- list()
   invocation_budgets <- .wb_operation_pack_v4_lowest_graph_budgets(lapply(
     request$graph_write_grants %||% list(), `[[`, "resource_budgets"))
@@ -104,7 +107,7 @@
     base$readers[[input_name]] <<- function(...) {
       .wb_graph_require(!state$used && !length(list(...)) && is.null(state$graph_cursors[[input_name]]),
         "GRAPH_READER_RETIRED", "Graph input reader is invocation-scoped and exactly once.")
-      cursor <- .wb_operation_pack_v4_graph_cursor(bundle, grant)
+      cursor <- .cursor(grant)
       state$graph_cursors[[input_name]] <- cursor
       mode <- cursor$peek()$rows[[1L]]$direction_mode
       list(header = c(list(direction_mode = mode, component_counts = grant$component_counts),

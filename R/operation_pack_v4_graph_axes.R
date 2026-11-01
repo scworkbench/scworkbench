@@ -22,7 +22,7 @@
 }
 
 .wb_operation_pack_v4_graph_axis_authorities <- function(bundle, output, inputs,
-    params, source_refs, transition_identity) {
+    params, source_refs, transition_identity, .graph_sources = list()) {
   budgets <- .wb_operation_pack_v4_graph_budgets(output$resource_budgets)
   durable <- bundle$staging_source_bundle %||% bundle
   budgets <- .wb_graph_effective_budgets(bundle$con, budgets)
@@ -37,8 +37,14 @@
     if (source$selection_mode == "selected_graph_binding") {
       selector <- source$source_binding_selector
       binding_id <- if (selector$kind == "fixed_binding_id_v1") selector$binding_id else params[[selector$parameter]]
-      .wb_graph_require(!is.null(value$artifact_id), "GRAPH_SOURCE_AUTHORITY_REQUIRED", "Binding source must be retained.")
-      binding <- .wb_operation_pack_v4_graph_binding(bundle, value$artifact_id, binding_id, budgets)
+      staged <- .graph_sources[[name]]
+      if (is.null(staged)) {
+        .wb_graph_require(!is.null(value$artifact_id), "GRAPH_SOURCE_AUTHORITY_REQUIRED", "Binding source must be retained.")
+        binding <- .wb_operation_pack_v4_graph_binding(bundle, value$artifact_id, binding_id, budgets)
+      } else {
+        source_bundle <- bundle; source_bundle$con <- staged$stage$con
+        binding <- .wb_operation_pack_v4_graph_binding(source_bundle, "staged", binding_id, budgets)
+      }
       .wb_graph_require(identical(binding$axis_kind, source$axis_kind),
         "GRAPH_BINDING_SELECTION_INVALID", "Selected binding axis kind differs from declaration.")
     } else if (source$selection_mode == "retained_matrix_axis") {

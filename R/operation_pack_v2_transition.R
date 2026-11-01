@@ -597,7 +597,9 @@
   input_records <- lapply(names(inputs), function(name) {
     if (identical(inputs[[name]]$kind, "graph") &&
       inherits(registration, "wb_operation_pack_registration_v4"))
-      return(.wb_operation_pack_v4_graph_input(bundle, name, inputs[[name]], declarations[[name]]))
+      return((if (inherits(registration, "wb_operation_pack_registration_v8"))
+        .wb_operation_pack_v8_graph_input else .wb_operation_pack_v4_graph_input)(
+          bundle, name, inputs[[name]], declarations[[name]]))
     if (inherits(registration, "wb_operation_pack_registration_v7_native") &&
         inputs[[name]]$kind %in% c("space", "space_2d"))
       return(.wb_operation_pack_v7_space_descriptor(name, inputs[[name]], declarations[[name]]))
@@ -1205,7 +1207,8 @@
     .wb_operation_pack_v4_graph_handoff_eligible(request, receipt)
   if (as.character(request$schema %||% "")[1] %in%
       c("scworkbench.operation_pack.transition_request.v3", "scworkbench.operation_pack.transition_request.v4",
-        "scworkbench.operation_pack.transition_request.v5", "scworkbench.operation_pack.transition_request.v7")) {
+        "scworkbench.operation_pack.transition_request.v5", "scworkbench.operation_pack.transition_request.v7",
+        "scworkbench.operation_pack.transition_request.v8")) {
     request$request_identity <- request_id
     receipt$receipt_identity <- receipt_id
     v3 <- .wb_operation_pack_v3_record_validate(request, receipt, path,
@@ -1221,7 +1224,7 @@
       identical(as.character(receipt$runtime_attestation$backend %||% "R")[1], "Python"),
       identical(as.character(request$pack_abi_version)[1], "4")))
   for (item in observed) {
-    if (identical(request$pack_abi_version, "4") && identical(item$descriptor$kind, "graph")) next
+    if (request$pack_abi_version %in% c("4", "8") && identical(item$descriptor$kind, "graph")) next
     python_payload <- identical(as.character(
       receipt$runtime_attestation$backend %||% "R")[1], "Python")
     payload_root <- if (python_payload && identical(as.character(item$descriptor$category)[1],
@@ -1537,6 +1540,7 @@
   abi_v4 <- inherits(registration, "wb_operation_pack_registration_v4")
   abi_v5 <- inherits(registration, "wb_operation_pack_registration_v5")
   abi_v7 <- inherits(registration, "wb_operation_pack_registration_v7_native")
+  abi_v8 <- inherits(registration, "wb_operation_pack_registration_v8")
   operation <- if (abi_v4) record$definition$v4_definition else if (abi_v3) record$definition$v3_definition else
     record$definition$v2_definition
   declarations <- stats::setNames(operation$inputs, vapply(operation$inputs, `[[`, character(1), "name"))
@@ -1597,15 +1601,15 @@
     bundle, operation, inputs, preflight)
   .wb_operation_pack_v2_fault("preflighted", transition_id = transition_id)
   source_refs <- attr(inputs, "operation_pack_v3_source_refs") %||% list()
-  request_builder <- if (abi_v7) .wb_operation_pack_v7_request else if (abi_v5) .wb_operation_pack_v5_request else if (abi_v4) .wb_operation_pack_v4_request else .wb_operation_pack_v3_request
+  request_builder <- if (abi_v8) .wb_operation_pack_v8_request else if (abi_v7) .wb_operation_pack_v7_request else if (abi_v5) .wb_operation_pack_v5_request else if (abi_v4) .wb_operation_pack_v4_request else .wb_operation_pack_v3_request
   request <- if (abi_v3) request_builder(bundle,
     registration, operation, inputs, params, transition_id, session_id,
     run_id, generation, preflight, stage, effective_cells, source_refs) else
     .wb_operation_pack_v2_request(bundle, registration, operation, inputs,
       params, transition_id, session_id, run_id, generation, preflight, stage)
   if (abi_v3) {
-    schema_assert <- if (abi_v7) .wb_operation_pack_v7_schema_assert else if (abi_v5) .wb_operation_pack_v5_schema_assert else if (abi_v4) .wb_operation_pack_v4_schema_assert else .wb_operation_pack_v3_schema_assert
-    request_audit <- if (abi_v7) .wb_operation_pack_v7_request_audit else if (abi_v5) .wb_operation_pack_v5_request_audit else if (abi_v4) .wb_operation_pack_v4_request_audit else .wb_operation_pack_v3_request_audit
+    schema_assert <- if (abi_v8) .wb_operation_pack_v8_schema_assert else if (abi_v7) .wb_operation_pack_v7_schema_assert else if (abi_v5) .wb_operation_pack_v5_schema_assert else if (abi_v4) .wb_operation_pack_v4_schema_assert else .wb_operation_pack_v3_schema_assert
+    request_audit <- if (abi_v8) .wb_operation_pack_v8_request_audit else if (abi_v7) .wb_operation_pack_v7_request_audit else if (abi_v5) .wb_operation_pack_v5_request_audit else if (abi_v4) .wb_operation_pack_v4_request_audit else .wb_operation_pack_v3_request_audit
     schema_assert(request, "request",
       "PYBENCH_CAPABILITY_MISMATCH")
     request_audit(request, registration, operation,
@@ -1670,7 +1674,7 @@
     request, inputs, "audit")
   if (abi_v3) .wb_operation_pack_v3_rf_source_assert_current(bundle,
     request, inputs, "audit")
-  if (abi_v4) .wb_operation_pack_v4_sources_assert_current(bundle, request)
+  if (abi_v4) .wb_operation_pack_v4_sources_assert_current(bundle, request, .staged_sources = abi_v8)
   if (abi_v7) .wb_operation_pack_v7_sources_assert_current(bundle,request,inputs)
   if (abi_v5) .wb_operation_pack_v5_sources_assert_current(bundle,request,inputs)
   .wb_operation_pack_v2_fault("before_dispatch", transition_id = transition_id)
@@ -1699,7 +1703,8 @@
       adapter <- .wb_operation_pack_v5_native_adapter(adapter,request,operation,inputs,bundle,stage)
     }
     if (abi_v7) adapter <- .wb_operation_pack_v7_adapter(adapter,request,operation,inputs,bundle)
-    if (abi_v4) adapter <- .wb_operation_pack_v4_graph_adapter(adapter, request, bundle, stage)
+    if (abi_v4) adapter <- if (abi_v8) .wb_operation_pack_v8_adapter(adapter, request, bundle, stage) else
+      .wb_operation_pack_v4_graph_adapter(adapter, request, bundle, stage)
     if (abi_v4) on.exit(adapter$consume(), add = TRUE, after = FALSE)
     runner <- registration$runners[[op_name]]
     result <- tryCatch(runner(readers = adapter$readers, writers = adapter$writers,
@@ -1794,7 +1799,7 @@
       attr(inputs, "operation_pack_v4_graph_read_usage") <- graph_read_usage
     }
     adapter$consume()
-    receipt_builder <- if (abi_v7) .wb_operation_pack_v7_receipt else if (abi_v5) .wb_operation_pack_v5_receipt else if (abi_v4) .wb_operation_pack_v4_receipt else .wb_operation_pack_v3_receipt
+    receipt_builder <- if (abi_v8) .wb_operation_pack_v8_receipt else if (abi_v7) .wb_operation_pack_v7_receipt else if (abi_v5) .wb_operation_pack_v5_receipt else if (abi_v4) .wb_operation_pack_v4_receipt else .wb_operation_pack_v3_receipt
     receipt <- if (abi_v3) receipt_builder(request,
       registration, operation, adapter$state$writes, preflight, inputs,
       registry_read_observations, provenance_read_observations,
@@ -1822,7 +1827,8 @@
   if (abi_v3) {
     schema_assert(receipt, "receipt",
       "PYBENCH_RECEIPT_MISMATCH")
-    if (abi_v7) .wb_operation_pack_v7_receipt_audit(receipt, request, registration,
+    if (abi_v8) .wb_operation_pack_v8_receipt_audit(receipt, request, registration,
+      operation, preflight, graph_read_usage = graph_read_usage) else if (abi_v7) .wb_operation_pack_v7_receipt_audit(receipt, request, registration,
       operation, preflight) else if (abi_v5) .wb_operation_pack_v5_receipt_audit(receipt, request, registration,
       operation, preflight) else if (abi_v4) .wb_operation_pack_v4_receipt_audit(receipt, request, registration,
       operation, preflight, graph_read_usage = if (python_backend)
@@ -1955,7 +1961,7 @@
     request, inputs, "publication")
   if (abi_v3) .wb_operation_pack_v3_rf_source_assert_current(bundle,
     request, inputs, "publication")
-  if (abi_v4) .wb_operation_pack_v4_sources_assert_current(bundle, request)
+  if (abi_v4) .wb_operation_pack_v4_sources_assert_current(bundle, request, .staged_sources = abi_v8)
   if (abi_v7) .wb_operation_pack_v7_sources_assert_current(bundle,request,inputs)
   if (abi_v5) .wb_operation_pack_v5_sources_assert_current(bundle,request,inputs)
   .wb_operation_pack_v2_fault("before_publication", transition_id = transition_id)

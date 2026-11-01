@@ -68,7 +68,9 @@
 
 .wb_operation_pack_v4_request <- function(bundle, registration, operation,
     inputs, params, transition_id, session_id, run_id, generation, preflight,
-    stage_root, effective_cells = NULL, source_refs = list()) {
+    stage_root, effective_cells = NULL, source_refs = list(),
+    .graph_input = .wb_operation_pack_v4_graph_input,
+    .axis_authorities = .wb_operation_pack_v4_graph_axis_authorities) {
   budgets <- .wb_operation_pack_v4_lowest_graph_budgets(lapply(Filter(
     function(output)identical(output$kind,"graph"),operation$outputs), `[[`, "resource_budgets"))
   restore <- .wb_operation_pack_v4_scoped_graph_budgets(bundle,budgets)
@@ -80,14 +82,14 @@
     record <- request$inputs[[i]]
     if (record$descriptor$kind != "graph") next
     declaration <- Filter(function(x) identical(x$name, record$name), operation$inputs)[[1L]]
-    request$inputs[[i]] <- .wb_operation_pack_v4_graph_input(bundle, record$name,
+    request$inputs[[i]] <- .graph_input(bundle, record$name,
       inputs[[record$name]], declaration, .wb_operation_pack_v4_graph_selection(operation, record$name, params))
   }
   for (i in seq_along(request$outputs)) {
     record <- request$outputs[[i]]
     if (record$descriptor$kind != "graph") next
     declaration <- Filter(function(x) identical(x$name, record$name), operation$outputs)[[1L]]
-    authorities <- .wb_operation_pack_v4_graph_axis_authorities(bundle, declaration,
+    authorities <- .axis_authorities(bundle, declaration,
       inputs, params, source_refs, request$transition$transition_identity)
     request$outputs[[i]] <- .wb_operation_pack_v4_graph_output(declaration, record$allocated_id, authorities)
   }
@@ -122,7 +124,7 @@
   request
 }
 
-.wb_operation_pack_v4_sources_assert_current <- function(bundle, request) {
+.wb_operation_pack_v4_sources_assert_current <- function(bundle, request, .staged_sources = FALSE) {
   budgets <- .wb_operation_pack_v4_lowest_graph_budgets(lapply(
     request$graph_write_grants %||% list(), `[[`, "resource_budgets"))
   restore <- .wb_operation_pack_v4_scoped_graph_budgets(bundle,budgets)
@@ -131,6 +133,10 @@
   for (grant in request$graph_write_grants %||% list())
     .wb_operation_pack_v4_graph_authorities_assert(bundle, grant)
   for (grant in request$graph_read_grants %||% list()) {
+    if (isTRUE(.staged_sources) && identical(grant$schema, "scworkbench.graph.read_grant.v2")) {
+      .wb_operation_pack_v8_source_current(bundle, grant, attr(request, "graph_sources")[[grant$input_name]])
+      next
+    }
     read_budgets <- budgets
     read_budgets$partition_rows <- min(read_budgets$partition_rows,as.numeric(grant$partition_limits$max_rows))
     read_budgets$partition_bytes <- min(read_budgets$partition_bytes,as.numeric(grant$partition_limits$max_decoded_bytes))
@@ -146,12 +152,14 @@
 }
 
 .wb_operation_pack_v4_request_audit <- function(request, registration, operation,
-    bundle, inputs, params) {
+    bundle, inputs, params, .schema_assert = .wb_operation_pack_v4_schema_assert,
+    .graph_input = .wb_operation_pack_v4_graph_input,
+    .axis_authorities = .wb_operation_pack_v4_graph_axis_authorities) {
   budgets <- .wb_operation_pack_v4_lowest_graph_budgets(lapply(Filter(
     function(output)identical(output$kind,"graph"),operation$outputs), `[[`, "resource_budgets"))
   restore <- .wb_operation_pack_v4_scoped_graph_budgets(bundle,budgets)
   on.exit(restore(),add=TRUE)
-  .wb_operation_pack_v4_schema_assert(request, "request", "PYBENCH_CAPABILITY_MISMATCH")
+  .schema_assert(request, "request", "PYBENCH_CAPABILITY_MISMATCH")
   .wb_operation_pack_v3_request_audit(request, registration, operation, bundle, inputs, params)
   read_names <- vapply(request$graph_read_grants %||% list(), `[[`, character(1), "input_name")
   graph_inputs <- Filter(function(x) identical(x$descriptor$kind, "graph"), request$inputs)
@@ -159,7 +167,7 @@
     "GRAPH_GRANT_INVALID", "Graph read grant closure differs from named graph inputs.")
   for (i in seq_along(graph_inputs)) {
     record <- graph_inputs[[i]]; grant <- request$graph_read_grants[[i]]
-    actual <- .wb_operation_pack_v4_graph_input(bundle, record$name, inputs[[record$name]],
+    actual <- .graph_input(bundle, record$name, inputs[[record$name]],
       Filter(function(x) identical(x$name, record$name), operation$inputs)[[1L]],
       .wb_operation_pack_v4_graph_selection(operation, record$name, params))
     .wb_graph_require(identical(.wb_operation_pack_canonical_json(record),
@@ -175,7 +183,7 @@
   for (i in seq_along(graph_outputs)) {
     record <- graph_outputs[[i]]
     declaration <- Filter(function(x) identical(x$name, record$name), operation$outputs)[[1L]]
-    authorities <- .wb_operation_pack_v4_graph_axis_authorities(bundle, declaration, inputs,
+    authorities <- .axis_authorities(bundle, declaration, inputs,
       params, attr(inputs, "operation_pack_v3_source_refs") %||% list(), request$transition$transition_identity)
     actual <- .wb_operation_pack_v4_graph_output(declaration, record$allocated_id, authorities)
     .wb_graph_require(identical(.wb_operation_pack_canonical_json(record),
@@ -236,10 +244,12 @@
 }
 
 .wb_operation_pack_v4_receipt_audit <- function(receipt, request, registration,
-    operation, preflight, graph_read_usage = NULL) {
-  .wb_operation_pack_v4_schema_assert(receipt, "receipt", "PYBENCH_RECEIPT_MISMATCH")
+    operation, preflight, graph_read_usage = NULL,
+    .schema_assert = .wb_operation_pack_v4_schema_assert,
+    .receipt_scheme = "scworkbench.operation_pack.transition_receipt.v4") {
+  .schema_assert(receipt, "receipt", "PYBENCH_RECEIPT_MISMATCH")
   .wb_operation_pack_v4_scoped_assert(receipt, "receipt_identity",
-    "scworkbench.operation_pack.transition_receipt.v4", "receipt excluding receipt_identity")
+    .receipt_scheme, "receipt excluding receipt_identity")
   expected <- vapply(request$outputs, `[[`, character(1), "name")
   observed <- c(receipt$outputs %||% list(), receipt$registry_requests %||% list())
   .wb_graph_require(setequal(expected, vapply(observed, `[[`, character(1), "name")) &&
@@ -281,7 +291,7 @@
   ordinary_receipt$outputs <- Filter(function(x) !identical(x$descriptor$kind, "graph"), receipt$outputs)
   ordinary_receipt$receipt_identity <- NULL
   ordinary_receipt$receipt_identity <- .wb_operation_pack_v2_identity_scoped(
-    "scworkbench.operation_pack.transition_receipt.v4", "receipt excluding receipt_identity", ordinary_receipt)
+    .receipt_scheme, "receipt excluding receipt_identity", ordinary_receipt)
   .wb_operation_pack_v3_receipt_audit(ordinary_receipt, ordinary_request,
     registration, operation, preflight)
   invisible(TRUE)

@@ -1862,7 +1862,7 @@
   expected_readers <- c(
     lapply(Filter(function(x) !x$name %in% private_input_names,
       request$inputs), function(x) {
-      if (identical(request$pack_abi_version, "4") && identical(x$descriptor$kind, "graph"))
+      if (request$pack_abi_version %in% c("4", "8") && identical(x$descriptor$kind, "graph"))
         return(list(input_name = x$name, reader = x$descriptor$reader,
           grant_identity = x$descriptor$graph_read_grant_identity))
       list(input_name = x$name, reader = x$descriptor$reader,
@@ -3032,7 +3032,8 @@
   fail <- function(code, output = NULL) list(ok = FALSE, code = code,
     output = output)
   checked <- tryCatch({
-    schema_assert <- if (identical(request$pack_abi_version, "7"))
+    schema_assert <- if (identical(request$pack_abi_version, "8"))
+      .wb_operation_pack_v8_schema_assert else if (identical(request$pack_abi_version, "7"))
       .wb_operation_pack_v7_schema_assert else if (identical(request$pack_abi_version, "5"))
       .wb_operation_pack_v5_schema_assert else if (identical(request$pack_abi_version, "4"))
       .wb_operation_pack_v4_schema_assert else .wb_operation_pack_v3_schema_assert
@@ -3046,6 +3047,8 @@
     if (identical(request$pack_abi_version, "5"))
       .wb_operation_pack_v5_contract_assert(request, receipt, path = path,
         code = "PYBENCH_REOPEN_VALIDATION_FAILED")
+    if (identical(request$pack_abi_version, "8"))
+      .wb_operation_pack_v8_record_assert(request, receipt, path, load_payloads, graph_connections)
     if (identical(request$pack_abi_version, "4"))
       .wb_operation_pack_v4_graph_record_assert(request, receipt, path,
         load_payloads && !isTRUE(.defer_graph_payloads),
@@ -3095,7 +3098,7 @@
   for (name in names(grants)) {
     grant <- grants[[name]]$descriptor
     observed <- observation_map[[name]]$descriptor
-    if (identical(request$pack_abi_version, "4") && identical(grant$kind, "graph")) next
+    if (request$pack_abi_version %in% c("4", "8") && identical(grant$kind, "graph")) next
     valid <- tryCatch({
       if (!is.null(grant$cardinality_grant))
         .wb_operation_pack_v3_assert_self_identity(grant$cardinality_grant,
@@ -3982,7 +3985,7 @@
     binding <- bundle$pybench_session_binding %||% list()
     source_refs <- inputs[names(resolved)]
     operation <- .wb_operation_pack_registry$operations[[op_name]]$definition[[
-      if (abi == "4") "v4_definition" else "v3_definition"]]
+      if (abi %in% c("4", "8")) "v4_definition" else "v3_definition"]]
     adoption_declaration <- .wb_operation_pack_v3_g3_declaration(operation)
     adoption_candidate <- if (is.null(adoption_declaration)) NULL else
       resolved[[as.character(adoption_declaration$state_input)[1]]]
@@ -4017,7 +4020,7 @@
     registration <- .wb_operation_pack_registry$packs[[record$namespace]]$registration
     native_r <- identical(as.character(registration$identity$backend)[1], "R")
     space_plans <- list()
-    graph_present <- identical(abi,"4") && (any(vapply(operation$inputs,
+    graph_present <- abi %in% c("4", "8") && (any(vapply(operation$inputs,
       function(x) identical(x$kind,"graph"),logical(1))) || any(vapply(operation$outputs,
       function(x) identical(x$kind,"graph"),logical(1))))
     graph_policy <- if (graph_present) .wb_operation_pack_v4_lowest_graph_budgets(lapply(
@@ -4026,7 +4029,7 @@
     on.exit(for (plan in space_plans) plan$close(), add = TRUE)
     bound <- stats::setNames(lapply(names(resolved), function(name) {
       value <- resolved[[name]]
-      if (abi == "4" && identical(value$kind, "graph")) return(value)
+      if (abi %in% c("4", "8") && identical(value$kind, "graph")) return(value)
       if (abi == "7" && value$kind %in% c("space", "space_2d")) {
         ref <- source_refs[[name]]
         if (is.list(ref) && identical(ref$ref_type %||% "", "run") &&
