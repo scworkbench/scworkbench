@@ -188,7 +188,9 @@
     model_type) {
   artifact_id <- as.character(value$artifact_id %||% "")[1L]
   if (nzchar(artifact_id)) {
-    producer <- .wb_operation_pack_v3_artifact_producer_output(bundle,
+    owner <- bundle$staging_source_bundle %||% bundle
+    if (!inherits(owner, "scworkbench_bundle")) owner <- bundle
+    producer <- .wb_operation_pack_v3_artifact_producer_output(owner,
       artifact_id)
     if (!identical(as.character(producer$primitive_kind[[1L]]), "model_ref"))
       .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
