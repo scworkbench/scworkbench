@@ -12,7 +12,9 @@ operation exactly once to `3`, `4`, `5`, `7`, or `8`. Existing operation objects
 and defaults keep their selected version and definition identity scheme. The
 existing registration owner authenticates the entire distribution and raw owning
 manifest bytes. Mixed operations use the same entry point and session DAG; no
-separate pack or scientific rewrite is needed.
+separate pack or scientific rewrite is needed. The R owning manifest omits
+`compatibility.process_protocol`; each selected execution contract supplies its
+own runtime protocol.
 
 For an operation selecting native `8`, use the ABI4 graph declaration shape with schema_version
 `scworkbench.operation_pack.v8`, pack_abi_version `8`, compatibility.pack_abi

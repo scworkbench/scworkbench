@@ -42,8 +42,15 @@ test_staged_graph_occurrence_integrity_contract <- function() {
  manifest_file <- system.file('scworkbench','operation-pack.json',package='scwbNativeMixedOwners')
  stopifnot(identical(registered$identity$manifest_source_identity$sha256,
    .wb_operation_pack_v2_file_sha256(manifest_file)))
- for(change in c('missing','extra','unknown','wrong_contract')) {
+ caps <- wb_operation_pack_capabilities(pack_abi_version='8')
+ stopifnot(identical(caps$minimum_scworkbench,'0.1.4'),
+   identical(unlist(caps$operation_abis,use.names=FALSE),c('3','4','5','7','8')),
+   any(vapply(caps$declaration_branches,function(x)
+     grepl('source_policy',x$schema_path,fixed=TRUE) &&
+       'completed_staged_or_retained_v1' %in% unlist(x$values),logical(1))))
+ for(change in c('missing','extra','unknown','wrong_contract','global_process_protocol')) {
    manifest <- registered$manifest
+   if(change=='global_process_protocol')manifest$compatibility$process_protocol<-list(minimum='native-r-graph-v1',maximum='native-r-graph-v1')
    if(change=='missing')manifest$operation_abis[[1L]]<-NULL
    if(change=='extra')manifest$operation_abis$'nativemixed::absent'<-'8'
    if(change=='unknown')manifest$operation_abis[[1L]]<-'9'

@@ -93,22 +93,6 @@
               "const": "8"
             }
           }
-        },
-        "process_protocol": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "minimum",
-            "maximum"
-          ],
-          "properties": {
-            "minimum": {
-              "const": "native-r-graph-v1"
-            },
-            "maximum": {
-              "const": "native-r-graph-v1"
-            }
-          }
         }
       }
     },
@@ -137,40 +121,6 @@
       }
     }
   },
-  "allOf": [
-    {
-      "if": {
-        "properties": {
-          "backend": {
-            "const": "Python"
-          }
-        },
-        "required": [
-          "backend"
-        ]
-      },
-      "then": {
-        "properties": {
-          "compatibility": {
-            "required": [
-              "process_protocol"
-            ]
-          }
-        }
-      },
-      "else": {
-        "properties": {
-          "compatibility": {
-            "not": {
-              "required": [
-                "process_protocol"
-              ]
-            }
-          }
-        }
-      }
-    }
-  ],
   "$defs": {
     "sha256": {
       "type": "string",
