@@ -46,4 +46,3 @@
  repeat {if(is.null(reader$next_part()))break}
  reader$next_part()
 }
-
