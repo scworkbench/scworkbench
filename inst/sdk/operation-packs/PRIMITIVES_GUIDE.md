@@ -204,3 +204,31 @@ from a current name, shape, equal values or newest producer. Full validation and
 historical audit availability still have to be reported on their own merits;
 expected failures must not be hidden or described as passes. No automatic copies
 of every historical foundation are promised.
+
+## Finite R primitive routes
+
+These twelve existing kinds have different public routes and policies. An ABI
+number describes a method contract; it is not a requirement to migrate working
+methods in the same package. Use the declaration and reader/writer schedule for
+the selected method.
+
+| Kind | Public route | Qualified boundary |
+| --- | --- | --- |
+| matrix | Native5 logical reader; owned values or logical cell-block writer | Full source feature axis and declared cells; a universal feature-subset/ABI9 route is not qualified |
+| feature_table | Ordinary typed reader and terminal writer; native7 staged/retained references | Actual feature order and selected producer output; retained/current and staged policies stay distinct |
+| obs_table | Ordinary typed reader and terminal writer; native7 staged/retained references | Genuine non-cell tables and zero-cell operations; incidental cell columns do not define a fitted axis |
+| cell_vector | Existing ordinary3/4 reader and terminal writer | Exact real cell order and categorical/continuous metadata; continuous canonical storage is character |
+| cell_vector_family | Existing ordinary family reader and declared sparse-family writer | Real cell/key order, nullable values and the selected family layout policy |
+| relation_family | Existing ordinary relation reader and declared relation writer | Real endpoints, key/cell order and optional weight/value/distance fields |
+| space | Native7 registered getter-backed reader and owned-space output | Real cell/dimension axes, add-only native output, reference-only use and explicit source association |
+| space_2d | Native7 registered/computed two-dimensional route | Real selected cells and coordinate meaning; older unsupported combinations are not silently widened |
+| model_ref | Existing ABI3 scoped contained-model reader and model-tree writer | Finite fixture read/transform/new-write/staged+retained reuse; actual retained producer link, no arbitrary engine/deserialization claim |
+| path_2d_family | Existing ordinary reader and path writer | Genuine non-cell ordered paths, exact key/point tuples and finite coordinates |
+| space_path_family | Existing ordinary reader and associated-space path writer | Actual registered source space, dimension labels and ordered points |
+| graph | Native8 typed graph cursor and owned/streamed graph writer | Actual completed staged or retained graph, real structure/bindings and completion; older retained graph contracts remain available |
+
+Read [MODEL_COMPOSITION_GUIDE.md](MODEL_COMPOSITION_GUIDE.md) for the finite model
+composition recipe and [GRAPH_GUIDE.md](GRAPH_GUIDE.md) for graph participation.
+The table distinguishes kind support from selection, reference participation,
+staged/retained authority and output policy. It does not promise every backend,
+storage layout, model engine or combination of policies.
