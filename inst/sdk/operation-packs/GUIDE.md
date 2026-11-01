@@ -285,3 +285,10 @@ diagnostics and any temporary logs before process exit.
 For an existing R package adding native methods alongside unchanged ABI3 methods,
 see [COEXISTENCE_GUIDE.md](COEXISTENCE_GUIDE.md). The ABI6 container selects each
 operation's existing ABI3/5 contract explicitly; it requires core>=0.1.2.
+
+## Completed staged graphs
+
+Native R ABI8 (core 0.1.4) accepts actual completed graph run outputs before
+promotion. See [STAGED_GRAPHS.md](STAGED_GRAPHS.md) for source policies, exact
+occurrence binding, unchanged graph writers and full recovery validation.
+ABI4 retained-only operations remain supported without migration.

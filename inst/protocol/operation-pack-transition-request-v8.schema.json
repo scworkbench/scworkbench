@@ -13250,10 +13250,10 @@
           "$ref": "#/$defs/id"
         },
         "receipt_identity": {
-          "$ref": "#/$defs/identity"
+          "$ref": "#/$defs/self_identity"
         },
         "sealed_output_identity": {
-          "$ref": "#/$defs/identity"
+          "$ref": "#/$defs/self_identity"
         }
       }
     },

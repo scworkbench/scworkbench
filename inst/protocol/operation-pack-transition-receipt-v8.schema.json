@@ -11104,7 +11104,10 @@
       ],
       "properties": {
         "scheme": {
-          "const": "scworkbench.operation_pack.graph_read_grant.v1"
+          "enum": [
+            "scworkbench.operation_pack.graph_read_grant.v1",
+            "scworkbench.operation_pack.graph_read_grant.v2"
+          ]
         },
         "scope": {
           "const": "grant excluding grant_identity"
