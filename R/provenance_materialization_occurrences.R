@@ -135,7 +135,14 @@
     if(!is.null(fact)&&identical(fact$status,'recorded')&&nrow(current)==1L&&
         (!identical(fact$producer_occurrence$run_id,as.character(current$run_id))||
          !identical(fact$producer_occurrence$output,as.character(current$binding_name))))reused<-TRUE
-    explicit_unknown<-!is.null(fact)&&!identical(fact$status,'recorded')
+    # An older call cannot inherit a newer recorded transition's current-name
+    # authority when no consumed occurrence was recorded for that older call.
+    # Keep that uncertainty even if the replacement's JSON header is absent.
+    current_call<-if(nrow(current)==1L)read_call(call_rows[
+      call_rows$run_id==as.character(current$run_id),,drop=FALSE])else NULL
+    legacy_unknown<-is.null(fact)&&is.null(recorded_inputs$operation_pack_transition)&&
+      !is.null(current_call$operation_pack_transition)
+    explicit_unknown<-(!is.null(fact)&&!identical(fact$status,'recorded'))||legacy_unknown
     if(!reused&&!changed&&!explicit_unknown)next
     # A retained producer with matching content does not establish which
     # occurrence an older call consumed. In particular, a later equal-content
