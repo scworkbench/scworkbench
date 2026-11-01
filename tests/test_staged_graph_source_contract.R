@@ -7,3 +7,75 @@ test_staged_graph_public_source_contract <- function() {
    result$tests$failed==0L,result$tests$skipped==0L)
  TRUE
 }
+
+test_staged_graph_occurrence_integrity_contract <- function() {
+ lib <- tempfile('staged_graph_lib_');dir.create(lib)
+ before_lib <- .libPaths();root <- tempfile('staged_graph_integrity_')
+ b <- NULL;session <- NULL
+ on.exit({
+   if(!is.null(session))try(wb_session_discard(session),silent=TRUE)
+   if(!is.null(b))try(wb_close_bundle(b),silent=TRUE)
+   try(wb_operation_pack_unload('stagedgraph'),silent=TRUE)
+   .libPaths(before_lib);unlink(c(root,lib),recursive=TRUE)
+ },add=TRUE)
+ log <- tempfile('staged_graph_install_')
+ status <- system2(file.path(R.home('bin'),'R'),c('CMD','INSTALL',paste0('--library=',shQuote(lib)),
+   shQuote(normalizePath('tests/fixtures/staged-graph'))),stdout=log,stderr=log)
+ if(status!=0L)stop(paste(readLines(log),collapse='\n'))
+ .libPaths(c(lib,before_lib));wb_operation_pack_load('scwbStagedGraph')
+ f <- wb_operation_pack_sdk_fixture(root);b <- f$bundle
+ p <- wb_session_run_op(wb_session_new(),b,'stagedgraph::matrix_to_graph',
+   inputs=list(matrix='counts',cell_set='set:sdk_subset',min_cells=1L))
+ child <- wb_session_run_op(p$session,b,'stagedgraph::graph_to_table',
+   inputs=list(source=wb_ref_run(p$run$run_id,'result')));session <- child$session
+ work <- session$staging_bundle
+ path <- file.path(.wb_operation_pack_v2_store(work),child$run$operation_pack_transition$transition_id)
+ checked <- .wb_operation_pack_v2_record_validate(path,load_payloads=TRUE)
+ stopifnot(checked$ok)
+ request <- checked$request;receipt <- checked$receipt;grant <- request$graph_read_grants[[1L]]
+ stage <- attr(p$run$outputs$result,'graph_stage',exact=TRUE)
+ issued <- list(stage=stage,guard=.wb_operation_pack_v8_stage_guard(stage))
+ stopifnot(!is.null(issued$guard),is.null(grant$source_artifact_id),is.null(grant$source_snapshot_identity))
+ .wb_operation_pack_v8_source_current(work,grant,issued)
+ altered <- request
+ altered$inputs[[1L]]$descriptor$staged_source$output_name <- 'other'
+ error <- tryCatch(.wb_operation_pack_v8_record_assert(altered,receipt,path),error=identity)
+ stopifnot(inherits(error,'error'),identical(error$code,'GRAPH_GRANT_INVALID'))
+ altered_grant <- grant;altered_grant$staged_source$output_name <- 'other'
+ error <- tryCatch(.wb_operation_pack_v8_source_headers(altered_grant$staged_source,
+   .wb_operation_pack_v2_store(work)),error=identity)
+ stopifnot(inherits(error,'error'))
+ parent <- .wb_operation_pack_v8_source_headers(grant$staged_source,.wb_operation_pack_v2_store(work))
+ files <- file.path(parent$path,c('request.json','receipt.json','state.json'))
+ backups <- lapply(files,function(file)readBin(file,'raw',n=file.info(file)$size))
+ restore <- function()for(i in seq_along(files))writeBin(backups[[i]],files[[i]])
+ tryCatch({
+   changed_request <- parent$request;changed_receipt <- parent$receipt
+   changed_request$params$changed_after_production <- TRUE
+   changed_request$request_identity <- NULL
+   changed_request$request_identity <- .wb_operation_pack_v2_identity_scoped(
+     'scworkbench.operation_pack.transition_request.v8','request excluding request_identity',changed_request)
+   changed_receipt$request_identity <- changed_request$request_identity
+   changed_receipt$receipt_identity <- NULL
+   changed_receipt$receipt_identity <- .wb_operation_pack_v2_identity_scoped(
+     'scworkbench.operation_pack.transition_receipt.v8','receipt excluding receipt_identity',changed_receipt)
+   state <- jsonlite::read_json(files[[3L]],simplifyVector=FALSE);state$receipt_identity<-changed_receipt$receipt_identity
+   for(i in seq_along(files))jsonlite::write_json(list(changed_request,changed_receipt,state)[[i]],files[[i]],auto_unbox=TRUE,null='null')
+   error <- tryCatch(.wb_operation_pack_v8_source_current(work,grant,issued),error=identity)
+   stopifnot(inherits(error,'error'),identical(error$code,'GRAPH_SOURCE_AUTHORITY_INVALID'))
+ },finally=restore())
+ .wb_operation_pack_v8_source_current(work,grant,issued)
+ # Full explicit record validation still reads actual serialized graph data.
+ parts <- file.path(parent$path,'outputs','result','graph.parts.ndjson')
+ original <- readBin(parts,'raw',n=file.info(parts)$size)
+ tryCatch({
+   writeBin(charToRaw('{broken graph transport\n'),parts)
+   bad <- .wb_operation_pack_v2_record_validate(parent$path,load_payloads=TRUE)
+   stopifnot(!bad$ok)
+ },finally=writeBin(original,parts))
+ stopifnot(.wb_operation_pack_v2_record_validate(parent$path,load_payloads=TRUE)$ok)
+ .wb_graph_stage_discard(stage)
+ error <- tryCatch(.wb_operation_pack_v8_source_current(work,grant,issued),error=identity)
+ stopifnot(inherits(error,'error'),identical(error$code,'GRAPH_SOURCE_AUTHORITY_INVALID'))
+ TRUE
+}

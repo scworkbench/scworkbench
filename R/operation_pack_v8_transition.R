@@ -62,6 +62,27 @@
     load_payloads = FALSE, connections = list()) {
   .wb_operation_pack_v4_graph_record_assert(request, receipt, path, load_payloads,
     connections, .staged_sources = TRUE)
+  graph_inputs <- Filter(function(x) identical(x$descriptor$kind, "graph"), request$inputs)
+  reads <- request$graph_read_grants %||% list()
+  .wb_graph_require(identical(vapply(graph_inputs, `[[`, character(1), "name"),
+    vapply(reads, `[[`, character(1), "input_name")), "GRAPH_GRANT_INVALID",
+    "Recorded graph descriptors differ from their named read grants.")
+  for (i in seq_along(reads)) {
+    grant <- reads[[i]]; input <- graph_inputs[[i]]; descriptor <- input$descriptor
+    for (field in c("content_identity", "binding_identity", "component_counts"))
+      .wb_graph_require(identical(.wb_operation_pack_canonical_json(descriptor[[field]]),
+        .wb_operation_pack_canonical_json(grant[[field]])), "GRAPH_GRANT_INVALID",
+        "Recorded graph input differs from its read grant.")
+    staged <- identical(grant$schema, "scworkbench.graph.read_grant.v2")
+    .wb_graph_require(identical(descriptor$graph_read_grant_identity, grant$grant_identity) &&
+      identical(descriptor[[if (staged) "graph_content_descriptor_identity" else "retained_descriptor_identity"]],
+        grant$descriptor_identity) &&
+      identical(.wb_operation_pack_canonical_json(descriptor[[if (staged) "staged_source" else "source_snapshot_identity"]]),
+        .wb_operation_pack_canonical_json(grant[[if (staged) "staged_source" else "source_snapshot_identity"]])) &&
+      identical(input$reference, if (staged) paste0("staged_graph:", grant$staged_source$run_id,
+        "/", grant$staged_source$output_name) else paste0("graph:", grant$source_artifact_id)),
+      "GRAPH_GRANT_INVALID", "Recorded graph source descriptor and grant disagree.")
+  }
   # Validate immediate source occurrence headers. The existing full record
   # owner above validates this record's graph bytes; recipient/recovery owners
   # independently validate original producer records. Do not recursively
