@@ -224,6 +224,8 @@ values, dimensions, cell_id and (matrix) feature_id; spaces are cell-major,
 matrices feature-major. Declare dimension labels/semantics through the accepted
 output/axis policy, not a symbolic ref. Core validates these envelopes. Models
 use `open_model_tree(output)` and its scoped path/write_bytes/finish handle.
+For composed model read/transform/write and staged/fresh reuse, see
+[MODEL_COMPOSITION_GUIDE.md](MODEL_COMPOSITION_GUIDE.md).
 Private staging paths are lawful for external libraries; durable bundle paths
 are not. Only admitted contained entries may be used; reject traversal and
 symlinks. A verified RDS/pickle may still be malicious. Some nested model

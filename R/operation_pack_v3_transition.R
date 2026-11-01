@@ -3297,27 +3297,33 @@
   NULL
 }
 
-.wb_operation_pack_v3_bind_artifact_input_descriptor <- function(bundle, ref,
-    value, descriptor) {
-  ref <- .wb_operation_pack_v3_artifact_ref(ref)
-  if (is.null(ref)) return(descriptor)
+.wb_operation_pack_v3_artifact_producer_output <- function(bundle, artifact_id) {
   artifact <- DBI::dbGetQuery(bundle$con,
     "SELECT provenance_snapshot_id FROM artifacts WHERE artifact_id=?;",
-    params = list(ref$artifact_id))
+    params = list(artifact_id))
   if (nrow(artifact) != 1L) .wb_operation_pack_v3_error(
     "PYBENCH_INPUT_IDENTITY_MISMATCH",
     "Artifact-backed input is absent or ambiguous.", "resolution")
   snapshot_id <- .wb_operation_pack_v3_scalar_db(
     artifact$provenance_snapshot_id)
   output <- DBI::dbGetQuery(bundle$con, paste0(
-    "SELECT content_identity_scheme,content_sha256,verification_status ",
+    "SELECT content_identity_scheme,content_sha256,verification_status,primitive_kind ",
     "FROM prov_run_outputs WHERE snapshot_id=? AND artifact_id=?;"),
-    params = list(snapshot_id, ref$artifact_id))
+    params = list(snapshot_id, artifact_id))
   if (nrow(output) != 1L || !identical(as.character(
       output$verification_status[[1]]), "content_verified"))
     .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
       "Artifact-backed input lacks one content-verified producer output.",
       "resolution")
+  output
+}
+
+.wb_operation_pack_v3_bind_artifact_input_descriptor <- function(bundle, ref,
+    value, descriptor) {
+  ref <- .wb_operation_pack_v3_artifact_ref(ref)
+  if (is.null(ref)) return(descriptor)
+  output <- .wb_operation_pack_v3_artifact_producer_output(bundle,
+    ref$artifact_id)
   stored <- list(scheme = .wb_operation_pack_v3_scalar_db(
     output$content_identity_scheme), sha256 = .wb_operation_pack_v3_scalar_db(
       output$content_sha256))

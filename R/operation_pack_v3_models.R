@@ -186,6 +186,14 @@
 
 .wb_operation_pack_v3_model_tree_source <- function(bundle, value, engine,
     model_type) {
+  artifact_id <- as.character(value$artifact_id %||% "")[1L]
+  if (nzchar(artifact_id)) {
+    producer <- .wb_operation_pack_v3_artifact_producer_output(bundle,
+      artifact_id)
+    if (!identical(as.character(producer$primitive_kind[[1L]]), "model_ref"))
+      .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
+        "Retained model lacks its actual model producer output.", "resolution")
+  }
   declared <- value$model_tree_manifest %||% NULL
   if (!is.null(declared)) {
     .wb_operation_pack_v3_assert_model_tree_manifest(declared, engine,

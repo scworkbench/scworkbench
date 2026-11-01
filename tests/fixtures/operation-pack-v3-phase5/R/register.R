@@ -309,6 +309,8 @@ register_operation_pack <- function() {
         .sealed_relation_family
       , `scwbv3phase5::standalone_sparse_family_model` =
         .standalone_sparse_family_model
+      , `scwbv3phase5::fit_numeric_model` = .fit_numeric_model
+      , `scwbv3phase5::transform_numeric_model` = .transform_numeric_model
     )
   )
 }
