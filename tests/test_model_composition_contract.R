@@ -442,6 +442,21 @@ test_model_composition_selected_axis_contract <- function() {
     seed <- run(wb_session_new()); seed_model <- .model_composition_state(
       seed$session$staging_bundle, seed$run$outputs$model)
     ref <- wb_ref_run(seed$run$run_id, "model")
+    inspect <- function(session, model, cells = case$cells, source = "pca") f$track(
+      wb_session_run_op(session, b, "scwbv3phase5::inspect_numeric_model",
+        inputs = list(coordinates = wb_prim_space(source), model = model,
+          cell_ids = cells, min_cells = 1L)))
+    read_only_definition <- .wb_operation_pack_registry$operations[[
+      "scwbv3phase5::inspect_numeric_model"]]$definition$v3_definition
+    stopifnot(!any(vapply(read_only_definition$outputs,
+      function(x) identical(x$kind, "model_ref") ||
+        !is.null(x$contained_model_sibling_closure_policy), logical(1))))
+    read_only_staged <- inspect(seed$session, ref)
+    stopifnot(identical(read_only_staged$run$outputs$summary$table$value,
+      c(1.5, case$beta)), identical(
+        read_only_staged$run$outputs$summary$table$coefficient,
+        c("intercept", colnames(f$values)[case$dims])))
+    seed$session <- read_only_staged$session
     durable <- wb_operation_pack_sdk_state(b)
     staged <- wb_operation_pack_sdk_state(seed$session$staging_bundle)
     rejections <- list()
@@ -462,6 +477,18 @@ test_model_composition_selected_axis_contract <- function() {
       rejections[[fault]] <- list(error = error, events = events,
         before_callback_writer = TRUE, state_unchanged = TRUE)
     }
+    read_only_wrong_order <- .model_composition_error(
+      inspect(seed$session, ref, cells = rev(case$cells)))
+    stopifnot(identical(read_only_wrong_order$code, "PYBENCH_INPUT_IDENTITY_MISMATCH"),
+      identical(durable, wb_operation_pack_sdk_state(b)),
+      identical(staged, wb_operation_pack_sdk_state(seed$session$staging_bundle)))
+    rejections$read_only_cell_order <- read_only_wrong_order
+    read_only_wrong_source <- .model_composition_error(
+      inspect(seed$session, ref, source = "foreign_source"))
+    stopifnot(identical(read_only_wrong_source$code, "PYBENCH_INPUT_IDENTITY_MISMATCH"),
+      identical(durable, wb_operation_pack_sdk_state(b)),
+      identical(staged, wb_operation_pack_sdk_state(seed$session$staging_bundle)))
+    rejections$read_only_same_shape_foreign_source <- read_only_wrong_source
     # Mutate actual registered source bytes, then restore their exact original
     # bytes. Do not generate a new source certificate or rewrite any old proof.
     row <- DBI::dbGetQuery(b$con, "SELECT path FROM space_payloads WHERE space_id='pca';")
@@ -499,7 +526,11 @@ test_model_composition_selected_axis_contract <- function() {
     id <- promoted$promoted$artifact_id[promoted$promoted$run_id == two$run$run_id &
       promoted$promoted$output == "model"][[1L]]
     old <- .model_composition_old_records(b)
-    fresh <- run(wb_session_new(), wb_ref_artifact(id, "model"), gain = 2, offset = .5)
+    read_only_retained <- inspect(wb_session_new(), wb_ref_artifact(id, "model"))
+    stopifnot(identical(read_only_retained$run$outputs$summary$table$value,
+      c(3.25, -case$beta / 2)))
+    fresh <- run(read_only_retained$session, wb_ref_artifact(id, "model"),
+      gain = 2, offset = .5)
     states[[4L]] <- .model_composition_state(fresh$session$staging_bundle,
       fresh$run$outputs$model)
     runs <- c(first_runs, list(fresh$run))
@@ -538,6 +569,9 @@ test_model_composition_selected_axis_contract <- function() {
       report$pack_unavailable, report$readonly_fingerprint_unchanged)
     list(canonical_cells = canonical, fitted_cells = case$cells,
       dimensions = case$dims, dimension_labels = labels, runs = runs,
+      read_only_without_model_output = list(staged = read_only_staged$run,
+        retained_fresh_session = read_only_retained$run,
+        aliased_source_input = "coordinates", exact_coefficient_summaries = TRUE),
       rejections = rejections, exact_same_session_retry = TRUE,
       source_default_getter_unchanged = TRUE, prior_proofs_unchanged = TRUE,
       recipient = report)

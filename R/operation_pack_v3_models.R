@@ -473,11 +473,9 @@
   # Reuse that view only when both its ordered cells and complete content
   # identity match the model writer's existing linkage. No order is inferred
   # from a hash, payload storage order, or a caller-supplied axis alone.
-  for (output in operation$outputs) {
-    policy <- output$contained_model_sibling_closure_policy
-    if (is.null(policy) || !identical(policy$engine, linkage$engine) ||
-        !identical(policy$model_type, linkage$model_type)) next
-    name <- as.character(policy$source_space_input)[1]
+  for (declaration in operation$inputs) {
+    if (!identical(declaration$kind, "space")) next
+    name <- as.character(declaration$name)[1]
     source <- inputs[[name]]; record <- input_records[[name]]
     if (!identical(source$kind, "space") ||
         !identical(source$space_id, linkage$source_space_id) ||
@@ -488,16 +486,27 @@
         length(setdiff(cells, canonical_cells))) next
     fitted <- .wb_operation_pack_v2_identity_plain(
       "scworkbench.cell_order.v1", unname(as.list(cells)))
-    dimensions <- .wb_operation_pack_v3_selected_dimensions(source, params,
-      policy$dimensions_parameter %||% "", .metadata =
-        .wb_operation_pack_v3_space_metadata(source,
-          (attr(inputs, "operation_pack_v3_space_plans") %||% list())[[name]]))
-    if (identical(fitted, record$cell_order_identity) &&
-        identical(fitted, linkage$fitted_cell_order_identity) &&
-        identical(as.integer(dimensions$count),
-          as.integer(linkage$selected_dimension_count)) &&
-        identical(dimensions$identity,
-          linkage$selected_dimension_order_identity)) return(fitted)
+    if (!identical(fitted, record$cell_order_identity) ||
+        !identical(fitted, linkage$fitted_cell_order_identity)) next
+    # Reading the authenticated model does not require a model output. Its
+    # original selected dimensions remain bound by the unchanged linkage and
+    # full source snapshot. A declared successor additionally binds its current
+    # dimension selection through the existing writer policy.
+    policies <- Filter(function(policy) !is.null(policy) &&
+      identical(policy$engine, linkage$engine) &&
+      identical(policy$model_type, linkage$model_type) &&
+      identical(policy$source_space_input, name), lapply(operation$outputs,
+        `[[`, "contained_model_sibling_closure_policy"))
+    matches <- vapply(policies, function(policy) {
+      dimensions <- .wb_operation_pack_v3_selected_dimensions(source, params,
+        policy$dimensions_parameter %||% "", .metadata =
+          .wb_operation_pack_v3_space_metadata(source,
+            (attr(inputs, "operation_pack_v3_space_plans") %||% list())[[name]]))
+      identical(as.integer(dimensions$count),
+        as.integer(linkage$selected_dimension_count)) &&
+        identical(dimensions$identity, linkage$selected_dimension_order_identity)
+    }, logical(1))
+    if (all(matches)) return(fitted)
   }
   observed
 }

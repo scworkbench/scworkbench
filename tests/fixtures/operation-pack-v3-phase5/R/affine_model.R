@@ -67,3 +67,25 @@
     state[-1L] * as.double(params$gain),
     state[[1L]] + as.double(params$offset), generation + 1L)
 }
+
+.inspect_numeric_model <- function(readers, writers, params, context) {
+  model <- readers$fitted_model()
+  source <- readers$coordinates()
+  format <- strsplit(rawToChar(model$read_bytes("support/format.txt")),
+    "\n", fixed = TRUE)[[1L]]
+  bytes <- model$read_bytes(model$primary_path)
+  stopifnot(identical(format[1:2],
+      c("scwb.fixture.affine.v1", "little-endian-f64")),
+    identical(model$source_space_id, context$input_ids$coordinates),
+    all(format[-(1:3)] %in% colnames(source$values)),
+    identical(rownames(source$values), source$cell_id),
+    length(bytes) == 8L * (length(format) - 2L))
+  state <- readBin(bytes, "double", n = length(bytes) / 8L,
+    size = 8L, endian = "little")
+  stopifnot(all(is.finite(state)))
+  writers$write_terminal_primitive("summary", scworkbench::wb_prim_obs_table(
+    data.frame(coefficient = c("intercept", format[-(1:3)]), value = state,
+      fitted_n = length(source$cell_id), stringsAsFactors = FALSE),
+    table_type = "affine_coefficient_summary", entity_kind = "model_coefficient"))
+  invisible(list(status = "ok"))
+}
