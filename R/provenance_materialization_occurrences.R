@@ -127,7 +127,10 @@
     life<-lifecycle[lifecycle$entity_kind==kind & lifecycle$entity_id==id,,drop=FALSE]
     current_identity<-if(nrow(life)==1L)list(sha256=scalar(life$identity_hash),scheme=scalar(life$identity_scheme))else list(sha256=NULL,scheme=NULL)
     reused<-paste(kind,id,sep=':')%in%replacement_targets
-    changed<-known(source_identity)&&known(current_identity)&&!same(source_identity,current_identity)
+    # Older transport identities and registered foundation identities can use
+    # different schemes. Scheme disparity alone is not changed source content.
+    changed<-known(source_identity)&&known(current_identity)&&
+      identical(source_identity$scheme,current_identity$scheme)&&!same(source_identity,current_identity)
     current<-all_bindings[all_bindings$entity_kind==kind & all_bindings$entity_id==id,,drop=FALSE]
     if(!is.null(fact)&&identical(fact$status,'recorded')&&nrow(current)==1L&&
         (!identical(fact$producer_occurrence$run_id,as.character(current$run_id))||

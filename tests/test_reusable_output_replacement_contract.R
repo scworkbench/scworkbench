@@ -137,6 +137,8 @@
   }
   stopifnot(identical(old_run_rows,run_rows()))
   current<-wb_entity_certificate(b,kind,'answer');after_child<-wb_entity_certificate(b,kind,'old_child')
+  stopifnot(any(vapply(current$relationships$upstream$items,function(z)z$node_id=='matrix:source',logical(1))))
+  if(kind=='space')stopifnot(any(vapply(current$relationships$upstream$items,function(z)z$node_id=='space:basis',logical(1))))
   stopifnot(identical(current$producer$run_id,candidate$run$run_id),
     identical(after_child$producer$run_id,child$run$run_id),
     identical(after_child$identity$verification_status,'content_verified'),identical(after_child$lifecycle$state,'current'),
