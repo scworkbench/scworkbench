@@ -82,9 +82,47 @@ test_reference_space_source_and_mixed_promotion_contract <- function() {
   rows<-promoted$promoted
   stopifnot(nrow(rows)==3L,all(rows$status=='ok'),!anyNA(rows$run_id),
     sum(is.na(rows$artifact_id))==2L,
+    all(is.na(rows$lineage_status[is.na(rows$artifact_id)])),
     identical(rows$lineage_status[!is.na(rows$artifact_id)],'complete'))
   id<-rows$artifact_id[!is.na(rows$artifact_id)]
   stopifnot(wb_art_load(b,id)$table$value==53300,
     identical(as.numeric(wb_space(b,'retained_fit')),as.numeric(values+1)))
+  wb_session_discard(session);session<-NULL
+  # A real fresh root has no parent-run edges. Zero parents cannot substitute
+  # for its own output link (the inherited early-return defect).
+  root<-wb_session_run_op(wb_session_new(),b,'nativespacefixture::reference_summary',
+    inputs=list(fit=wb_prim_space('retained_fit'),delta=0,min_cells=1L));session<-root$session
+  publication_state<-function(){
+    tables<-c('artifacts','prov_heads','prov_commits','prov_runs','prov_run_outputs','prov_run_edges')
+    list(state=wb_operation_pack_sdk_state(b),counts=setNames(vapply(tables,function(table)
+      as.integer(DBI::dbGetQuery(b$con,paste0('SELECT COUNT(*) AS n FROM ',table))$n[[1L]]),integer(1)),tables))
+  }
+  deleted<-root_edges<-NULL
+  root_fault<-function(bundle,...){
+    sid<-writer(bundle,...)
+    root_edges<<-DBI::dbGetQuery(bundle$con,'SELECT COUNT(*) AS n FROM prov_run_edges WHERE snapshot_id=?',params=list(sid))$n[[1L]]
+    deleted<<-DBI::dbExecute(bundle$con,
+      'DELETE FROM prov_run_outputs WHERE snapshot_id=? AND run_id=? AND output_name=? AND artifact_id IS NOT NULL',
+      params=list(sid,root$run$run_id,'result'))
+    stopifnot(deleted==1L,root_edges==0L);sid
+  }
+  unlockBinding('.wb_prov_write_snapshot',ns);assign('.wb_prov_write_snapshot',root_fault,ns);lockBinding('.wb_prov_write_snapshot',ns)
+  restore<-function(){unlockBinding('.wb_prov_write_snapshot',ns);assign('.wb_prov_write_snapshot',writer,ns);lockBinding('.wb_prov_write_snapshot',ns)}
+  before_root<-publication_state()
+  rejected_root<-tryCatch(wb_session_promote_current(b,session,outputs='result'),error=identity)
+  restore();restore<-NULL
+  stopifnot(deleted==1L,root_edges==0L,inherits(rejected_root,'error'),
+    grepl('detached artifact lineage',conditionMessage(rejected_root),fixed=TRUE),
+    identical(before_root,publication_state()))
+  retained<-wb_session_promote_current(b,session,outputs='result')$promoted
+  stopifnot(nrow(retained)==1L,retained$status=='ok',retained$lineage_status=='complete',
+    retained$parent_run_count==0L,retained$parent_run_promoted_count==0L,
+    wb_art_load(b,retained$artifact_id)$table$value==53300)
+  links<-DBI::dbGetQuery(b$con,
+    'SELECT COUNT(*) AS n FROM prov_run_outputs WHERE snapshot_id=? AND run_id=? AND output_name=? AND artifact_id=?',
+    params=list(retained$snapshot_id,root$run$run_id,'result',retained$artifact_id))$n[[1L]]
+  edges<-DBI::dbGetQuery(b$con,'SELECT COUNT(*) AS n FROM prov_run_edges WHERE snapshot_id=?',
+    params=list(retained$snapshot_id))$n[[1L]]
+  stopifnot(links==1L,edges==0L)
   TRUE
 }

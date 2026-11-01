@@ -138,17 +138,7 @@
        AND edge_type IN ('depends_on_run','input_run_ref');",
     params = list(sid)
   )
-  if (!nrow(edges)) {
-    out <- data.frame(
-      artifact_id = as.character(ok$artifact_id),
-      lineage_status = rep("complete", nrow(ok)),
-      parent_run_count = integer(nrow(ok)),
-      parent_run_promoted_count = integer(nrow(ok)),
-      stringsAsFactors = FALSE
-    )
-    return(out)
-  }
-
+  # Parentless artifacts still require their own actual snapshot output link.
   parent_map <- split(as.character(edges$parent_run_id), as.character(edges$child_run_id))
   parent_map <- lapply(parent_map, function(x) unique(x[nzchar(x)]))
 
