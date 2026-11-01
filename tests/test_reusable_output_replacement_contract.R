@@ -1,0 +1,224 @@
+# Generic lifecycle qualification. Scientific callbacks remain unchanged in
+# existing native and ABI3 fixture packages; no replacement executor lives here.
+.replacement_fixture <- function(kind) {
+  registry <- .wb_operation_pack_registry
+  image <- list(packs=registry$packs,operations=registry$operations)
+  oldlibs <- .libPaths(); lib <- tempfile('replacement_packs_');dir.create(lib)
+  fixtures <- if(kind=='matrix')c('operation-pack-v5-matrix','computed-matrix-publication') else
+    c('native-space-staged','operation-pack-v3-space-association')
+  packages <- if(kind=='matrix')c('scwbNativeMatrixFixture','scwbComputedMatrixFixture') else
+    c('scwbNativeSpaceStaged','scwbFitAssociationFixture')
+  for(i in seq_along(fixtures)) {
+    log <- tempfile(fileext='.log')
+    rc <- system2(file.path(R.home('bin'),'R'),c('CMD','INSTALL',paste0('--library=',shQuote(lib)),
+      shQuote(normalizePath(file.path('tests/fixtures',fixtures[[i]])))),stdout=log,stderr=log)
+    if(rc!=0L)stop(paste(readLines(log),collapse='\n'))
+  }
+  .libPaths(c(lib,oldlibs));for(package in packages)wb_operation_pack_load(package,lib.loc=lib)
+  root <- tempfile(paste0('replacement_',kind,'_'));b <- wb_init_bundle(root)
+  cells <- c('c4','c1','c6','c2','c5','c3');features <- c('f3','f1','f4','f2')
+  x <- matrix(as.double(c(2,0,5,1,8,3,0,4,1,9,2,6,7,1,3,0,4,2,8,1,0,7,5,3)),4,
+    dimnames=list(features,cells))
+  coords <- matrix(as.double(1:12),6,dimnames=list(cells,c('PC3','PC1')))
+  wb_define_cells(b,cells);wb_attach_matrix(b,'source',Matrix::Matrix(x,sparse=TRUE),feature_type='gene');wb_add_space(b,'basis',coords)
+  sessions <- list();track <- function(result){sessions[[length(sessions)+1L]] <<- result$session;result}
+  output <- if(kind=='matrix')'matrix'else'result'
+  native <- function(input,target,session=wb_session_new())track(if(kind=='matrix')
+    wb_session_run_op(session,b,'nativematrixfixture::matrix_only',inputs=list(matrix=input,
+      output_matrix_id=target,transform='affine',output_mode='stream',chunk_size=2L,min_cells=1L)) else
+    wb_session_run_op(session,b,'nativespacefixture::shift_space',inputs=list(
+      x=if(is.character(input))wb_prim_space(input)else input,target_id=target,delta=1,min_cells=1L)))
+  generic <- function(overwrite=FALSE,session=wb_session_new())track(if(kind=='matrix')
+    wb_session_run_op(session,b,'scwbcomputedmatrixfixture::computed',inputs=list(matrix='source',
+      output_matrix_id='answer',chunk_size=2L,min_cells=1L,transform='relative',layer='replacement_relative',overwrite=overwrite)) else
+    wb_session_run_op(session,b,'fitassociationfixture::retain_fit',inputs=list(matrix='source',space='basis',
+      seed_loadings=wb_prim_feature_table(data.frame(feature_id=features,a=as.double(1:4),b=as.double(5:8))),
+      seed_summary=wb_prim_obs_table(data.frame(value=1)),fitted_space_id='answer',overwrite=overwrite,offset=100,min_cells=1L)))
+  values <- function(id,bundle=b) {
+    if(kind=='matrix')return(as.matrix(wb_slice(bundle,id)))
+    z<-wb_space(bundle,id)
+    if(is.data.frame(z)){stopifnot(identical(names(z),c('cell_id','x','y')));z<-as.matrix(z[,c('x','y'),drop=FALSE])}
+    attr(z,'scworkbench_payload_read')<-NULL;z
+  }
+  expected <- if(kind=='matrix')sweep(x,2,colSums(x),'/')else coords+100
+  if(kind=='space')colnames(expected)<-c('x','y')
+  list(b=b,kind=kind,x=x,coords=coords,output=output,native=native,generic=generic,values=values,expected=expected,
+    closure=if(kind=='matrix')'summary'else c('loadings','summary'),
+    close=function(){for(s in sessions)try(invisible(wb_session_discard(s)),silent=TRUE)
+      try(wb_close_bundle(b),silent=TRUE);unlink(root,recursive=TRUE)
+      registry$packs<-image$packs;registry$operations<-image$operations
+      for(package in packages)if(package %in% loadedNamespaces())try(unloadNamespace(package),silent=TRUE)
+      .libPaths(oldlibs);unlink(lib,recursive=TRUE)})
+}
+.replacement_error <- function(expr,pattern=NULL) {
+  error<-tryCatch({force(expr);NULL},error=identity);stopifnot(inherits(error,'error'))
+  if(!is.null(pattern))stopifnot(grepl(pattern,conditionMessage(error),ignore.case=TRUE))
+  list(code=error$code,message=conditionMessage(error),class=class(error))
+}
+.replacement_record <- function(name,value) {
+  path<-getOption('scworkbench.replacement_evidence',NULL)
+  if(!is.null(path)){dir.create(path,recursive=TRUE,showWarnings=FALSE)
+    saveRDS(value,file.path(path,paste0(name,'.rds')),version=3L)
+    jsonlite::write_json(value,file.path(path,paste0(name,'.json')),auto_unbox=TRUE,pretty=TRUE,null='null')}
+  invisible(value)
+}
+.replacement_output_rows <- function(b,runs) {
+  z<-DBI::dbReadTable(b$con,'prov_run_outputs');z[z$run_id %in% runs,,drop=FALSE]
+}
+.replacement_request <- function(bundle,result) {
+  path<-file.path(bundle$dir,'operation_pack_v2',result$run$operation_pack_transition$transition_id,'request.json')
+  list(relative=substring(path,nchar(bundle$dir)+2L),bytes=readBin(path,'raw',file.info(path)$size),
+    request=jsonlite::read_json(path,simplifyVector=FALSE))
+}
+.replacement_contract <- function(kind) {
+  f<-.replacement_fixture(kind);on.exit(f$close(),add=TRUE);b<-f$b
+  first<-f$native(if(kind=='matrix')'source'else'basis','answer')
+  wb_session_promote_current(b,first$session,outputs=f$output);original<-first$run$outputs[[f$output]]
+  invisible(wb_session_discard(first$session))
+  child<-f$native('answer','old_child');input_record<-.replacement_request(child$session$staging_bundle,child)
+  wb_session_promote_current(b,child$session,outputs=f$output);invisible(wb_session_discard(child$session))
+  old_runs<-c(first$run$run_id,child$run$run_id);old_outputs<-.replacement_output_rows(b,old_runs)
+  stopifnot(nrow(old_outputs)==2L,all(old_outputs$output_name==f$output))
+  old_values<-f$values('answer');child_values<-f$values('old_child')
+  before_certificate<-wb_entity_certificate(b,kind,'answer');before_child<-wb_entity_certificate(b,kind,'old_child')
+  stopifnot(any(vapply(before_child$relationships$upstream$items,function(z)z$kind==kind&&z$id=='answer',logical(1))))
+  state<-wb_operation_pack_sdk_state(b)
+  conflict<-.replacement_error(f$generic(),'exist|overwrite|conflict')
+  native_conflict<-.replacement_error(f$native(if(kind=='matrix')'source'else'basis','answer'),'exist|overwrite|conflict')
+  stopifnot(identical(state,wb_operation_pack_sdk_state(b)))
+  # Freeze completed generic publication, then fail actual durable promotion.
+  stage<-.wb_session_stage_bundle(b,wb_session_new())
+  on.exit(try(invisible(wb_session_discard(stage$session)),silent=TRUE),add=TRUE)
+  staged_before<-wb_operation_pack_sdk_state(stage$bundle)
+  publication_options<-options(scworkbench.operation_pack_v2_test_hook=function(event,...){
+    if(event=='published')stop('REPLACEMENT_PUBLICATION_FAULT')})
+  on.exit(options(publication_options),add=TRUE)
+  publication_failure<-.replacement_error(f$generic(TRUE,stage$session),'REPLACEMENT_PUBLICATION_FAULT')
+  options(publication_options)
+  stopifnot(dir.exists(stage$bundle$dir),identical(staged_before,wb_operation_pack_sdk_state(stage$bundle)),
+    identical(state,wb_operation_pack_sdk_state(b)))
+  candidate<-f$generic(TRUE,stage$session)
+  # Controlled owner-side negative: a real target registry preimage changes
+  # after grant issuance. Restore only that exact metadata before same-session retry.
+  table<-if(kind=='matrix')'matrices'else'spaces';field<-paste0(kind,'_id')
+  description<-DBI::dbGetQuery(b$con,paste0('SELECT description FROM ',table,' WHERE ',field,'=?'),params=list('answer'))$description[[1L]]
+  update<-paste0('UPDATE ',table,' SET description=? WHERE ',field,'=?')
+  DBI::dbExecute(b$con,update,params=list('owned target preimage fault','answer'))
+  changed_state<-wb_operation_pack_sdk_state(b)
+  authority_failure<-.replacement_error(wb_session_promote_current(b,candidate$session,outputs=f$closure),'changed after.*grant')
+  stopifnot(identical(changed_state,wb_operation_pack_sdk_state(b)))
+  DBI::dbExecute(b$con,update,params=list(description,'answer'))
+  stopifnot(identical(state,wb_operation_pack_sdk_state(b)))
+  old<-options(scworkbench.promotion_transaction_test_hook=function(event,...){
+    if(event=='after_payload_move_before_database_commit')stop('REPLACEMENT_MOVE_FAULT')})
+  on.exit(options(old),add=TRUE)
+  failure<-.replacement_error(wb_session_promote_current(b,candidate$session,outputs=f$closure),'REPLACEMENT_MOVE_FAULT')
+  options(old)
+  stopifnot(identical(state,wb_operation_pack_sdk_state(b)),identical(f$values('answer'),old_values),
+    identical(.replacement_output_rows(b,old_runs),old_outputs))
+  promoted<-wb_session_promote_current(b,candidate$session,outputs=f$closure)
+  invisible(wb_session_discard(candidate$session))
+  stopifnot(identical(f$values('answer'),f$expected),identical(f$values('old_child'),child_values),
+    identical(.replacement_output_rows(b,old_runs),old_outputs))
+  retained_path<-file.path(b$dir,input_record$relative)
+  stopifnot(identical(readBin(retained_path,'raw',file.info(retained_path)$size),input_record$bytes))
+  current<-wb_entity_certificate(b,kind,'answer');after_child<-wb_entity_certificate(b,kind,'old_child')
+  stopifnot(identical(current$producer$run_id,candidate$run$run_id),
+    identical(after_child$producer$run_id,child$run$run_id),
+    identical(after_child$identity$verification_status,'content_verified'),identical(after_child$lifecycle$state,'current'),
+    !any(vapply(after_child$relationships$upstream$items,function(z)z$kind==kind&&z$id=='answer',logical(1))))
+  # Plain matrix primitives are logical current-name references; native spaces
+  # carry an original authenticated content identity. Do not conflate them.
+  if(kind=='space')original_reuse<-.replacement_error(f$native(original,'old_handle'),'superseded|stale') else {
+    logical<-f$native(original,'logical_current');original_reuse<-list(status='logical_current_name',
+      actual=f$values('logical_current',logical$session$staging_bundle));
+    stopifnot(identical(original_reuse$actual,f$expected*.25-.5));invisible(wb_session_discard(logical$session))
+  }
+  fresh<-f$native('answer','fresh_reuse');wb_session_promote_current(b,fresh$session,outputs=f$output)
+  invisible(wb_session_discard(fresh$session))
+  expected_fresh<-if(kind=='matrix')f$expected*.25-.5 else f$expected+1
+  stopifnot(identical(f$values('fresh_reuse'),expected_fresh))
+  .replacement_record(paste0(kind,'_same_id'),list(old_runs=old_runs,new_run=candidate$run$run_id,output_role=f$output,
+    old_outputs=old_outputs,old_input_descriptor=input_record$request$inputs,old_request_sha256=digest::digest(input_record$bytes,algo='sha256',serialize=FALSE),
+    old_certificate=before_certificate,old_child_before=before_child,replacement=current,old_child_after=after_child,
+    old_basis_current_association='unavailable_after_retirement_not_redirected',old_child_values=child_values,
+    conflict=conflict,native_add_only_conflict=native_conflict,publication_fault=publication_failure,
+    authority_conflict=authority_failure,promotion_fault=failure,promoted=promoted$promoted,
+    original_handle_reuse=original_reuse,dag=wb_prov_bundle_dag(b,include_superseded=TRUE)))
+  stopifnot(wb_finalize_recipient_bundle(b)$ready)
+  .replacement_recipient(f,list(answer=f$expected,old_child=child_values,fresh_reuse=expected_fresh))
+  TRUE
+}
+
+test_reusable_matrix_same_id_replacement_contract <- function() .replacement_contract('matrix')
+test_reusable_space_same_id_replacement_contract <- function() .replacement_contract('space')
+
+.replacement_recipient <- function(f,values,labels=NULL,lifecycle=list()) {
+  root<-tempfile('replacement_relocated_');dir.create(root)
+  on.exit(unlink(root,recursive=TRUE),add=TRUE)
+  copy<-file.path(root,'bundle');fs::dir_copy(f$b$dir,copy)
+  if(is.null(labels)&&f$kind=='space')labels<-list(answer=c('dim1','dim2'),old_child=c('PC3','PC1'),fresh_reuse=c('dim1','dim2'))
+  expected<-file.path(root,'expected.rds');saveRDS(list(kind=f$kind,values=values,labels=labels,lifecycle=lifecycle),expected,version=3L)
+  report<-file.path(root,'recipient.json');log<-file.path(root,'recipient.log')
+  rc<-system2(file.path(R.home('bin'),'Rscript'),c(shQuote(normalizePath('tests/fixtures/replacement_recipient.R')),
+    shQuote(copy),shQuote(expected),shQuote(report)),stdout=log,stderr=log)
+  if(rc!=0L)stop(paste(readLines(log),collapse='\n'))
+  result<-jsonlite::read_json(report);stopifnot(isTRUE(result$ok))
+  .replacement_record(paste0(f$kind,'_recipient_',if(length(lifecycle))'supersession'else'same_id'),result)
+  invisible(result)
+}
+
+.replacement_supersession_contract <- function(kind) {
+  f<-.replacement_fixture(kind);on.exit(f$close(),add=TRUE);b<-f$b
+  first<-f$native(if(kind=='matrix')'source'else'basis','answer')
+  wb_session_promote_current(b,first$session,outputs=f$output);invisible(wb_session_discard(first$session))
+  # The successor actually consumes its predecessor through issued native IO.
+  next_run<-f$native('answer','successor');wb_session_promote_current(b,next_run$session,outputs=f$output)
+  invisible(wb_session_discard(next_run$session))
+  before<-list(lifecycle=wb_entity_lifecycle(b),edges=wb_entity_supersessions(b),
+    outputs=.replacement_output_rows(b,c(first$run$run_id,next_run$run$run_id)))
+  values<-list(answer=f$values('answer'),successor=f$values('successor'))
+  successor_certificate<-wb_entity_certificate(b,kind,'successor')
+  stopifnot(any(vapply(successor_certificate$relationships$upstream$items,function(z)z$kind==kind&&z$id=='answer',logical(1))))
+  invalid<-list(self=.replacement_error(wb_entity_supersede(b,kind,'answer','answer',reason='invalid self')),
+    missing=.replacement_error(wb_entity_supersede(b,kind,'missing','answer',reason='invalid missing successor')))
+  # An actual staged successor does not become durable supersession authority.
+  draft<-f$native('answer','draft');invalid$unpromoted<-.replacement_error(
+    wb_entity_supersede(b,kind,'draft','answer',reason='unpromoted successor'))
+  invisible(wb_session_discard(draft$session))
+  DBI::dbExecute(b$con,paste0("CREATE TRIGGER replacement_supersession_fault BEFORE INSERT ON entity_supersessions BEGIN SELECT RAISE(ABORT,'REPLACEMENT_SUPERSESSION_FAULT'); END;"))
+  fault<-.replacement_error(wb_entity_supersede(b,kind,'successor','answer',reason='actual native successor'),'REPLACEMENT_SUPERSESSION_FAULT')
+  stopifnot(identical(before$lifecycle,wb_entity_lifecycle(b)),identical(before$edges,wb_entity_supersessions(b)),
+    identical(before$outputs,.replacement_output_rows(b,c(first$run$run_id,next_run$run$run_id))))
+  DBI::dbExecute(b$con,'DROP TRIGGER replacement_supersession_fault')
+  wb_entity_supersede(b,kind,'successor','answer',reason='actual native successor')
+  old<-wb_entity_certificate(b,kind,'answer');current<-wb_entity_certificate(b,kind,'successor')
+  stopifnot(old$lifecycle$state=='superseded',current$lifecycle$state=='current',
+    identical(values$answer,f$values('answer')),identical(values$successor,f$values('successor')),
+    identical(before$outputs,.replacement_output_rows(b,c(first$run$run_id,next_run$run$run_id))))
+  edges<-wb_entity_supersessions(b)
+  stopifnot(any(edges$successor_kind==kind&edges$successor_id=='successor'&edges$predecessor_id=='answer'))
+  invalid$historical_predecessor<-.replacement_error(wb_entity_supersede(b,kind,'successor','answer',reason='already historical'))
+  attempt<-tryCatch(f$native('answer','old_basis_read'),error=identity)
+  old_basis<-if(inherits(attempt,'error'))list(status='rejected',code=attempt$code,message=conditionMessage(attempt))else{
+    actual<-f$values('old_basis_read',attempt$session$staging_bundle)
+    expected<-if(kind=='matrix')values$answer*.25-.5 else values$answer+1
+    stopifnot(identical(actual,expected));invisible(wb_session_discard(attempt$session))
+    list(status='readable_superseded_basis',current_basis=FALSE,values=actual)
+  }
+  fresh<-f$native('successor','fresh_reuse');wb_session_promote_current(b,fresh$session,outputs=f$output)
+  invisible(wb_session_discard(fresh$session));values$fresh_reuse<-f$values('fresh_reuse')
+  expected<-if(kind=='matrix')values$successor*.25-.5 else values$successor+1
+  stopifnot(identical(values$fresh_reuse,expected))
+  .replacement_record(paste0(kind,'_supersession'),list(predecessor_run=first$run$run_id,successor_run=next_run$run$run_id,
+    output_role=f$output,immutable_output_rows=before$outputs,predecessor=old,successor=current,
+    actual_edges=edges,invalid=invalid,transaction_fault=fault,old_basis=old_basis,
+    dag=wb_prov_bundle_dag(b,include_superseded=TRUE)))
+  stopifnot(wb_finalize_recipient_bundle(b)$ready)
+  .replacement_recipient(f,values,labels=if(kind=='space')setNames(rep(list(c('PC3','PC1')),length(values)),names(values))else NULL,
+    lifecycle=list(answer='superseded',successor='current',fresh_reuse='current'))
+  TRUE
+}
+
+test_reusable_matrix_native_supersession_contract <- function() .replacement_supersession_contract('matrix')
+test_reusable_space_native_supersession_contract <- function() .replacement_supersession_contract('space')
