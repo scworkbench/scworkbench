@@ -46,4 +46,3 @@
     table_type = "graph_summary"))
   list(status = "ok")
 }
-
