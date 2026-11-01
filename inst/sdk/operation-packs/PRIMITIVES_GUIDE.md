@@ -178,16 +178,29 @@ make it current. New invocations must honor the selected method's source policy.
 A plain matrix ID is a logical current-name request, not a historical occurrence.
 An authenticated original space handle rejects changed same-ID content.
 
-Queue4 qualification at accepted core `2f5f07a` found that existing same-ID
-replacement retires every matching `prov_run_entity_bindings` row, including an
-already retained native child's historical input binding. Original run rows,
-producer outputs, typed requests and receipts remain unchanged, and child
-content remains readable/content-verified. The current DAG loses that old-basis
-association instead of redirecting it to the replacement. This is **not** a
-historical reproduction guarantee. Fresh relocated read-only recipient
-inspection can read the exact values, but full recipient validation reports
-`RUN_TYPED_INPUT_BINDING_MISSING` for that child. The ordinary finalizer may
-report `ready=TRUE` while this fuller report fails. This same-ID route remains
-unqualified for full recipient validation pending independent assessment;
-expected diagnostics must not be hidden or described as a validation pass.
-No automatic copies of every historical foundation are promised.
+Same-ID replacement retires current output-name authority and lifecycle state;
+it preserves historical input bindings, including their original SQL NULLs.
+New native invocations record the actual source producer snapshot/run/output
+when the unique current authority matches the issued source identity, or an
+explicit unknown association. The immutable call also records its existing
+transition/receipt owner once. These are invocation dependencies, not per-read
+scientific proofs, and they do not change older request/receipt schemas.
+
+The DAG projects an old source through its recorded materialization occurrence,
+separately from the current logical-name node. A replacement producer must not
+become an ancestor of an earlier child, even when both producers have identical
+content. `SUPERSEDES` remains visible as lifecycle history and does not introduce
+a scientific causal ancestor. Certificates expose recorded source occurrence,
+content identity and availability separately. Recorded historical identity does
+not certify that the old numerical payload is still available or current.
+Projection does not reopen old numerical payloads or deserialize model/RDS data.
+
+The earlier replacement implementation could delete historical input bindings,
+lose DAG dependencies and report finalizer readiness while full recipient
+validation failed with `RUN_TYPED_INPUT_BINDING_MISSING`. The correction does
+not reconstruct rows already deleted from older bundles or rewrite old proofs.
+Older/ambiguous ownership remains explicitly unknown rather than being inferred
+from a current name, shape, equal values or newest producer. Full validation and
+historical audit availability still have to be reported on their own merits;
+expected failures must not be hidden or described as passes. No automatic copies
+of every historical foundation are promised.

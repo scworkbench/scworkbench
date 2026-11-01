@@ -75,7 +75,8 @@
     availability=as.character(row$status),
     content_identity=list(scheme=.wb_certificate_scalar(row$content_identity_scheme),
       sha256=.wb_certificate_scalar(row$content_sha256)),
-    source_occurrence=if(row$node_type=="materialization")list(status="recorded",
+    source_occurrence=if(row$node_type=="materialization"||!is.null(.wb_certificate_scalar(row$run_id)))list(
+      status=if(row$node_type=="materialization")"recorded"else"recorded_unverified",
       snapshot_ids=.wb_prov_snapshot_ids(row$snapshot_id,row$snapshot_ids),
       run_id=.wb_certificate_scalar(row$run_id),output=.wb_certificate_scalar(row$output_name)) else
       list(status="unknown",reason="original_source_occurrence_not_uniquely_recorded"))

@@ -171,10 +171,13 @@
       result[[i]]<-list(node=node,producer=producer,producer_edge=edge)
     }else{
       node_id<-paste0('input_binding:',.wb_identifier_sha256(c(as.character(b$snapshot_id),as.character(b$run_id),as.character(b$binding_name),kind,id),'provenance_historical_input'))
+      recorded_occurrence<-if(!is.null(fact)&&identical(fact$status,'recorded'))fact$producer_occurrence else NULL
       result[[i]]<-list(node=.wb_prov_bundle_node(node_id,'input_binding',label=id,
         title=paste('Recorded',kind,'input',id),primitive_kind=kind,entity_id=id,
+        run_id=recorded_occurrence$run_id %||% NA_character_,output_name=recorded_occurrence$output %||% NA_character_,
         content_sha256=source_identity$sha256 %||% NA_character_,content_identity_scheme=source_identity$scheme %||% NA_character_,
-        snapshot_id=as.character(b$snapshot_id),status='source_occurrence_unknown',canonical=FALSE),producer=NULL)
+        snapshot_id=recorded_occurrence$snapshot_id %||% as.character(b$snapshot_id),
+        status=if(is.null(recorded_occurrence))'source_occurrence_unknown'else'recorded_source_occurrence_unverifiable',canonical=FALSE),producer=NULL)
     }
   }
   result
@@ -194,11 +197,13 @@
     id<-substring(reference,nchar(prefix)+1L);identity<-source$content_identity
     fact<-list(kind=kind,entity_id=id,content_identity=identity,status='unknown',reason='no_unique_current_source_producer')
     rows<-DBI::dbGetQuery(bundle$con,paste0("SELECT b.snapshot_id,b.run_id,b.binding_name,b.content_hash,b.content_identity_scheme,",
-      "r.run_hash,r.run_hash_scheme FROM prov_run_entity_bindings b JOIN prov_runs r ",
-      "ON r.snapshot_id=b.snapshot_id AND r.run_id=b.run_id WHERE b.direction='output' ",
-      "AND b.entity_kind=? AND b.entity_id=? AND b.content_hash=? AND b.content_identity_scheme=?;"),
-      params=list(kind,id,identity$sha256 %||% NA_character_,identity$scheme %||% NA_character_))
-    if(nrow(rows)==1L){
+      "r.run_hash,r.run_hash_scheme,o.content_sha256 AS output_sha,o.content_identity_scheme AS output_scheme ",
+      "FROM prov_run_entity_bindings b LEFT JOIN prov_runs r ON r.snapshot_id=b.snapshot_id AND r.run_id=b.run_id ",
+      "LEFT JOIN prov_run_outputs o ON o.snapshot_id=b.snapshot_id AND o.run_id=b.run_id AND o.output_name=b.binding_name ",
+      "WHERE b.direction='output' AND b.entity_kind=? AND b.entity_id=? LIMIT 2;"),params=list(kind,id))
+    if(nrow(rows)==1L&&!is.na(rows$run_hash[[1L]])&&
+        identical(rows$content_hash[[1L]],identity$sha256)&&identical(rows$content_identity_scheme[[1L]],identity$scheme)&&
+        identical(rows$output_sha[[1L]],identity$sha256)&&identical(rows$output_scheme[[1L]],identity$scheme)){
       fact$status<-'recorded';fact$reason<-NULL
       fact$producer_occurrence<-list(snapshot_id=rows$snapshot_id[[1L]],run_id=rows$run_id[[1L]],output=rows$binding_name[[1L]])
       fact$producer_run_identity<-list(scheme=rows$run_hash_scheme[[1L]],sha256=rows$run_hash[[1L]])

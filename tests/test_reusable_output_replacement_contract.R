@@ -299,6 +299,8 @@ test_reusable_space_native_supersession_contract <- function() {
   .wb_operation_pack_v3_assert_self_identity(request,'request_identity','TEST_REQUEST_INVALID','test')
   .wb_operation_pack_v3_assert_self_identity(receipt,'receipt_identity','TEST_RECEIPT_INVALID','test')
   for(i in seq_along(files))jsonlite::write_json(list(request,receipt,state)[[i]],files[[i]],auto_unbox=TRUE,null='null')
+  .wb_operation_pack_v3_assert_self_identity(jsonlite::read_json(files[[1L]]),'request_identity','TEST_REOPENED_REQUEST_INVALID','test')
+  .wb_operation_pack_v3_assert_self_identity(jsonlite::read_json(files[[2L]]),'receipt_identity','TEST_REOPENED_RECEIPT_INVALID','test')
   rehashed<-checked();restore()
   # Whole-header substitution cannot replace the source tuple recorded in the call.
   replacement_dir<-file.path(b$dir,'operation_pack_v2',replacement$run$operation_pack_transition$transition_id)
@@ -358,7 +360,12 @@ test_reusable_space_same_content_occurrence_contract <- function() {
 
 test_reusable_space_unknown_source_contract <- function() {
   f<-.replacement_fixture('space');on.exit(f$close(),add=TRUE);b<-f$b
-  wb_add_space(b,'answer',f$coords,source='unrecorded_fixture_basis')
+  # Owned negative foundation: registered values without inventing a producer.
+  # Public assembly ingestion normally records one, as the preserved first
+  # fixture attempt demonstrated. This is not an author publication recipe.
+  .wb_with_mutation_context(bundle=b,route='session_execution',code={
+    wb_add_space(b,'answer',f$coords,source='unrecorded_fixture_basis')
+  })
   stopifnot(nrow(DBI::dbGetQuery(b$con,"SELECT 1 FROM prov_run_entity_bindings WHERE entity_kind='space' AND entity_id='answer' AND direction='output'"))==0L)
   child<-f$native('answer','old_child');fact<-child$run$inputs$primitive_source_occurrences$x
   stopifnot(fact$status=='unknown',is.null(fact$producer_occurrence))
