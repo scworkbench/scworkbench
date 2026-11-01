@@ -49,7 +49,7 @@ if(mode=='writer') {
      outputs=list(wb_ref_run(p$graph_run,'result'),wb_ref_run(r$run$run_id,'summary')))
    id<-promoted$promoted$artifact_id[promoted$promoted$run_id==p$graph_run & promoted$promoted$output=='result']
    stopifnot(identical(vapply(wb_art_graph_slice(b,id,'nodes'),`[[`,character(1),'node_id'),c('c2','c1')))
-   wb_session_discard(r$session);wb_finalize_recipient_bundle(b);wb_close_bundle(b)
+   wb_session_discard(promoted$session);wb_finalize_recipient_bundle(b);wb_close_bundle(b)
    b<-wb_open_bundle(p$source,read_only=TRUE)
    stopifnot(identical(wb_art_graph_info(b,id)$content_identity,expected));wb_close_bundle(b)
  } else stop('unknown mode')
