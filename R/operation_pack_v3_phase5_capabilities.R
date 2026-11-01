@@ -1078,8 +1078,9 @@
     durable_content <- .wb_operation_pack_v3_phase5_primitive_identity(
       bundle, primitive)
     cells <- .wb_operation_pack_v3_model_fitted_cell_identity(linkage,
-      rownames(values), inputs, stats::setNames(lapply(request$inputs,
-        `[[`, "descriptor"), vapply(request$inputs, `[[`, character(1), "name")))
+      rownames(values), operation, inputs, stats::setNames(lapply(request$inputs,
+        `[[`, "descriptor"), vapply(request$inputs, `[[`, character(1), "name")),
+      params)
     if (!identical(as.character(
         linkage$source_space_content_identity$scheme)[1],
           "scworkbench.space.content.v1") ||

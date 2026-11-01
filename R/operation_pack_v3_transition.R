@@ -1033,7 +1033,7 @@
     operation, inputs, input_records, params, stage_root)
   input_records <- model_reads$input_records
   self_model_reads <- .wb_operation_pack_v3_prepare_self_linked_model_reads(
-    bundle, operation, inputs, input_records, stage_root)
+    bundle, operation, inputs, input_records, stage_root, params)
   input_records <- self_model_reads$input_records
   for (i in seq_along(base$inputs)) {
     input_name <- as.character(base$inputs[[i]]$name)[1]
