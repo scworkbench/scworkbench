@@ -624,6 +624,9 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
     }
     if (!is.null(res$operation_pack_transition)) {
       run$operation_pack_transition <- res$operation_pack_transition
+      # Preserve the executor's once-per-invocation receipt owner in the
+      # immutable call hash, including after the public output name is reused.
+      run$inputs$operation_pack_transition <- res$operation_pack_transition
     }
     if (!is.null(res$operation_pack_registry_requests)) {
       run$operation_pack_registry_requests <-

@@ -13,6 +13,8 @@
   # Include source occurrences outside a requested child-snapshot filter.
   outputs <- DBI::dbGetQuery(con,paste0('SELECT snapshot_id,run_id,output_name,primitive_kind,',
     .wb_prov_output_identity_select(con),' FROM prov_run_outputs;'))
+  call_rows <- DBI::dbGetQuery(con,paste0('SELECT run_id,op_name,inputs_json,params_json,symbolic_inputs_json,execution_inputs_json,run_hash,',
+    .wb_prov_run_identity_select(con),' FROM prov_runs;'))
   all_bindings <- DBI::dbGetQuery(con,"SELECT * FROM prov_run_entity_bindings WHERE direction='output' AND entity_kind IN ('matrix','space');")
   lifecycle <- if(.wb_table_exists(con,'entity_lifecycle'))DBI::dbGetQuery(con,"SELECT entity_kind,entity_id,identity_hash,identity_scheme FROM entity_lifecycle WHERE entity_kind IN ('matrix','space');") else
     data.frame(entity_kind=character(),entity_id=character(),identity_hash=character(),identity_scheme=character())
@@ -31,6 +33,23 @@
       .wb_operation_pack_v3_assert_self_identity(receipt,'receipt_identity','PROVENANCE_RECEIPT_INVALID','inspection')
       if(!identical(state$state,'reopened') || !identical(receipt$request_identity,request$request_identity) ||
           !identical(state$receipt_identity,receipt$receipt_identity))stop('Incomplete transition metadata.')
+      rid <- scalar(request$transition$run_id)
+      recorded <- call_rows[call_rows$run_id==rid,,drop=FALSE]
+      if(!nrow(recorded)||length(unique(recorded$inputs_json))!=1L||length(unique(recorded$params_json))!=1L)stop('Unknown call owner.')
+      expected_hash <- .wb_prov_run_hash(recorded$op_name[[1L]],recorded$params_json[[1L]],recorded$inputs_json[[1L]],
+        recorded$symbolic_inputs_json[[1L]],recorded$execution_inputs_json[[1L]],scheme=recorded$run_hash_scheme[[1L]])
+      if(!identical(recorded$run_hash[[1L]],expected_hash))stop('Call identity differs from its immutable inputs.')
+      inputs <- jsonlite::fromJSON(recorded$inputs_json[[1L]],simplifyVector=FALSE)
+      owner <- inputs$operation_pack_transition
+      operation <- request$operation %||% request$operation_authentication
+      if(!identical(owner$transition_id,basename(path)) ||
+          !identical(owner$transition_id,request$transition$transition_id) ||
+          !identical(owner$receipt_identity,receipt$receipt_identity) ||
+          !all(as.character(recorded$op_name)==operation$name))stop('Transition differs from its immutable call/receipt owner.')
+      params <- jsonlite::fromJSON(recorded$params_json[[1L]],simplifyVector=FALSE)
+      if(!all(names(request$params)%in%names(params)) ||
+          !identical(.wb_operation_pack_canonical_json(request$params),
+            .wb_operation_pack_canonical_json(params[names(request$params)])))stop('Transition parameters differ from their immutable call.')
       list(request=request,receipt=receipt)
     },error=function(e)NULL)
     if(is.null(header))next
@@ -64,6 +83,16 @@
   for(i in selected){
     b<-bindings[i,,drop=FALSE];kind<-as.character(b$entity_kind);id<-as.character(b$entity_id)
     source_identity<-list(sha256=scalar(b$content_hash),scheme=scalar(b$content_identity_scheme))
+    # ABI5 already records this input source in immutable invocation metadata.
+    # It is distinct evidence from a NULL binding hash; never rewrite that row.
+    recorded<-call_rows[call_rows$run_id==as.character(b$run_id),,drop=FALSE]
+    if(!known(source_identity)&&nrow(recorded)&&length(unique(recorded$inputs_json))==1L){
+      inputs<-tryCatch(jsonlite::fromJSON(recorded$inputs_json[[1L]],simplifyVector=FALSE),error=function(e)list())
+      refs<-Filter(function(r)identical(r$run_id,as.character(b$run_id)) &&
+        (identical(as.character(b$binding_name),r$input)||endsWith(as.character(b$binding_name),paste0('.',r$input))) &&
+        identical(r$source$reference,paste(kind,id,sep=':')),inputs$primitive_input_references %||% list())
+      if(length(refs)==1L)source_identity<-identity(refs[[1L]]$source$content_identity)
+    }
     calls<-Filter(function(r)identical(r$transition$run_id,as.character(b$run_id)),requests)
     # Do not pick one of several contradictory retained calls by directory order.
     call_keys<-unique(vapply(calls,function(r)r$request_identity$sha256,character(1)))

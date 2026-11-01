@@ -868,10 +868,16 @@
       if (identical(publication$mode, "replace"))
         .wb_operation_pack_v3_retire_materialization_binding(bundle$con,
           "space", publication$target_id)
-      wb_add_space(bundle, publication$target_id, value$values,
+      if (identical(publication$mode, "replace")) {
+        # The exact publication grant/preimage above is the existing authority;
+        # historical CONSUMES rows must not be erased to bypass public guards.
+        .wb_space_payload_write(bundle, publication$target_id, value$values,
+          description = paste0("Operation-pack space ", publication$target_id),
+          source = "operation_pack_v3", provenance_identity = "operation_pack_v3",
+          overwrite = TRUE, authenticated_replace = TRUE)
+      } else wb_add_space(bundle, publication$target_id, value$values,
         description = paste0("Operation-pack space ", publication$target_id),
-        source = "operation_pack_v3",
-        overwrite = identical(publication$mode, "replace"))
+        source = "operation_pack_v3", overwrite = FALSE)
     }
   }
   result
