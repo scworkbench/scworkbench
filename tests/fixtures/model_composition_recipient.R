@@ -27,7 +27,16 @@ for (i in seq_along(expected$runs)) {
     useBytes = TRUE)
   linkage <- if (!is.null(model$model_source_linkage))
     model$model_source_linkage else model$model_linkage
+  original <- expected$model_metadata[[i]]
+  file_hashes <- setNames(vapply(model$model_tree_manifest$entries,
+    function(entry) digest::digest(file = file.path(model$model_tree_root,
+      entry$path), algo = "sha256"), character(1)),
+    vapply(model$model_tree_manifest$entries, `[[`, character(1), "path"))
   stopifnot(identical(state, expected$states[[i]]),
+    identical(file_hashes, original$file_hashes),
+    identical(model$model_payload_manifest_identity, original$payload_identity),
+    identical(model$model_tree_manifest, original$tree),
+    identical(linkage, original$linkage),
     identical(strsplit(format, "\n", fixed = TRUE)[[1L]],
       c("scwb.fixture.affine.v1", "little-endian-f64", as.character(i - 1L), "PC2", "PC3")),
     identical(model$engine, "fixture"), identical(model$model_type, "affine_fixture_model"),

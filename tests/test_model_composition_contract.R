@@ -148,6 +148,12 @@ test_model_composition_lifecycle_contract <- function() {
     identical(seed_state, .model_composition_state(two$session$staging_bundle,
       seed$run$outputs$model)))
   dag <- wb_session_dag(two$session)
+  states <- list(seed_state,
+    .model_composition_state(two$session$staging_bundle, one$run$outputs$model),
+    .model_composition_state(two$session$staging_bundle, two$run$outputs$model))
+  selectors <- do.call(c, lapply(c(seed$run$run_id, one$run$run_id,
+    two$run$run_id), function(id) lapply(c("model", "embedding"),
+      function(output) wb_ref_run(id, output))))
   for (pair in list(c(seed$run$run_id, one$run$run_id),
       c(one$run$run_id, two$run$run_id))) stopifnot(any(
     dag$edges$from == paste0("run:", pair[[1L]]) &
@@ -161,12 +167,13 @@ test_model_composition_lifecycle_contract <- function() {
   })
   on.exit(options(hook), add = TRUE)
   promotion_fault <- .model_composition_error(wb_session_promote_current(
-    b, two$session, outputs = "model")); options(hook)
+    b, two$session, outputs = selectors)); options(hook)
   stopifnot(grepl("MODEL_COMPOSITION_PROMOTION_FAULT", promotion_fault$message),
     identical(before, wb_operation_pack_sdk_state(b)),
     identical(staged, wb_operation_pack_sdk_state(two$session$staging_bundle)))
-  promoted <- wb_session_promote_current(b, two$session, outputs = "model")
-  id <- promoted$promoted$artifact_id[promoted$promoted$output == "model"][[1L]]
+  promoted <- wb_session_promote_current(b, two$session, outputs = selectors)
+  id <- promoted$promoted$artifact_id[promoted$promoted$output == "model" &
+    promoted$promoted$run_id == two$run$run_id][[1L]]
   invisible(wb_session_discard(two$session))
   old <- .model_composition_old_records(b)
   retained <- wb_art_load(b, id, expected_kind = "model_ref")
@@ -186,14 +193,19 @@ test_model_composition_lifecycle_contract <- function() {
       c(-21.875, -24.25, -26.625, -29, -31.375, -33.75)),
     identical(retained_state, .model_composition_state(b,
       wb_art_load(b, id, expected_kind = "model_ref"))))
-  wb_session_promote_current(b, fresh$session, outputs = "model")
+  states[[4L]] <- .model_composition_state(fresh$session$staging_bundle,
+    fresh$run$outputs$model)
+  fresh_promoted <- wb_session_promote_current(b, fresh$session,
+    outputs = c("model", "embedding"))
   invisible(wb_session_discard(fresh$session))
   .model_composition_assert_old_records(b, old)
   all_runs <- list(seed = seed$run, one = one$run, two = two$run, fresh = fresh$run)
-  outputs <- DBI::dbGetQuery(b$con, paste0("SELECT run_id,output_name,artifact_id ",
-    "FROM prov_run_outputs WHERE artifact_id IS NOT NULL ORDER BY run_id,output_name"))
+  outputs <- rbind(promoted$promoted[, c("run_id", "output", "artifact_id")],
+    fresh_promoted$promoted[, c("run_id", "output", "artifact_id")])
+  names(outputs)[names(outputs) == "output"] <- "output_name"
   expected <- list(cells = f$cells, values = f$values, outputs = outputs,
-    runs = all_runs, states = list(c(1.5, 1.9375, .4375),
+    runs = all_runs, model_metadata = states,
+    states = list(c(1.5, 1.9375, .4375),
       c(1.25, .96875, .21875), c(3.25, -.96875, -.21875),
       c(3.75, -1.9375, -.4375)), predictions = list(
       c(27.125, 29.5, 31.875, 34.25, 36.625, 39),

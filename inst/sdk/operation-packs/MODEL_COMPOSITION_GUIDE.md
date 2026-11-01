@@ -57,8 +57,22 @@ the tree before returning. Keep the original model tree and recorded source
 unchanged when writing a successor.
 
 Compose actual completed staged outputs with
-`wb_ref_run(producer$run$run_id, "model")` in that session. Promote the model's
-declared closure, then use `wb_ref_artifact(artifact_id, "model")` in a fresh
+`wb_ref_run(producer$run$run_id, "model")` in that session. Retain the current
+model and its actual prediction sibling with `outputs = c("model", "embedding")`.
+Use run-qualified selectors when earlier models or siblings should also be kept:
+
+```r
+outputs <- list(wb_ref_run(seed$run$run_id, "model"),
+  wb_ref_run(seed$run$run_id, "embedding"),
+  wb_ref_run(successor$run$run_id, "model"),
+  wb_ref_run(successor$run$run_id, "embedding"))
+retained <- scworkbench::wb_session_promote_current(bundle,
+  successor$session, outputs = outputs)
+```
+
+The selectors identify the actual retained outputs. Ancestor call records do not
+imply that every ancestor payload or sibling terminal artifact was selected.
+Use `wb_ref_artifact(artifact_id, "model")` in a fresh
 session. These references bind actual occurrences. Each successor has its own
 output occurrence and tree identity.
 
