@@ -51,6 +51,11 @@ retention. A logical identifier does not authenticate a producer or replace the
 core-allocated retained artifact ID. The source ID remains the real registered
 source and the linkage comes from the existing model writer grant.
 
+A retained model also needs its recorded producer content scheme and SHA-256 to
+match the admitted source's canonical provenance identity. Missing identity fields
+or a contradiction reject before callback/writer issuance. Correct numerical
+predictions do not waive a contradictory producer record.
+
 Only declared model-tree entries can be read. Writer paths are private scoped
 paths for this invocation, including when passed to an external library. Finish
 the tree before returning. Keep the original model tree and recorded source

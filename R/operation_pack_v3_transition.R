@@ -3318,6 +3318,20 @@
   output
 }
 
+.wb_operation_pack_v3_assert_artifact_source_identity <- function(stored,
+    observed) {
+  if (inherits(observed, "error") ||
+      !identical(as.character(observed$verification_status)[1],
+        "content_verified") ||
+      !identical(stored, list(
+        scheme = as.character(observed$content_identity_scheme)[1],
+        sha256 = as.character(observed$content_sha256)[1])))
+    .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
+      "Artifact-backed input does not match its durable producer identity.",
+      "resolution")
+  invisible(TRUE)
+}
+
 .wb_operation_pack_v3_bind_artifact_input_descriptor <- function(bundle, ref,
     value, descriptor) {
   ref <- .wb_operation_pack_v3_artifact_ref(ref)
@@ -3331,15 +3345,7 @@
     expected_kind = as.character(value$kind)[1]), error = identity)
   observed <- if (inherits(source_value, "error")) source_value else
     tryCatch(.wb_prov_payload_identity(bundle, source_value), error = identity)
-  if (inherits(observed, "error") ||
-      !identical(as.character(observed$verification_status)[1],
-        "content_verified") ||
-      !identical(stored, list(
-        scheme = as.character(observed$content_identity_scheme)[1],
-        sha256 = as.character(observed$content_sha256)[1])))
-    .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
-      "Artifact-backed input does not match its durable producer identity.",
-      "resolution")
+  .wb_operation_pack_v3_assert_artifact_source_identity(stored, observed)
   cells <- .wb_operation_pack_v3_distinct_first(
     .wb_operation_pack_v2_primitive_cells(value))
   projected <- tryCatch(.wb_operation_pack_v2_bind_inputs(bundle,

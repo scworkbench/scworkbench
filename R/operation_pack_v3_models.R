@@ -187,6 +187,7 @@
 .wb_operation_pack_v3_model_tree_source <- function(bundle, value, engine,
     model_type) {
   artifact_id <- as.character(value$artifact_id %||% "")[1L]
+  stored <- NULL
   if (nzchar(artifact_id)) {
     owner <- bundle$staging_source_bundle %||% bundle
     if (!inherits(owner, "scworkbench_bundle")) owner <- bundle
@@ -195,6 +196,31 @@
     if (!identical(as.character(producer$primitive_kind[[1L]]), "model_ref"))
       .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
         "Retained model lacks its actual model producer output.", "resolution")
+    stored <- list(scheme = .wb_operation_pack_v3_scalar_db(
+      producer$content_identity_scheme), sha256 = .wb_operation_pack_v3_scalar_db(
+        producer$content_sha256))
+  }
+  assert_producer <- function(path, manifest) {
+    if (is.null(stored)) return(invisible(TRUE))
+    # Validation already authenticated these entry bytes. Let the existing
+    # provenance owner keep its canonical ordering/preimage, reusing only
+    # these invocation-local hashes; never read/hash model bytes again here.
+    root <- normalizePath(if (dir.exists(path)) path else dirname(path),
+      winslash = "/", mustWork = TRUE)
+    hashes <- stats::setNames(vapply(manifest$entries, `[[`, character(1),
+      "sha256"), vapply(manifest$entries, `[[`, character(1), "path"))
+    observed <- tryCatch(.wb_prov_path_identity(path,
+      .file_sha256 = function(file) {
+        relative <- substring(normalizePath(file, winslash = "/",
+          mustWork = TRUE), nchar(root) + 2L)
+        hash <- hashes[[relative]]
+        if (is.null(hash)) .wb_operation_pack_v3_error(
+          "PYBENCH_INPUT_IDENTITY_MISMATCH",
+          "Model provenance identity contains an unvalidated entry.", "resolution")
+        hash
+      }), error = identity)
+    if (!inherits(observed, "error")) observed$verification_status <- "content_verified"
+    .wb_operation_pack_v3_assert_artifact_source_identity(stored, observed)
   }
   declared <- value$model_tree_manifest %||% NULL
   if (!is.null(declared)) {
@@ -232,6 +258,7 @@
       .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
         "Durable contained model tree differs from its authenticated manifest.",
         "resolution")
+    assert_producer(root, observed)
     return(list(root = root, manifest = observed,
       payload_manifest_identity = payload, historical = FALSE))
   }
@@ -256,6 +283,7 @@
     manifest <- .wb_operation_pack_v3_model_tree_manifest(source, engine,
       model_type, primary, code = "PYBENCH_INPUT_IDENTITY_MISMATCH",
       phase = "resolution")
+    assert_producer(source, manifest)
     return(list(root = source, manifest = manifest,
       payload_manifest_identity =
         .wb_operation_pack_v3_model_payload_identity(manifest),
@@ -271,6 +299,7 @@
   manifest <- .wb_operation_pack_v3_model_tree_manifest(temporary, engine,
     model_type, primary, code = "PYBENCH_INPUT_IDENTITY_MISMATCH",
     phase = "resolution")
+  assert_producer(source, manifest)
   list(root = temporary, manifest = manifest,
     payload_manifest_identity =
       .wb_operation_pack_v3_model_payload_identity(manifest),

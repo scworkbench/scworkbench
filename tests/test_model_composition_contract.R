@@ -287,7 +287,8 @@ test_model_composition_retained_link_authority_contract <- function() {
     "SELECT snapshot_id FROM prov_heads WHERE snapshot_id<>? ORDER BY snapshot_id",
     params = list(snapshot))$snapshot_id[[1L]]
   update_output <- function(field, value, output = "model") {
-    stopifnot(field %in% c("artifact_id", "primitive_kind", "verification_status"))
+    stopifnot(field %in% c("artifact_id", "primitive_kind", "verification_status",
+      "content_sha256", "content_identity_scheme"))
     DBI::dbExecute(b$con, paste0("UPDATE prov_run_outputs SET ", field,
       "=? WHERE snapshot_id=? AND run_id=? AND output_name=?"),
       params = list(value, snapshot, run_id, output))
@@ -326,6 +327,61 @@ test_model_composition_retained_link_authority_contract <- function() {
     results[[name]] <- list(failure = failure, durable_and_staging_unchanged = TRUE,
       original_source_restored_exactly = TRUE, same_session_retry = TRUE)
   }
+  identity_cases <- list(
+    wrong_sha256 = list(field = "content_sha256", value = paste(rep("0", 64L), collapse = "")),
+    wrong_scheme = list(field = "content_identity_scheme",
+      value = unname(.wb_content_identity_schemes()[["raw_file"]])),
+    NULL_sha256 = list(field = "content_sha256", value = NA_character_),
+    NULL_scheme = list(field = "content_identity_scheme", value = NA_character_))
+  identity_results <- list()
+  for (name in names(identity_cases)) {
+    baseline <- wb_operation_pack_sdk_state(b)
+    stage <- wb_operation_pack_sdk_state(candidate$session$staging_bundle)
+    fresh_session <- wb_session_new()
+    sessions <- list(fresh = fresh_session, existing_overlay = candidate$session)
+    case <- identity_cases[[name]]
+    stopifnot(!identical(case$value, row[[case$field]][[1L]]))
+    update_output(case$field, case$value)
+    fault_state <- wb_operation_pack_sdk_state(b)
+    rejected <- list()
+    for (scope in names(sessions)) {
+      events <- character()
+      saved <- options(scworkbench.operation_pack_v2_test_hook = function(event, ...)
+        events <<- c(events, event))
+      on.exit(options(saved), add = TRUE)
+      failure <- .model_composition_error(f$transform(source, sessions[[scope]]))
+      options(saved)
+      stopifnot(identical(failure$code, "PYBENCH_INPUT_IDENTITY_MISMATCH"),
+        !any(events %in% c("staged", "before_dispatch", "receipt_received")),
+        identical(fault_state, wb_operation_pack_sdk_state(b)),
+        identical(stage, wb_operation_pack_sdk_state(candidate$session$staging_bundle)))
+      rejected[[scope]] <- list(failure = failure, observed_events = events,
+        before_callback_and_writer_adapters = TRUE,
+        durable_and_existing_stage_unchanged = TRUE)
+    }
+    update_output("content_sha256", row$content_sha256[[1L]])
+    update_output("content_identity_scheme", row$content_identity_scheme[[1L]])
+    restored <- DBI::dbGetQuery(b$con,
+      "SELECT rowid,* FROM prov_run_outputs WHERE artifact_id=?", params = list(id))
+    stopifnot(identical(row, restored), identical(baseline, wb_operation_pack_sdk_state(b)))
+    for (scope in names(sessions)) {
+      retry <- f$transform(source, sessions[[scope]])
+      stopifnot(nzchar(sessions[[scope]]$session_id),
+        identical(retry$session$session_id, sessions[[scope]]$session_id),
+        identical(as.numeric(retry$run$outputs$embedding$value),
+          c(14.0625, 15.25, 16.4375, 17.625, 18.8125, 20)),
+        identical(.model_composition_state(retry$session$staging_bundle,
+          retry$run$outputs$model)$coefficients, c(1.25, .96875, .21875)),
+        identical(original, .model_composition_state(b,
+          wb_art_load(b, id, expected_kind = "model_ref"))))
+      rejected[[scope]]$same_session_restored_retry_exact <- TRUE
+      if (scope == "existing_overlay") candidate <- retry else
+        invisible(wb_session_discard(retry$session))
+    }
+    identity_results[[name]] <- list(field = case$field, fault_value = case$value,
+      scopes = rejected, exact_original_row_and_rowid_restored = TRUE,
+      original_model_bytes_metadata_exact = TRUE)
+  }
   DBI::dbExecute(b$con, "DELETE FROM prov_run_outputs WHERE artifact_id=?", params = list(id))
   fresh_missing <- .model_composition_error(f$transform(source))
   DBI::dbAppendTable(b$con, "prov_run_outputs", row)
@@ -337,7 +393,8 @@ test_model_composition_retained_link_authority_contract <- function() {
     wb_art_load(b, id, expected_kind = "model_ref"))))
   .model_composition_record("retained_link_authority", list(
     original_snapshot = snapshot, original_run = run_id, original_output_role = "model",
-    source_artifact = id, existing_overlay = results, fresh_missing = fresh_missing,
+    source_artifact = id, existing_overlay = results,
+    producer_content_identity_faults = identity_results, fresh_missing = fresh_missing,
     original_model_bytes_metadata_rows_headers_unchanged = TRUE))
   TRUE
 }
