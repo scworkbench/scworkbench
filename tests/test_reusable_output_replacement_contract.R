@@ -209,6 +209,9 @@ test_reusable_space_same_id_replacement_contract <- function() {
   }
   result<-jsonlite::read_json(report);stopifnot(isTRUE(result$ok))
   .replacement_record(paste0(f$kind,'_recipient_',if(length(lifecycle))'supersession'else'same_id'),result)
+  evidence<-getOption('scworkbench.replacement_evidence',NULL)
+  if(!is.null(evidence))fs::dir_copy(root,file.path(evidence,
+    paste0('recipient_',if(length(lifecycle))'supersession'else'same_id')))
   invisible(result)
 }
 
@@ -337,6 +340,8 @@ test_reusable_space_native_supersession_contract <- function() {
   before<-wb_entity_certificate(b,kind,'answer')
   child<-f$native('answer','same_child');wb_session_promote_current(b,child$session,outputs=f$output)
   invisible(wb_session_discard(child$session));old_values<-f$values('same_child')
+  expected_child<-if(kind=='matrix')f$expected*.25-.5 else f$expected+1
+  stopifnot(identical(old_values,expected_child))
   rows<-DBI::dbGetQuery(b$con,"SELECT * FROM prov_run_entity_bindings WHERE run_id=? AND direction='input' ORDER BY binding_name",params=list(child$run$run_id))
   two<-f$generic(TRUE);wb_session_promote_current(b,two$session,outputs=f$closure);invisible(wb_session_discard(two$session))
   current<-wb_entity_certificate(b,kind,'answer');child_certificate<-wb_entity_certificate(b,kind,'same_child')
@@ -350,6 +355,9 @@ test_reusable_space_native_supersession_contract <- function() {
   .replacement_record(paste0(kind,'_same_content'),list(original_source_run=one$run$run_id,replacement_run=two$run$run_id,
     equal_content=before$identity,recorded_source=child$run$inputs$primitive_source_occurrences,
     child_certificate=child_certificate,current=current,original_input_rows=rows))
+  stopifnot(wb_finalize_recipient_bundle(b)$ready)
+  .replacement_recipient(f,list(answer=f$expected,same_child=expected_child),
+    labels=if(kind=='space')list(answer=c('x','y'),same_child=c('x','y'))else NULL)
   TRUE
 }
 
