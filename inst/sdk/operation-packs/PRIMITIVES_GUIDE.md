@@ -158,3 +158,36 @@ A native method can coexist with unchanged ABI3 methods in its owning R package
 using the explicit ABI6 container (core>=0.1.2). See COEXISTENCE_GUIDE.md and the
 `coexistence` scaffold. This preserves each method's own declaration/execution
 contract; it does not widen ABI5's native primitive support.
+
+## Replacement and historical basis
+
+Native matrix ABI5 and native space ABI7 outputs retain their add-only policies.
+Existing ABI3 methods can declare authenticated same-ID replacement; this does
+not require migrating the native methods or changing their scientific callbacks.
+The caller can also retain a real native successor under a new identifier and
+then call `wb_entity_supersede(bundle, kind, successor_id, predecessor_id,
+reason=...)`. Supersession requires an already durable, current,
+provenance-bound successor. Its relationship transaction is separate from
+promoting the successor. A failed relationship transaction can be retried without
+rerunning the scientific operation.
+
+These routes have different historical consequences. Distinct-ID supersession
+keeps the predecessor payload and immutable producer output occurrence; its
+lifecycle becomes `superseded`, and its continued getter readability does not
+make it current. New invocations must honor the selected method's source policy.
+A plain matrix ID is a logical current-name request, not a historical occurrence.
+An authenticated original space handle rejects changed same-ID content.
+
+Queue4 qualification at accepted core `2f5f07a` found that existing same-ID
+replacement retires every matching `prov_run_entity_bindings` row, including an
+already retained native child's historical input binding. Original run rows,
+producer outputs, typed requests and receipts remain unchanged, and child
+content remains readable/content-verified. The current DAG loses that old-basis
+association instead of redirecting it to the replacement. This is **not** a
+historical reproduction guarantee. Fresh relocated read-only recipient
+inspection can read the exact values, but full recipient validation reports
+`RUN_TYPED_INPUT_BINDING_MISSING` for that child. The ordinary finalizer may
+report `ready=TRUE` while this fuller report fails. This same-ID route remains
+unqualified for full recipient validation pending independent assessment;
+expected diagnostics must not be hidden or described as a validation pass.
+No automatic copies of every historical foundation are promised.

@@ -67,12 +67,16 @@
 }
 .replacement_request <- function(bundle,result) {
   path<-file.path(bundle$dir,'operation_pack_v2',result$run$operation_pack_transition$transition_id,'request.json')
+  receipt<-file.path(dirname(path),'receipt.json')
   list(relative=substring(path,nchar(bundle$dir)+2L),bytes=readBin(path,'raw',file.info(path)$size),
-    request=jsonlite::read_json(path,simplifyVector=FALSE))
+    request=jsonlite::read_json(path,simplifyVector=FALSE),
+    receipt_relative=substring(receipt,nchar(bundle$dir)+2L),receipt_bytes=readBin(receipt,'raw',file.info(receipt)$size),
+    receipt=jsonlite::read_json(receipt,simplifyVector=FALSE))
 }
 .replacement_contract <- function(kind) {
   f<-.replacement_fixture(kind);on.exit(f$close(),add=TRUE);b<-f$b
   first<-f$native(if(kind=='matrix')'source'else'basis','answer')
+  predecessor_record<-.replacement_request(first$session$staging_bundle,first)
   wb_session_promote_current(b,first$session,outputs=f$output);original<-first$run$outputs[[f$output]]
   invisible(wb_session_discard(first$session))
   child<-f$native('answer','old_child');input_record<-.replacement_request(child$session$staging_bundle,child)
@@ -81,6 +85,10 @@
   stopifnot(nrow(old_outputs)==2L,all(old_outputs$output_name==f$output))
   old_values<-f$values('answer');child_values<-f$values('old_child')
   before_certificate<-wb_entity_certificate(b,kind,'answer');before_child<-wb_entity_certificate(b,kind,'old_child')
+  bindings<-function()DBI::dbGetQuery(b$con,'SELECT * FROM prov_run_entity_bindings WHERE entity_kind=? AND entity_id=? ORDER BY rowid',params=list(kind,'answer'))
+  run_rows<-function(){z<-DBI::dbReadTable(b$con,'prov_runs');z[z$run_id %in% old_runs,,drop=FALSE]}
+  old_bindings<-bindings();old_run_rows<-run_rows()
+  dag_before<-wb_prov_bundle_dag(b,include_superseded=TRUE)
   stopifnot(any(vapply(before_child$relationships$upstream$items,function(z)z$kind==kind&&z$id=='answer',logical(1))))
   state<-wb_operation_pack_sdk_state(b)
   conflict<-.replacement_error(f$generic(),'exist|overwrite|conflict')
@@ -122,6 +130,12 @@
     identical(.replacement_output_rows(b,old_runs),old_outputs))
   retained_path<-file.path(b$dir,input_record$relative)
   stopifnot(identical(readBin(retained_path,'raw',file.info(retained_path)$size),input_record$bytes))
+  for(record in list(predecessor_record,input_record)){
+    request_path<-file.path(b$dir,record$relative);receipt_path<-file.path(b$dir,record$receipt_relative)
+    stopifnot(identical(readBin(request_path,'raw',file.info(request_path)$size),record$bytes),
+      identical(readBin(receipt_path,'raw',file.info(receipt_path)$size),record$receipt_bytes))
+  }
+  stopifnot(identical(old_run_rows,run_rows()))
   current<-wb_entity_certificate(b,kind,'answer');after_child<-wb_entity_certificate(b,kind,'old_child')
   stopifnot(identical(current$producer$run_id,candidate$run$run_id),
     identical(after_child$producer$run_id,child$run$run_id),
@@ -139,30 +153,46 @@
   expected_fresh<-if(kind=='matrix')f$expected*.25-.5 else f$expected+1
   stopifnot(identical(f$values('fresh_reuse'),expected_fresh))
   .replacement_record(paste0(kind,'_same_id'),list(old_runs=old_runs,new_run=candidate$run$run_id,output_role=f$output,
+    predecessor_transition=predecessor_record,child_transition=input_record,
+    original_run_rows=old_run_rows,bindings_before=old_bindings,bindings_after=bindings(),dag_before=dag_before,
+    retirement_owner=list(symbol='.wb_operation_pack_v3_retire_materialization_binding',
+      file='R/operation_pack_v3_materializations.R',table='prov_run_entity_bindings',
+      predicate='entity_kind=? AND entity_id=? (includes historical direction=input rows)',
+      staging_and_durable_callers=c('R/operation_pack_v3_materializations.R','R/promotion_transitive.R')),
     old_outputs=old_outputs,old_input_descriptor=input_record$request$inputs,old_request_sha256=digest::digest(input_record$bytes,algo='sha256',serialize=FALSE),
     old_certificate=before_certificate,old_child_before=before_child,replacement=current,old_child_after=after_child,
     old_basis_current_association='unavailable_after_retirement_not_redirected',old_child_values=child_values,
     conflict=conflict,native_add_only_conflict=native_conflict,publication_fault=publication_failure,
     authority_conflict=authority_failure,promotion_fault=failure,promoted=promoted$promoted,
     original_handle_reuse=original_reuse,dag=wb_prov_bundle_dag(b,include_superseded=TRUE)))
-  stopifnot(wb_finalize_recipient_bundle(b)$ready)
+  finalizer<-wb_finalize_recipient_bundle(b)
+  .replacement_record(paste0(kind,'_same_id_finalizer'),finalizer)
+  stopifnot(finalizer$ready)
   .replacement_recipient(f,list(answer=f$expected,old_child=child_values,fresh_reuse=expected_fresh))
   TRUE
 }
 
-test_reusable_matrix_same_id_replacement_contract <- function() .replacement_contract('matrix')
-test_reusable_space_same_id_replacement_contract <- function() .replacement_contract('space')
+test_reusable_matrix_same_id_replacement_contract <- function() {
+  stopifnot(isTRUE(.replacement_contract('matrix')));TRUE
+}
+test_reusable_space_same_id_replacement_contract <- function() {
+  stopifnot(isTRUE(.replacement_contract('space')));TRUE
+}
 
 .replacement_recipient <- function(f,values,labels=NULL,lifecycle=list()) {
   root<-tempfile('replacement_relocated_');dir.create(root)
   on.exit(unlink(root,recursive=TRUE),add=TRUE)
   copy<-file.path(root,'bundle');fs::dir_copy(f$b$dir,copy)
-  if(is.null(labels)&&f$kind=='space')labels<-list(answer=c('dim1','dim2'),old_child=c('PC3','PC1'),fresh_reuse=c('dim1','dim2'))
+  if(is.null(labels)&&f$kind=='space')labels<-list(answer=c('x','y'),old_child=c('PC3','PC1'),fresh_reuse=c('x','y'))
   expected<-file.path(root,'expected.rds');saveRDS(list(kind=f$kind,values=values,labels=labels,lifecycle=lifecycle),expected,version=3L)
   report<-file.path(root,'recipient.json');log<-file.path(root,'recipient.log')
   rc<-system2(file.path(R.home('bin'),'Rscript'),c(shQuote(normalizePath('tests/fixtures/replacement_recipient.R')),
     shQuote(copy),shQuote(expected),shQuote(report)),stdout=log,stderr=log)
-  if(rc!=0L)stop(paste(readLines(log),collapse='\n'))
+  if(rc!=0L){
+    evidence<-getOption('scworkbench.replacement_evidence',NULL)
+    if(!is.null(evidence))fs::dir_copy(root,file.path(evidence,'failed_recipient'))
+    stop(paste(readLines(log),collapse='\n'))
+  }
   result<-jsonlite::read_json(report);stopifnot(isTRUE(result$ok))
   .replacement_record(paste0(f$kind,'_recipient_',if(length(lifecycle))'supersession'else'same_id'),result)
   invisible(result)
@@ -220,5 +250,9 @@ test_reusable_space_same_id_replacement_contract <- function() .replacement_cont
   TRUE
 }
 
-test_reusable_matrix_native_supersession_contract <- function() .replacement_supersession_contract('matrix')
-test_reusable_space_native_supersession_contract <- function() .replacement_supersession_contract('space')
+test_reusable_matrix_native_supersession_contract <- function() {
+  stopifnot(isTRUE(.replacement_supersession_contract('matrix')));TRUE
+}
+test_reusable_space_native_supersession_contract <- function() {
+  stopifnot(isTRUE(.replacement_supersession_contract('space')));TRUE
+}
