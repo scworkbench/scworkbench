@@ -50,7 +50,9 @@
   if (!is.null(root)) {
     dir.create(root, recursive = TRUE, showWarnings = FALSE)
     saveRDS(value, file.path(root, paste0(name, ".rds")), version = 3L)
-    jsonlite::write_json(value, file.path(root, paste0(name, ".json")),
+    plain <- function(x) if (is.data.frame(x)) x else
+      if (is.list(x)) lapply(x, plain) else x
+    jsonlite::write_json(plain(value), file.path(root, paste0(name, ".json")),
       pretty = TRUE, auto_unbox = TRUE, null = "null")
   }
   invisible(value)
@@ -261,7 +263,7 @@ test_model_composition_retained_link_authority_contract <- function() {
   original <- .model_composition_state(b,
     wb_art_load(b, id, expected_kind = "model_ref"))
   old <- .model_composition_old_records(b)
-  row <- DBI::dbGetQuery(b$con, "SELECT * FROM prov_run_outputs WHERE artifact_id=?",
+  row <- DBI::dbGetQuery(b$con, "SELECT rowid,* FROM prov_run_outputs WHERE artifact_id=?",
     params = list(id)); stopifnot(nrow(row) == 1L)
   snapshot <- row$snapshot_id[[1L]]; run_id <- row$run_id[[1L]]
   source <- wb_ref_artifact(id, "model")
@@ -303,6 +305,8 @@ test_model_composition_retained_link_authority_contract <- function() {
       identical(fault_state, wb_operation_pack_sdk_state(b)),
       identical(stage, wb_operation_pack_sdk_state(candidate$session$staging_bundle)))
     cases[[name]][[2L]]()
+    .model_composition_record(paste0("restored_state_", name), list(
+      before = baseline, after = wb_operation_pack_sdk_state(b)))
     stopifnot(identical(baseline, wb_operation_pack_sdk_state(b)))
     candidate <- f$transform(source, candidate$session)
     stopifnot(identical(as.numeric(candidate$run$outputs$embedding$value),
