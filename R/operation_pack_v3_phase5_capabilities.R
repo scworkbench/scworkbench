@@ -1031,7 +1031,7 @@
 }
 
 .wb_operation_pack_v3_phase5_sources_assert_current <- function(bundle,
-    operation, request, params) {
+    operation, request, params, inputs = list()) {
   .wb_operation_pack_v3_dfa_parent_current(bundle, request, phase = "audit")
   .wb_operation_pack_v3_phase5_staged_payloads_assert(request,
     phase = "audit")
@@ -1077,8 +1077,9 @@
       class = "wb_primitive")
     durable_content <- .wb_operation_pack_v3_phase5_primitive_identity(
       bundle, primitive)
-    cells <- .wb_operation_pack_v2_identity_plain(
-      "scworkbench.cell_order.v1", unname(as.list(rownames(values))))
+    cells <- .wb_operation_pack_v3_model_fitted_cell_identity(linkage,
+      rownames(values), inputs, stats::setNames(lapply(request$inputs,
+        `[[`, "descriptor"), vapply(request$inputs, `[[`, character(1), "name")))
     if (!identical(as.character(
         linkage$source_space_content_identity$scheme)[1],
           "scworkbench.space.content.v1") ||

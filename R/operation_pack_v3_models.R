@@ -463,6 +463,33 @@
   list(grants = grants, values = values, input_records = records)
 }
 
+.wb_operation_pack_v3_model_fitted_cell_identity <- function(linkage,
+    canonical_cells, inputs, input_records) {
+  observed <- .wb_operation_pack_v2_identity_plain(
+    "scworkbench.cell_order.v1", unname(as.list(canonical_cells)))
+  if (identical(observed, linkage$fitted_cell_order_identity)) return(observed)
+  # A source snapshot authenticates the registered coordinates; its default
+  # getter order need not be the order of the authenticated fitted input view.
+  # Reuse that view only when both its ordered cells and complete content
+  # identity match the model writer's existing linkage. No order is inferred
+  # from a hash, payload storage order, or a caller-supplied axis alone.
+  for (name in names(inputs)) {
+    source <- inputs[[name]]; record <- input_records[[name]]
+    if (!identical(source$kind, "space") ||
+        !identical(source$space_id, linkage$source_space_id) ||
+        !identical(record$content_identity,
+          linkage$source_space_content_identity)) next
+    cells <- as.character(source$cell_id %||% rownames(source$values))
+    if (!length(cells) || anyNA(cells) || anyDuplicated(cells) ||
+        length(setdiff(cells, canonical_cells))) next
+    fitted <- .wb_operation_pack_v2_identity_plain(
+      "scworkbench.cell_order.v1", unname(as.list(cells)))
+    if (identical(fitted, record$cell_order_identity) &&
+        identical(fitted, linkage$fitted_cell_order_identity)) return(fitted)
+  }
+  observed
+}
+
 .wb_operation_pack_v3_prepare_self_linked_model_reads <- function(bundle,
     operation, inputs, input_records, stage_root) {
   grants <- list(); values <- list(); records <- input_records
@@ -560,8 +587,8 @@
         bundle,source,.plan=plan),cells=plan$cells),finally=plan$close())
       plan <- NULL
       durable_content <- checked$content
-      observed_cells <- .wb_operation_pack_v2_identity_plain(
-        "scworkbench.cell_order.v1", unname(as.list(checked$cells)))
+      observed_cells <- .wb_operation_pack_v3_model_fitted_cell_identity(
+        linkage, checked$cells, inputs, input_records)
       if (!identical(as.character(
           linkage$source_space_content_identity$scheme)[1],
             "scworkbench.space.content.v1") ||

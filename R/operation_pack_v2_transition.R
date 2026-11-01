@@ -1668,7 +1668,7 @@
   if (abi_v3) .wb_operation_pack_v3_typed_slice_sources_assert_current(
     bundle, request, native_spaces, .native_middle = !python_backend)
   if (abi_v3) .wb_operation_pack_v3_phase5_sources_assert_current(bundle,
-    operation, request, params)
+    operation, request, params, inputs)
   if (abi_v3) .wb_operation_pack_v3_g3_sources_assert_current(bundle,
     request)
   if (abi_v3) .wb_operation_pack_v3_g7_sources_assert_current(operation,
@@ -1955,7 +1955,7 @@
   if (abi_v3) .wb_operation_pack_v3_typed_slice_sources_assert_current(
     bundle, request, native_spaces)
   if (abi_v3) .wb_operation_pack_v3_phase5_sources_assert_current(bundle,
-    operation, request, params)
+    operation, request, params, inputs)
   if (abi_v3) .wb_operation_pack_v3_g3_sources_assert_current(bundle,
     request)
   if (abi_v3) .wb_operation_pack_v3_g7_sources_assert_current(operation,
