@@ -365,9 +365,10 @@ test_reusable_space_unknown_source_contract <- function() {
   # Owned negative foundation: registered values without inventing a producer.
   # Public assembly ingestion normally records one, as the preserved first
   # fixture attempt demonstrated. This is not an author publication recipe.
-  .wb_with_mutation_context(bundle=b,route='session_execution',code={
-    wb_add_space(b,'answer',f$coords,source='unrecorded_fixture_basis')
+  .wb_with_mutation_context(bundle=b,route='ingestion',code={
+    .wb_space_payload_write(b,'answer',f$coords,source='unrecorded_fixture_basis')
   })
+  wb_refresh_manifest(b)
   stopifnot(nrow(DBI::dbGetQuery(b$con,"SELECT 1 FROM prov_run_entity_bindings WHERE entity_kind='space' AND entity_id='answer' AND direction='output'"))==0L)
   child<-f$native('answer','old_child');fact<-child$run$inputs$primitive_source_occurrences$x
   stopifnot(fact$status=='unknown',is.null(fact$producer_occurrence))
