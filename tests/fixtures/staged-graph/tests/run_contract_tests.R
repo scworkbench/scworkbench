@@ -1,20 +1,23 @@
 args <- commandArgs(TRUE)
 if(length(args)) .libPaths(c(args[[1L]], .libPaths()))
 library(scworkbench)
-wb_operation_pack_load('scwbStagedGraph')
+wb_operation_pack_load('scwbNativeMixedOwners')
 f <- wb_operation_pack_sdk_fixture(tempfile('staged_graph_')); b <- f$bundle
 retained <- bound_id <- NULL
 cases <- list()
 cases$unbound_staged_graph_transform <- function() {
- p <- wb_session_run_op(wb_session_new(), b, 'stagedgraph::matrix_to_graph',
-   inputs=list(matrix='counts',cell_set='set:sdk_subset',min_cells=1L))
- q <- wb_session_run_op(p$session,b,'stagedgraph::transform_graph',
+ matrix_run <- wb_session_run_op(wb_session_new(),b,'nativemixed::scale_matrix',
+   inputs=list(matrix='counts',output_matrix_id='staged_scaled',output_mode='stream',factor=2,
+     offset=1,chunk_size=2L,cell_set='set:sdk_subset',min_cells=1L))
+ p <- wb_session_run_op(matrix_run$session,b,'nativemixed::matrix_to_graph',
+   inputs=list(matrix=wb_ref_run(matrix_run$run$run_id,'matrix'),cell_set='set:sdk_subset',min_cells=1L))
+ q <- wb_session_run_op(p$session,b,'nativemixed::transform_graph',
    inputs=list(source=wb_ref_run(p$run$run_id,'result')))
- r <- wb_session_run_op(q$session,b,'stagedgraph::graph_to_table',
+ r <- wb_session_run_op(q$session,b,'nativemixed::staged_graph_to_table',
    inputs=list(source=wb_ref_run(q$run$run_id,'result')))
  stopifnot(r$run$outputs$summary$table$nodes==as.character(length(f$selected)))
  dag <- wb_session_dag(r$session)
- for(pair in list(c(p$run$run_id,q$run$run_id),c(q$run$run_id,r$run$run_id)))
+ for(pair in list(c(matrix_run$run$run_id,p$run$run_id),c(p$run$run_id,q$run$run_id),c(q$run$run_id,r$run$run_id)))
    stopifnot(any(dag$edges$from==paste0('run:',pair[[1]]) & dag$edges$to==paste0('run:',pair[[2]])))
  promotion <- wb_session_promote_current(b,r$session,
    outputs=list(wb_ref_run(q$run$run_id,'result'),wb_ref_run(r$run$run_id,'summary')))
@@ -27,9 +30,9 @@ cases$unbound_staged_graph_transform <- function() {
  wb_session_discard(r$session)
 }
 cases$topology_staged_transform <- function() {
- p <- wb_session_run_op(wb_session_new(),b,'stagedgraph::matrix_to_topology',
+ p <- wb_session_run_op(wb_session_new(),b,'nativemixed::matrix_to_topology',
    inputs=list(matrix='counts',cell_set='set:sdk_subset',min_cells=1L))
- q <- wb_session_run_op(p$session,b,'stagedgraph::transform_graph',
+ q <- wb_session_run_op(p$session,b,'nativemixed::transform_graph',
    inputs=list(source=wb_ref_run(p$run$run_id,'result')))
  promotion <- wb_session_promote_current(b,q$session,outputs='result')
  id <- promotion$promoted$artifact_id[promotion$promoted$run_id==q$run$run_id & promotion$promoted$output=='result']
@@ -43,17 +46,17 @@ cases$topology_staged_transform <- function() {
  wb_session_discard(q$session)
 }
 cases$bound_staged_axis_transform <- function() {
- v <- wb_session_run_op(wb_session_new(),b,'stagedgraph::shift_vector',
+ v <- wb_session_run_op(wb_session_new(),b,'nativemixed::shift_vector',
    inputs=list(x=wb_prim_cell_vector(setNames(seq_along(f$selected),f$selected),'continuous'),
      delta=1,cell_set='set:sdk_subset',min_cells=1L))
  vp <- wb_session_promote_current(b,v$session,outputs='result')
  vid <- vp$promoted$artifact_id[vp$promoted$run_id==v$run$run_id & vp$promoted$output=='result']
  wb_session_discard(v$session)
- p <- wb_session_run_op(wb_session_new(),b,'stagedgraph::matrix_to_graph',
+ p <- wb_session_run_op(wb_session_new(),b,'nativemixed::matrix_to_graph',
    inputs=list(matrix='counts',cell_set='set:sdk_subset',min_cells=1L))
- q <- wb_session_run_op(p$session,b,'stagedgraph::graph_and_cell_metadata',
+ q <- wb_session_run_op(p$session,b,'nativemixed::staged_graph_and_cell_metadata',
    inputs=list(source=wb_ref_run(p$run$run_id,'result'),metadata=wb_ref_artifact(vid,'result'),cell_set='set:sdk_subset',min_cells=1L))
- r <- wb_session_run_op(q$session,b,'stagedgraph::transform_bound_graph',
+ r <- wb_session_run_op(q$session,b,'nativemixed::transform_bound_graph',
    inputs=list(source=wb_ref_run(q$run$run_id,'result')))
  promoted <- wb_session_promote_current(b,r$session,outputs='result')
  bound_id <<- promoted$promoted$artifact_id[promoted$promoted$run_id==r$run$run_id & promoted$promoted$output=='result']
@@ -69,32 +72,32 @@ cases$bound_staged_axis_transform <- function() {
 # Reuse of a bound graph is a reader operation; the transform deliberately adds a unique field once.
 cases$retained_new_session_reuse <- function() {
  for(id in c(retained,bound_id)) {
-   r <- wb_session_run_op(wb_session_new(),b,'stagedgraph::graph_to_table',
+   r <- wb_session_run_op(wb_session_new(),b,'nativemixed::staged_graph_to_table',
      inputs=list(source=wb_ref_artifact(id,'result')))
    stopifnot(r$run$outputs$summary$table$nodes==as.character(length(f$selected)))
    wb_session_promote_current(b,r$session,outputs='summary');wb_session_discard(r$session)
  }
 }
 for(point in c('before_publication','published')) cases[[paste0('staged_rollback_',point)]] <- local({fault<-point;function(){
- p <- wb_session_run_op(wb_session_new(),b,'stagedgraph::matrix_to_graph',
+ p <- wb_session_run_op(wb_session_new(),b,'nativemixed::matrix_to_graph',
    inputs=list(matrix='counts',cell_set='set:sdk_subset',min_cells=1L))
- failed <- wb_operation_pack_sdk_run(b,'stagedgraph::transform_graph',
+ failed <- wb_operation_pack_sdk_run(b,'nativemixed::transform_graph',
    list(source=wb_ref_run(p$run$run_id,'result')),session=p$session,fault=fault)
  stopifnot(!failed$ok,failed$unchanged,grepl('SDK injected publication failure',conditionMessage(failed$error),fixed=TRUE))
- retry <- wb_session_run_op(p$session,b,'stagedgraph::transform_graph',
+ retry <- wb_session_run_op(p$session,b,'nativemixed::transform_graph',
    inputs=list(source=wb_ref_run(p$run$run_id,'result')))
  wb_session_discard(retry$session)
 }})
 cases$manual_graph_not_a_staged_occurrence <- function() {
  graph <- wb_prim_graph(lapply(f$selected,function(id)list(node_id=id)),list(),list(),direction_mode='undirected')
- result <- wb_operation_pack_sdk_run(b,'stagedgraph::transform_graph',list(source=graph))
+ result <- wb_operation_pack_sdk_run(b,'nativemixed::transform_graph',list(source=graph))
  stopifnot(!result$ok,result$unchanged,grepl('GRAPH_SOURCE_AUTHORITY_REQUIRED',conditionMessage(result$error),fixed=TRUE))
 }
 cases$staged_reader_completion_and_lifetime <- function() {
- p <- wb_session_run_op(wb_session_new(),b,'stagedgraph::matrix_to_graph',
+ p <- wb_session_run_op(wb_session_new(),b,'nativemixed::matrix_to_graph',
    inputs=list(matrix='counts',cell_set='set:sdk_subset',min_cells=1L))
  for(name in c('incomplete_graph','retired_graph')) {
-   result <- wb_operation_pack_sdk_run(b,paste0('stagedgraph::',name),
+   result <- wb_operation_pack_sdk_run(b,paste0('nativemixed::',name),
      list(source=wb_ref_run(p$run$run_id,'result')),session=p$session)
    stopifnot(!result$ok,result$unchanged,
      grepl(if(name=='incomplete_graph')'GRAPH_READER_INCOMPLETE' else 'GRAPH_READER_RETIRED',conditionMessage(result$error),fixed=TRUE))
@@ -102,7 +105,7 @@ cases$staged_reader_completion_and_lifetime <- function() {
  wb_session_discard(p$session)
 }
 cases$relocated_recipient <- function() {
- audit <- wb_operation_pack_sdk_recipient(b,tempfile('staged_graph_recipient_'),'stagedgraph::transform_graph')
+ audit <- wb_operation_pack_sdk_recipient(b,tempfile('staged_graph_recipient_'),'nativemixed::transform_graph')
  b <<- NULL
  report <- wb_bundle_validation_report(audit$path,level='recipient')
  stopifnot(report$ok,identical(report$pre_validation_fingerprint,report$post_validation_fingerprint))

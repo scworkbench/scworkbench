@@ -1,11 +1,8 @@
-Package: scwbStagedGraph
-Title: Authenticated Graph Operation Pack Reference
+Package: scwbNativeMixedOwners
 Version: 0.1.0
-Authors@R: person("Fixture Author", email = "fixture@example.org", role = c("aut", "cre"))
-Description: Public ABI4 examples constructing a standalone graph from a small
-    matrix, attaching authenticated retained cell annotations, and streaming a
-    graph summary. The reference asserts no scientific interpretation.
-License: MIT + file LICENSE
+Title: Mixed Owning Pack Route Qualification Fixture
+Authors@R: person("Fixture", "Author", email="fixture@example.org", role=c("aut","cre"))
+Description: Public space transforms and explicit staged table occurrence inspection.
+License: MIT
 Encoding: UTF-8
-Imports: scworkbench (>= 0.1.0)
-Suggests: jsonlite
+Imports: scworkbench

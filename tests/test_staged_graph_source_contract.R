@@ -15,18 +15,18 @@ test_staged_graph_occurrence_integrity_contract <- function() {
  on.exit({
    if(!is.null(session))try(wb_session_discard(session),silent=TRUE)
    if(!is.null(b))try(wb_close_bundle(b),silent=TRUE)
-   try(wb_operation_pack_unload('stagedgraph'),silent=TRUE)
+   try(wb_operation_pack_unload('nativemixed'),silent=TRUE)
    .libPaths(before_lib);unlink(c(root,lib),recursive=TRUE)
  },add=TRUE)
  log <- tempfile('staged_graph_install_')
  status <- system2(file.path(R.home('bin'),'R'),c('CMD','INSTALL',paste0('--library=',shQuote(lib)),
    shQuote(normalizePath('tests/fixtures/staged-graph'))),stdout=log,stderr=log)
  if(status!=0L)stop(paste(readLines(log),collapse='\n'))
- .libPaths(c(lib,before_lib));wb_operation_pack_load('scwbStagedGraph')
+ .libPaths(c(lib,before_lib));wb_operation_pack_load('scwbNativeMixedOwners')
  f <- wb_operation_pack_sdk_fixture(root);b <- f$bundle
- p <- wb_session_run_op(wb_session_new(),b,'stagedgraph::matrix_to_graph',
+ p <- wb_session_run_op(wb_session_new(),b,'nativemixed::matrix_to_graph',
    inputs=list(matrix='counts',cell_set='set:sdk_subset',min_cells=1L))
- child <- wb_session_run_op(p$session,b,'stagedgraph::graph_to_table',
+ child <- wb_session_run_op(p$session,b,'nativemixed::staged_graph_to_table',
    inputs=list(source=wb_ref_run(p$run$run_id,'result')));session <- child$session
  work <- session$staging_bundle
  path <- file.path(.wb_operation_pack_v2_store(work),child$run$operation_pack_transition$transition_id)
