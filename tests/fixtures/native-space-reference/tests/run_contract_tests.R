@@ -22,6 +22,16 @@ coords<-function(b,id){
 query_op<-function(two)if(two)'nativespacefixture::query_reference_2d'else'nativespacefixture::query_reference'
 summary_op<-function(two)if(two)'nativespacefixture::reference_summary_2d'else'nativespacefixture::reference_summary'
 space_ref<-function(id,two)if(two)wb_prim_space_2d(id)else wb_prim_space(id)
+recipient_values<-function(b,operation,expected){
+ recipient<-wb_operation_pack_sdk_recipient(b,tempfile('reference_values_recipient_'),operation)
+ oracle<-tempfile('reference_values_',fileext='.rds');saveRDS(expected,oracle)
+ script<-file.path(dirname(normalizePath(sub('^--file=','',commandArgs()[grepl('^--file=',commandArgs())][[1L]]))),'recipient_values.R')
+ log<-tempfile('reference_values_',fileext='.log')
+ status<-system2(file.path(R.home('bin'),'Rscript'),c('--vanilla',shQuote(script),
+  shQuote(recipient$path),shQuote(oracle),shQuote(operation)),stdout=log,stderr=log)
+ if(status!=0L)stop(paste(readLines(log),collapse='\n'))
+ TRUE
+}
 query_case<-function(two){function(){
  f<-setup(two);b<-f$bundle;p<-f$producer;on.exit(try(wb_close_bundle(b),silent=TRUE),add=TRUE)
  q<-wb_session_run_op(p$session,b,query_op(two),inputs=list(fit=wb_ref_run(p$run$run_id,'result'),
@@ -47,7 +57,8 @@ query_case<-function(two){function(){
   query=space_ref('query',two),target_id='fresh_query',delta=1,min_cells=1L))
  stopifnot(identical(as.numeric(coords(wb_session_view(fresh$session),'fresh_query')),as.numeric(expected)))
  wb_session_promote_current(b,fresh$session,outputs='result');wb_session_discard(fresh$session)
- wb_operation_pack_sdk_recipient(b,tempfile('reference_query_recipient_'),query_op(two))
+ recipient_values(b,query_op(two),list(retained_fit=f$expected,query=f$query,
+  query_shifted=expected,fresh_query=expected))
  TRUE
 }}
 cases<-list(reference_space_disjoint_query=query_case(FALSE),reference_2d_disjoint_query=query_case(TRUE))
@@ -72,7 +83,7 @@ cases$reference_noncell_table_chain<-function(){
    c(list(fit=wb_prim_space('retained_fit'),delta=0,min_cells=1L),selection))
   stopifnot(!result$ok,result$unchanged,identical(result$error$code,'PRIMITIVE_CELL_SELECTION_FORBIDDEN'))
  }
- wb_operation_pack_sdk_recipient(b,tempfile('reference_noncell_recipient_'),'nativespacefixture::reference_summary')
+ recipient_values(b,'nativespacefixture::reference_summary',list(retained_fit=f$expected))
  TRUE
 }
 cases$reference_stale_and_override_rejection<-function(){
