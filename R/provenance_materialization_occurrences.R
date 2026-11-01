@@ -13,8 +13,15 @@
   # Include source occurrences outside a requested child-snapshot filter.
   outputs <- DBI::dbGetQuery(con,paste0('SELECT snapshot_id,run_id,output_name,primitive_kind,',
     .wb_prov_output_identity_select(con),' FROM prov_run_outputs;'))
-  call_rows <- DBI::dbGetQuery(con,paste0('SELECT run_id,op_name,inputs_json,params_json,symbolic_inputs_json,execution_inputs_json,run_hash,',
+  call_rows <- DBI::dbGetQuery(con,paste0('SELECT snapshot_id,run_id,op_name,inputs_json,params_json,symbolic_inputs_json,execution_inputs_json,run_hash,',
     .wb_prov_run_identity_select(con),' FROM prov_runs;'))
+  read_call <- function(rows)tryCatch({
+    if(!nrow(rows)||length(unique(rows$inputs_json))!=1L||length(unique(rows$params_json))!=1L)return(NULL)
+    expected<-.wb_prov_run_hash(rows$op_name[[1L]],rows$params_json[[1L]],rows$inputs_json[[1L]],
+      rows$symbolic_inputs_json[[1L]],rows$execution_inputs_json[[1L]],scheme=rows$run_hash_scheme[[1L]])
+    if(!all(rows$run_hash==expected))return(NULL)
+    jsonlite::fromJSON(rows$inputs_json[[1L]],simplifyVector=FALSE)
+  },error=function(e)NULL)
   all_bindings <- DBI::dbGetQuery(con,"SELECT * FROM prov_run_entity_bindings WHERE direction='output' AND entity_kind IN ('matrix','space');")
   lifecycle <- if(.wb_table_exists(con,'entity_lifecycle'))DBI::dbGetQuery(con,"SELECT entity_kind,entity_id,identity_hash,identity_scheme FROM entity_lifecycle WHERE entity_kind IN ('matrix','space');") else
     data.frame(entity_kind=character(),entity_id=character(),identity_hash=character(),identity_scheme=character())
@@ -35,11 +42,8 @@
           !identical(state$receipt_identity,receipt$receipt_identity))stop('Incomplete transition metadata.')
       rid <- scalar(request$transition$run_id)
       recorded <- call_rows[call_rows$run_id==rid,,drop=FALSE]
-      if(!nrow(recorded)||length(unique(recorded$inputs_json))!=1L||length(unique(recorded$params_json))!=1L)stop('Unknown call owner.')
-      expected_hash <- .wb_prov_run_hash(recorded$op_name[[1L]],recorded$params_json[[1L]],recorded$inputs_json[[1L]],
-        recorded$symbolic_inputs_json[[1L]],recorded$execution_inputs_json[[1L]],scheme=recorded$run_hash_scheme[[1L]])
-      if(!identical(recorded$run_hash[[1L]],expected_hash))stop('Call identity differs from its immutable inputs.')
-      inputs <- jsonlite::fromJSON(recorded$inputs_json[[1L]],simplifyVector=FALSE)
+      inputs <- read_call(recorded)
+      if(is.null(inputs))stop('Unknown or mismatched immutable call owner.')
       owner <- inputs$operation_pack_transition
       operation <- request$operation %||% request$operation_authentication
       if(!identical(owner$transition_id,basename(path)) ||
@@ -86,8 +90,22 @@
     # ABI5 already records this input source in immutable invocation metadata.
     # It is distinct evidence from a NULL binding hash; never rewrite that row.
     recorded<-call_rows[call_rows$run_id==as.character(b$run_id),,drop=FALSE]
+    recorded_inputs<-read_call(recorded) %||% list()
+    facts<-recorded_inputs$primitive_source_occurrences %||% list()
+    names_in<-names(facts)
+    fact_indices<-which(vapply(seq_along(facts),function(j){
+      fact<-facts[[j]];name<-names_in[[j]]
+      identical(fact$kind,kind)&&identical(fact$entity_id,id)&&
+        (identical(as.character(b$binding_name),name)||endsWith(as.character(b$binding_name),paste0('.',name)))
+    },logical(1)))
+    fact<-if(length(fact_indices)==1L)facts[[fact_indices]]else NULL
+    if(!is.null(fact)){
+      original<-identity(fact$content_identity)
+      if(!known(source_identity))source_identity<-original else if(known(original)&&!same(source_identity,original))
+        .wb_prov_composition_abort('PROVENANCE_SOURCE_CONFLICT','Recorded native source identity contradicts its historical binding.',list(run_id=as.character(b$run_id),binding=as.character(b$binding_name)))
+    }
     if(!known(source_identity)&&nrow(recorded)&&length(unique(recorded$inputs_json))==1L){
-      inputs<-tryCatch(jsonlite::fromJSON(recorded$inputs_json[[1L]],simplifyVector=FALSE),error=function(e)list())
+      inputs<-recorded_inputs
       refs<-Filter(function(r)identical(r$run_id,as.character(b$run_id)) &&
         (identical(as.character(b$binding_name),r$input)||endsWith(as.character(b$binding_name),paste0('.',r$input))) &&
         identical(r$source$reference,paste(kind,id,sep=':')),inputs$primitive_input_references %||% list())
@@ -110,10 +128,30 @@
     current_identity<-if(nrow(life)==1L)list(sha256=scalar(life$identity_hash),scheme=scalar(life$identity_scheme))else list(sha256=NULL,scheme=NULL)
     reused<-paste(kind,id,sep=':')%in%replacement_targets
     changed<-known(source_identity)&&known(current_identity)&&!same(source_identity,current_identity)
-    if(!reused&&!changed)next
-    candidates<-Filter(function(p)identical(p$kind,kind)&&identical(p$id,id)&&same(p$identity,source_identity),producers)
-    keys<-unique(vapply(candidates,function(p)paste(p$run_id,p$output,sep='/'),character(1)))
     current<-all_bindings[all_bindings$entity_kind==kind & all_bindings$entity_id==id,,drop=FALSE]
+    if(!is.null(fact)&&identical(fact$status,'recorded')&&nrow(current)==1L&&
+        (!identical(fact$producer_occurrence$run_id,as.character(current$run_id))||
+         !identical(fact$producer_occurrence$output,as.character(current$binding_name))))reused<-TRUE
+    explicit_unknown<-!is.null(fact)&&!identical(fact$status,'recorded')
+    if(!reused&&!changed&&!explicit_unknown)next
+    candidates<-Filter(function(p)identical(p$kind,kind)&&identical(p$id,id)&&same(p$identity,source_identity),producers)
+    if(!is.null(fact)){
+      candidates<-list()
+      occurrence<-fact$producer_occurrence
+      if(identical(fact$status,'recorded')&&!is.null(occurrence)){
+        hit<-outputs[outputs$snapshot_id==occurrence$snapshot_id & outputs$run_id==occurrence$run_id &
+          outputs$output_name==occurrence$output,,drop=FALSE]
+        source_run<-call_rows[call_rows$snapshot_id==occurrence$snapshot_id & call_rows$run_id==occurrence$run_id,,drop=FALSE]
+        if(nrow(hit)==1L&&nrow(source_run)==1L&&!is.null(read_call(source_run))&&
+            normalize_kind(as.character(hit$primitive_kind))==kind&&
+            same(list(sha256=scalar(hit$content_sha256),scheme=scalar(hit$content_identity_scheme)),source_identity)&&
+            identical(scalar(source_run$run_hash),scalar(fact$producer_run_identity$sha256))&&
+            identical(scalar(source_run$run_hash_scheme),scalar(fact$producer_run_identity$scheme)))
+          candidates<-list(list(kind=kind,id=id,run_id=occurrence$run_id,output=occurrence$output,
+            snapshots=occurrence$snapshot_id,identity=source_identity))
+      }
+    }
+    keys<-unique(vapply(candidates,function(p)paste(p$run_id,p$output,sep='/'),character(1)))
     if(length(keys)==1L&&nrow(current)==1L&&identical(candidates[[1L]]$run_id,as.character(current$run_id))&&same(source_identity,current_identity))next
     if(length(keys)==1L){
       p<-candidates[[1L]];sid<-if(length(p$snapshots)==1L)p$snapshots else NA_character_
@@ -136,8 +174,36 @@
       result[[i]]<-list(node=.wb_prov_bundle_node(node_id,'input_binding',label=id,
         title=paste('Recorded',kind,'input',id),primitive_kind=kind,entity_id=id,
         content_sha256=source_identity$sha256 %||% NA_character_,content_identity_scheme=source_identity$scheme %||% NA_character_,
-        snapshot_id=as.character(b$snapshot_id),status='historical_source_occurrence_unknown',canonical=FALSE),producer=NULL)
+        snapshot_id=as.character(b$snapshot_id),status='source_occurrence_unknown',canonical=FALSE),producer=NULL)
     }
+  }
+  result
+}
+
+# Record the actual current native source occurrence once, while the issued
+# source identity is still current. This reads metadata, never source values.
+.wb_prov_native_source_occurrences <- function(bundle, records) {
+  result<-list()
+  for(record in records){
+    kind<-record$descriptor$kind
+    if(!kind %in% c('matrix','space','space_2d'))next
+    if(kind=='space_2d')kind<-'space'
+    source<-record$descriptor$source_reference
+    prefix<-paste0(kind,':');reference<-as.character(source$reference %||% '')
+    if(!startsWith(reference,prefix))next
+    id<-substring(reference,nchar(prefix)+1L);identity<-source$content_identity
+    fact<-list(kind=kind,entity_id=id,content_identity=identity,status='unknown',reason='no_unique_current_source_producer')
+    rows<-DBI::dbGetQuery(bundle$con,paste0("SELECT b.snapshot_id,b.run_id,b.binding_name,b.content_hash,b.content_identity_scheme,",
+      "r.run_hash,r.run_hash_scheme FROM prov_run_entity_bindings b JOIN prov_runs r ",
+      "ON r.snapshot_id=b.snapshot_id AND r.run_id=b.run_id WHERE b.direction='output' ",
+      "AND b.entity_kind=? AND b.entity_id=? AND b.content_hash=? AND b.content_identity_scheme=?;"),
+      params=list(kind,id,identity$sha256 %||% NA_character_,identity$scheme %||% NA_character_))
+    if(nrow(rows)==1L){
+      fact$status<-'recorded';fact$reason<-NULL
+      fact$producer_occurrence<-list(snapshot_id=rows$snapshot_id[[1L]],run_id=rows$run_id[[1L]],output=rows$binding_name[[1L]])
+      fact$producer_run_identity<-list(scheme=rows$run_hash_scheme[[1L]],sha256=rows$run_hash[[1L]])
+    }
+    result[[record$name]]<-fact
   }
   result
 }

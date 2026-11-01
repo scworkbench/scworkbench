@@ -4146,6 +4146,8 @@
       operation_pack_transition = list(transition_id = result$transition_id,
         receipt_identity = result$receipt$receipt_identity),
       operation_pack_registry_requests = registry_requests)
+    if (abi %in% c("5", "7")) returned$primitive_source_occurrences <-
+      .wb_prov_native_source_occurrences(bundle, result$request$inputs)
     if (abi == "5") returned$primitive_input_references <- stats::setNames(lapply(
         Filter(function(x) x$descriptor$kind == "matrix",result$request$inputs),
         function(x) {

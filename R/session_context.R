@@ -605,6 +605,8 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
 
   if (!is.null(res$primitive_input_references))
     run_inputs$primitive_input_references <- res$primitive_input_references
+  if (!is.null(res$primitive_source_occurrences))
+    run_inputs$primitive_source_occurrences <- res$primitive_source_occurrences
   run <- wb_new_run(
     op_name = op_name,
     inputs  = run_inputs,

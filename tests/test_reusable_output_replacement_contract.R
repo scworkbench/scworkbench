@@ -148,6 +148,10 @@
   retained_inputs<-bindings();retained_inputs<-retained_inputs[retained_inputs$direction=='input'&retained_inputs$run_id==child$run$run_id,,drop=FALSE]
   rownames(original_inputs)<-rownames(retained_inputs)<-NULL
   stopifnot(identical(original_inputs,retained_inputs),all(is.na(retained_inputs$content_hash)))
+  snapshot_graph<-wb_prov_bundle_dag(b,snapshot_id=after_child$producer$snapshot_id,include_superseded=TRUE)
+  snapshot_relations<-.wb_certificate_relationships(snapshot_graph,paste0(kind,':old_child'))
+  stopifnot(any(vapply(snapshot_relations$upstream$items,function(z)z$node_id==paste0('run:',first$run$run_id),logical(1))),
+    !any(vapply(snapshot_relations$upstream$items,function(z)z$node_id==paste0('run:',candidate$run$run_id),logical(1))))
   # Plain matrix primitives are logical current-name references; native spaces
   # carry an original authenticated content identity. Do not conflate them.
   if(kind=='space')original_reuse<-.replacement_error(f$native(original,'old_handle'),'superseded|stale') else {
@@ -172,6 +176,7 @@
     conflict=conflict,native_add_only_conflict=native_conflict,publication_fault=publication_failure,
     authority_conflict=authority_failure,promotion_fault=failure,promoted=promoted$promoted,
     original_handle_reuse=original_reuse,dag=wb_prov_bundle_dag(b,include_superseded=TRUE)))
+  .replacement_projection_controls(f,first,child,candidate,predecessor_record,input_record)
   finalizer<-wb_finalize_recipient_bundle(b)
   .replacement_record(paste0(kind,'_same_id_finalizer'),finalizer)
   stopifnot(finalizer$ready)
@@ -267,4 +272,110 @@ test_reusable_matrix_native_supersession_contract <- function() {
 }
 test_reusable_space_native_supersession_contract <- function() {
   stopifnot(isTRUE(.replacement_supersession_contract('space')));TRUE
+}
+
+.replacement_projection_controls <- function(f,first,child,replacement,producer_record,child_record) {
+  b<-f$b;kind<-f$kind
+  checked<-function(){
+    cert<-wb_entity_certificate(b,kind,'old_child')
+    stopifnot(any(vapply(cert$relationships$upstream$items,function(z)
+      z$kind==kind&&z$id=='answer'&&identical(z$source_occurrence$run_id,first$run$run_id),logical(1))),
+      !any(vapply(cert$relationships$upstream$items,function(z)z$node_id==paste0('run:',replacement$run$run_id)||z$node_id==paste0(kind,':answer'),logical(1))))
+    cert
+  }
+  before_bindings<-DBI::dbReadTable(b$con,'prov_run_entity_bindings')
+  source_dir<-dirname(file.path(b$dir,producer_record$relative));files<-file.path(source_dir,c('request.json','receipt.json','state.json'))
+  original<-lapply(files,function(path)readBin(path,'raw',file.info(path)$size))
+  restore<-function()for(i in seq_along(files))writeBin(original[[i]],files[[i]])
+  on.exit(restore(),add=TRUE)
+  request<-producer_record$request;receipt<-producer_record$receipt
+  auth<-if(!is.null(request$operation))'operation'else'operation_authentication'
+  request[[auth]]$name<-'unrelated::self_rehashed_producer'
+  request_id<-request$request_identity;request$request_identity<-NULL
+  request_id$sha256<-.wb_operation_pack_sha256(request);request$request_identity<-request_id
+  receipt$request_identity<-request_id;receipt_id<-receipt$receipt_identity;receipt$receipt_identity<-NULL
+  receipt_id$sha256<-.wb_operation_pack_sha256(receipt);receipt$receipt_identity<-receipt_id
+  state<-jsonlite::read_json(files[[3L]]);state$receipt_identity<-receipt_id
+  .wb_operation_pack_v3_assert_self_identity(request,'request_identity','TEST_REQUEST_INVALID','test')
+  .wb_operation_pack_v3_assert_self_identity(receipt,'receipt_identity','TEST_RECEIPT_INVALID','test')
+  for(i in seq_along(files))jsonlite::write_json(list(request,receipt,state)[[i]],files[[i]],auto_unbox=TRUE,null='null')
+  rehashed<-checked();restore()
+  # Whole-header substitution cannot replace the source tuple recorded in the call.
+  replacement_dir<-file.path(b$dir,'operation_pack_v2',replacement$run$operation_pack_transition$transition_id)
+  for(i in seq_along(files)){
+    path<-file.path(replacement_dir,basename(files[[i]]));writeBin(readBin(path,'raw',file.info(path)$size),files[[i]])
+  }
+  substituted<-checked();restore()
+  # Missing JSON headers do not erase separately recorded native source context.
+  child_path<-file.path(b$dir,child_record$relative);hidden<-paste0(child_path,'.unavailable')
+  stopifnot(file.rename(child_path,hidden));on.exit(if(file.exists(hidden))file.rename(hidden,child_path),add=TRUE)
+  no_header<-checked();stopifnot(file.rename(hidden,child_path))
+  # No old scientific data is loaded to compose the historical dependency.
+  payload<-file.path(source_dir,'outputs');unavailable<-file.path(source_dir,'.payload-unavailable')
+  stopifnot(file.rename(payload,unavailable));on.exit(if(dir.exists(unavailable))file.rename(unavailable,payload),add=TRUE)
+  no_payload<-checked();validation<-wb_bundle_validation_report(b$dir,'recipient')
+  stopifnot(!any(validation$diagnostics$code=='RUN_TYPED_INPUT_BINDING_MISSING'))
+  stopifnot(file.rename(unavailable,payload),identical(before_bindings,DBI::dbReadTable(b$con,'prov_run_entity_bindings')))
+  for(i in seq_along(files))stopifnot(identical(original[[i]],readBin(files[[i]],'raw',file.info(files[[i]])$size)))
+  stopifnot(identical(child_record$bytes,readBin(child_path,'raw',file.info(child_path)$size)))
+  .replacement_record(paste0(kind,'_projection_controls'),list(self_rehashed_wrong_producer=rehashed,
+    substituted_headers=substituted,missing_consumer_header=no_header,missing_old_payload=no_payload,
+    payload_unavailable_validation=validation,original_binding_rows_unchanged=TRUE,original_headers_restored_exactly=TRUE,
+    assurance='Association remains recorded from immutable call/source/output identities; no current-name getter certifies the old source, and payload availability is separate.'))
+  invisible(TRUE)
+}
+
+.replacement_same_content_contract <- function(kind) {
+  f<-.replacement_fixture(kind);on.exit(f$close(),add=TRUE);b<-f$b
+  first<-f$native(if(kind=='matrix')'source'else'basis','answer')
+  wb_session_promote_current(b,first$session,outputs=f$output);invisible(wb_session_discard(first$session))
+  one<-f$generic(TRUE);wb_session_promote_current(b,one$session,outputs=f$closure);invisible(wb_session_discard(one$session))
+  before<-wb_entity_certificate(b,kind,'answer')
+  child<-f$native('answer','same_child');wb_session_promote_current(b,child$session,outputs=f$output)
+  invisible(wb_session_discard(child$session));old_values<-f$values('same_child')
+  rows<-DBI::dbGetQuery(b$con,"SELECT * FROM prov_run_entity_bindings WHERE run_id=? AND direction='input' ORDER BY binding_name",params=list(child$run$run_id))
+  two<-f$generic(TRUE);wb_session_promote_current(b,two$session,outputs=f$closure);invisible(wb_session_discard(two$session))
+  current<-wb_entity_certificate(b,kind,'answer');child_certificate<-wb_entity_certificate(b,kind,'same_child')
+  stopifnot(identical(before$identity$content_sha256,current$identity$content_sha256),
+    identical(before$identity$content_identity_scheme,current$identity$content_identity_scheme),
+    identical(f$values('same_child'),old_values),identical(current$producer$run_id,two$run$run_id),
+    any(vapply(child_certificate$relationships$upstream$items,function(z)
+      z$kind==kind&&z$id=='answer'&&identical(z$source_occurrence$run_id,one$run$run_id),logical(1))),
+    !any(vapply(child_certificate$relationships$upstream$items,function(z)z$node_id==paste0('run:',two$run$run_id),logical(1))),
+    identical(rows,DBI::dbGetQuery(b$con,"SELECT * FROM prov_run_entity_bindings WHERE run_id=? AND direction='input' ORDER BY binding_name",params=list(child$run$run_id))))
+  .replacement_record(paste0(kind,'_same_content'),list(original_source_run=one$run$run_id,replacement_run=two$run$run_id,
+    equal_content=before$identity,recorded_source=child$run$inputs$primitive_source_occurrences,
+    child_certificate=child_certificate,current=current,original_input_rows=rows))
+  TRUE
+}
+
+test_reusable_matrix_same_content_occurrence_contract <- function() {
+  stopifnot(isTRUE(.replacement_same_content_contract('matrix')));TRUE
+}
+test_reusable_space_same_content_occurrence_contract <- function() {
+  stopifnot(isTRUE(.replacement_same_content_contract('space')));TRUE
+}
+
+test_reusable_space_unknown_source_contract <- function() {
+  f<-.replacement_fixture('space');on.exit(f$close(),add=TRUE);b<-f$b
+  wb_add_space(b,'answer',f$coords,source='unrecorded_fixture_basis')
+  stopifnot(nrow(DBI::dbGetQuery(b$con,"SELECT 1 FROM prov_run_entity_bindings WHERE entity_kind='space' AND entity_id='answer' AND direction='output'"))==0L)
+  child<-f$native('answer','old_child');fact<-child$run$inputs$primitive_source_occurrences$x
+  stopifnot(fact$status=='unknown',is.null(fact$producer_occurrence))
+  wb_session_promote_current(b,child$session,outputs=f$output);invisible(wb_session_discard(child$session))
+  original_rows<-DBI::dbGetQuery(b$con,"SELECT * FROM prov_run_entity_bindings WHERE run_id=? AND direction='input' ORDER BY binding_name",params=list(child$run$run_id))
+  replacement<-f$generic(TRUE);wb_session_promote_current(b,replacement$session,outputs=f$closure)
+  invisible(wb_session_discard(replacement$session));certificate<-wb_entity_certificate(b,'space','old_child')
+  stopifnot(any(vapply(certificate$relationships$upstream$items,function(z)z$kind=='space'&&z$id=='answer'&&
+    identical(z$source_occurrence$status,'unknown')&&identical(z$content_identity$sha256,fact$content_identity$sha256),logical(1))),
+    !any(vapply(certificate$relationships$upstream$items,function(z)z$node_id==paste0('run:',replacement$run$run_id)||z$node_id=='space:answer',logical(1))),
+    identical(original_rows,DBI::dbGetQuery(b$con,"SELECT * FROM prov_run_entity_bindings WHERE run_id=? AND direction='input' ORDER BY binding_name",params=list(child$run$run_id))),
+    all(is.na(original_rows$content_hash)))
+  .replacement_record('space_unknown_source',list(original_fact=fact,certificate=certificate,original_input_rows=original_rows,
+    current_replacement=wb_entity_certificate(b,'space','answer')))
+  stopifnot(wb_finalize_recipient_bundle(b)$ready)
+  expected_child<-f$coords+1;colnames(expected_child)<-c('x','y')
+  .replacement_recipient(f,list(answer=f$expected,old_child=expected_child),
+    labels=list(answer=c('x','y'),old_child=c('PC3','PC1')))
+  TRUE
 }
