@@ -104,6 +104,16 @@ cases$staged_reader_completion_and_lifetime <- function() {
  }
  wb_session_discard(p$session)
 }
+cases$staged_graph_to_table_only_retention <- function() {
+ p <- wb_session_run_op(wb_session_new(),b,'nativemixed::matrix_to_graph',
+   inputs=list(matrix='counts',cell_set='set:sdk_subset',min_cells=1L))
+ child <- wb_session_run_op(p$session,b,'nativemixed::staged_graph_to_table',
+   inputs=list(source=wb_ref_run(p$run$run_id,'result')))
+ promoted <- wb_session_promote_current(b,child$session,outputs='summary')
+ id <- promoted$promoted$artifact_id[promoted$promoted$run_id==child$run$run_id & promoted$promoted$output=='summary']
+ stopifnot(length(id)==1L,wb_art_load(b,id)$table$nodes==as.character(length(f$selected)))
+ wb_session_discard(child$session)
+}
 cases$relocated_recipient <- function() {
  audit <- wb_operation_pack_sdk_recipient(b,tempfile('staged_graph_recipient_'),'nativemixed::transform_graph')
  b <<- NULL

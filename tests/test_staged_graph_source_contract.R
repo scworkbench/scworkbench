@@ -3,7 +3,7 @@
 test_staged_graph_public_source_contract <- function() {
  result <- wb_operation_pack_check('tests/fixtures/staged-graph',level='contract',trusted=TRUE,lib.loc=.libPaths())
  cat(paste(result$diagnostics$contract,collapse='\n'),'\n')
- stopifnot(result$qualified,result$tests$executed==9L,result$tests$passed==9L,
+ stopifnot(result$qualified,result$tests$executed==10L,result$tests$passed==10L,
    result$tests$failed==0L,result$tests$skipped==0L)
  TRUE
 }
