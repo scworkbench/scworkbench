@@ -35,6 +35,8 @@ that source before output publication. No graph promotion workaround is needed.
 
 Explicit full record reopen, durable recovery and recipient inspection still
 decode and validate contained graph partitions. ABI8 additionally checks the
-recorded immediate producer occurrence and selected original graph payload.
+recorded immediate producer occurrence and selected seal. The existing recipient
+and recovery owners validate original producer records and their actual graph
+payloads; an ordinary fresh consumer does not reimport its parent graph.
 It does not execute or recursively replay a dependency graph. Source loss is
 reported as unavailability; graph identity alone does not recreate missing data.

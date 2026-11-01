@@ -62,8 +62,10 @@
     load_payloads = FALSE, connections = list()) {
   .wb_operation_pack_v4_graph_record_assert(request, receipt, path, load_payloads,
     connections, .staged_sources = TRUE)
-  # Explicit recovery validates selected original graph bytes through the
-  # existing full decoder. No recursive DAG execution or freshness cache.
+  # Validate immediate source occurrence headers. The existing full record
+  # owner above validates this record's graph bytes; recipient/recovery owners
+  # independently validate original producer records. Do not recursively
+  # reimport input graphs during an ordinary fresh consumer reopen.
   for (grant in request$graph_read_grants %||% list()) {
     if (!identical(grant$schema, "scworkbench.graph.read_grant.v2")) next
     parent <- .wb_operation_pack_v8_source_headers(grant$staged_source, dirname(path))
@@ -71,12 +73,7 @@
       .wb_graph_require(identical(.wb_operation_pack_canonical_json(grant[[field]]),
         .wb_operation_pack_canonical_json(parent$seal[[field]])), "GRAPH_SOURCE_AUTHORITY_INVALID",
         "Recorded graph input differs from its original producer seal.")
-    if (isTRUE(load_payloads)) {
-      staged <- .wb_operation_pack_v4_graph_payload(parent$path, grant$staged_source$output_name,
-        parent$seal, parent$grant, connections = connections)
-      tryCatch(.wb_operation_pack_v4_graph_output_bindings_assert(staged, parent$grant),
-        finally = .wb_graph_stage_discard(staged))
-    }
+
   }
   invisible(TRUE)
 }
