@@ -22,8 +22,8 @@
   .wb_graph_budgets(budgets)
 }
 
-.wb_operation_pack_v4_scoped_graph_budgets <- function(bundle, budgets) {
-  connections <- .wb_graph_bundle_connections(bundle)
+.wb_operation_pack_v4_scoped_graph_budgets <- function(bundle, budgets, .source_connections = list()) {
+  connections <- c(.wb_graph_bundle_connections(bundle), .source_connections)
   for(con in connections) budgets <- .wb_graph_effective_budgets(con,budgets)
   .wb_graph_aggregate_connection_budget(connections,budgets)
 }
@@ -91,11 +91,12 @@
 }
 
 .wb_operation_pack_v4_graph_adapter <- function(base, request, bundle, stage_root,
-    .cursor = function(grant) .wb_operation_pack_v4_graph_cursor(bundle, grant)) {
+    .cursor = function(grant) .wb_operation_pack_v4_graph_cursor(bundle, grant),
+    .source_connections = list()) {
   state <- base$state; state$graph_cursors <- list(); state$graph_opened <- list()
   invocation_budgets <- .wb_operation_pack_v4_lowest_graph_budgets(lapply(
     request$graph_write_grants %||% list(), `[[`, "resource_budgets"))
-  restore_invocation <- .wb_operation_pack_v4_scoped_graph_budgets(bundle, invocation_budgets)
+  restore_invocation <- .wb_operation_pack_v4_scoped_graph_budgets(bundle, invocation_budgets, .source_connections)
   initialized <- FALSE
   on.exit(if(!initialized) restore_invocation(),add=TRUE)
   state$graph_budget_restores <- list()
@@ -128,7 +129,7 @@
     grant <- write_grants[[name]]
     budgets <- .wb_graph_effective_budgets(bundle$con,
       .wb_operation_pack_v4_graph_budgets(grant$resource_budgets))
-    connections <- c(.wb_graph_bundle_connections(bundle), lapply(c(state$graph_opened, state$graph_temporary),
+    connections <- c(.wb_graph_bundle_connections(bundle), .source_connections, lapply(c(state$graph_opened, state$graph_temporary),
       function(stage) stage$con))
     state$graph_budget_restores[[length(state$graph_budget_restores) + 1L]] <-
       .wb_graph_aggregate_connection_budget(connections, budgets, extra = 1L)
@@ -188,7 +189,7 @@
     .wb_graph_require(!is.null(grant), "GRAPH_WRITER_REQUIRED", "No graph output grant.")
     budgets <- .wb_graph_effective_budgets(bundle$con,
       .wb_operation_pack_v4_graph_budgets(grant$resource_budgets))
-    connections <- c(.wb_graph_bundle_connections(bundle), lapply(state$graph_opened, function(stage) stage$con))
+    connections <- c(.wb_graph_bundle_connections(bundle), .source_connections, lapply(state$graph_opened, function(stage) stage$con))
     state$graph_budget_restores[[length(state$graph_budget_restores) + 1L]] <-
       .wb_graph_aggregate_connection_budget(connections, budgets, extra = 2L)
     staged <- .wb_graph_stage_small(value, budgets, bundle$con@ref$wb_graph_cache_kib)

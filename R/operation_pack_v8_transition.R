@@ -56,7 +56,7 @@
     source_bundle <- bundle; source_bundle$con <- issued$stage$con
     .wb_operation_pack_v4_graph_cursor(source_bundle, grant, .source_id = "staged",
       .source_assert = function() .wb_operation_pack_v8_source_current(bundle, grant, issued))
-  })
+  }, .source_connections = lapply(Filter(Negate(is.null), sources), function(source) source$stage$con))
 }
 .wb_operation_pack_v8_record_assert <- function(request, receipt, path,
     load_payloads = FALSE, connections = list()) {
