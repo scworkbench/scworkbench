@@ -257,3 +257,23 @@
   list(ok = TRUE, state = list(state = if (ledger$completion == "complete") "reopened" else "published"),
     ledger = ledger, retained_payloads = values)
 }
+
+.wb_pack_assert_retention <- function(bundle, run, output, primitive) {
+  info <- wb_matrix_info(bundle, primitive$matrix_id)
+  .wb_operation_pack_assert(nrow(info) == 1L, "PRIMITIVE_SOURCE_UNAVAILABLE", "Staged output is unavailable.")
+  parts <- strsplit(as.character(info$path[[1L]]), "/", fixed = TRUE)[[1L]]
+  at <- which(parts == "operation_calls")
+  .wb_operation_pack_assert(length(at) == 1L && length(parts) >= at + 5L &&
+    identical(parts[[at + 2L]], "outputs") && identical(parts[[at + 3L]], output),
+    "PRIMITIVE_OUTPUT_INVALID", "Staged matrix does not resolve its named invocation output.")
+  relative <- paste(parts[seq_len(at + 1L)], collapse = "/")
+  path <- .wb_bundle_path_require(bundle, relative, expected_type = "directory", purpose = "current output retention")
+  checked <- .wb_pack_record_validate(path, load_payloads = TRUE)
+  value <- checked$retained_payloads[[output]]
+  .wb_operation_pack_assert(isTRUE(checked$ok) && identical(checked$ledger$completion, "complete") &&
+    identical(checked$ledger$run_id, run$run_id) && identical(checked$ledger$operation, run$op_name) &&
+    !is.null(value) && identical(value$matrix_id, primitive$matrix_id) &&
+    identical(value$feature_id, primitive$feature_id) && identical(value$cell_id, primitive$cell_id),
+    "PRIMITIVE_OUTPUT_INVALID", "Retained matrix differs from its actual completed invocation output.")
+  invisible(TRUE)
+}

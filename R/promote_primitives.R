@@ -535,9 +535,13 @@ wb_promote_analysis <- function(bundle,
           # Existing materializers and the provenance snapshot are the durable
           # anchors for explicitly declared native direct results.
           .wb_assert(!is.null(staging_bundle) &&
-            identical(as.character(op$produces[[out_name]]),prim$kind) &&
+            identical(as.character(op$produces[[out_name]]), prim$kind),
+            "Direct retention requires its declared staged output.")
+          if (!is.null(definition$current_definition)) {
+            .wb_pack_assert_retention(staging_bundle, run, out_name, prim)
+          } else .wb_assert(
             nzchar(as.character(run$operation_pack_transition$transition_id %||% "")),
-            "Direct retention requires its declared sealed native invocation and staged payload.")
+            "Historical native retention requires its declared transition.")
           retained_materializations <- c(retained_materializations,out_name)
           next
         }

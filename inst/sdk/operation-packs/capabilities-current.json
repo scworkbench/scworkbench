@@ -1,0 +1,19 @@
+{
+  "contract": "scworkbench.operation_pack.current",
+  "capabilities": [
+    {
+      "id": "matrix_io",
+      "backends": [
+        "R"
+      ],
+      "kinds": [
+        "matrix"
+      ],
+      "declaration": "operation-contract.schema.json",
+      "access": "getter-backed bounded sequential logical blocks",
+      "outputs": "owned or streamed matrix",
+      "runtime": "pilot only; other primitive roles require their migration",
+      "observations": "call count and admitted schedule completion; no numerical read proofs"
+    }
+  ]
+}
