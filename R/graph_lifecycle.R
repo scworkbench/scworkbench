@@ -215,7 +215,7 @@ wb_art_graph_slice <- function(bundle, artifact_id, component, offset = "0", lim
       artifact_id, "graph", name %||% out_name, description %||% NA_character_,
       format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"), created_by %||% NA_character_, run$op_name,
       .wb_run_input_space_id(run), .wb_run_input_matrix_id(run), NA_character_,
-      .wb_prov_json(run, parent_artifacts), as.character(utils::packageVersion("scworkbench"))))
+      .wb_prov_json(run, parent_artifacts, output_name = out_name), as.character(utils::packageVersion("scworkbench"))))
   DBI::dbExecute(bundle$con, paste0("INSERT INTO artifact_graph_meta(artifact_id,profile,",
     "direction_mode,content_identity_json,binding_identity_json,descriptor_json,",
     "descriptor_identity_json,canonical_bytes) VALUES(?,'graph_sqlite_v1',?,?,?,?,?,?);"),

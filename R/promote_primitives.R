@@ -462,15 +462,12 @@ wb_promote_analysis <- function(bundle,
   workspace <- .wb_promotion_workspace_new(bundle, commit_id)
   workspace$target_reproduction_atomicity <-
     !is.null(target_reproduction_receipts)
-  materializations <- tryCatch({
+  tryCatch({
     if (!is.null(staging_bundle)) {
       .wb_operation_pack_v2_prepare_transition_payloads(
         staging_bundle, bundle, workspace, runs, topo, graph_connections = graph_connections)
-      prepared_materializations <- .wb_stage_prepare_materializations(
+      .wb_stage_prepare_materializations(
         staging_bundle, bundle, workspace, runs, topo, commit_id)
-      prepared_materializations
-    } else {
-      .wb_prepare_materialization_payloads(workspace, runs, topo, commit_id)
     }
   }, error = function(e) {
     .wb_promotion_workspace_cleanup(workspace)
@@ -676,7 +673,6 @@ wb_promote_analysis <- function(bundle,
     description = description,
     created_by = created_by,
     commit_id = commit_id,
-    materializations = materializations,
     runtime_fingerprint = runtime_fingerprint,
     workspace = workspace,
     staging_bundle = staging_bundle,
@@ -921,7 +917,7 @@ wb_promote_analysis <- function(bundle,
   created_at <- format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z")
   prov_json <- .wb_prov_json(
     run,
-    parent_artifacts,
+    parent_artifacts, output_name = out_name,
     primitive_payload = .wb_object_primitive_payload_descriptor(prim)
   )
 
@@ -990,7 +986,7 @@ wb_promote_analysis <- function(bundle,
   created_at <- format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z")
   prov_json <- .wb_prov_json(
     run,
-    parent_artifacts,
+    parent_artifacts, output_name = out_name,
     primitive_payload = .wb_object_primitive_payload_descriptor(prim,
       sealed_content_identity = sealed_content_identity)
   )
@@ -1024,6 +1020,9 @@ wb_promote_analysis <- function(bundle,
     weight = if (is.null(prim$weight)) rep(NA_real_, n) else as.numeric(prim$weight),
     value = if (is.null(prim$value)) rep(NA_real_, n) else as.numeric(prim$value),
     distance = if (is.null(prim$distance)) rep(NA_real_, n) else as.numeric(prim$distance),
+    weight_is_nan = if (is.null(prim$weight)) rep(0L, n) else as.integer(is.nan(prim$weight)),
+    value_is_nan = if (is.null(prim$value)) rep(0L, n) else as.integer(is.nan(prim$value)),
+    distance_is_nan = if (is.null(prim$distance)) rep(0L, n) else as.integer(is.nan(prim$distance)),
     stringsAsFactors = FALSE
   )
   .wb_db_append_chunked(con, "artifact_relation_rows", rel, chunk_size = 1000L)
@@ -1055,7 +1054,7 @@ wb_promote_analysis <- function(bundle,
   created_at <- format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z")
   prov_json <- .wb_prov_json(
     run,
-    parent_artifacts,
+    parent_artifacts, output_name = out_name,
     primitive_payload = .wb_object_primitive_payload_descriptor(prim)
   )
 
@@ -1113,7 +1112,7 @@ wb_promote_analysis <- function(bundle,
   created_at <- format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z")
   prov_json <- .wb_prov_json(
     run,
-    parent_artifacts,
+    parent_artifacts, output_name = out_name,
     primitive_payload = .wb_object_primitive_payload_descriptor(prim)
   )
 
@@ -1176,7 +1175,7 @@ wb_promote_analysis <- function(bundle,
   created_at <- format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z")
   prov_json <- .wb_prov_json(
     run,
-    parent_artifacts,
+    parent_artifacts, output_name = out_name,
     primitive_payload = .wb_object_primitive_payload_descriptor(prim)
   )
   meta_json <- jsonlite::toJSON(.wb_json_sanitize(prim$meta %||% list()), auto_unbox = TRUE, null = "null")
@@ -1240,7 +1239,7 @@ wb_promote_analysis <- function(bundle,
 
   artifact_id <- .wb_new_artifact_id("space2d", bundle)
   created_at <- format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z")
-  prov_json <- .wb_prov_json(run, parent_artifacts)
+  prov_json <- .wb_prov_json(run, parent_artifacts, output_name = out_name)
 
   DBI::dbExecute(con, "
     INSERT INTO artifacts(
@@ -1367,7 +1366,7 @@ wb_promote_analysis <- function(bundle,
   .wb_assert(isTRUE(stored_status$ok), paste0(stored_status$code, ": promoted model_ref path is not portable."))
   stored_model_path <- stored_status$relative
   created_at <- format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z")
-  prov_json <- .wb_prov_json(run, parent_artifacts)
+  prov_json <- .wb_prov_json(run, parent_artifacts, output_name = out_name)
 
   DBI::dbExecute(con, "
     INSERT INTO artifacts(
@@ -1473,7 +1472,7 @@ wb_promote_analysis <- function(bundle,
   artifact_id <- .wb_new_artifact_id(artifact_type, bundle)
   created_at <- format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z")
   storage <- .wb_table_storage(prim)
-  prov_json <- .wb_prov_json(run, parent_artifacts)
+  prov_json <- .wb_prov_json(run, parent_artifacts, output_name = out_name)
   if (!is.null(storage)) {
     provenance <- jsonlite::fromJSON(prov_json, simplifyVector = FALSE)
     provenance$table_storage <- prim$table_storage$format

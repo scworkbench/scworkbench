@@ -205,3 +205,20 @@ composition recipe and [GRAPH_GUIDE.md](GRAPH_GUIDE.md) for graph participation.
 The table distinguishes kind support from selection, reference participation,
 staged/retained authority and output policy. It does not promise every backend,
 storage layout, model engine or combination of policies.
+
+## Retained scientific payloads
+
+Promotion records each actual producer run and output slot against its canonical
+artifact or native entity and scientific content identity. It does not create a
+second full primitive RDS under `provenance/materializations`. Reuse and recipient
+validation read the published payload through its existing owner. Unselected
+outputs do not become retained scientific foundations merely because their call
+is an ancestor. Missing foundations remain unavailable for replay. Managed model
+files remain primary model science; their lifecycle checks use the real native
+model path and exact committed output binding. Invocation staging and its own
+retirement contracts remain separate from this generic materialization removal.
+
+Relation numeric fields retain absent, present `NA`, and present `NaN` as distinct
+states. Native relation SQL carries per-field NaN flags beside its numeric values;
+`Inf` and `-Inf` remain numeric values. Getters reject contradictory missingness
+flags and restore the original tuple order and optional-field presence.

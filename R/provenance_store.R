@@ -1468,7 +1468,6 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
                                     description = NULL,
                                     created_by = NULL,
                                     commit_id = NULL,
-                                    materializations = NULL,
                                     runtime_fingerprint = NULL,
                                     workspace = NULL,
                                     staging_bundle = NULL,
@@ -1662,6 +1661,11 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
       if (length(outs)) {
         for (nm in names(outs)) {
           prim <- outs[[nm]]
+          art_id <- artifact_map[[paste0(rid, "::", nm)]] %||% NA_character_
+          if ((is.na(art_id) || !nzchar(art_id)) && .wb_run_is_committed(bundle, rid)) {
+            prior <- .wb_pack_published_primitive(bundle, rid, nm)
+            if (isTRUE(prior$published)) { prim <- prior$value; art_id <- prior$artifact_id }
+          }
           kind <- if (.wb_is_primitive(prim)) as.character(prim$kind %||% "unknown")[1] else "unknown"
           graph_stage <- attr(prim, "graph_stage", exact = TRUE)
           graph_policy <- if (kind == "graph") .wb_graph_effective_budgets(con,
@@ -1671,18 +1675,22 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
           if (is.null(identity)) identity <- .wb_prov_payload_identity(bundle, prim,
             workspace = workspace, staging_bundle = staging_bundle,
             graph_budgets = graph_policy)
+          if (kind == "model_ref" && !is.na(art_id) && nzchar(art_id)) {
+            model_row <- DBI::dbGetQuery(con, "SELECT model_path FROM artifact_model_ref WHERE artifact_id=?;", params = list(art_id))
+            .wb_assert(nrow(model_row) == 1L, "Published model output has no primary payload association.")
+            reference <- prim; reference$model_path <- model_row$model_path[[1L]]; reference$model_obj <- NULL
+            identity <- .wb_prov_payload_identity(bundle, reference, workspace = workspace, staging_bundle = staging_bundle)
+          }
           replay_decl <- .wb_replay_equivalence_declaration(
             run$op_name, nm, prim, identity, bundle = bundle,
             workspace = workspace, staging_bundle = staging_bundle
           )
           out_hash <- identity$structural_fingerprint
-          art_id <- artifact_map[[paste0(rid, "::", nm)]] %||% NA_character_
-          mat_row <- if (is.data.frame(materializations) && nrow(materializations)) {
-            materializations[as.character(materializations$run_id) == as.character(rid) &
-              as.character(materializations$output_name) == as.character(nm), , drop = FALSE]
-          } else data.frame()
-          mat_path <- if (nrow(mat_row)) as.character(mat_row$path[1]) else NA_character_
-          mat_class <- if (!is.na(art_id) && nzchar(as.character(art_id))) "public_artifact" else if (nrow(mat_row)) "internal_materialization" else "none"
+
+          native_binding <- .wb_prov_primitive_entity_binding(prim)
+          mat_path <- NA_character_
+          mat_class <- if (!is.na(art_id) && nzchar(art_id)) "public_artifact" else
+            if (!is.null(native_binding) && native_binding$entity_kind %in% c("matrix", "space")) "native_entity" else "none"
 
           DBI::dbExecute(
             con,
@@ -1707,7 +1715,15 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
           }
           primitive_binding <- .wb_prov_primitive_entity_binding(prim)
           identity_hash <- identity$content_sha256 %||% out_hash
-          if (!is.null(primitive_binding)) .wb_prov_insert_entity_binding(con, sid, commit_id, rid, "output", nm, primitive_binding$entity_kind, primitive_binding$entity_id, "MATERIALIZES", mat_path, identity_hash, identity$content_identity_scheme, "promotion_materialization")
+          if (!is.null(primitive_binding)) {
+            native_path <- NA_character_
+            if (kind == "model_ref" && !is.na(art_id) && nzchar(art_id)) {
+              model_row <- DBI::dbGetQuery(con, "SELECT model_path FROM artifact_model_ref WHERE artifact_id=?;", params = list(art_id))
+              .wb_assert(nrow(model_row) == 1L, "Published model output has no primary payload association.")
+              native_path <- model_row$model_path[[1L]]
+            }
+            .wb_prov_insert_entity_binding(con, sid, commit_id, rid, "output", nm, primitive_binding$entity_kind, primitive_binding$entity_id, "MATERIALIZES", native_path, identity_hash, identity$content_identity_scheme, "promotion_materialization")
+          }
           if (!is.na(art_id) && nzchar(art_id)) .wb_prov_insert_entity_binding(con, sid, commit_id, rid, "output", nm, "artifact", as.character(art_id), "PRODUCES", mat_path, identity_hash, identity$content_identity_scheme, "promotion_artifact")
           .wb_prov_bind_native_space_model(bundle, prim, sid, commit_id, rid, nm,
             workspace = workspace, staging_bundle = staging_bundle, content_identity = identity)
@@ -1719,9 +1735,6 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
   }
   if (isTRUE(transaction_open)) write_snapshot() else DBI::dbWithTransaction(con, write_snapshot())
 
-  if (is.data.frame(materializations) && nrow(materializations)) {
-    .wb_db_append_chunked(con, "prov_materializations", materializations)
-  }
 
   sid
 }

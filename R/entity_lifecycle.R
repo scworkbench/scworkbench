@@ -134,7 +134,7 @@
   }
 
   required <- c("artifact_model_ref", "artifacts", "prov_run_entity_bindings",
-                "prov_run_outputs", "prov_materializations", "prov_commits")
+                "prov_run_outputs", "prov_commits")
   missing_tables <- required[!vapply(required, function(table) .wb_table_exists(con, table), logical(1))]
   if (length(missing_tables)) {
     return(fail("MODEL_REF_ARTIFACT_REGISTRY_MISSING",
@@ -143,7 +143,7 @@
   }
 
   candidates <- DBI::dbGetQuery(con, "
-    SELECT amr.*, a.type AS owner_type
+    SELECT amr.*, a.type AS owner_type, a.provenance_json AS producer_json, a.source_op AS producer_op
     FROM artifact_model_ref amr
     LEFT JOIN artifacts a ON a.artifact_id = amr.artifact_id
     WHERE amr.engine = ? AND amr.model_space_id = ?
@@ -231,16 +231,17 @@
              b.content_hash AS binding_hash, b.content_identity_scheme AS binding_scheme,
              o.artifact_id, o.primitive_kind, o.materialization_path,
              o.content_sha256 AS output_hash, o.content_identity_scheme AS output_scheme,
-             pm.path AS persisted_materialization_path,
-             pm.primitive_kind AS persisted_primitive_kind,
+             r.op_name,
+             EXISTS(SELECT 1 FROM prov_run_entity_bindings ab
+               WHERE ab.snapshot_id=b.snapshot_id AND ab.run_id=b.run_id AND ab.binding_name=b.binding_name
+                 AND ab.direction='output' AND ab.entity_kind='artifact'
+                 AND ab.relationship_type='PRODUCES' AND ab.entity_id=o.artifact_id) AS artifact_bound,
              c.state AS commit_state
       FROM prov_run_entity_bindings b
       JOIN prov_run_outputs o
         ON o.snapshot_id = b.snapshot_id AND o.run_id = b.run_id
        AND o.output_name = b.binding_name
-      LEFT JOIN prov_materializations pm
-        ON pm.commit_id = b.commit_id AND pm.run_id = b.run_id
-       AND pm.output_name = b.binding_name
+      JOIN prov_runs r ON r.snapshot_id=b.snapshot_id AND r.run_id=b.run_id
       LEFT JOIN prov_commits c ON c.commit_id = b.commit_id
       WHERE b.entity_kind = 'model_ref' AND b.entity_id = ?
         AND b.direction = 'output' AND b.relationship_type = 'MATERIALIZES'
@@ -256,6 +257,8 @@
       next
     }
 
+    producer <- tryCatch(jsonlite::fromJSON(candidates$producer_json[[i]], simplifyVector = FALSE), error = function(e) NULL)
+    native_identity <- tryCatch(.wb_prov_path_identity(model_status$absolute), error = function(e) NULL)
     for (j in seq_len(nrow(links))) {
       if (isTRUE(allow_pending) && identical(as.character(links$commit_state[[j]]), "pending")) {
         return(list(present = TRUE, code = "PENDING", message = "pending model publication",
@@ -263,17 +266,19 @@
                     model_path = model_path, materialization_path = value(links$path[[j]]),
                     absolute_model_path = as.character(model_status$absolute)))
       }
-      materialization_path <- value(links$persisted_materialization_path[[j]])
-      paths_agree <- nzchar(materialization_path) &&
-        identical(materialization_path, value(links$path[[j]])) &&
-        identical(materialization_path, value(links$materialization_path[[j]]))
+      paths_agree <- identical(model_path, value(links$path[[j]])) &&
+        !nzchar(value(links$materialization_path[[j]]))
       kinds_agree <- identical(as.character(links$primitive_kind[[j]]), "model_ref") &&
-        identical(value(links$persisted_primitive_kind[[j]]), "model_ref")
-      hashes_agree <- {
-        bh <- value(links$binding_hash[[j]])
-        oh <- value(links$output_hash[[j]])
-        !nzchar(bh) || !nzchar(oh) || identical(tolower(bh), tolower(oh))
-      }
+        isTRUE(as.logical(links$artifact_bound[[j]]))
+      producer_agrees <- identical(producer$run_id, as.character(links$run_id[[j]])) &&
+        identical(producer$output_name, as.character(links$binding_name[[j]])) &&
+        identical(producer$op_name, as.character(links$op_name[[j]])) &&
+        identical(value(candidates$producer_op[[i]]), producer$op_name)
+      hashes_agree <- !is.null(native_identity) &&
+        identical(value(links$binding_hash[[j]]), native_identity$content_sha256) &&
+        identical(value(links$output_hash[[j]]), native_identity$content_sha256) &&
+        identical(value(links$binding_scheme[[j]]), native_identity$content_identity_scheme) &&
+        identical(value(links$output_scheme[[j]]), native_identity$content_identity_scheme)
       lifecycle_agrees <- TRUE
       if (.wb_table_exists(con, "entity_lifecycle")) {
         life <- DBI::dbGetQuery(
@@ -286,23 +291,20 @@
           lifecycle_agrees <- !nzchar(lh) || !nzchar(bh) || identical(tolower(lh), tolower(bh))
         }
       }
-      materialization_status <- if (nzchar(materialization_path)) {
-        check_path(materialization_path, "model_ref provenance materialization")
-      } else list(ok = FALSE)
       if (identical(as.character(links$commit_state[[j]]), "complete") && paths_agree &&
-          kinds_agree && hashes_agree && lifecycle_agrees && isTRUE(materialization_status$ok)) {
+          kinds_agree && producer_agrees && hashes_agree && lifecycle_agrees) {
         return(list(present = TRUE, code = "OK", message = "artifact-backed model payload present",
                     storage = "artifact_model_ref", identity = identity,
                     artifact_id = artifact_id, model_path = model_path,
-                    materialization_path = materialization_path,
+                    materialization_path = NA_character_,
                     absolute_model_path = as.character(model_status$absolute)))
       }
     }
     failures[[length(failures) + 1L]] <- fail(
       "MODEL_REF_PROVENANCE_MATERIALIZATION_INVALID",
-      "model_ref binding, committed output, and provenance materialization are inconsistent",
+      "model_ref native payload, exact producer/output, committed bindings and content identity are inconsistent",
       storage = "artifact_model_ref", artifact_id = artifact_id, model_path = model_path,
-      materialization_path = value(links$persisted_materialization_path[[1L]])
+      materialization_path = NA_character_
     )
   }
   failures[[1L]]

@@ -171,12 +171,18 @@ wb_art_load <- function(bundle, artifact_id, expected_kind = NULL,
       payload_descriptor <- .wb_artifact_object_descriptor(
         art$provenance_json[[1L]], "relation_family", artifact_id
       )
+      nan_columns <- vapply(c("weight", "value", "distance"), function(field) {
+        column <- paste0(field, "_is_nan")
+        if (.wb_db_has_column(con, "artifact_relation_rows", column)) column else
+          paste0("0 AS ", column)
+      }, character(1))
       df <- DBI::dbGetQuery(
         con,
-        "SELECT relation_key, cell_id, weight, value, distance
+        paste0("SELECT relation_key, cell_id, weight, value, distance, ",
+         paste(nan_columns, collapse = ", "), "
          FROM artifact_relation_rows
          WHERE artifact_id = ?
-         ORDER BY relation_key, cell_id;",
+         ORDER BY relation_key, cell_id;"),
         params = list(artifact_id)
       )
       .wb_assert(nrow(df) > 0, paste0("wb_art_load(): no rows in artifact_relation_rows for ", artifact_id))
@@ -184,7 +190,7 @@ wb_art_load <- function(bundle, artifact_id, expected_kind = NULL,
         df, payload_descriptor, "relation_family", artifact_id
       )
 
-      # Preserve optional columns semantically: all-NA columns become NULL.
+      # The descriptor distinguishes absent fields from present all-NA fields.
       all_na <- function(x) all(is.na(x))
       present <- if (is.null(payload_descriptor)) {
         c(weight = !all_na(df$weight), value = !all_na(df$value), distance = !all_na(df$distance))
@@ -192,6 +198,14 @@ wb_art_load <- function(bundle, artifact_id, expected_kind = NULL,
         fields <- as.character(unlist(payload_descriptor$fields_present %||% list(), use.names = FALSE))
         stats::setNames(c("weight", "value", "distance") %in% fields,
                         c("weight", "value", "distance"))
+      }
+      for (field in c("weight", "value", "distance")) {
+        flags <- df[[paste0(field, "_is_nan")]]
+        .wb_assert(!anyNA(flags) && all(flags %in% c(0L, 1L)) &&
+          all(flags == 0L | is.na(df[[field]])) &&
+          (present[[field]] || (all(flags == 0L) && all(is.na(df[[field]])))),
+          paste0("wb_art_load(): contradictory relation missingness for ", field, " in ", artifact_id))
+        df[[field]][flags == 1L] <- NaN
       }
       wb_prim_relation_family(
         key = df$relation_key,

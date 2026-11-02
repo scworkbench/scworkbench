@@ -1211,8 +1211,28 @@ wb_bundle_validation_report <- function(bundle_dir,
         key <- paste(outputs$snapshot_id[i], outputs$run_id[i], sep = "\r")
         if (!key %in% run_key) add("PROVENANCE_DANGLING_OUTPUT_RUN", check_class = "provenance", entity_kind = "run_output", entity_id = paste(outputs$run_id[i], outputs$output_name[i], sep = "::"), table = "prov_run_outputs", message = "Run output references a missing run.")
         aid <- as.character(outputs$artifact_id[i] %||% "")[1]
+        if (identical(as.character(outputs$materialization_class[i]), "public_artifact") && !.wb_validation_nonempty(aid))
+          add("CANONICAL_OUTPUT_ASSOCIATION_MISSING", check_class="provenance", entity_kind="run_output", entity_id=paste(outputs$run_id[i],outputs$output_name[i],sep="::"), table="prov_run_outputs", message="Published output has no canonical artifact association.")
         if (.wb_validation_nonempty(aid) && (!has("artifacts") || !nrow(DBI::dbGetQuery(con, "SELECT 1 FROM artifacts WHERE artifact_id=?;", params=list(aid))))) add("PROVENANCE_DANGLING_OUTPUT_ARTIFACT", check_class = "provenance", entity_kind = "artifact", entity_id = aid, table = "prov_run_outputs", message = "Run output references a missing artifact.")
         sha <- if ("content_sha256" %in% names(outputs)) as.character(outputs$content_sha256[i] %||% "")[1] else ""
+        if (.wb_validation_nonempty(aid) && !.wb_validation_nonempty(sha))
+          add("CANONICAL_OUTPUT_IDENTITY_MISSING", check_class="provenance", entity_kind="artifact", entity_id=aid, table="prov_run_outputs", message="Published output has no canonical scientific content identity.")
+        if (.wb_validation_nonempty(aid) && has("artifacts")) {
+          owner <- DBI::dbGetQuery(con,"SELECT type,source_op,provenance_json FROM artifacts WHERE artifact_id=?;",params=list(aid))
+          producer <- if(nrow(owner)==1L) .wb_validation_json(owner$provenance_json[[1L]]) else NULL
+          run <- runs[runs$snapshot_id==outputs$snapshot_id[i] & runs$run_id==outputs$run_id[i],,drop=FALSE]
+          bound <- if(has("prov_run_entity_bindings")) DBI::dbGetQuery(con,paste0(
+            "SELECT 1 FROM prov_run_entity_bindings WHERE snapshot_id=? AND run_id=? AND binding_name=? ",
+            "AND direction='output' AND entity_kind='artifact' AND entity_id=? AND relationship_type='PRODUCES';"),
+            params=list(outputs$snapshot_id[i],outputs$run_id[i],outputs$output_name[i],aid)) else data.frame()
+          if (nrow(owner)!=1L || nrow(run)!=1L || !nrow(bound) ||
+              !identical(as.character(owner$type[[1L]]),as.character(outputs$primitive_kind[i])) ||
+              !identical(producer$run_id,as.character(outputs$run_id[i])) ||
+              !identical(producer$output_name,as.character(outputs$output_name[i])) ||
+              !identical(producer$op_name,as.character(run$op_name[[1L]])) ||
+              !identical(as.character(owner$source_op[[1L]]),as.character(run$op_name[[1L]])))
+            add("CANONICAL_OUTPUT_OCCURRENCE_MISMATCH", check_class="provenance", entity_kind="artifact", entity_id=aid, table="prov_run_outputs", message="Canonical artifact kind, native producer/output slot or exact committed output binding contradicts the output occurrence.")
+        }
         if (.wb_validation_nonempty(sha) && !grepl("^[A-Fa-f0-9]{64}$", sha)) add("CONTENT_IDENTITY_MALFORMED", check_class = "provenance", entity_kind = "run_output", entity_id = paste(outputs$run_id[i], outputs$output_name[i], sep = "::"), table = "prov_run_outputs", expected = "64 hexadecimal SHA-256", observed = sha, message = "Recorded output content identity is malformed.")
         if (.wb_validation_nonempty(aid) && .wb_validation_nonempty(sha) && has("artifacts")) {
           actual_identity <- tryCatch({
@@ -1223,7 +1243,9 @@ wb_bundle_validation_report <- function(bundle_dir,
               prim <- wb_art_load(bundle, aid); .wb_prov_payload_identity(bundle, prim,.file_sha256=claim_file_sha256)
             }
           }, error = function(e) NULL)
-          if (!is.null(actual_identity)) {
+          if (is.null(actual_identity)) {
+            add("CANONICAL_OUTPUT_PAYLOAD_UNAVAILABLE", check_class="provenance", entity_kind="artifact", entity_id=aid, table="prov_run_outputs", message="Canonical published scientific payload could not be read or validated.")
+          } else {
             scheme <- if ("content_identity_scheme" %in% names(outputs)) outputs$content_identity_scheme[i] else NA_character_
             scheme_state <- identity_scheme_state(scheme,actual_identity$content_identity_scheme,"artifact",aid,"prov_run_outputs")
             actual <- as.character(actual_identity$content_sha256 %||% "")[1]

@@ -49,7 +49,7 @@
     ".wb_promote_feature_table", ".wb_promote_obs_table",
     ".wb_promote_path_2d_family", ".wb_promote_relation_family",
     ".wb_promote_space_path_family", ".wb_promote_space_2d_ref",
-    ".wb_stage_prepare_materializations", ".wb_prepare_materialization_payloads"
+    ".wb_stage_prepare_materializations"
   )
 )
 

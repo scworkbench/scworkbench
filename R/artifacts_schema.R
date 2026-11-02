@@ -1,4 +1,12 @@
 .wb_create_artifacts_schema <- function(con) {
+  ensure_relation_nan_columns <- function() {
+    for (field in c("weight", "value", "distance")) {
+      column <- paste0(field, "_is_nan")
+      if (!.wb_db_has_column(con, "artifact_relation_rows", column))
+        DBI::dbExecute(con, paste0("ALTER TABLE artifact_relation_rows ADD COLUMN ",
+          column, " INTEGER NOT NULL DEFAULT 0 CHECK (", column, " IN (0,1));"))
+    }
+  }
   ensure_model_tree_columns <- function() {
     columns <- c(
       model_primary_path = "TEXT",
@@ -25,6 +33,7 @@
       DBI::dbExecute(con,
         "ALTER TABLE artifact_model_ref ADD COLUMN linkage_json TEXT;")
     ensure_model_tree_columns()
+    ensure_relation_nan_columns()
     return(invisible(TRUE))
   }
   # core artifacts registry
@@ -97,6 +106,7 @@
     );
   ")
   DBI::dbExecute(con, "CREATE INDEX IF NOT EXISTS idx_relation_rows_artifact ON artifact_relation_rows(artifact_id);")
+  ensure_relation_nan_columns()
 
   # path_2d_family
   DBI::dbExecute(con, "

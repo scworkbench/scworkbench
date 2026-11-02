@@ -131,7 +131,7 @@
     digits = 17, always_decimal = TRUE)
 }
 
-.wb_prov_json <- function(run, parent_artifacts, primitive_payload = NULL) {
+.wb_prov_json <- function(run, parent_artifacts, primitive_payload = NULL, output_name = NULL) {
   .wb_require_pkg("jsonlite", "provenance json")
 
   prov <- list(
@@ -148,6 +148,7 @@
     parent_artifacts = parent_artifacts %||% list()
   )
   if (!is.null(primitive_payload)) prov$primitive_payload <- primitive_payload
+  if (!is.null(output_name)) prov$output_name <- as.character(output_name)[1L]
 
   .wb_execution_settings_json(.wb_json_sanitize(prov))
 }

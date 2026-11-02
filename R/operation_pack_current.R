@@ -533,8 +533,14 @@
   ids <- unique(rows$artifact_id)
   if (all(is.na(ids) | !nzchar(ids))) return(list(committed = TRUE, published = FALSE))
   .wb_operation_pack_assert(length(ids) == 1L && !anyNA(ids) && nzchar(ids) &&
-    length(unique(rows$primitive_kind)) == 1L && all(rows$primitive_kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table")), "PRIMITIVE_OUTPUT_INVALID", "Committed table association is ambiguous.")
+    length(unique(rows$primitive_kind)) == 1L && all(rows$primitive_kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph")), "PRIMITIVE_OUTPUT_INVALID", "Committed table association is ambiguous.")
   value <- wb_art_load(source, ids[[1L]], expected_kind = rows$primitive_kind[[1L]])
+  owner <- DBI::dbGetQuery(source$con, "SELECT provenance_json,source_op FROM artifacts WHERE artifact_id=?;", params = list(ids[[1L]]))
+  fact <- if (nrow(owner) == 1L) jsonlite::fromJSON(owner$provenance_json[[1L]], simplifyVector = FALSE) else NULL
+  operations <- unique(DBI::dbGetQuery(source$con, "SELECT op_name FROM prov_runs WHERE run_id=?;", params = list(run_id))$op_name)
+  .wb_operation_pack_assert(identical(fact$run_id, run_id) && identical(fact$output_name, output) &&
+    length(operations) == 1L && identical(fact$op_name, operations[[1L]]) && identical(owner$source_op[[1L]], operations[[1L]]),
+    "PRIMITIVE_OUTPUT_INVALID", "Published artifact differs from its exact native producer/output slot.")
   producer <- wb_entity_certificate(source, "artifact", ids[[1L]])$producer
   identity <- .wb_prov_payload_identity(source, value)
   .wb_operation_pack_assert(identical(producer$run_id, run_id) &&
