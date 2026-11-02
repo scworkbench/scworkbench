@@ -244,13 +244,20 @@
     id<-substring(reference,nchar(prefix)+1L);identity<-source$content_identity
     fact<-list(kind=kind,entity_id=id,content_identity=identity,status='unknown',reason='no_unique_current_source_producer')
     # Preserve an issued staged occurrence even before it has a snapshot.
-    if(!is.null(source$producer_occurrence))fact$producer_occurrence<-source$producer_occurrence
+    if(!is.null(source$producer_occurrence)){
+      fact$producer_occurrence<-source$producer_occurrence
+      fact$status<-'recorded';fact$reason<-NULL
+    }
+    occurrence<-source$producer_occurrence
+    exact<-!is.null(occurrence$snapshot_id)
     rows<-DBI::dbGetQuery(bundle$con,paste0("SELECT b.snapshot_id,b.run_id,b.binding_name,b.content_hash,b.content_identity_scheme,",
       "r.run_hash,r.run_hash_scheme,o.content_sha256 AS output_sha,o.content_identity_scheme AS output_scheme ",
       "FROM prov_run_entity_bindings b LEFT JOIN prov_runs r ON r.snapshot_id=b.snapshot_id AND r.run_id=b.run_id ",
       "LEFT JOIN prov_run_outputs o ON o.snapshot_id=b.snapshot_id AND o.run_id=b.run_id AND o.output_name=b.binding_name ",
-      "WHERE b.direction='output' AND b.entity_kind=? AND b.entity_id=? LIMIT 2;"),params=list(kind,id))
-    if(is.null(source$producer_occurrence)&&nrow(rows)==1L&&!is.na(rows$run_hash[[1L]])&&
+      "WHERE b.direction='output' AND b.entity_kind=? AND b.entity_id=? ",
+      if(exact)"AND b.snapshot_id=? AND b.run_id=? AND b.binding_name=? "else"", "LIMIT 2;"),
+      params=if(exact)c(list(kind,id),occurrence[c('snapshot_id','run_id','output')])else list(kind,id))
+    if((is.null(occurrence)||exact)&&nrow(rows)==1L&&!is.na(rows$run_hash[[1L]])&&
         identical(rows$content_hash[[1L]],identity$sha256)&&identical(rows$content_identity_scheme[[1L]],identity$scheme)&&
         identical(rows$output_sha[[1L]],identity$sha256)&&identical(rows$output_scheme[[1L]],identity$scheme)){
       fact$status<-'recorded';fact$reason<-NULL

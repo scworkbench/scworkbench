@@ -79,7 +79,8 @@
     op$inputs <- lapply(op$inputs, function(x) { x$required <- TRUE; x })
     op$outputs <- lapply(op$outputs, function(x) {
       x$required <- TRUE; x$category <- "terminal_materialization"
-      x$storage_profile <- if (x$kind == "matrix") "matrix_backed_chunked_v1" else "r_primitive_rds_v1"
+      x$storage_profile <- if (x$kind == "matrix") "matrix_backed_chunked_v1" else
+        if (x$kind == "space") "space_dense_v1" else "r_primitive_rds_v1"
       if (x$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table")) x$category <- "terminal_artifact"
       x$promotion_group <- x$name
       x$allocated_id_key <- x$matrix_id_parameter %||% x$space_id_parameter; x
