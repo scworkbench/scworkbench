@@ -256,3 +256,16 @@ inherit their declared input; supplied contradictory axes fail. No cell,
 space, or frame is inferred. Input metadata remains part of source identity;
 the unchanged method's output constructor supplies empty metadata. Retained
 science lives in the native path rows, and can be read without the pack.
+
+`space_path_family` uses the same current owners with the original
+`shift_space_path` method: finite input values become `value + delta`, with
+optional delta1. Install the public scaffold as `scwbSpacePathPilot/spacepathpilot`
+and run `scripts/space_path_tutorial.R` for staged and fresh retained reuse.
+The actual ordered `(space_id, path_id, point, dim)` rows and dimension indices
+stay in their one registered analytical space. The existing registered-space
+coverage owner supplies associated cells; selecting cells does not project or
+pad the path rows. Omitted tuple fields inherit the exact input axes; supplied
+frame/order/dimension contradictions fail. Sparse layouts stay sparse, with no
+invented full grid or frame. Source metadata remains identity-bearing; the
+original output constructor supplies empty metadata. Retained native rows and
+registered frame remain readable without the producer pack.

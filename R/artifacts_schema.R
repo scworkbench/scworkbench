@@ -1,4 +1,8 @@
 .wb_create_artifacts_schema <- function(con) {
+  ensure_space_path_zero_flag <- function() {
+    if (!.wb_db_has_column(con, "artifact_space_path_rows", "value_is_negative_zero"))
+      DBI::dbExecute(con, "ALTER TABLE artifact_space_path_rows ADD COLUMN value_is_negative_zero INTEGER NOT NULL DEFAULT 0 CHECK (value_is_negative_zero IN (0,1));")
+  }
   ensure_path_zero_flags <- function() {
     for (field in c("x", "y")) {
       column <- paste0(field, "_is_negative_zero")
@@ -43,6 +47,7 @@
     ensure_model_tree_columns()
     ensure_relation_numeric_flags()
     ensure_path_zero_flags()
+    ensure_space_path_zero_flag()
     return(invisible(TRUE))
   }
   # core artifacts registry
@@ -150,6 +155,7 @@
     );
   ")
   DBI::dbExecute(con, "CREATE INDEX IF NOT EXISTS idx_space_path_rows_artifact ON artifact_space_path_rows(artifact_id);")
+  ensure_space_path_zero_flag()
 
   # optional UMAP model reference
   DBI::dbExecute(con, "

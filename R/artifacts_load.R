@@ -267,18 +267,25 @@ wb_art_load <- function(bundle, artifact_id, expected_kind = NULL,
       payload_descriptor <- .wb_artifact_object_descriptor(
         art$provenance_json[[1L]], "space_path_family", artifact_id
       )
+      flag_column <- if (.wb_db_has_column(con, "artifact_space_path_rows", "value_is_negative_zero"))
+        "value_is_negative_zero" else "0 AS value_is_negative_zero"
       df <- DBI::dbGetQuery(
         con,
-        "SELECT space_id, path_id, point, dim, value
+        paste0("SELECT space_id, path_id, point, dim, value, ", flag_column, "
          FROM artifact_space_path_rows
          WHERE artifact_id = ?
-         ORDER BY path_id, point, dim;",
+         ORDER BY path_id, point, dim;"),
         params = list(artifact_id)
       )
       .wb_assert(nrow(df) > 0, paste0("wb_art_load(): no rows in artifact_space_path_rows for ", artifact_id))
       df <- .wb_artifact_restore_object_row_order(
         df, payload_descriptor, "space_path_family", artifact_id
       )
+      zeros <- df$value_is_negative_zero
+      .wb_assert(!anyNA(zeros) && all(zeros %in% c(0L, 1L)) && !anyNA(df$value) &&
+        all(zeros == 0L | df$value == 0),
+        paste0("wb_art_load(): contradictory analytical path coordinate flag in ", artifact_id))
+      df$value[zeros == 1L] <- -abs(df$value[zeros == 1L])
 
       meta_info <- DBI::dbGetQuery(
         con,

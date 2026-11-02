@@ -1229,6 +1229,7 @@ wb_promote_analysis <- function(bundle,
     point = as.integer(prim$point),
     dim = as.integer(prim$dim),
     value = as.numeric(prim$value),
+    value_is_negative_zero = as.integer(prim$value == 0 & 1/prim$value < 0),
     stringsAsFactors = FALSE
   )
   .wb_db_append_chunked(con, "artifact_space_path_rows", rows, chunk_size = 1000L)

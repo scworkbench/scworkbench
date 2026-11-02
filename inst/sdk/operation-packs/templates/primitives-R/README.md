@@ -116,3 +116,9 @@ Its output inherits the exact ordered sparse key/point axis. These display
 paths do not require cells or imply a linked space/frame. The public
 `scripts/path_2d_tutorial.R` demonstrates staged and fresh retained reuse when
 this scaffold is installed as `scwbPathPilot/pathpilot`.
+
+`@NAMESPACE@::shift_space_path` applies the original `value + delta` method
+(optional delta1) in an existing registered analytical space. It inherits the
+exact ordered sparse space/path/point/dimension tuples; associated-cell queries
+never become a path-row axis. The public `scripts/space_path_tutorial.R` shows
+staged and fresh retained reuse as `scwbSpacePathPilot/spacepathpilot`.
