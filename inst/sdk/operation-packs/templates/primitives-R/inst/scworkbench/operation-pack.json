@@ -213,6 +213,57 @@
           }
         }
       }
+    },
+    {
+      "name": "shift_2d",
+      "qualified_name": "@NAMESPACE@::shift_2d",
+      "title": "shift_2d",
+      "description": "Tiny exact public space_2d qualification.",
+      "runner": ".shift_2d",
+      "inputs": [
+        {
+          "name": "x",
+          "kind": "space_2d",
+          "participation": "selected"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "kind": "space_2d",
+          "axis_source": "x",
+          "space_id_parameter": "target_id"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "delta",
+          "target_id"
+        ],
+        "properties": {
+          "delta": {
+            "type": "number",
+            "default": 1
+          },
+          "target_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "attack": {
+            "type": "string",
+            "enum": [
+              "none",
+              "nonfinite",
+              "wrong_cells",
+              "wrong_dims",
+              "source_id"
+            ],
+            "default": "none"
+          }
+        }
+      }
     }
   ]
 }

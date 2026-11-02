@@ -140,7 +140,10 @@
               "type": "string"
             },
             "kind": {
-              "const": "space"
+              "enum": [
+                "space",
+                "space_2d"
+              ]
             },
             "participation": {
               "enum": [
@@ -274,7 +277,10 @@
               "type": "string"
             },
             "kind": {
-              "const": "space"
+              "enum": [
+                "space",
+                "space_2d"
+              ]
             },
             "axis_source": {
               "type": "string"

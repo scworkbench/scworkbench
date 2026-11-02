@@ -115,3 +115,25 @@ fresh <- wb_session_run_op(wb_session_new(),b,"@NAMESPACE@::shift_space",
 stopifnot(coordinate_equal(wb_space(wb_session_view(fresh$session),"shift3",cells=selected),expected))
 wb_session_discard(fresh$session);wb_finalize_recipient_bundle(b);wb_close_bundle(b)
 cat("CURRENT_SPACE_PUBLIC_AUTHOR_CHAIN_PASS",space_root,"\n")
+
+# Two-component spaces keep x/y roles through the same native owners.
+space2d_equal <- function(actual, expected) identical(actual$cell_id,rownames(expected)) &&
+  coordinate_equal(as.matrix(actual[,c("x","y"),drop=FALSE]),expected)
+space2d_root <- tempfile("current-space2d-")
+b <- wb_init_bundle(space2d_root);cells <- c("c4","c1","c3","c2")
+wb_define_cells(b,cells);coords <- matrix(as.double(1:8),4,dimnames=list(cells,c("x","y")))
+wb_add_space(b,"basis2d",coords);selected <- c("c3","c4","c1")
+first <- wb_session_run_op(wb_session_new(),b,"@NAMESPACE@::shift_2d",
+  inputs=list(x=wb_prim_space_2d("basis2d"),delta=1,target_id="plane1",cell_ids=selected,min_cells=1L))
+second <- wb_session_run_op(first$session,b,"@NAMESPACE@::shift_2d",
+  inputs=list(x=wb_ref_run(first$run$run_id,"result"),delta=.25,target_id="plane2",cell_ids=selected,min_cells=1L))
+expected <- coords[selected,,drop=FALSE]+1+.25
+stopifnot(space2d_equal(wb_space(wb_session_view(second$session),"plane2",cells=selected),expected))
+saved <- wb_session_promote_current(b,second$session,outputs=list(
+  wb_ref_run(first$run$run_id,"result"),wb_ref_run(second$run$run_id,"result")))
+stopifnot(all(saved$promoted$status=="ok"));wb_session_discard(second$session)
+fresh <- wb_session_run_op(wb_session_new(),b,"@NAMESPACE@::shift_2d",
+  inputs=list(x=wb_prim_space_2d("plane1"),delta=.25,target_id="plane3",cell_ids=selected,min_cells=1L))
+stopifnot(space2d_equal(wb_space(wb_session_view(fresh$session),"plane3",cells=selected),expected))
+wb_session_discard(fresh$session);wb_finalize_recipient_bundle(b);wb_close_bundle(b)
+cat("CURRENT_SPACE_2D_PUBLIC_AUTHOR_CHAIN_PASS",space2d_root,"\n")

@@ -84,3 +84,13 @@ Output identities must be new. The existing HDF5 writer/materializer owns the
 scientific data; after canonical retention commits, the same current retirement
 owner removes the transient coordinate RDS. Fresh reuse names the exact retained
 space identity; no artifact surrogate or historical proof envelope is required.
+
+`shift_2d` uses that same helper for a registered `space_2d` input and output.
+The actual source must have exactly two components. Core preserves ordered
+cells and components; the public `wb_space()` getter presents these as
+`cell_id`, `x`, `y` in their existing component positions. Request `cells=` for
+an explicit returned order. The scientific kind stays `space_2d`; only its
+canonical registry entity is `space`. Selected/reference participation,new
+identity,finite real values,empty metadata,HDF5 materialization and metadata
+header/coordinate-RDS retirement rules are shared with multidimensional spaces.
+This recipe does not introduce projection,merge or cross-frame model semantics.

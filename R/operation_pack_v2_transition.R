@@ -1234,12 +1234,12 @@
   values <- list(); published_outputs <- character()
   for (output in ledger$outputs) {
     if (!grepl("^[A-Za-z][A-Za-z0-9_]*$", output$name)) return(fail("invalid_output_reference"))
-    if (!is.null(bundle) && output$kind %in% c("space", "cell_vector", "cell_vector_family", "feature_table", "obs_table")) {
+    if (!is.null(bundle) && output$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table")) {
       published <- tryCatch(.wb_pack_published_primitive(bundle, ledger$run_id, output$name), error = identity)
       if (inherits(published, "error")) return(fail("committed_table_invalid"))
       if (isTRUE(published$published)) {
         if (!identical(published$value$kind, output$kind)) return(fail("invalid_output_kind"))
-        if (output$kind %in% c("space", "cell_vector", "cell_vector_family")) for (i in seq_len(nrow(calls))) {
+        if (output$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family")) for (i in seq_len(nrow(calls))) {
           if (!.wb_pack_call_matches(ledger, calls$op_name[[i]],
               jsonlite::fromJSON(calls$params_json[[i]], simplifyVector = FALSE),
               jsonlite::fromJSON(calls$contract_json[[i]], simplifyVector = FALSE)$interface$source_pack,
@@ -1260,8 +1260,11 @@
       return(fail("output_payload_mismatch"))
     value <- tryCatch(readRDS(payload), error = identity)
     if (inherits(value, "error") || !identical(value$kind, output$kind)) return(fail("invalid_output_kind"))
-    if (output$kind == "space") {
-      valid <- tryCatch({ wb_prim_space_values(value$values, value$cell_id); identical(value$space_id, output$space_id) }, error = function(e) FALSE)
+    if (output$kind %in% c("space", "space_2d")) {
+      valid <- tryCatch({
+        constructor <- if (output$kind == "space_2d") wb_prim_space_2d_values else wb_prim_space_values
+        constructor(value$values, value$cell_id); identical(value$space_id, output$space_id)
+      }, error = function(e) FALSE)
       if (!isTRUE(valid)) return(fail("invalid_space_output"))
       if (load_payloads) values[[output$name]] <- value
       next
@@ -1632,7 +1635,7 @@
       ledger <- tryCatch(jsonlite::read_json(file.path(record, "invocation.json")), error = identity)
       if (!inherits(ledger, "error")) {
         committed <- tryCatch(.wb_pack_published_primitive(bundle, ledger$run_id)$committed, error = function(e) TRUE)
-        reference_only <- any(vapply(ledger$outputs, function(x) x$kind %in% c("space", "cell_vector", "cell_vector_family", "feature_table", "obs_table") && is.null(x$path), logical(1)))
+        reference_only <- any(vapply(ledger$outputs, function(x) x$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table") && is.null(x$path), logical(1)))
         if (committed || reference_only) {
           result <- .wb_operation_pack_record_validate(record, bundle = bundle)
           .wb_operation_pack_assert(isTRUE(result$ok), "PRIMITIVE_OUTPUT_INVALID",

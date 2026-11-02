@@ -14,3 +14,7 @@
   x <- readers$x()
   writers$write_space('result',.space_result(x,params))
 }
+.shift_2d <- function(readers,writers,params,context) {
+  x <- readers$x()
+  writers$write_space_2d('result',.space_result(x,params,TRUE))
+}
