@@ -742,7 +742,8 @@ wb_promote_analysis <- function(bundle,
   if (dir.exists(workspace$pending_root)) {
     contents <- as.character(fs::dir_ls(workspace$pending_root, recurse = TRUE, all = TRUE, follow = FALSE))
     if (all(dir.exists(contents)) && !any(nzchar(Sys.readlink(contents))))
-      unlink(workspace$pending_root, recursive = TRUE, force = TRUE)
+      system2("rmdir", shQuote(c(contents[order(nchar(contents), decreasing = TRUE)], workspace$pending_root)),
+        stdout = FALSE, stderr = FALSE)
   }
   .wb_promotion_transaction_fault("after_database_commit_before_retirement",
     commit_id = commit_id, workspace = workspace)

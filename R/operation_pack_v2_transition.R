@@ -1674,7 +1674,9 @@
       contained <- .wb_path_status(bundle$dir, file.path("provenance", ".pending", basename(entry)), expected_type = "directory", purpose = "completed private promotion workspace")
       if (!isTRUE(contained$ok)) next
       contents <- as.character(fs::dir_ls(entry, recurse = TRUE, all = TRUE, follow = FALSE))
-      if (all(dir.exists(contents)) && !any(nzchar(Sys.readlink(contents)))) unlink(entry, recursive = TRUE, force = TRUE)
+      if (all(dir.exists(contents)) && !any(nzchar(Sys.readlink(contents))))
+        system2("rmdir", shQuote(c(contents[order(nchar(contents), decreasing = TRUE)], entry)),
+          stdout = FALSE, stderr = FALSE)
     }
   invisible(TRUE)
 }
