@@ -576,6 +576,17 @@
   occurrence <- NULL
   reference <- paste0("input:", name)
   if (!is.null(binding)) {
+    if (identical(value$kind, "relation_family")) {
+      path <- .wb_pack_call_path(bundle, binding$run_id)
+      path <- .wb_bundle_path_require(bundle, substring(path, nchar(bundle$dir) + 2L),
+        expected_type = "directory", purpose = "completed relation source invocation")
+      call <- jsonlite::read_json(file.path(path, "invocation.json"), simplifyVector = FALSE)
+      output <- Filter(function(x) identical(x$name, binding$output), call$outputs)
+      .wb_operation_pack_assert(identical(call$schema, "scworkbench.operation.invocation") &&
+        identical(call$completion, "complete") && identical(call$run_id, binding$run_id) &&
+        length(output) == 1L && identical(output[[1L]]$kind, value$kind),
+        "PRIMITIVE_SOURCE_UNAVAILABLE", "Selected relation source is not its actual completed current output.")
+    }
     occurrence <- list(run_id = binding$run_id, output = binding$output)
     reference <- paste0("run:", binding$run_id, "/", binding$output)
   } else if (identical(ref$ref_type, "artifact")) {
