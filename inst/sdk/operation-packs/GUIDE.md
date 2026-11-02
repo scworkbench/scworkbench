@@ -12,6 +12,13 @@ The same owners also support `cell_vector_family`: `shift_family` preserves
 runtime keys and each member's sparse selected-cell axis without padding.
 Its unchanged numeric science allows `NA_real_` and rejects NaN/Inf. The full
 family retains one exact input/output occurrence and one typed artifact.
+Registered multidimensional `space` uses these owners with the existing HDF5
+getter/materializer. `shift_space` inherits ordered cell/component axes and
+creates a new declared target. Selected inputs project query cells; reference
+inputs retain their full source frame. Transient coordinate RDS retires after
+registered payload and canonical provenance commit. The shared public tutorial
+also demonstrates this space chain; `wb_space(...,cells=)` requests an explicit
+returned cell order.
 Versioned recipes below describe unmigrated
 routes; their historical reference envelopes are not the current table API.
 

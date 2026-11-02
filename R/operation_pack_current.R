@@ -215,7 +215,14 @@
     if (input$kind == "space") {
       source <- attr(value, "native_space_plan")$source
       binding <- bundle$pybench_session_binding$source_runs[[input$name]]
-      if (!is.null(binding)) source$producer_occurrence <- list(run_id = binding$run_id, output = binding$output)
+      if (!is.null(binding)) {
+        parent <- jsonlite::read_json(file.path(.wb_pack_call_path(bundle, binding$run_id), "invocation.json"))
+        selected <- Filter(function(x) identical(x$name, binding$output), parent$outputs)
+        .wb_operation_pack_assert(identical(parent$completion, "complete") && length(selected) == 1L &&
+          identical(selected[[1L]]$kind, "space") && identical(selected[[1L]]$space_id, value$space_id),
+          "PRIMITIVE_SOURCE_UNAVAILABLE", "Selected staged space differs from its actual invocation output.")
+        source$producer_occurrence <- list(run_id = binding$run_id, output = binding$output)
+      }
       else {
         producer <- wb_entity_certificate(bundle, "space", value$space_id)$producer
         .wb_operation_pack_assert(!is.null(producer$run_id), "PRIMITIVE_SOURCE_UNAVAILABLE", "Space producer is unavailable.")
