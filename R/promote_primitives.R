@@ -408,9 +408,9 @@ wb_promote_analysis <- function(bundle,
     run <- runs[[rid]]
     selected <- as.character(selected_by_run[[rid]] %||% selected_outputs)
     if (!.wb_pack_current(run$operation_pack) || !length(selected) ||
-        any(!vapply(run$outputs[selected], function(x) x$kind %in% c("feature_table", "obs_table"), logical(1)))) break
+        any(!vapply(run$outputs[selected], function(x) x$kind %in% c("cell_vector", "feature_table", "obs_table"), logical(1)))) break
     for (name in selected) {
-      published <- .wb_pack_published_table(bundle, rid, name)
+      published <- .wb_pack_published_primitive(bundle, rid, name)
       if (!isTRUE(published$published)) break
       relative <- .wb_pack_assert_retention(bundle, run, name, run$outputs[[name]])
       reuse_paths <- c(reuse_paths, file.path(bundle$dir, relative, "outputs", name, "payload.rds"))

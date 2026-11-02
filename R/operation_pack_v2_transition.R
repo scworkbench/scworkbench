@@ -951,6 +951,12 @@
         value$meta$matrix_id <- source$meta$matrix_id
       }
     }
+    if (isTRUE(request$current) && identical(declaration$kind, "cell_vector")) {
+      axis <- inputs[[declaration$axis_source]]$cell_id
+      if (is.null(value$cell_id)) value$cell_id <- axis
+      .wb_operation_pack_assert(identical(value$cell_id, axis) && length(value$value) == length(axis),
+        "PRIMITIVE_OUTPUT_AXIS_INVALID", "Vector output differs from its inherited ordered selected-cell axis.")
+    }
     output_dir <- file.path(stage_root, "outputs", name)
     dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
     payload <- file.path(output_dir, "payload.rds")
@@ -1219,8 +1225,8 @@
   values <- list(); published_outputs <- character()
   for (output in ledger$outputs) {
     if (!grepl("^[A-Za-z][A-Za-z0-9_]*$", output$name)) return(fail("invalid_output_reference"))
-    if (!is.null(bundle) && output$kind %in% c("feature_table", "obs_table")) {
-      published <- tryCatch(.wb_pack_published_table(bundle, ledger$run_id, output$name), error = identity)
+    if (!is.null(bundle) && output$kind %in% c("cell_vector", "feature_table", "obs_table")) {
+      published <- tryCatch(.wb_pack_published_primitive(bundle, ledger$run_id, output$name), error = identity)
       if (inherits(published, "error")) return(fail("committed_table_invalid"))
       if (isTRUE(published$published)) {
         if (!identical(published$value$kind, output$kind)) return(fail("invalid_output_kind"))
@@ -1237,8 +1243,13 @@
       return(fail("output_payload_mismatch"))
     value <- tryCatch(readRDS(payload), error = identity)
     if (inherits(value, "error") || !identical(value$kind, output$kind)) return(fail("invalid_output_kind"))
-    if (output$kind %in% c("feature_table", "obs_table")) {
-      valid <- tryCatch({ .wb_assert_kind(value, output$kind); .wb_table_storage(value); TRUE }, error = function(e) FALSE)
+    if (output$kind %in% c("cell_vector", "feature_table", "obs_table")) {
+      valid <- tryCatch({ .wb_assert_kind(value, output$kind)
+        if (output$kind == "cell_vector") {
+          stopifnot(is.character(value$cell_id), !anyNA(value$cell_id), !anyDuplicated(value$cell_id),
+            all(nzchar(value$cell_id)), length(value$cell_id) == length(value$value))
+        } else .wb_table_storage(value)
+        TRUE }, error = function(e) FALSE)
       if (!valid) return(fail("invalid_table_output"))
       if (!is.null(bundle)) {
         recorded <- DBI::dbGetQuery(bundle$con,
@@ -1593,8 +1604,8 @@
     if (file.exists(file.path(record, "invocation.json"))) {
       ledger <- tryCatch(jsonlite::read_json(file.path(record, "invocation.json")), error = identity)
       if (!inherits(ledger, "error")) {
-        committed <- tryCatch(.wb_pack_published_table(bundle, ledger$run_id)$committed, error = function(e) TRUE)
-        reference_only <- any(vapply(ledger$outputs, function(x) x$kind %in% c("feature_table", "obs_table") && is.null(x$path), logical(1)))
+        committed <- tryCatch(.wb_pack_published_primitive(bundle, ledger$run_id)$committed, error = function(e) TRUE)
+        reference_only <- any(vapply(ledger$outputs, function(x) x$kind %in% c("cell_vector", "feature_table", "obs_table") && is.null(x$path), logical(1)))
         if (committed || reference_only) {
           result <- .wb_operation_pack_record_validate(record, bundle = bundle)
           .wb_operation_pack_assert(isTRUE(result$ok), "PRIMITIVE_OUTPUT_INVALID",

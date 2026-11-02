@@ -47,3 +47,15 @@ from equal feature names. Registered linked IDs are checked through getters;
 unscoped owned feature tables remain lawful without a fabricated cell universe.
 Feature IDs must be unique nonmissing character keys. Both output artifacts
 use the same typed getter and durable retirement owners as observation tables.
+
+`shift_vector` reuses the existing finite numeric shift unchanged. It adds
+optional `delta` (default 1), returns a continuous cell vector, and rejects
+NA/NaN/Inf inputs. Core supplies the exact ordered selected-cell axis to its
+reader, inherits omitted output IDs, and rejects contradictory returned IDs.
+Declare `participation="selected"` and output `axis_source="x"` plus
+`value_kind="continuous"`. Use real bundle cells and `cell_ids` or `cell_set`;
+no matrix or space is needed. This method keeps its historical primitive
+representation: `wb_prim_cell_vector()` stores values as character strings,
+with continuous semantics. Its conversion and precision behavior are unchanged.
+Typed vector publication and exact producer associations become authoritative
+after commit; the same current retirement/recovery owner removes staging RDS.

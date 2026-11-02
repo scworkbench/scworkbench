@@ -98,6 +98,38 @@
           }
         }
       }
+    },
+    {
+      "name": "shift_vector",
+      "qualified_name": "@NAMESPACE@::shift_vector",
+      "title": "shift_vector",
+      "description": "Tiny exact public cell_vector transform.",
+      "runner": ".shift_vector",
+      "inputs": [
+        {
+          "name": "x",
+          "kind": "cell_vector",
+          "participation": "selected"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "kind": "cell_vector",
+          "axis_source": "x",
+          "value_kind": "continuous"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "properties": {
+          "delta": {
+            "type": "number",
+            "default": 1
+          }
+        },
+        "additionalProperties": false
+      }
     }
   ]
 }

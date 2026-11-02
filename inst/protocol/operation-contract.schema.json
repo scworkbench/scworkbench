@@ -103,6 +103,26 @@
               "const": "reference"
             }
           }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind",
+            "participation"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "cell_vector"
+            },
+            "participation": {
+              "const": "selected"
+            }
+          }
         }
       ]
     },
@@ -181,6 +201,33 @@
             },
             "axis_source": {
               "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind",
+            "axis_source",
+            "value_kind"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "cell_vector"
+            },
+            "axis_source": {
+              "type": "string"
+            },
+            "value_kind": {
+              "enum": [
+                "continuous",
+                "categorical"
+              ]
             }
           }
         }

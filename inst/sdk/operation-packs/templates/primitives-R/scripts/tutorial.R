@@ -46,3 +46,25 @@ fresh <- wb_session_run_op(wb_session_new(),b,"@NAMESPACE@::produce_features",
 stopifnot(identical(fresh$run$outputs$features$table,expected))
 wb_session_discard(fresh$session);wb_finalize_recipient_bundle(b);wb_close_bundle(b)
 cat("CURRENT_FEATURE_PUBLIC_AUTHOR_CHAIN_PASS",feature_root,"\n")
+
+# Ordered selected-cell science through the same current contract.
+vector_root <- tempfile("current-vector-")
+b <- wb_init_bundle(vector_root)
+wb_define_cells(b,c("c4","c1","c3","c2"))
+selected <- c("c3","c4","c1")
+x <- wb_prim_cell_vector(c(c1=2,c2=7,c3=0.5,c4=-3),"continuous")
+first <- wb_session_run_op(wb_session_new(),b,"@NAMESPACE@::shift_vector",
+  inputs=list(x=x,cell_ids=selected,min_cells=1L))
+second <- wb_session_run_op(first$session,b,"@NAMESPACE@::shift_vector",
+  inputs=list(x=wb_ref_run(first$run$run_id,"result"),delta=.25,cell_ids=selected,min_cells=1L))
+expected <- wb_prim_cell_vector(setNames(c(1.75,-1.75,3.25),selected),"continuous")
+stopifnot(identical(second$run$outputs$result,expected),first$run$params$delta==1)
+saved <- wb_session_promote_current(b,second$session,outputs=list(
+  wb_ref_run(first$run$run_id,"result"),wb_ref_run(second$run$run_id,"result")))
+stopifnot(all(saved$promoted$status=="ok"));wb_session_discard(second$session)
+id <- saved$promoted$artifact_id[saved$promoted$run_id==first$run$run_id]
+fresh <- wb_session_run_op(wb_session_new(),b,"@NAMESPACE@::shift_vector",
+  inputs=list(x=wb_ref_artifact(id,"result"),delta=.25,cell_ids=selected,min_cells=1L))
+stopifnot(identical(fresh$run$outputs$result,expected))
+wb_session_discard(fresh$session);wb_finalize_recipient_bundle(b);wb_close_bundle(b)
+cat("CURRENT_VECTOR_PUBLIC_AUTHOR_CHAIN_PASS",vector_root,"\n")
