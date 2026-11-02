@@ -178,8 +178,12 @@
 }
 
 .wb_pack_context <- function(request, inputs) {
-  list(inputs = stats::setNames(lapply(inputs, function(value)
-    list(kind = "matrix", features = value$feature_id, cells = value$cell_id)), names(inputs)))
+  list(inputs = stats::setNames(lapply(names(inputs), function(name) {
+    value <- inputs[[name]]
+    contract <- Filter(function(x) identical(x$name, name), request$input_contracts)[[1L]]
+    list(kind = "matrix", features = value$feature_id, cells = value$cell_id,
+      max_block_cells = contract$max_block_cells)
+  }), names(inputs)))
 }
 
 .wb_pack_completion <- function(request, registration, operation, writes, adapter) {

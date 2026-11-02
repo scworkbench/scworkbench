@@ -32,16 +32,21 @@
   relative <- paste(parts[seq_len(at+1L)],collapse="/")
   path <- .wb_bundle_path_require(bundle,relative,expected_type="directory",purpose="native source seal")
   if (file.exists(file.path(path, "invocation.json"))) {
-    record <- .wb_pack_record_validate(path)
-    if (!isTRUE(record$ok) || !identical(record$ledger$completion, "complete"))
+    ledger <- jsonlite::read_json(file.path(path, "invocation.json"), simplifyVector = FALSE)
+    if (!identical(ledger$schema, "scworkbench.operation.invocation") ||
+        !identical(ledger$completion, "complete"))
       fail("Matrix source invocation is incomplete or invalid.")
     outputs <- Filter(function(x) identical(x$name, output) &&
-      identical(x$matrix_id, matrix_id), record$ledger$outputs)
+      identical(x$matrix_id, matrix_id), ledger$outputs)
     if (length(outputs) != 1L) fail("Matrix source occurrence differs from its invocation.")
-    value <- readRDS(file.path(path, outputs[[1]]$path))
+    expected <- file.path("outputs", output, "payload.rds")
+    if (!identical(outputs[[1]]$path, expected) ||
+        !identical(.wb_operation_pack_v2_file_sha256(file.path(path, expected)), outputs[[1]]$payload_sha256))
+      fail("Matrix source metadata differs from its completed output.")
+    value <- readRDS(file.path(path, expected))
     return(list(source_kind = "transition_output", reference = paste0("matrix:", matrix_id),
       content_identity = value$fragment_manifest$fragments[[1]]$content_identity,
-      state_identity = state, producer_occurrence = list(run_id = record$ledger$run_id, output = output)))
+      state_identity = state, producer_occurrence = list(run_id = ledger$run_id, output = output)))
   }
   request <- jsonlite::read_json(file.path(path,"request.json"),simplifyVector=FALSE)
   receipt <- jsonlite::read_json(file.path(path,"receipt.json"),simplifyVector=FALSE)

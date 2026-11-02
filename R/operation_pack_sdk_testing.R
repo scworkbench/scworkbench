@@ -63,7 +63,7 @@ wb_operation_pack_sdk_run <- function(bundle, operation, inputs, fault = NULL, s
   runner_faults <- c("after_first_terminal", "skip_partition", "repeat_partition",
     "reversed_partition", "oversized_partition", "foreign_partition",
     "missing_terminal", "reordered_output")
-  if (!is.null(fault) && !fault %in% c(runner_faults, "before_publication", "published"))
+  if (!is.null(fault) && !fault %in% c(runner_faults, "before_publication", "published", "before_reopened"))
     stop("Unsupported SDK fault point.", call. = FALSE)
   before <- wb_operation_pack_sdk_state(bundle)
   old_hook <- getOption("scworkbench.operation_pack_v2_test_hook", NULL)
@@ -81,8 +81,13 @@ wb_operation_pack_sdk_run <- function(bundle, operation, inputs, fault = NULL, s
     pack$registration$runners[[operation]] <- function(readers, writers, params, context) {
       if (fault %in% c("skip_partition", "repeat_partition", "reversed_partition",
           "oversized_partition", "foreign_partition")) {
-        name <- names(context$typed_slice_reads)[[1L]]
-        grant <- context$typed_slice_reads[[name]]
+        if (length(context$inputs %||% list())) {
+          name <- names(context$inputs)[[1L]]; grant <- context$inputs[[name]]
+          grant$requested_chunk_size <- grant$max_block_cells
+        } else {
+          name <- names(context$typed_slice_reads)[[1L]]
+          grant <- context$typed_slice_reads[[name]]
+        }
         cells <- as.character(grant$cells); features <- as.character(grant$features)
         chunks <- wb_partition_axis(cells, grant$requested_chunk_size)
         selected <- switch(fault, skip_partition = chunks[[2L]],
@@ -92,6 +97,29 @@ wb_operation_pack_sdk_run <- function(bundle, operation, inputs, fault = NULL, s
         readers[[name]](features = features, cells = selected)
         if (fault == "repeat_partition") readers[[name]](features = features, cells = selected)
         stop("SDK invalid reader schedule unexpectedly admitted.")
+      }
+      if (length(context$inputs %||% list())) {
+        # Exercise the same public owned/stream writer boundary as the method.
+        delegated_matrix <- writers$write_matrix
+        writers$write_matrix <- function(name, value, semantic_metadata = list()) {
+          if (fault == "missing_terminal") return(invisible(NULL))
+          if (fault == "reordered_output") value$feature_id <- rev(value$feature_id)
+          delegated_matrix(name, value, semantic_metadata)
+          if (fault == "after_first_terminal") stop("SDK injected failure after matrix output.")
+        }
+        delegated_open <- writers$open_matrix
+        writers$open_matrix <- function(name) {
+          handle <- delegated_open(name)
+          list(write_block = function(values, feature_ids = rownames(values), cell_ids = colnames(values)) {
+            if (fault == "reordered_output") feature_ids <- rev(feature_ids)
+            handle$write_block(values, feature_ids, cell_ids)
+          }, finish = function(semantic_metadata = list()) {
+            if (fault == "missing_terminal") return(invisible(NULL))
+            handle$finish(semantic_metadata)
+            if (fault == "after_first_terminal") stop("SDK injected failure after matrix output.")
+          })
+        }
+        return(original(readers, writers, params, context))
       }
       delegated <- writers$write_terminal_primitive
       count <- 0L
@@ -141,13 +169,21 @@ wb_operation_pack_sdk_run <- function(bundle, operation, inputs, fault = NULL, s
   observations <- graph_observations <- graph_seals <- NULL
   if (!inherits(value, "error")) {
     cleanup_session <- value$session
-    id <- value$run$operation_pack_transition$transition_id
-    record <- .wb_operation_pack_v2_record_validate(file.path(
-      .wb_operation_pack_v2_store(value$session$staging_bundle), id), load_payloads = FALSE)
-    if (!isTRUE(record$ok)) stop("SDK cannot inspect the audited transition.")
-    observations <- record$receipt$typed_slice_usage
-    graph_observations <- record$receipt$graph_read_usage
-    graph_seals <- record$receipt$graph_write_observations
+    if (.wb_pack_current(value$run$operation_pack)) {
+      output <- names(value$run$outputs)[[1L]]
+      relative <- .wb_pack_assert_retention(value$session$staging_bundle, value$run,
+        output, value$run$outputs[[output]])
+      record <- .wb_pack_record_validate(file.path(value$session$staging_bundle$dir, relative))
+      observations <- record$ledger$reads
+    } else {
+      id <- value$run$operation_pack_transition$transition_id
+      record <- .wb_operation_pack_v2_record_validate(file.path(
+        .wb_operation_pack_v2_store(value$session$staging_bundle), id), load_payloads = FALSE)
+      if (!isTRUE(record$ok)) stop("SDK cannot inspect the audited transition.")
+      observations <- record$receipt$typed_slice_usage
+      graph_observations <- record$receipt$graph_read_usage
+      graph_seals <- record$receipt$graph_write_observations
+    }
   }
   invocation_completed <- !inherits(value, "error")
   list(ok = !inherits(value, "error"), result = if (!inherits(value, "error")) value else NULL,
