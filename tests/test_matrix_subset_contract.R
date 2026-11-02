@@ -184,7 +184,7 @@ test_matrix_subset_producer_history_contract <- function() {
   # the exact original rows before the retained-history cases.
   source_rows <- DBI::dbGetQuery(b$con,"SELECT rowid,* FROM prov_run_entity_bindings WHERE direction='output' AND entity_kind='matrix' AND entity_id='source' ORDER BY rowid")
   restore_source <- TRUE
-  on.exit(if(restore_source)DBI::dbAppendTable(b$con,'prov_run_entity_bindings',source_rows),add=TRUE)
+  on.exit(if(restore_source)DBI::dbAppendTable(b$con,'prov_run_entity_bindings',source_rows),add=TRUE,after=FALSE)
   DBI::dbExecute(b$con,"DELETE FROM prov_run_entity_bindings WHERE direction='output' AND entity_kind='matrix' AND entity_id='source'")
   unknown <- consume('source','unknown_child')
   stopifnot(identical(unknown$run$inputs$primitive_source_occurrences$matrix$status,'unknown'))
