@@ -66,9 +66,7 @@ wb_cells_with_space <- function(bundle, space_id, dims = NULL) {
   canonical <- wb_cells(bundle, cell_set = "all")
   unknown <- setdiff(as.character(have), canonical)
   .wb_assert(!length(unknown), paste0("Space '", space_id, "' contains unknown cell IDs: ", paste(head(unknown, 10L), collapse = ", ")))
-  .wb_assert(setequal(intrinsic, have),
-    paste0("Matrix '", matrix_id, "' logical cell axis and fragment membership differ."))
-  intrinsic
+  canonical[canonical %in% have]
 }
 
 #' Cells available for a given matrix
@@ -133,7 +131,9 @@ wb_cells_with_matrix <- function(bundle, matrix_id) {
                       paste(head(repeated, 10L), collapse = ", ")))
     have <- c(have, ids)
   }
-  canonical[canonical %in% have]
+  .wb_assert(setequal(intrinsic, have),
+    paste0("Matrix '", matrix_id, "' logical cell axis and fragment membership differ."))
+  intrinsic
 }
 
 .wb_coverage_ordered_intersect <- function(x, y) x[x %in% y]
