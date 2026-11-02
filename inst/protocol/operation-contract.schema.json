@@ -94,27 +94,10 @@
               "type": "string"
             },
             "kind": {
-              "const": "obs_table"
-            },
-            "participation": {
-              "const": "reference"
-            }
-          }
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "name",
-            "kind",
-            "participation"
-          ],
-          "properties": {
-            "name": {
-              "type": "string"
-            },
-            "kind": {
-              "const": "feature_table"
+              "enum": [
+                "obs_table",
+                "feature_table"
+              ]
             },
             "participation": {
               "const": "reference"
