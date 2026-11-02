@@ -576,7 +576,10 @@
   occurrence <- NULL
   reference <- paste0("input:", name)
   if (!is.null(binding)) {
-    if (identical(value$kind, "relation_family")) {
+    source_definition <- .wb_operation_pack_registry$operations[[binding$operation %||% ""]]$definition$current_definition
+    claims_current <- identical(binding$source_schema, "scworkbench.operation_pack.current") ||
+      ((is.null(binding$source_schema) || identical(binding$source_schema, "")) && !is.null(source_definition))
+    if (identical(value$kind, "relation_family") && claims_current) {
       path <- .wb_pack_call_path(bundle, binding$run_id)
       path <- .wb_bundle_path_require(bundle, substring(path, nchar(bundle$dir) + 2L),
         expected_type = "directory", purpose = "completed relation source invocation")
