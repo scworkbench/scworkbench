@@ -327,7 +327,8 @@
       if (identical(symbolic$ref_type, "run") &&
           !same(fact$producer_occurrence, list(run_id = symbolic$run_id, output = symbolic$output))) return(FALSE)
       if (identical(symbolic$ref_type, "artifact") &&
-          !identical(fact$entity_id, paste0("artifact:", symbolic$artifact_id))) return(FALSE)
+          (!identical(fact$entity_id, paste0("artifact:", symbolic$artifact_id)) ||
+           !identical(fact$producer_occurrence$output, symbolic$output))) return(FALSE)
       next
     }
     # Staged run references record a run/output occurrence without a durable
@@ -377,7 +378,8 @@
     reference <- paste0("artifact:", ref$artifact_id)
     producer <- wb_entity_certificate(bundle, "artifact", ref$artifact_id)$producer
     .wb_operation_pack_assert(!is.null(producer$run_id), "PRIMITIVE_SOURCE_UNAVAILABLE", "The selected table producer is unavailable.")
-    .wb_operation_pack_assert(identical(identity$content_sha256, producer$output$content_hash) &&
+    .wb_operation_pack_assert(identical(ref$output, producer$output$output_name) &&
+      identical(identity$content_sha256, producer$output$content_sha256) &&
       identical(identity$content_identity_scheme, producer$output$content_identity_scheme),
       "PRIMITIVE_SOURCE_UNAVAILABLE", "The selected table differs from its exact recorded producer output.")
     occurrence <- list(snapshot_id = producer$snapshot_id, run_id = producer$run_id,

@@ -21,7 +21,7 @@ with zero cells work, and explicit cell selection rejects.
 
 Invoke through `wb_session_run_op()` with `keys` and `value`. Consume a staged
 result with `wb_ref_run(run_id,"contrast")`; after promotion/discard use
-`wb_ref_artifact(artifact_id)`. The canonical run records full effective params
+`wb_ref_artifact(artifact_id,"contrast")`. The canonical run records full effective params
 and exact input content/occurrences. Owned inputs honestly have no retained
 producer occurrence. No copies of source tables, numerical read proofs or
 request/receipt/state hierarchy are needed. Retained scientific output RDS and
