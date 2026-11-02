@@ -28,13 +28,16 @@
     weight = source$weight[rows], value = values, distance = source$distance[rows])
   e1 <- expected(c(2*pi, 2^-39, -4, 0, 2 + 2^-51, -1))
   e2 <- expected(c(-pi, -2^-40, 2, 0, -1 - 2^-52, .5))
-  stopifnot(identical(first$run$outputs$result, e1), identical(second$run$outputs$result, e2))
+  e2$value[[4L]] <- -abs(e2$value[[4L]])
+  stopifnot(identical(first$run$outputs$result, e1, num.eq = FALSE),
+    identical(second$run$outputs$result, e2, num.eq = FALSE))
   kept <- wb_session_promote_current(b, session, outputs = list(
     wb_ref_run(first$run$run_id, "result"), wb_ref_run(second$run$run_id, "result")))
   stopifnot(all(kept$promoted$status == "ok"))
   id1 <- kept$promoted$artifact_id[kept$promoted$run_id == first$run$run_id]
   id2 <- kept$promoted$artifact_id[kept$promoted$run_id == second$run$run_id]
-  stopifnot(identical(wb_art_load(b, id1), e1), identical(wb_art_load(b, id2), e2))
+  stopifnot(identical(wb_art_load(b, id1), e1, num.eq = FALSE),
+    identical(wb_art_load(b, id2), e2, num.eq = FALSE))
   wb_session_discard(session); session <- NULL
   fresh <- wb_session_run_op(wb_session_new(), b, "relationpilot::scale_relation",
     inputs = list(x = wb_ref_artifact(id1, "result"), delta = 2^-20,
@@ -44,11 +47,11 @@
   e3 <- wb_prim_relation_family(e1$key[index], e1$cell_id[index],
     weight = e1$weight[index], value = c(2^-59, -2^-18, 2^-19 + 2^-71, -2^-20),
     distance = e1$distance[index])
-  stopifnot(identical(fresh$run$outputs$result, e3))
+  stopifnot(identical(fresh$run$outputs$result, e3, num.eq = FALSE))
   retained <- wb_session_promote_current(b, session, outputs = "result")
   id3 <- retained$promoted$artifact_id[retained$promoted$run_id == fresh$run$run_id]
   wb_session_discard(session); session <- NULL
-  stopifnot(identical(wb_art_load(b, id3), e3))
+  stopifnot(identical(wb_art_load(b, id3), e3, num.eq = FALSE))
   certificates <- lapply(c(id1, id2, id3), function(id) wb_entity_certificate(b, "artifact", id))
   dag <- wb_prov_bundle_dag(b)
   wb_finalize_recipient_bundle(b); wb_close_bundle(b); b <- NULL

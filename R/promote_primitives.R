@@ -1030,6 +1030,12 @@ wb_promote_analysis <- function(bundle,
     weight_is_nan = if (is.null(prim$weight)) rep(0L, n) else as.integer(is.nan(prim$weight)),
     value_is_nan = if (is.null(prim$value)) rep(0L, n) else as.integer(is.nan(prim$value)),
     distance_is_nan = if (is.null(prim$distance)) rep(0L, n) else as.integer(is.nan(prim$distance)),
+    weight_is_negative_zero = if (is.null(prim$weight)) rep(0L, n) else
+      as.integer(!is.na(prim$weight) & prim$weight == 0 & 1/prim$weight < 0),
+    value_is_negative_zero = if (is.null(prim$value)) rep(0L, n) else
+      as.integer(!is.na(prim$value) & prim$value == 0 & 1/prim$value < 0),
+    distance_is_negative_zero = if (is.null(prim$distance)) rep(0L, n) else
+      as.integer(!is.na(prim$distance) & prim$distance == 0 & 1/prim$distance < 0),
     stringsAsFactors = FALSE
   )
   .wb_db_append_chunked(con, "artifact_relation_rows", rel, chunk_size = 1000L)

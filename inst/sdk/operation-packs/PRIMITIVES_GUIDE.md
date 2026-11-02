@@ -238,3 +238,9 @@ The original finite-value input guard and optional delta default 1 are unchanged
 Auxiliary NULL, NA, NaN and infinities use the accepted native relation codec.
 Retained outputs use canonical SQL and exact producer/output facts, with no
 permanent generic or current-invocation scientific RDS copy.
+
+Relation SQL also retains the sign of zero in each numeric field. The original
+scaling method can produce `-0` from `0 * negative_delta`; its native signed-zero
+flag restores that value exactly. Contradictory flags reject. Comparisons intended
+to check this distinction should use raw binary64 bytes or `1/x`, since R's
+ordinary numeric equality considers positive and negative zero equal.

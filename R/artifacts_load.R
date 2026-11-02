@@ -171,15 +171,16 @@ wb_art_load <- function(bundle, artifact_id, expected_kind = NULL,
       payload_descriptor <- .wb_artifact_object_descriptor(
         art$provenance_json[[1L]], "relation_family", artifact_id
       )
-      nan_columns <- vapply(c("weight", "value", "distance"), function(field) {
-        column <- paste0(field, "_is_nan")
+      flag_columns <- unlist(lapply(c("weight", "value", "distance"), function(field)
+        vapply(c("is_nan", "is_negative_zero"), function(flag) {
+        column <- paste0(field, "_", flag)
         if (.wb_db_has_column(con, "artifact_relation_rows", column)) column else
           paste0("0 AS ", column)
-      }, character(1))
+      }, character(1))), use.names = FALSE)
       df <- DBI::dbGetQuery(
         con,
         paste0("SELECT relation_key, cell_id, weight, value, distance, ",
-         paste(nan_columns, collapse = ", "), "
+         paste(flag_columns, collapse = ", "), "
          FROM artifact_relation_rows
          WHERE artifact_id = ?
          ORDER BY relation_key, cell_id;"),
@@ -201,11 +202,15 @@ wb_art_load <- function(bundle, artifact_id, expected_kind = NULL,
       }
       for (field in c("weight", "value", "distance")) {
         flags <- df[[paste0(field, "_is_nan")]]
+        zeros <- df[[paste0(field, "_is_negative_zero")]]
         .wb_assert(!anyNA(flags) && all(flags %in% c(0L, 1L)) &&
+          !anyNA(zeros) && all(zeros %in% c(0L, 1L)) &&
           all(flags == 0L | is.na(df[[field]])) &&
-          (present[[field]] || (all(flags == 0L) && all(is.na(df[[field]])))),
+          all(zeros == 0L | (!is.na(df[[field]]) & df[[field]] == 0 & flags == 0L)) &&
+          (present[[field]] || (all(flags == 0L) && all(zeros == 0L) && all(is.na(df[[field]])))),
           paste0("wb_art_load(): contradictory relation missingness for ", field, " in ", artifact_id))
         df[[field]][flags == 1L] <- NaN
+        df[[field]][zeros == 1L] <- -abs(df[[field]][zeros == 1L])
       }
       wb_prim_relation_family(
         key = df$relation_key,
