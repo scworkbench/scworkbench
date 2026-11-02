@@ -326,6 +326,37 @@
         },
         "additionalProperties": false
       }
+    },
+    {
+      "name": "shift_space_path",
+      "qualified_name": "@NAMESPACE@::shift_space_path",
+      "title": "shift_space_path",
+      "description": "Tiny exact public registered analytical space-path transform.",
+      "runner": ".shift_space_path",
+      "inputs": [
+        {
+          "name": "x",
+          "kind": "space_path_family",
+          "participation": "selected"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "kind": "space_path_family",
+          "axis_source": "x"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "properties": {
+          "delta": {
+            "type": "number",
+            "default": 1
+          }
+        },
+        "additionalProperties": false
+      }
     }
   ]
 }

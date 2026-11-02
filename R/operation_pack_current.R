@@ -32,9 +32,9 @@
     .wb_operation_pack_assert(owned_only || (length(op$inputs) == 1L && length(op$outputs) == 1L),
       "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "The matrix route admits one input/output.")
     .wb_operation_pack_assert(owned_only || all(vapply(c(op$inputs, op$outputs),
-      function(x) x$kind == op$inputs[[1L]]$kind && x$kind %in% c("matrix", "space", "space_2d", "relation_family", "path_2d_family"), logical(1))), "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID",
+      function(x) x$kind == op$inputs[[1L]]$kind && x$kind %in% c("matrix", "space", "space_2d", "relation_family", "path_2d_family", "space_path_family"), logical(1))), "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID",
       "Current operations use matrix IO or owned primitives.")
-    for (output in op$outputs) if (output$kind %in% c("cell_vector", "cell_vector_family", "relation_family", "path_2d_family"))
+    for (output in op$outputs) if (output$kind %in% c("cell_vector", "cell_vector_family", "relation_family", "path_2d_family", "space_path_family"))
       .wb_operation_pack_assert(output$axis_source %in% ins &&
         identical(op$inputs[[match(output$axis_source, ins)]]$kind, output$kind),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Output requires its declared inherited input axes.")
@@ -81,7 +81,7 @@
       x$required <- TRUE; x$category <- "terminal_materialization"
       x$storage_profile <- if (x$kind == "matrix") "matrix_backed_chunked_v1" else
         if (x$kind == "space_2d") "space_2d_dense_v1" else if (x$kind == "space") "space_dense_v1" else "r_primitive_rds_v1"
-      if (x$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family")) x$category <- "terminal_artifact"
+      if (x$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family")) x$category <- "terminal_artifact"
       x$promotion_group <- x$name
       x$allocated_id_key <- x$matrix_id_parameter %||% x$space_id_parameter; x
     })
@@ -134,6 +134,10 @@
       value <- resolved[[input$name]]
       if (input$kind %in% c("space", "space_2d")) return(.wb_operation_pack_v7_bind_space(bundle, value,
         if (input$participation == "reference") NULL else effective_cells))
+      if (input$kind == "space_path_family") {
+        .wb_pack_space_path_validate(value, bundle)
+        return(value)
+      }
       if (input$kind == "path_2d_family") {
         .wb_path_2d_family_validate(value)
         return(value)
@@ -214,7 +218,7 @@
       run_id = context$run_id, effective_cells = effective_cells)
     value <- list(outputs = result$outputs, params = params,
       primitive_source_occurrences = .wb_prov_native_source_occurrences(bundle, result$request$inputs))
-    tables <- Filter(function(x) x$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family"), resolved)
+    tables <- Filter(function(x) x$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family"), resolved)
     if (length(tables)) value$primitive_input_references <- lapply(tables, .wb_prim_summary)
     value
   }
@@ -253,7 +257,7 @@
     list(name = input$name, descriptor = list(kind = input$kind,
       source_reference = attr(inputs, "current_sources")[[input$name]] %||%
         .wb_pack_primitive_source(bundle, input$name, value),
-      dimensions = as.list(if (input$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) length(value$cell_id) else if (input$kind == "path_2d_family") length(value$key) else dim(value$table))))
+      dimensions = as.list(if (input$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) length(value$cell_id) else if (input$kind == "path_2d_family") length(value$key) else if (input$kind == "space_path_family") length(value$path_id) else dim(value$table))))
   })
   request$execution_capability <- list(source_state_identity =
     .wb_operation_pack_v2_identity_plain("scworkbench.invocation.sources",
@@ -276,7 +280,7 @@
       attr(grant, "current_axes") <- list(cells = source$cell_id, components = labels)
       return(grant)
     }
-    list(name = output$name, descriptor = list(kind = output$kind, writer = if (output$kind == "path_2d_family") "write_path_2d_family" else "write_terminal_primitive"))
+    list(name = output$name, descriptor = list(kind = output$kind, writer = if (output$kind == "path_2d_family") "write_path_2d_family" else if (output$kind == "space_path_family") "write_space_path_family" else "write_terminal_primitive"))
   })
   request$input_contracts <- lapply(operation$inputs, function(input) list(name = input$name,
     kind = input$kind, cell_count = length(inputs[[input$name]]$cell_id),
@@ -395,7 +399,7 @@
       "PRIMITIVE_OUTPUT_INVALID", "Retained space differs from its exact invocation output.")
     return(invisible(substring(path, nchar(bundle$dir) + 2L)))
   }
-  if (primitive$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family")) {
+  if (primitive$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family")) {
     path <- .wb_pack_call_path(bundle, run$run_id)
     committed <- .wb_pack_published_primitive(bundle, run$run_id)$committed
     checked <- .wb_operation_pack_record_validate(path, load_payloads = TRUE,
@@ -451,13 +455,13 @@
     actual <- resolved[[input$name]]
     fact <- inputs$primitive_source_occurrences[[input$name]]
     symbolic <- inputs$user_inputs[[input$name]]
-    if (actual$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family")) {
+    if (actual$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family")) {
       expected <- list(name = input$name, kind = actual$kind, matrix_id = NULL,
         source = list(reference = fact$entity_id, content_identity = fact$content_identity,
           producer_occurrence = fact$producer_occurrence %||% NULL))
       if (is.null(fact$content_identity) || !same(input, expected)) return(FALSE)
       if (identical(symbolic$ref_type, "run")) {
-        if (actual$kind %in% c("relation_family", "path_2d_family") && is.null(fact$producer_occurrence)) {
+        if (actual$kind %in% c("relation_family", "path_2d_family", "space_path_family") && is.null(fact$producer_occurrence)) {
           if (!identical(fact$status, "unknown") || !identical(fact$entity_id,
               paste0("run:", symbolic$run_id, "/", symbolic$output))) return(FALSE)
         } else if (!same(fact$producer_occurrence,
@@ -561,6 +565,7 @@
   .wb_operation_pack_assert(length(ids) == 1L && !anyNA(ids) && nzchar(ids) &&
     length(unique(rows$primitive_kind)) == 1L && all(rows$primitive_kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph")), "PRIMITIVE_OUTPUT_INVALID", "Committed table association is ambiguous.")
   value <- wb_art_load(source, ids[[1L]], expected_kind = rows$primitive_kind[[1L]])
+  if (value$kind == "space_path_family") .wb_pack_space_path_validate(value, source)
   owner <- DBI::dbGetQuery(source$con, "SELECT provenance_json,source_op FROM artifacts WHERE artifact_id=?;", params = list(ids[[1L]]))
   fact <- if (nrow(owner) == 1L) jsonlite::fromJSON(owner$provenance_json[[1L]], simplifyVector = FALSE) else NULL
   operations <- unique(DBI::dbGetQuery(source$con, "SELECT op_name FROM prov_runs WHERE run_id=?;", params = list(run_id))$op_name)
@@ -586,7 +591,7 @@
   reference <- paste0("input:", name)
   if (!is.null(binding)) {
     claims_current <- identical(binding$source_schema, "scworkbench.operation_pack.current")
-    if (value$kind %in% c("relation_family", "path_2d_family") && claims_current) {
+    if (value$kind %in% c("relation_family", "path_2d_family", "space_path_family") && claims_current) {
       path <- .wb_pack_call_path(bundle, binding$run_id)
       path <- .wb_bundle_path_require(bundle, substring(path, nchar(bundle$dir) + 2L),
         expected_type = "directory", purpose = "completed primitive source invocation")
@@ -599,7 +604,7 @@
         "PRIMITIVE_SOURCE_UNAVAILABLE", "Selected primitive source is not its actual completed current output.")
     }
     occurrence <- list(run_id = binding$run_id, output = binding$output)
-    if (value$kind %in% c("relation_family", "path_2d_family") &&
+    if (value$kind %in% c("relation_family", "path_2d_family", "space_path_family") &&
         (is.null(binding$source_schema) || identical(binding$source_schema, ""))) occurrence <- NULL
     reference <- paste0("run:", binding$run_id, "/", binding$output)
   } else if (identical(ref$ref_type, "artifact")) {
@@ -615,4 +620,24 @@
   }
   list(reference = reference, content_identity = list(scheme = identity$content_identity_scheme,
     sha256 = identity$content_sha256), producer_occurrence = occurrence)
+}
+
+# Existing analytical-path row and registered-space domains, without a cell axis.
+.wb_pack_space_path_validate <- function(value, bundle = NULL) {
+  fields <- c("space_id", "path_id", "point", "dim", "value")
+  .wb_operation_pack_assert(all(fields %in% names(value)) &&
+    all(vapply(value[fields], Negate(is.null), logical(1))) &&
+    length(unique(lengths(value[fields]))) == 1L && length(value$path_id) > 0L &&
+    is.character(value$space_id) && !anyNA(value$space_id) &&
+    length(unique(value$space_id)) == 1L && all(nzchar(value$space_id)) &&
+    is.character(value$path_id) && !anyNA(value$path_id) &&
+    is.numeric(value$point) && all(is.finite(value$point)) &&
+    all(value$point == as.integer(value$point)) &&
+    is.numeric(value$dim) && all(is.finite(value$dim)) &&
+    all(value$dim == as.integer(value$dim)) && all(value$dim >= 1L) &&
+    is.double(value$value) && !anyDuplicated(data.frame(
+      space_id = value$space_id, path_id = value$path_id, point = value$point, dim = value$dim)),
+    "PRIMITIVE_INPUT_AXIS_INVALID", "Analytical paths require exact unique ordered space/path/point/dimension rows.")
+  if (!is.null(bundle)) wb_cells_with_space(bundle, unique(value$space_id), dims = unique(value$dim))
+  invisible(TRUE)
 }

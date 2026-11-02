@@ -144,7 +144,8 @@
                 "space",
                 "space_2d",
                 "relation_family",
-                "path_2d_family"
+                "path_2d_family",
+                "space_path_family"
               ]
             },
             "participation": {
@@ -307,7 +308,8 @@
             "kind": {
               "enum": [
                 "relation_family",
-                "path_2d_family"
+                "path_2d_family",
+                "space_path_family"
               ]
             },
             "axis_source": {
