@@ -414,7 +414,7 @@ wb_promote_analysis <- function(bundle,
       if (!isTRUE(published$published)) break
       relative <- .wb_pack_assert_retention(bundle, run, name, run$outputs[[name]])
       reuse_paths <- c(reuse_paths, file.path(bundle$dir, relative, "outputs", name, "payload.rds"))
-      reuse_pool[[name]] <- published$artifact_id
+      if (is.null(reuse_pool[[name]])) reuse_pool[[name]] <- published$artifact_id
       reused[[length(reused) + 1L]] <- data.frame(run_id = rid, op_name = run$op_name,
         output = name, artifact_id = published$artifact_id, status = "skipped", error = NA_character_,
         snapshot_id = published$snapshot_id, stringsAsFactors = FALSE)
