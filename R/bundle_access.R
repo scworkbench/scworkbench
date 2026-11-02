@@ -19,7 +19,7 @@ wb_open_bundle <- function(bundle_dir, validate = FALSE, read_only = FALSE) {
 }
 
 .wb_open_bundle <- function(bundle_dir,validate=FALSE,read_only=FALSE,
-    graph_budgets=NULL,graph_cache_kib=NULL) {
+    graph_budgets=NULL,graph_cache_kib=NULL,staging_source_bundle=NULL) {
   if (!dir.exists(bundle_dir)) stop("Bundle directory does not exist: ", bundle_dir)
 
   if (isTRUE(read_only)) {
@@ -83,6 +83,11 @@ wb_open_bundle <- function(bundle_dir, validate = FALSE, read_only = FALSE) {
     con = con, read_only = isTRUE(read_only)
   )
   class(bundle) <- "scworkbench_bundle"
+  if (!is.null(staging_source_bundle)) {
+    .wb_assert(inherits(staging_source_bundle, "scworkbench_bundle"), "Staging source must be an existing bundle.")
+    bundle$staging_source_bundle <- staging_source_bundle
+    bundle$staging_source_dir <- normalizePath(staging_source_bundle$dir, winslash = "/", mustWork = TRUE)
+  }
 
   if (!isTRUE(read_only)) {
     wb_migrate_bundle(bundle)

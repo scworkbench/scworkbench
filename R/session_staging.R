@@ -134,9 +134,9 @@
 }
 
 .wb_session_stage_open <- function(bundle,stage_dir,copy_bytes=NULL) {
-  if(is.null(bundle$con)) return(wb_open_bundle(stage_dir,validate=FALSE))
+  if(is.null(bundle$con)) return(.wb_open_bundle(stage_dir,validate=FALSE,staging_source_bundle=bundle))
   policy <- bundle$con@ref$wb_graph_policy
-  if(is.null(policy)) return(wb_open_bundle(stage_dir,validate=FALSE))
+  if(is.null(policy)) return(.wb_open_bundle(stage_dir,validate=FALSE,staging_source_bundle=bundle))
   if(is.null(copy_bytes)) {
     observed <- bundle
     observed$dir <- stage_dir
@@ -146,7 +146,7 @@
   restore <- .wb_graph_aggregate_connection_budget(list(bundle$con),policy,extra=1L)
   on.exit(restore(),add=TRUE)
   opened <- .wb_open_bundle(stage_dir,validate=FALSE,graph_budgets=policy,
-    graph_cache_kib=bundle$con@ref$wb_graph_cache_kib)
+    graph_cache_kib=bundle$con@ref$wb_graph_cache_kib,staging_source_bundle=bundle)
   opened$con@ref$wb_graph_session_copy_bytes <- copy_bytes
   opened
 }
