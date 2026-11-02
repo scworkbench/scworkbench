@@ -419,13 +419,13 @@
       class = "wb_operation_pack_v2_error"
     )
     if (as.character(record$request$schema %||% "")[1] %in%
-        c("scworkbench.operation_pack.transition_request.v3", "scworkbench.operation_pack.transition_request.v5", "scworkbench.operation_pack.transition_request.v9")) {
+        c("scworkbench.operation_pack.transition_request.v3", "scworkbench.operation_pack.transition_request.v5")) {
       .wb_operation_pack_v3_retained_provenance_assert_current(bundle,
         record$request, source)
       .wb_operation_pack_v3_genomic_retained_assert_current(bundle,
         record$request, source)
     }
-    rel <- file.path("operation_pack_v2", transition_id)
+    rel <- file.path("operation_calls", transition_id)
     .wb_prepare_staged_payload(staging_bundle, workspace, rel)
   }
   invisible(workspace)

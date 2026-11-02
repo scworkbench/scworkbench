@@ -66,7 +66,9 @@ wb_cells_with_space <- function(bundle, space_id, dims = NULL) {
   canonical <- wb_cells(bundle, cell_set = "all")
   unknown <- setdiff(as.character(have), canonical)
   .wb_assert(!length(unknown), paste0("Space '", space_id, "' contains unknown cell IDs: ", paste(head(unknown, 10L), collapse = ", ")))
-  canonical[canonical %in% have]
+  .wb_assert(setequal(intrinsic, have),
+    paste0("Matrix '", matrix_id, "' logical cell axis and fragment membership differ."))
+  intrinsic
 }
 
 #' Cells available for a given matrix
@@ -92,11 +94,19 @@ wb_cells_with_matrix <- function(bundle, matrix_id) {
   if (!nrow(row)) return(character(0))
 
   canonical <- wb_cells(bundle, cell_set = "all")
-  frags <- tryCatch(wb_matrix_fragments(bundle, matrix_id), error = function(e) data.frame())
+  # The deliberately registered matrix axis is independent of bundle membership
+  # order. Writers supply this sequence; copying preserves it explicitly.
+  intrinsic <- as.character(DBI::dbGetQuery(con,
+    "SELECT cell_id FROM matrix_cells WHERE matrix_id=? ORDER BY rowid;",
+    params = list(matrix_id))$cell_id)
+  .wb_assert(length(intrinsic) == as.integer(row$n_cells[[1]]) &&
+    !anyDuplicated(intrinsic) && all(intrinsic %in% canonical),
+    paste0("Matrix '", matrix_id, "' has no complete registered logical cell axis."))
+  frags <- wb_matrix_fragments(bundle, matrix_id)
   if (!nrow(frags)) {
     .wb_assert(!is.na(row$n_cells[[1]]) && as.integer(row$n_cells[[1]]) == length(canonical),
                paste0("Matrix '", matrix_id, "' has no recoverable fragment cell identities; exact coverage cannot be established."))
-    return(canonical)
+    return(intrinsic)
   }
 
   have <- character(0)

@@ -789,12 +789,12 @@ wb_bundle_validation_report <- function(bundle_dir,
             "MATRIX_FEATURE_IDENTITY_DUPLICATE_OR_EMPTY", check_class = "matrix_content", entity_kind = "matrix", entity_id = id,
             table = "features", observed = "duplicate, missing, or empty", message = "Matrix feature identities must be non-empty and unique.")
           expected_cells <- if (.wb_table_exists(con, "matrix_cells")) {
-            as.character(DBI::dbGetQuery(con, "SELECT mc.cell_id FROM matrix_cells mc JOIN cells c ON c.cell_id=mc.cell_id WHERE mc.matrix_id=? ORDER BY c.rowid;", params = list(id))$cell_id)
+            as.character(DBI::dbGetQuery(con, "SELECT mc.cell_id FROM matrix_cells mc JOIN cells c ON c.cell_id=mc.cell_id WHERE mc.matrix_id=? ORDER BY mc.rowid;", params = list(id))$cell_id)
           } else canonical_cells
           if (!length(expected_cells) && as.integer(mats$n_cells[i]) == length(canonical_cells)) expected_cells <- canonical_cells
           if (as.integer(mats$n_features[i]) != length(features)) add("MATRIX_FEATURE_COUNT_MISMATCH", check_class = "matrix_content", entity_kind = "matrix", entity_id = id, table = "matrices", expected = length(features), observed = mats$n_features[i], message = "Matrix registry feature count disagrees with canonical identities.")
           if (as.integer(mats$n_cells[i]) != length(expected_cells)) add("MATRIX_CELL_COUNT_MISMATCH", check_class = "matrix_content", entity_kind = "matrix", entity_id = id, table = "matrices", expected = length(expected_cells), observed = mats$n_cells[i], message = "Matrix registry cell count disagrees with canonical identities.")
-          frags <- if (.wb_table_exists(con, "matrix_fragments")) DBI::dbGetQuery(con, "SELECT * FROM matrix_fragments WHERE matrix_id=? ORDER BY created_at, rowid;", params = list(id)) else data.frame()
+          frags <- if (.wb_table_exists(con, "matrix_fragments")) wb_matrix_fragments(structure(list(con = con, dir = root), class = "scworkbench_bundle"), id) else data.frame()
           if (!nrow(frags)) {
             frags <- data.frame(fragment_id = id, path = as.character(mats$path[i]), n_features = mats$n_features[i], n_cells = mats$n_cells[i], feature_ids_json = NA_character_, cell_ids_json = NA_character_, stringsAsFactors = FALSE)
           }
@@ -1634,7 +1634,7 @@ wb_bundle_validation_report <- function(bundle_dir,
     if (inherits(v2_result, "error")) add(
       "OPERATION_PACK_V2_RECIPIENT_INVALID", check_class = "recipient",
       entity_kind = "operation_pack_transition", entity_id = "v2",
-      path = "operation_pack_v2", observed = conditionMessage(v2_result),
+      path = "operation_calls", observed = conditionMessage(v2_result),
       message = "A finalized ABI v2 transition failed pack-free recipient validation."
     )
   }) else skip("recipient", "recipient", "finalized transfer invariants require level='recipient'")

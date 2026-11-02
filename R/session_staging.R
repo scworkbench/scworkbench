@@ -115,9 +115,9 @@
     "GRAPH_RESOURCE_ACCOUNTING_UNAVAILABLE","Cannot measure session database copy.")
   bytes <- max(db_file_bytes,.wb_graph_disk_usage(bundle$con)$database_bytes) +
     4096*ceiling(file.info(file.path(bundle$dir,"manifest.json"))$size/4096)
-  tree <- file.path(bundle$dir,"operation_pack_v2")
+  tree <- file.path(bundle$dir,"operation_calls")
   if(dir.exists(tree)) {
-    status <- .wb_path_tree_status(bundle$dir,"operation_pack_v2",purpose="owned session transition copy")
+    status <- .wb_path_tree_status(bundle$dir,"operation_calls",purpose="owned session transition copy")
     .wb_graph_require(isTRUE(status$ok),"GRAPH_SOURCE_PAYLOAD_INVALID","Unsafe owned transition copy.")
     entries <- c(tree,unlist(.wb_graph_native_tree_entries(tree,policy),use.names=FALSE))
     for(entry in entries) {
@@ -205,7 +205,7 @@
     roots <- list.files(bundle$dir, all.files = TRUE, no.. = TRUE)
     roots <- setdiff(roots, c("manifest.json", dirname(db_rel), ".git"))
     mutable <- c("mat", "models", "artifact_models", "space_payloads",
-      "operation_pack_v2")
+      "operation_calls")
     for (nm in roots) {
       status <- if (nm %in% mutable && dir.exists(file.path(bundle$dir,nm))) {
         .wb_path_tree_status(bundle$dir,nm,purpose="session staging payload tree")
@@ -213,7 +213,7 @@
       .wb_assert(isTRUE(status$ok),paste0(status$code,": unsafe session staging payload root ",nm))
       src <- status$absolute
       dst <- file.path(stage_dir, nm)
-      if (identical(nm, "operation_pack_v2") && dir.exists(src)) {
+      if (identical(nm, "operation_calls") && dir.exists(src)) {
         # Retained transition manifests authenticate owned payload trees. Leaf
         # links outside the private record fail their containment checks and
         # recovery would remove matrix/model payloads referenced by the clone.
@@ -230,7 +230,7 @@
     # observable to the legacy PyBench payload-diff publisher and can change
     # which nested model tree it publishes. Existing transition roots still
     # enter the copy-on-write branch above.
-    for (nm in setdiff(mutable, "operation_pack_v2")) {
+    for (nm in setdiff(mutable, "operation_calls")) {
       dir.create(file.path(stage_dir, nm), recursive = TRUE,
         showWarnings = FALSE)
     }

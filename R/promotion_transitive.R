@@ -28,7 +28,9 @@
 
 .wb_copy_db_rows <- function(from_con, to_con, table, where_sql, params = list()) {
   if (!.wb_table_exists(from_con, table) || !.wb_table_exists(to_con, table)) return(invisible(0L))
-  rows <- DBI::dbGetQuery(from_con, paste0("SELECT * FROM ", table, " WHERE ", where_sql), params = params)
+  rows <- DBI::dbGetQuery(from_con, paste0("SELECT * FROM ", table, " WHERE ", where_sql,
+    if (table %in% c("features", "matrix_cells", "matrix_fragments",
+      "matrix_fragment_features", "matrix_fragment_cells")) " ORDER BY rowid" else ""), params = params)
   if (!nrow(rows)) return(invisible(0L))
   fields <- intersect(DBI::dbListFields(from_con, table), DBI::dbListFields(to_con, table))
   rows <- rows[, fields, drop = FALSE]

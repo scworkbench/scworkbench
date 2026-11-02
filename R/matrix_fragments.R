@@ -76,6 +76,11 @@ wb_register_matrix_fragment <- function(
 
   fragment_id <- .wb_new_fragment_id(matrix_id, con)
 
+  registered <- as.character(DBI::dbGetQuery(con,
+    "SELECT cell_id FROM matrix_cells WHERE matrix_id=? ORDER BY rowid;",
+    params = list(matrix_id))$cell_id)
+  new_cells <- cell_ids[!cell_ids %in% registered]
+
   feature_ids_json <- .wb_matrix_fragment_axis_json(feature_ids)
   cell_ids_json <- .wb_matrix_fragment_axis_json(cell_ids)
 
@@ -88,6 +93,10 @@ wb_register_matrix_fragment <- function(
       try(DBI::dbExecute(con, paste("RELEASE", savepoint, ";")), silent = TRUE)
     }
   }, add = TRUE)
+
+  if (length(new_cells)) .wb_db_append_chunked(con, "matrix_cells",
+    data.frame(matrix_id = rep(matrix_id, length(new_cells)), cell_id = new_cells,
+      stringsAsFactors = FALSE))
 
   DBI::dbExecute(
     con,

@@ -23,7 +23,10 @@ wb_matrix_fragments <- function(bundle, matrix_id) {
             source, created_at, description
      FROM matrix_fragments
      WHERE matrix_id = ?
-     ORDER BY created_at ASC;",
+     ORDER BY (SELECT mc.rowid FROM matrix_cells mc
+               WHERE mc.matrix_id = matrix_fragments.matrix_id
+                 AND mc.cell_id = json_extract(matrix_fragments.cell_ids_json, '$[0]')),
+              created_at ASC, rowid ASC;",
     params = list(matrix_id)
   )
 }

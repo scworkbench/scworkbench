@@ -1,0 +1,258 @@
+# Current scientific declaration and actual invocation facts. The bounded pilot
+# admits matrix IO; other kinds are migrated separately, never routed by ABI.
+.wb_pack_current <- function(x) identical(x$schema_version, "scworkbench.operation_pack.current")
+
+.wb_pack_normalize <- function(manifest, package = NULL, package_description = NULL) {
+  check <- .wb_json_schema_validate_2020(manifest, .wb_operation_pack_v2_read_schema(
+    system.file("protocol", "operation-contract.schema.json", package = "scworkbench")))
+  .wb_operation_pack_assert(isTRUE(check$ok), "OPERATION_PACK_MANIFEST_SCHEMA_INVALID",
+    paste0("Current declaration: ", check$path, ": ", check$message))
+  .wb_operation_pack_assert(is.null(package) || identical(package, manifest$package$name),
+    "OPERATION_PACK_PACKAGE_MISMATCH", "Declaration differs from installed package.")
+  .wb_operation_pack_assert(is.null(package_description) ||
+    identical(as.character(package_description$Version), manifest$package$version),
+    "OPERATION_PACK_PACKAGE_MISMATCH", "Declaration differs from installed version.")
+  .wb_operation_pack_assert(!manifest$namespace %in% .wb_operation_pack_reserved_namespaces(),
+    "OPERATION_PACK_NAMESPACE_RESERVED", "Reserved namespace.")
+  names <- vapply(manifest$operations, `[[`, character(1), "qualified_name")
+  .wb_operation_pack_assert(!anyDuplicated(names), "OPERATION_PACK_OPERATION_DUPLICATE", "Duplicate operation.")
+  for (op in manifest$operations) {
+    .wb_operation_pack_assert(identical(op$qualified_name, paste0(manifest$namespace, "::", op$name)),
+      "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Operation namespace differs.")
+    ins <- vapply(op$inputs, `[[`, character(1), "name")
+    outs <- vapply(op$outputs, `[[`, character(1), "name")
+    .wb_operation_pack_assert(!anyDuplicated(ins) && !anyDuplicated(outs),
+      "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Duplicate input/output name.")
+    for (input in op$inputs) {
+      keys <- c(input$block_size_parameter, input$feature_selection_parameter %||% character())
+      .wb_operation_pack_assert(all(keys %in% names(op$params_schema$properties)),
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Axis/block parameter is undeclared.")
+    }
+    for (output in op$outputs) .wb_operation_pack_assert(output$axis_source %in% ins &&
+      output$matrix_id_parameter %in% names(op$params_schema$properties),
+      "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Output source/target is undeclared.")
+  }
+  manifest
+}
+
+.wb_pack_registration <- function(manifest, runners, context) {
+  expected <- vapply(manifest$operations, `[[`, character(1), "qualified_name")
+  .wb_operation_pack_assert(is.list(runners) && !anyDuplicated(names(runners)) &&
+    setequal(names(runners), expected), "OPERATION_PACK_ENTRY_POINT_INVALID", "Runner closure differs.")
+  for (f in runners) .wb_operation_pack_assert(is.function(f) &&
+    identical(names(formals(f)), c("readers", "writers", "params", "context")),
+    "OPERATION_PACK_ENTRY_POINT_INVALID", "Runner requires readers, writers, params, context.")
+  content <- .wb_operation_pack_v2_content_identity(context$installed_path)
+  defs <- stats::setNames(lapply(manifest$operations, function(op)
+    .wb_operation_pack_v2_id("scworkbench.operation.definition", op)), expected)
+  mid <- .wb_operation_pack_v2_id("scworkbench.operation.declaration", manifest)
+  pid <- .wb_operation_pack_v2_id("scworkbench.operation.source", list(declaration = mid, distribution = content))
+  identity <- list(schema_version = manifest$schema_version, namespace = manifest$namespace,
+    package = manifest$package, backend = "R", entry_point = manifest$entry_point,
+    manifest_source_identity = list(scheme = "scworkbench.operation_pack.manifest_source.bytes.v1",
+      sha256 = .wb_operation_pack_v2_file_sha256(context$manifest_path)),
+    manifest_identity = mid, manifest_sha256 = mid$sha256,
+    distribution_identity = content, pack_identity = pid, pack_sha256 = pid$sha256,
+    operation_definition_identities = defs, operation_definition_sha256 = lapply(defs, `[[`, "sha256"))
+  operations <- lapply(manifest$operations, function(op) {
+    # These catalog fields are derived, not author-supplied administrative facts.
+    op$inputs <- lapply(op$inputs, function(x) { x$required <- TRUE; x })
+    op$outputs <- lapply(op$outputs, function(x) {
+      x$required <- TRUE; x$category <- "terminal_materialization"
+      x$storage_profile <- "matrix_backed_chunked_v1"; x$promotion_group <- x$name
+      x$allocated_id_key <- x$matrix_id_parameter; x
+    })
+    op$promotion_closure <- stats::setNames(lapply(op$outputs, function(x) list(x$name)),
+      vapply(op$outputs, `[[`, character(1), "name"))
+    definition <- .wb_operation_pack_v2_catalog_definition(op)
+    definition$pack_abi_version <- definition$v2_definition <- NULL
+    definition$current_definition <- op
+    definition$coverage <- stats::setNames(lapply(op$inputs, function(x)
+      if (x$participation == "reference") "reference_only" else "cell_indexed"),
+      vapply(op$inputs, `[[`, character(1), "name"))
+    definition
+  })
+  structure(list(manifest = manifest, runners = runners, identity = identity,
+    definitions = stats::setNames(operations, expected), protocol_version = "current",
+    runtime_attestation = list(backend = "R", package = manifest$package, distribution_identity = content)),
+    class = c("wb_operation_pack_registration_current", "wb_operation_pack_registration", "list"))
+}
+
+.wb_pack_invoke <- function(package, lib.loc = NULL) {
+  path <- .wb_operation_pack_manifest_path(package, lib.loc)
+  description <- utils::packageDescription(package, lib.loc = lib.loc)
+  manifest <- .wb_pack_normalize(.wb_operation_pack_v3_read_manifest(path), package, description)
+  .wb_operation_pack_assert(requireNamespace(package, quietly = TRUE, lib.loc = lib.loc),
+    "OPERATION_PACK_PACKAGE_UNAVAILABLE", "Pack cannot be loaded.")
+  parts <- strsplit(manifest$entry_point, "::", fixed = TRUE)[[1]]
+  .wb_operation_pack_assert(length(parts) == 2L && identical(parts[[1]], package) &&
+    parts[[2]] %in% getNamespaceExports(package), "OPERATION_PACK_ENTRY_POINT_INVALID", "Invalid entry point.")
+  entry <- getExportedValue(package, parts[[2]])
+  .wb_operation_pack_assert(is.function(entry) && !length(formals(entry)),
+    "OPERATION_PACK_ENTRY_POINT_INVALID", "Entry point must take no arguments.")
+  context <- new.env(parent = emptyenv())
+  context$current <- TRUE; context$package <- package; context$package_description <- description
+  context$manifest_path <- path; context$installed_path <- dirname(dirname(path)); context$result <- NULL
+  .wb_operation_pack_registry$registration_context <- context
+  on.exit({ .wb_operation_pack_registry$registration_context <- NULL }, add = TRUE)
+  result <- entry()
+  .wb_operation_pack_assert(inherits(result, "wb_operation_pack_registration_current") &&
+    identical(result, context$result), "OPERATION_PACK_ENTRY_POINT_INVALID", "Expected one exact registration.")
+  result
+}
+
+.wb_pack_runner <- function(op_name) {
+  force(op_name)
+  function(bundle, resolved, effective_cells, inputs, ...) {
+    op <- .wb_operation_pack_registry$operations[[op_name]]$definition$current_definition
+    bound <- stats::setNames(lapply(op$inputs, function(input) {
+      value <- resolved[[input$name]]
+      .wb_operation_pack_assert(is.null(value$values) && !is.null(value$matrix_id),
+        "PRIMITIVE_SOURCE_UNAVAILABLE", "The pilot requires a registered getter-backed matrix input.")
+      features <- if (is.null(input$feature_selection_parameter)) NULL else
+        as.character(unlist(inputs[[input$feature_selection_parameter]], use.names = FALSE))
+      .wb_operation_pack_v5_bind_matrix(bundle, value,
+        if (input$participation == "reference") NULL else effective_cells, features)
+    }), vapply(op$inputs, `[[`, character(1), "name"))
+    params <- inputs[setdiff(names(inputs), c(names(bound), names(.wb_op_engine_input_specs())))]
+    for (key in names(params)) if (identical(op$params_schema$properties[[key]]$type, "array"))
+      params[[key]] <- unname(as.list(params[[key]]))
+    context <- .wb_current_mutation_context(bundle$con, bundle$dir)
+    .wb_operation_pack_assert(!is.null(context) && identical(context$route, "session_execution"),
+      "OPERATION_PACK_EXECUTION_CONTEXT_REQUIRED", "A session owns operation execution.")
+    result <- .wb_operation_pack_execute(bundle, op_name, bound, params,
+      session_id = bundle$pybench_session_binding$session_id %||% NULL,
+      run_id = context$run_id, effective_cells = effective_cells)
+    list(outputs = result$outputs, params = params,
+      primitive_source_occurrences = .wb_prov_native_source_occurrences(bundle, result$request$inputs))
+  }
+}
+
+# Transient admission data for existing typed writers/materializers. None of
+# these grants/capability identities is a separately persisted witness record.
+.wb_pack_prepare <- function(bundle, registration, operation, inputs, params,
+    transition_id, session_id, run_id, generation, preflight, stage_root,
+    effective_cells = NULL, source_refs = list()) {
+  state <- .wb_operation_pack_v2_identity_plain("scworkbench.scientific_state.v1",
+    .wb_operation_pack_registry_snapshot(bundle))
+  request <- list(current = TRUE, params = params, transition = list(transition_id = transition_id,
+    session_id = session_id, run_id = run_id), execution_capability = list(source_state_identity = state))
+  request$inputs <- lapply(operation$inputs, function(input)
+    .wb_operation_pack_v5_matrix_input_descriptor(bundle, input$name, inputs[[input$name]], input, stage_root))
+  request$outputs <- lapply(operation$outputs, function(output)
+    .wb_operation_pack_v5_matrix_output_grant(bundle, request, operation, output, inputs, params,
+      list(name = output$name, descriptor = list(kind = "matrix", writer = "write_matrix"))))
+  request$input_contracts <- lapply(operation$inputs, function(input) list(name = input$name,
+    kind = "matrix", cell_count = length(inputs[[input$name]]$cell_id),
+    max_block_cells = as.integer(params[[input$block_size_parameter]])))
+  attr(operation, "primitive_contract") <- list(inputs = operation$inputs, outputs = operation$outputs)
+  attr(request, "current_operation") <- operation
+  attr(request, "source_guards") <- lapply(inputs, function(value)
+    .wb_operation_pack_matrix_light_guard(bundle, value$matrix_id))
+  request
+}
+
+.wb_pack_sources_current <- function(bundle, request) {
+  for (guard in attr(request, "source_guards")) guard()
+  for (record in request$inputs) {
+    source <- .wb_operation_pack_v5_matrix_source(bundle, record$descriptor$matrix_id)
+    .wb_operation_pack_assert(identical(source, record$descriptor$source_reference),
+      "PRIMITIVE_SOURCE_STALE", "A bound matrix occurrence changed before publication.")
+  }
+  invisible(TRUE)
+}
+
+.wb_pack_adapter <- function(request, operation, inputs, stage_root, bundle) {
+  state <- new.env(parent = emptyenv()); state$used <- FALSE; state$writes <- list()
+  state$matrix_reader_plans <- list(); state$native_readers <- list()
+  base <- list(readers = list(), writers = list(), state = state,
+    consume = function() { state$used <- TRUE; invisible(TRUE) },
+    close_matrix_readers = function() {
+      for (reader in state$matrix_reader_plans) reader$close()
+      invisible(TRUE)
+    })
+  .wb_operation_pack_v5_native_adapter(base, request,
+    attr(request, "current_operation"), inputs, bundle, stage_root)
+}
+
+.wb_pack_context <- function(request, inputs) {
+  list(inputs = stats::setNames(lapply(inputs, function(value)
+    list(kind = "matrix", features = value$feature_id, cells = value$cell_id)), names(inputs)))
+}
+
+.wb_pack_completion <- function(request, registration, operation, writes, adapter) {
+  expected <- vapply(operation$outputs, `[[`, character(1), "name")
+  .wb_operation_pack_assert(setequal(names(writes), expected),
+    "PRIMITIVE_OUTPUT_INCOMPLETE", "Required output closure is incomplete.")
+  reads <- unname(lapply(adapter$state$native_readers, function(reader) reader$completion()))
+  outputs <- lapply(expected, function(name) {
+    value <- writes[[name]]$value
+    list(name = name, allocated_id = value$matrix_id,
+      descriptor = list(kind = "matrix", matrix_fragment_manifest = value$fragment_manifest))
+  })
+  # Only invocation facts and scientific output references/seals are persisted.
+  ledger <- list(schema = "scworkbench.operation.invocation", run_id = request$transition$run_id,
+    operation = operation$qualified_name,
+    source = list(distribution = registration$identity$distribution_identity,
+      definition = registration$identity$operation_definition_identities[[operation$qualified_name]]),
+    parameters = request$params,
+    inputs = lapply(request$inputs, function(record) list(name = record$name,
+      kind = "matrix", matrix_id = record$descriptor$matrix_id,
+      source = list(reference = record$descriptor$source_reference$reference,
+        content_identity = record$descriptor$source_reference$content_identity,
+        producer_occurrence = record$descriptor$source_reference$producer_occurrence %||% NULL))),
+    outputs = lapply(expected, function(name) {
+      value <- writes[[name]]$value
+      list(name = name, kind = "matrix", matrix_id = value$matrix_id,
+        path = file.path("outputs", name, "payload.rds"),
+        payload_sha256 = .wb_operation_pack_v2_file_sha256(writes[[name]]$payload))
+    }), reads = reads, completion = "published")
+  list(outputs = outputs, ledger = ledger)
+}
+
+.wb_pack_write_ledger <- function(ledger, path, completion = ledger$completion) {
+  ledger$completion <- completion
+  .wb_operation_pack_v2_atomic_json(ledger, file.path(path, "invocation.json"))
+  invisible(ledger)
+}
+
+.wb_pack_record_validate <- function(path, load_payloads = FALSE) {
+  fail <- function(code) list(ok = FALSE, code = code)
+  ledger <- tryCatch(jsonlite::read_json(file.path(path, "invocation.json"), simplifyVector = FALSE), error = identity)
+  if (inherits(ledger, "error") || !identical(ledger$schema, "scworkbench.operation.invocation") ||
+      !ledger$completion %in% c("published", "complete") || !length(ledger$outputs)) return(fail("invalid_invocation"))
+  values <- list()
+  for (output in ledger$outputs) {
+    expected <- file.path("outputs", output$name, "payload.rds")
+    if (!identical(output$path, expected) || !grepl("^[A-Za-z][A-Za-z0-9_]*$", output$name))
+      return(fail("invalid_output_reference"))
+    payload <- file.path(path, expected)
+    if (!file.exists(payload) || !identical(.wb_operation_pack_v2_file_sha256(payload), output$payload_sha256))
+      return(fail("output_payload_mismatch"))
+    value <- tryCatch(readRDS(payload), error = identity)
+    if (inherits(value, "error") || !identical(value$kind, "matrix") || !is.null(value$values) ||
+        !identical(value$matrix_id, output$matrix_id)) return(fail("invalid_matrix_output"))
+    manifest <- value$fragment_manifest
+    cursor <- 1L
+    for (part in manifest$fragments) {
+      cells <- value$cell_id[seq.int(cursor, length.out = part$cell_count)]
+      relative <- file.path("outputs", output$name, "fragments", sprintf("part_%06d", part$ordinal))
+      fragment <- file.path(path, relative)
+      if (!dir.exists(fragment)) return(fail("missing_matrix_fragment"))
+      actual <- .wb_operation_pack_v2_identity_scoped(
+        "scworkbench.operation_pack.payload_manifest.v2", "matrix fragment payload tree",
+        list(path = relative, sha256 = .wb_prov_file_tree_sha256(fragment)))
+      if (!identical(actual, part$payload_manifest_identity)) return(fail("matrix_fragment_bytes_mismatch"))
+      matrix <- tryCatch(.wb_bp_open_matrix_dir(fragment), error = identity)
+      if (inherits(matrix, "error") || !identical(rownames(matrix), value$feature_id) ||
+          !identical(colnames(matrix), cells) ||
+          !identical(as.integer(dim(matrix)), c(length(value$feature_id), length(cells))))
+        return(fail("matrix_fragment_axis_mismatch"))
+      cursor <- cursor + length(cells)
+    }
+    if (cursor != length(value$cell_id) + 1L) return(fail("matrix_fragment_coverage_gap"))
+    if (load_payloads) values[[output$name]] <- value
+  }
+  list(ok = TRUE, state = list(state = if (ledger$completion == "complete") "reopened" else "published"),
+    ledger = ledger, retained_payloads = values)
+}

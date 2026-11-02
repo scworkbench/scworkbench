@@ -25,12 +25,24 @@
   # Stage-only predecessor results already have an existing reopened transition
   # seal. Read that seal; do not audit/copy/hash its numerical payload again.
   parts <- strsplit(as.character(row$path[[1]]),"/",fixed=TRUE)[[1]]
-  at <- which(parts=="operation_pack_v2")
+  at <- which(parts=="operation_calls")
   if (length(at)!=1L || length(parts)<at+4L || parts[[at+2L]]!='outputs')
     fail("Matrix source has neither an intake identity nor a retained transition seal.")
   transition <- parts[[at+1L]]; output <- parts[[at+3L]]
   relative <- paste(parts[seq_len(at+1L)],collapse="/")
   path <- .wb_bundle_path_require(bundle,relative,expected_type="directory",purpose="native source seal")
+  if (file.exists(file.path(path, "invocation.json"))) {
+    record <- .wb_pack_record_validate(path)
+    if (!isTRUE(record$ok) || !identical(record$ledger$completion, "complete"))
+      fail("Matrix source invocation is incomplete or invalid.")
+    outputs <- Filter(function(x) identical(x$name, output) &&
+      identical(x$matrix_id, matrix_id), record$ledger$outputs)
+    if (length(outputs) != 1L) fail("Matrix source occurrence differs from its invocation.")
+    value <- readRDS(file.path(path, outputs[[1]]$path))
+    return(list(source_kind = "transition_output", reference = paste0("matrix:", matrix_id),
+      content_identity = value$fragment_manifest$fragments[[1]]$content_identity,
+      state_identity = state, producer_occurrence = list(run_id = record$ledger$run_id, output = output)))
+  }
   request <- jsonlite::read_json(file.path(path,"request.json"),simplifyVector=FALSE)
   receipt <- jsonlite::read_json(file.path(path,"receipt.json"),simplifyVector=FALSE)
   status <- jsonlite::read_json(file.path(path,"state.json"),simplifyVector=FALSE)
@@ -224,6 +236,19 @@
         dimensions=as.integer(c(length(features),length(cells))),feature_id=features,cell_id=cells,
         storage_profile="matrix_backed_chunked_v1",fragment_manifest=manifest,
         publication_grant=record$descriptor$publication_grant,meta=semantic_metadata),class="wb_primitive")
+      if (isTRUE(request$current)) {
+        # Retain scientific axes, values/fragment seals and metadata, not an
+        # administrative grant/manifest witness hierarchy in the payload.
+        value$publication_grant <- NULL
+        value$fragment_manifest$schema <- "scworkbench.matrix.fragments"
+        value$fragment_manifest$logical_grant_identity <- NULL
+        value$fragment_manifest$fragment_manifest_identity <- NULL
+        value$fragment_manifest$feature_order_identity <- NULL
+        value$fragment_manifest$cell_order_identity <- NULL
+        value$fragment_manifest$fragments <- lapply(value$fragment_manifest$fragments, function(part) {
+          part$feature_order_identity <- part$cell_order_identity <- NULL; part
+        })
+      }
       payload <- file.path(stage_root,"outputs",name,"payload.rds")
       saveRDS(value,payload,version=3L,compress=FALSE)
       base$state$writes[[name]] <- list(value=value,payload=payload,semantic_metadata=semantic_metadata,writer="write_matrix")
@@ -366,7 +391,7 @@
   ref <- .wb_validate_reference_shape(ref,"native intake reference")
   transition <- .wb_operation_pack_v2_safe_component(ref$transition_id,"transition_id")
   input <- .wb_operation_pack_v2_safe_component(ref$input,"input")
-  relative <- file.path("operation_pack_v2",transition)
+  relative <- file.path("operation_calls",transition)
   path <- .wb_bundle_path_require(bundle,relative,expected_type="directory",purpose="retained native intake")
   if (!all(file.exists(file.path(path,c("request.json","receipt.json","state.json")))))
     .wb_operation_pack_v3_error("PRIMITIVE_SOURCE_UNAVAILABLE","Native intake invocation is incomplete or unavailable.","resolution")
@@ -377,7 +402,7 @@
   .wb_operation_pack_v3_assert_self_identity(receipt,"receipt_identity","PRIMITIVE_SOURCE_UNAVAILABLE","resolution")
   record <- Filter(function(x) identical(x$name,input),request$inputs)
   contract <- Filter(function(x) identical(x$name,input),request$input_contracts %||% list())
-  valid <- request$pack_abi_version %in% c("5","9") && identical(state$state,"reopened") &&
+  valid <- request$pack_abi_version %in% c("5") && identical(state$state,"reopened") &&
     identical(state$receipt_identity,receipt$receipt_identity) &&
     identical(receipt$request_identity,request$request_identity) &&
     identical(request$transition$run_id,ref$run_id) && length(record)==1L && length(contract)==1L &&

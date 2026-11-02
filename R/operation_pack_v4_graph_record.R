@@ -119,7 +119,7 @@
   transition_id <- .wb_operation_pack_v2_safe_component(transition_id, "transition_id")
   output_name <- .wb_operation_pack_v2_safe_component(output_name, "output_name")
   path <- .wb_bundle_path_require(bundle$dir,
-    file.path("operation_pack_v2", transition_id), expected_type = "directory",
+    file.path("operation_calls", transition_id), expected_type = "directory",
     must_exist = TRUE, purpose = "retained graph transition")
   connections <- c(.wb_graph_bundle_connections(bundle), connections)
   checked <- .wb_operation_pack_v2_record_validate(path, load_payloads = TRUE,
