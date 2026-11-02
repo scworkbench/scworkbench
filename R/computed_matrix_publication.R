@@ -67,6 +67,15 @@ wb_matrix_layer_semantics <- function(layer) {
 }
 
 .wb_operation_pack_v3_matrix_layer_metadata <- function(operation, output, meta) {
+  if (isTRUE(attr(operation, "current_contract"))) {
+    declaration <- Filter(function(x) identical(x$name, output), operation$outputs)
+    expected <- if (length(declaration) == 1L)
+      wb_matrix_layer_semantics(declaration[[1L]]$layer) else NULL
+    value <- meta[[.wb_matrix_layer_field()]]
+    .wb_operation_pack_assert(!is.null(expected) && identical(value, expected),
+      "PRIMITIVE_OUTPUT_LAYER_INVALID", "Output layer differs from its scientific declaration.")
+    return(value)
+  }
   bindings <- Filter(function(x) identical(x$output, output),
     .wb_operation_pack_v3_matrix_layer_bindings(operation))
   value <- if (is.list(meta)) meta[[.wb_matrix_layer_field()]] else NULL

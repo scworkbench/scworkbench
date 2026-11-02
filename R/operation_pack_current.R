@@ -64,6 +64,7 @@
     })
     op$promotion_closure <- stats::setNames(lapply(op$outputs, function(x) list(x$name)),
       vapply(op$outputs, `[[`, character(1), "name"))
+    attr(op, "current_contract") <- TRUE
     definition <- .wb_operation_pack_v2_catalog_definition(op)
     definition$pack_abi_version <- definition$v2_definition <- NULL
     definition$current_definition <- op
