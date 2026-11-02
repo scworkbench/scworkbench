@@ -610,15 +610,21 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
     run_inputs$primitive_input_references <- res$primitive_input_references
   if (!is.null(res$primitive_source_occurrences))
     run_inputs$primitive_source_occurrences <- res$primitive_source_occurrences
+  pack_identity <- .wb_operation_pack_identity_for_op(op_name)
+  # Current core wrappers return the exact admitted effective callback params,
+  # including array shape for a single selected key/feature. Preserve that
+  # representation rather than overwriting it with catalog scalar coercion.
+  run_params <- if (.wb_pack_current(pack_identity))
+    .wb_merge_validated_run_params(validated$params, res$params) else
+    .wb_merge_validated_run_params(res$params, validated$params)
   run <- wb_new_run(
     op_name = op_name,
     inputs  = run_inputs,
-    params  = .wb_merge_validated_run_params(res$params, validated$params),
+    params  = run_params,
     outputs = out,
     notes   = notes,
     run_id = planned_run_id
   )
-  pack_identity <- .wb_operation_pack_identity_for_op(op_name)
   if (!is.null(pack_identity)) {
     run$operation_pack <- pack_identity
     run$operation_definition_sha256 <- as.character(
