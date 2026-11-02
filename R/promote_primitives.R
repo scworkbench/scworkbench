@@ -1157,6 +1157,8 @@ wb_promote_analysis <- function(bundle,
     point = as.integer(prim$point),
     x = as.numeric(prim$x),
     y = as.numeric(prim$y),
+    x_is_negative_zero = as.integer(prim$x == 0 & 1/prim$x < 0),
+    y_is_negative_zero = as.integer(prim$y == 0 & 1/prim$y < 0),
     stringsAsFactors = FALSE
   )
   .wb_db_append_chunked(con, "artifact_curves_2d", cv, chunk_size = 1000L)

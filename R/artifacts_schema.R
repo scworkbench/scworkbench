@@ -1,4 +1,12 @@
 .wb_create_artifacts_schema <- function(con) {
+  ensure_path_zero_flags <- function() {
+    for (field in c("x", "y")) {
+      column <- paste0(field, "_is_negative_zero")
+      if (!.wb_db_has_column(con, "artifact_curves_2d", column))
+        DBI::dbExecute(con, paste0("ALTER TABLE artifact_curves_2d ADD COLUMN ",
+          column, " INTEGER NOT NULL DEFAULT 0 CHECK (", column, " IN (0,1));"))
+    }
+  }
   ensure_relation_numeric_flags <- function() {
     for (field in c("weight", "value", "distance")) for (flag in c("is_nan", "is_negative_zero")) {
       column <- paste0(field, "_", flag)
@@ -34,6 +42,7 @@
         "ALTER TABLE artifact_model_ref ADD COLUMN linkage_json TEXT;")
     ensure_model_tree_columns()
     ensure_relation_numeric_flags()
+    ensure_path_zero_flags()
     return(invisible(TRUE))
   }
   # core artifacts registry
@@ -120,6 +129,7 @@
     );
   ")
   DBI::dbExecute(con, "CREATE INDEX IF NOT EXISTS idx_curve_artifact ON artifact_curves_2d(artifact_id);")
+  ensure_path_zero_flags()
 
   # analytical high-dimensional paths
   DBI::dbExecute(con, "

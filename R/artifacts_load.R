@@ -228,18 +228,29 @@ wb_art_load <- function(bundle, artifact_id, expected_kind = NULL,
       payload_descriptor <- .wb_artifact_object_descriptor(
         art$provenance_json[[1L]], "path_2d_family", artifact_id
       )
+      flag_columns <- vapply(c("x", "y"), function(field) {
+        column <- paste0(field, "_is_negative_zero")
+        if (.wb_db_has_column(con, "artifact_curves_2d", column)) column else paste0("0 AS ", column)
+      }, character(1))
       df <- DBI::dbGetQuery(
         con,
-        "SELECT lineage_id, point, x, y
+        paste0("SELECT lineage_id, point, x, y, ", paste(flag_columns, collapse = ", "), "
          FROM artifact_curves_2d
          WHERE artifact_id = ?
-         ORDER BY lineage_id, point;",
+         ORDER BY lineage_id, point;"),
         params = list(artifact_id)
       )
       .wb_assert(nrow(df) > 0, paste0("wb_art_load(): no rows in artifact_curves_2d for ", artifact_id))
       df <- .wb_artifact_restore_object_row_order(
         df, payload_descriptor, "path_2d_family", artifact_id
       )
+      for (field in c("x", "y")) {
+        zeros <- df[[paste0(field, "_is_negative_zero")]]
+        .wb_assert(!anyNA(zeros) && all(zeros %in% c(0L, 1L)) &&
+          all(is.finite(df[[field]])) && all(zeros == 0L | df[[field]] == 0),
+          paste0("wb_art_load(): contradictory path coordinate flag for ", field, " in ", artifact_id))
+        df[[field]][zeros == 1L] <- -abs(df[[field]][zeros == 1L])
+      }
 
       wb_prim_path_2d_family(
         key = df$lineage_id,
