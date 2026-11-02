@@ -1,4 +1,4 @@
-# Cell-independent keyed table contrast
+# Cell-independent typed table examples
 
 This package uses `scworkbench.operation_pack.current`, the same current
 declaration as the matrix scaffold. Generate it with
@@ -12,7 +12,7 @@ Composite keys containing delimiters remain distinct. Left row/column order and
 other columns survive. Duplicate/missing keys, unequal key sets and nonfinite
 values reject. This method does not define subtraction of missing values.
 
-Current table inputs/outputs are `obs_table` with scalar integer, double,
+Current table inputs/outputs are `obs_table` or `feature_table` with scalar integer, double,
 logical and character columns. The existing typed table codec preserves types,
 binary double precision and typed missing values. List/matrix/attributed columns
 are outside this bounded current route. `table_type` and `entity_kind` are
@@ -35,3 +35,15 @@ promotion, discard and fresh-session artifact reuse through public APIs.
 Finalized recipients support pack-free inspection; new execution requires
 explicit compatible pack activation. Scientific validation remains the author's
 responsibility.
+
+`produce_features` reuses the existing feature shift and summary callback. It
+adds the required explicit `delta` to `value` (the original schema annotates 1),
+emits `features` plus their `summary` sum,
+and propagates missing numeric values according to ordinary R addition/sum.
+Its feature output declares `axis_source="x"`. Core inherits a missing
+`feature_id` column from that input, checks any returned ordered IDs and
+preserves an explicit `meta$matrix_id` registry link. It never guesses a registry
+from equal feature names. Registered linked IDs are checked through getters;
+unscoped owned feature tables remain lawful without a fabricated cell universe.
+Feature IDs must be unique nonmissing character keys. Both output artifacts
+use the same typed getter and durable retirement owners as observation tables.

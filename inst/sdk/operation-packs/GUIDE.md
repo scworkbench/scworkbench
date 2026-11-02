@@ -2,7 +2,8 @@ Current matrix and table slices use one current declaration and invocation facts
 Use the default `current` scaffold for [logical matrix selections](MATRIX_SELECTIONS.md),
 or `template="primitives"` for the cell-independent keyed table recipe and its
 public `scripts/tutorial.R`. The current table route supports typed `obs_table`
-inputs/outputs without a cell axis. Versioned recipes below describe unmigrated
+and `feature_table` inputs/outputs without a cell axis. Feature outputs inherit
+their declared input axis and explicit registry link through core. Versioned recipes below describe unmigrated
 routes; their historical reference envelopes are not the current table API.
 
 # Authoring ABI-v3 operation packs (SDK 1.0.0)

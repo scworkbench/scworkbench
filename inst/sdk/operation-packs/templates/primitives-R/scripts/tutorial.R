@@ -25,3 +25,24 @@ wb_session_discard(fresh$session)
 wb_finalize_recipient_bundle(b)
 wb_close_bundle(b)
 cat("CURRENT_TABLE_PUBLIC_AUTHOR_CHAIN_PASS",root,"\n")
+
+# Cell-independent feature science through the same contract and owners.
+feature_root <- tempfile("current-features-")
+b <- wb_init_bundle(feature_root)
+x <- wb_prim_feature_table(data.frame(feature_id=c("f3","f1"),
+  value=c(pi,2^-40), count=c(NA_integer_,2L)))
+first <- wb_session_run_op(wb_session_new(),b,"@NAMESPACE@::produce_features",inputs=list(x=x,delta=1))
+second <- wb_session_run_op(first$session,b,"@NAMESPACE@::produce_features",
+  inputs=list(x=wb_ref_run(first$run$run_id,"features"),delta=.25))
+expected <- x$table;expected$value <- (expected$value+1)+.25
+stopifnot(identical(second$run$outputs$features$table,expected),!length(wb_cells(b)))
+selectors <- unlist(lapply(c(first$run$run_id,second$run$run_id),function(id)
+  lapply(c("features","summary"),function(name)wb_ref_run(id,name))),recursive=FALSE)
+saved <- wb_session_promote_current(b,second$session,outputs=selectors)
+stopifnot(all(saved$promoted$status=="ok"));wb_session_discard(second$session)
+id <- saved$promoted$artifact_id[saved$promoted$run_id==first$run$run_id & saved$promoted$output=="features"]
+fresh <- wb_session_run_op(wb_session_new(),b,"@NAMESPACE@::produce_features",
+  inputs=list(x=wb_ref_artifact(id,"features"),delta=.25))
+stopifnot(identical(fresh$run$outputs$features$table,expected))
+wb_session_discard(fresh$session);wb_finalize_recipient_bundle(b);wb_close_bundle(b)
+cat("CURRENT_FEATURE_PUBLIC_AUTHOR_CHAIN_PASS",feature_root,"\n")
