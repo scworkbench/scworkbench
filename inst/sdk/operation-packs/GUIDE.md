@@ -1,4 +1,9 @@
-Current matrix pilot: use the default `current` scaffold and [logical matrix selections](MATRIX_SELECTIONS.md). It uses one current declaration and invocation facts. The versioned recipes below describe unmigrated routes, not additional contracts for the current pilot.
+Current matrix and table slices use one current declaration and invocation facts.
+Use the default `current` scaffold for [logical matrix selections](MATRIX_SELECTIONS.md),
+or `template="primitives"` for the cell-independent keyed table recipe and its
+public `scripts/tutorial.R`. The current table route supports typed `obs_table`
+inputs/outputs without a cell axis. Versioned recipes below describe unmigrated
+routes; their historical reference envelopes are not the current table API.
 
 # Authoring ABI-v3 operation packs (SDK 1.0.0)
 
