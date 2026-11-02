@@ -307,7 +307,8 @@
     checked <- .wb_operation_pack_record_validate(path, load_payloads = TRUE,
       bundle = if (committed) bundle else NULL)
     .wb_operation_pack_assert(isTRUE(checked$ok) && identical(checked$ledger$completion, "complete") &&
-      .wb_pack_call_matches(checked$ledger, run$op_name, run$params, run$operation_pack, run$inputs) &&
+      .wb_pack_call_matches(checked$ledger, run$op_name, run$params, run$operation_pack, run$inputs,
+        if (primitive$kind == "cell_vector") primitive$cell_id else NULL) &&
       identical(checked$retained_payloads[[output]], primitive),
       "PRIMITIVE_OUTPUT_INVALID", "Retained table differs from its actual completed invocation output.")
     return(invisible(substring(path, nchar(bundle$dir) + 2L)))

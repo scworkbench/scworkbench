@@ -1230,6 +1230,13 @@
       if (inherits(published, "error")) return(fail("committed_table_invalid"))
       if (isTRUE(published$published)) {
         if (!identical(published$value$kind, output$kind)) return(fail("invalid_output_kind"))
+        if (output$kind == "cell_vector") for (i in seq_len(nrow(calls))) {
+          if (!.wb_pack_call_matches(ledger, calls$op_name[[i]],
+              jsonlite::fromJSON(calls$params_json[[i]], simplifyVector = FALSE),
+              jsonlite::fromJSON(calls$contract_json[[i]], simplifyVector = FALSE)$interface$source_pack,
+              jsonlite::fromJSON(calls$inputs_json[[i]], simplifyVector = FALSE), published$value$cell_id))
+            return(fail("invocation_selection_mismatch"))
+        }
         published_outputs <- c(published_outputs, output$name)
         if (load_payloads) values[[output$name]] <- published$value
         next

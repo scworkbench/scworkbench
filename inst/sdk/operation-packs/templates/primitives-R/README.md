@@ -1,4 +1,4 @@
-# Cell-independent typed table examples
+# Current typed primitive examples
 
 This package uses `scworkbench.operation_pack.current`, the same current
 declaration as the matrix scaffold. Generate it with
