@@ -70,3 +70,17 @@ no selected rows have no output rows. Core inherits omitted key/cell fields
 and rejects provided keys or membership/order that contradict the source.
 The full family is one typed artifact with one exact producer occurrence;
 staged/retained chaining uses the same current owners as vectors and tables.
+
+`shift_space` reuses the existing registered multidimensional coordinate shift.
+Its original required `delta` and `target_id` and optional adversarial `attack`
+default are unchanged. Declare a `space` input with selected or reference
+participation and a `space` output with `axis_source` and `space_id_parameter`.
+Selected inputs read exact effective cells; reference inputs retain their full
+registered source frame independently of query selection. Core carries cell
+and component axes and rejects returned axis contradictions/nonfinite values.
+Current registered outputs use empty primitive metadata; frame/component
+semantics reside in their declared input relationship and exact labels.
+Output identities must be new. The existing HDF5 writer/materializer owns the
+scientific data; after canonical retention commits, the same current retirement
+owner removes the transient coordinate RDS. Fresh reuse names the exact retained
+space identity; no artifact surrogate or historical proof envelope is required.

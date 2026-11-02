@@ -126,6 +126,29 @@
               "const": "selected"
             }
           }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind",
+            "participation"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "space"
+            },
+            "participation": {
+              "enum": [
+                "selected",
+                "reference"
+              ]
+            }
+          }
         }
       ]
     },
@@ -234,6 +257,30 @@
                 "continuous",
                 "categorical"
               ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind",
+            "axis_source",
+            "space_id_parameter"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "space"
+            },
+            "axis_source": {
+              "type": "string"
+            },
+            "space_id_parameter": {
+              "type": "string"
             }
           }
         }

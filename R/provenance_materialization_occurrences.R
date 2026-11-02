@@ -250,7 +250,7 @@
       "FROM prov_run_entity_bindings b LEFT JOIN prov_runs r ON r.snapshot_id=b.snapshot_id AND r.run_id=b.run_id ",
       "LEFT JOIN prov_run_outputs o ON o.snapshot_id=b.snapshot_id AND o.run_id=b.run_id AND o.output_name=b.binding_name ",
       "WHERE b.direction='output' AND b.entity_kind=? AND b.entity_id=? LIMIT 2;"),params=list(kind,id))
-    if(nrow(rows)==1L&&!is.na(rows$run_hash[[1L]])&&
+    if(is.null(source$producer_occurrence)&&nrow(rows)==1L&&!is.na(rows$run_hash[[1L]])&&
         identical(rows$content_hash[[1L]],identity$sha256)&&identical(rows$content_identity_scheme[[1L]],identity$scheme)&&
         identical(rows$output_sha[[1L]],identity$sha256)&&identical(rows$output_scheme[[1L]],identity$scheme)){
       fact$status<-'recorded';fact$reason<-NULL

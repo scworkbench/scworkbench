@@ -520,7 +520,7 @@
     state = "reopened", path = final)
   if (abi_v3 || current) result <- .wb_operation_pack_v3_publish_materializations(bundle,
     result, operation)
-  if (abi_v7) result <- .wb_operation_pack_v7_materialized_outputs(bundle, result)
+  if (abi_v7 || current) result <- .wb_operation_pack_v7_materialized_outputs(bundle, result)
   published <- TRUE
   result
 }

@@ -40,7 +40,10 @@
       function(...) {
         if (isTRUE(adapter$state$used) || length(list(...))) .wb_operation_pack_v3_error(
           "PRIMITIVE_READER_CLOSED", "Native space reader accepts no selection overrides.", "execution")
-        .wb_operation_pack_v7_sources_assert_current(bundle, request, inputs)
+        if (isTRUE(request$current)) {
+          .wb_pack_sources_current(bundle, request)
+          adapter$state$reader_calls[[length(adapter$state$reader_calls) + 1L]] <- list(category = "input", input = name)
+        } else .wb_operation_pack_v7_sources_assert_current(bundle, request, inputs)
         values <- .wb_space_payload_read(bundle, value$space_id, cells = value$cell_id, .plan = plan)
         attr(values, "scworkbench_payload_read") <- NULL
         structure(list(kind = value$kind, space_id = value$space_id, values = values,
@@ -67,6 +70,17 @@
 .wb_operation_pack_v7_space_output <- function(value, grant) {
   .wb_operation_pack_assert(.wb_is_primitive(value) &&
     identical(value$kind, grant$descriptor$kind), "PYBENCH_OUTPUT_INVALID", "Space output kind differs.")
+  axes <- attr(grant, "current_axes")
+  if (!is.null(axes)) {
+    .wb_operation_pack_assert(!length(value$meta %||% list()), "PRIMITIVE_OUTPUT_INVALID",
+      "Current registered spaces carry frame/component semantics through their declared source and labels; primitive metadata must be empty.")
+    .wb_operation_pack_assert((is.null(value$cell_id) || identical(value$cell_id, axes$cells)) &&
+      (is.null(rownames(value$values)) || identical(rownames(value$values), axes$cells)) &&
+      (is.null(colnames(value$values)) || identical(colnames(value$values), axes$components)),
+      "PRIMITIVE_OUTPUT_AXIS_INVALID", "Space output contradicts inherited cell/component axes.")
+    if (is.null(value$cell_id)) value$cell_id <- axes$cells
+    if (is.null(colnames(value$values))) colnames(value$values) <- axes$components
+  }
   constructor <- if (value$kind == "space") wb_prim_space_values else wb_prim_space_2d_values
   out <- constructor(value$values, value$cell_id, value$meta %||% list())
   .wb_operation_pack_assert(is.null(value$space_id) || identical(value$space_id, grant$allocated_id),

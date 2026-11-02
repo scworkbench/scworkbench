@@ -162,6 +162,57 @@
         },
         "additionalProperties": false
       }
+    },
+    {
+      "name": "shift_space",
+      "qualified_name": "@NAMESPACE@::shift_space",
+      "title": "shift_space",
+      "description": "Tiny exact public space qualification.",
+      "runner": ".shift_space",
+      "inputs": [
+        {
+          "name": "x",
+          "kind": "space",
+          "participation": "selected"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "kind": "space",
+          "axis_source": "x",
+          "space_id_parameter": "target_id"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "delta",
+          "target_id"
+        ],
+        "properties": {
+          "delta": {
+            "type": "number",
+            "default": 1
+          },
+          "target_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "attack": {
+            "type": "string",
+            "enum": [
+              "none",
+              "nonfinite",
+              "wrong_cells",
+              "wrong_dims",
+              "source_id"
+            ],
+            "default": "none"
+          }
+        }
+      }
     }
   ]
 }

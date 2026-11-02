@@ -850,6 +850,7 @@
         !identical(publication$mode, "add"))
       value$promotion_mode <- "merge_space_2d"
     result$outputs[[name]] <- value
+    if (isTRUE(attr(operation, "current_contract"))) result$outputs[[name]]$publication_grant <- NULL
     if (identical(publication$schema,
         "scworkbench.operation_pack.space_2d_publication_grant.v1")) {
       .wb_operation_pack_v3_publish_space2d(bundle, result, name, value,

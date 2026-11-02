@@ -32,12 +32,17 @@
     .wb_operation_pack_assert(owned_only || (length(op$inputs) == 1L && length(op$outputs) == 1L),
       "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "The matrix route admits one input/output.")
     .wb_operation_pack_assert(owned_only || all(vapply(c(op$inputs, op$outputs),
-      function(x) x$kind == "matrix", logical(1))), "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID",
+      function(x) x$kind == op$inputs[[1L]]$kind && x$kind %in% c("matrix", "space"), logical(1))), "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID",
       "Current operations use matrix IO or owned primitives.")
     for (output in op$outputs) if (output$kind %in% c("cell_vector", "cell_vector_family"))
       .wb_operation_pack_assert(output$axis_source %in% ins &&
         identical(op$inputs[[match(output$axis_source, ins)]]$kind, output$kind),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Cell output requires its declared inherited input axes.")
+    for (output in op$outputs) if (output$kind == "space")
+      .wb_operation_pack_assert(output$axis_source %in% ins &&
+        identical(op$inputs[[match(output$axis_source, ins)]]$kind, "space") &&
+        output$space_id_parameter %in% names(op$params_schema$properties),
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Space source/target is undeclared.")
     for (output in op$outputs) if (output$kind == "matrix")
       .wb_operation_pack_assert(output$axis_source %in% ins &&
         output$matrix_id_parameter %in% names(op$params_schema$properties),
@@ -77,7 +82,7 @@
       x$storage_profile <- if (x$kind == "matrix") "matrix_backed_chunked_v1" else "r_primitive_rds_v1"
       if (x$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table")) x$category <- "terminal_artifact"
       x$promotion_group <- x$name
-      x$allocated_id_key <- x$matrix_id_parameter; x
+      x$allocated_id_key <- x$matrix_id_parameter %||% x$space_id_parameter; x
     })
     op$promotion_closure <- stats::setNames(lapply(op$outputs, function(x) list(x$name)),
       vapply(op$outputs, `[[`, character(1), "name"))
@@ -126,6 +131,8 @@
     op <- .wb_operation_pack_registry$operations[[op_name]]$definition$current_definition
     bound <- stats::setNames(lapply(op$inputs, function(input) {
       value <- resolved[[input$name]]
+      if (input$kind == "space") return(.wb_operation_pack_v7_bind_space(bundle, value,
+        if (input$participation == "reference") NULL else effective_cells))
       if (input$kind %in% c("cell_vector", "cell_vector_family")) {
         ids <- value$cell_id
         .wb_operation_pack_assert(is.character(ids) && !anyNA(ids) &&
@@ -175,7 +182,7 @@
       .wb_operation_pack_v5_bind_matrix(bundle, value, selection, features)
     }), vapply(op$inputs, `[[`, character(1), "name"))
     attr(bound, "current_sources") <- stats::setNames(lapply(op$inputs, function(input)
-      if (input$kind == "matrix") NULL else .wb_pack_primitive_source(bundle, input$name, resolved[[input$name]])),
+      if (input$kind %in% c("matrix", "space")) NULL else .wb_pack_primitive_source(bundle, input$name, resolved[[input$name]])),
       vapply(op$inputs, `[[`, character(1), "name"))
     params <- inputs[setdiff(names(inputs), c(names(bound), names(.wb_op_engine_input_specs())))]
     for (key in names(params)) if (identical(op$params_schema$properties[[key]]$type, "array"))
@@ -205,6 +212,18 @@
     if (input$kind == "matrix") return(.wb_operation_pack_v5_matrix_input_descriptor(
       bundle, input$name, inputs[[input$name]], input, stage_root))
     value <- inputs[[input$name]]
+    if (input$kind == "space") {
+      source <- attr(value, "native_space_plan")$source
+      binding <- bundle$pybench_session_binding$source_runs[[input$name]]
+      if (!is.null(binding)) source$producer_occurrence <- list(run_id = binding$run_id, output = binding$output)
+      else {
+        producer <- wb_entity_certificate(bundle, "space", value$space_id)$producer
+        .wb_operation_pack_assert(!is.null(producer$run_id), "PRIMITIVE_SOURCE_UNAVAILABLE", "Space producer is unavailable.")
+        source$producer_occurrence <- list(snapshot_id = producer$snapshot_id, run_id = producer$run_id,
+          output = producer$output$output_name)
+      }
+      return(list(name = input$name, descriptor = list(kind = "space", source_reference = source)))
+    }
     list(name = input$name, descriptor = list(kind = input$kind,
       source_reference = attr(inputs, "current_sources")[[input$name]] %||%
         .wb_pack_primitive_source(bundle, input$name, value),
@@ -217,6 +236,20 @@
     if (output$kind == "matrix") return(.wb_operation_pack_v5_matrix_output_grant(
       bundle, request, operation, output, inputs, params,
       list(name = output$name, descriptor = list(kind = "matrix", writer = "write_matrix"))))
+    if (output$kind == "space") {
+      source <- inputs[[output$axis_source]]; labels <- attr(source, "native_space_plan")$meta$dim_labels
+      publication <- .wb_operation_pack_v3_publication_grant(bundle,
+        list(output = output$name, policy = "native_space_add_v7", target_kind = "space",
+          target_id_parameter = output$space_id_parameter), operation, params,
+        request$execution_capability$source_state_identity)
+      grant <- list(name = output$name, allocated_id = params[[output$space_id_parameter]],
+        descriptor = list(kind = "space", writer = "write_space", publication_grant = publication,
+          expected_dimensions = as.list(source$dimensions),
+          expected_cell_order_identity = .wb_operation_pack_v2_identity_plain("scworkbench.cell_order.v1", source$cell_id),
+          expected_dimension_order_identity = .wb_operation_pack_v2_identity_plain("scworkbench.dimension_order.v1", labels)))
+      attr(grant, "current_axes") <- list(cells = source$cell_id, components = labels)
+      return(grant)
+    }
     list(name = output$name, descriptor = list(kind = output$kind, writer = "write_terminal_primitive"))
   })
   request$input_contracts <- lapply(operation$inputs, function(input) list(name = input$name,
@@ -232,6 +265,13 @@
 .wb_pack_sources_current <- function(bundle, request) {
   for (guard in attr(request, "source_guards")) guard()
   for (record in request$inputs) {
+    if (record$descriptor$kind == "space") {
+      id <- sub("space:", "", record$descriptor$source_reference$reference, fixed = TRUE)
+      actual <- .wb_space_payload_native_source(bundle, id)$source
+      expected <- record$descriptor$source_reference; expected$producer_occurrence <- NULL
+      .wb_operation_pack_assert(identical(actual, expected), "PRIMITIVE_SOURCE_STALE", "Space source changed after binding.")
+      next
+    }
     if (record$descriptor$kind != "matrix") next
     source <- .wb_operation_pack_v5_matrix_source(bundle, record$descriptor$matrix_id)
     .wb_operation_pack_assert(identical(source, record$descriptor$source_reference),
@@ -248,8 +288,9 @@
       for (reader in state$matrix_reader_plans) reader$close()
       invisible(TRUE)
     }
-  .wb_operation_pack_v5_native_adapter(base, request,
+  base <- .wb_operation_pack_v5_native_adapter(base, request,
     attr(request, "current_operation"), inputs, bundle, stage_root)
+  .wb_operation_pack_v7_adapter(base, request, operation, inputs, bundle)
 }
 
 .wb_pack_context <- function(request, inputs) {
@@ -303,7 +344,7 @@
         producer_occurrence = record$descriptor$source_reference$producer_occurrence %||% NULL))),
     outputs = lapply(expected, function(name) {
       value <- writes[[name]]$value
-      list(name = name, kind = value$kind, matrix_id = value$matrix_id,
+      list(name = name, kind = value$kind, matrix_id = value$matrix_id, space_id = value$space_id,
         path = file.path("outputs", name, "payload.rds"),
         payload_sha256 = .wb_operation_pack_v2_file_sha256(writes[[name]]$payload))
     }), reads = reads, completion = "published")
@@ -317,6 +358,17 @@
 }
 
 .wb_pack_assert_retention <- function(bundle, run, output, primitive) {
+  if (primitive$kind == "space") {
+    path <- .wb_pack_call_path(bundle, run$run_id)
+    committed <- .wb_pack_published_primitive(bundle, run$run_id)$committed
+    checked <- .wb_operation_pack_record_validate(path, load_payloads = TRUE, bundle = if (committed) bundle else NULL)
+    value <- checked$retained_payloads[[output]]
+    .wb_operation_pack_assert(isTRUE(checked$ok) &&
+      .wb_pack_call_matches(checked$ledger, run$op_name, run$params, run$operation_pack, run$inputs, primitive$cell_id) &&
+      identical(value$space_id, primitive$space_id) && identical(value$cell_id, primitive$cell_id),
+      "PRIMITIVE_OUTPUT_INVALID", "Retained space differs from its exact invocation output.")
+    return(invisible(substring(path, nchar(bundle$dir) + 2L)))
+  }
   if (primitive$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table")) {
     path <- .wb_pack_call_path(bundle, run$run_id)
     committed <- .wb_pack_published_primitive(bundle, run$run_id)$committed
@@ -391,12 +443,14 @@
     # logical name or infer an occurrence from equal content.
     occurrence <- if (identical(symbolic$ref_type, "run"))
       list(run_id = symbolic$run_id, output = symbolic$output) else
+      if (actual$kind == "space") fact$producer_occurrence else
       if (is.null(fact$producer_occurrence$snapshot_id)) fact$producer_occurrence else NULL
+    id <- actual$matrix_id %||% actual$space_id
     expected <- list(name = input$name, kind = actual$kind, matrix_id = actual$matrix_id,
-      source = list(reference = paste0(actual$kind, ":", actual$matrix_id),
+      source = list(reference = paste0(actual$kind, ":", id),
         content_identity = fact$content_identity, producer_occurrence = occurrence))
     if (is.null(fact$content_identity) || !identical(fact$kind, actual$kind) ||
-        !identical(fact$entity_id, actual$matrix_id) || !same(input, expected)) return(FALSE)
+        !identical(fact$entity_id, id) || !same(input, expected)) return(FALSE)
   }
   coverage <- inputs$coverage$per_input
   if (!is.null(cell_ids) && length(coverage) == 1L &&
@@ -449,6 +503,22 @@
     "JOIN prov_commits c ON c.commit_id=h.commit_id ",
     "WHERE o.run_id=? AND o.output_name=? AND c.state='complete';"), params = list(run_id, output))
   .wb_operation_pack_assert(nrow(rows) > 0L, "PRIMITIVE_OUTPUT_INVALID", "Committed output association is missing.")
+  if (all(rows$primitive_kind == "space")) {
+    bindings <- DBI::dbGetQuery(source$con, paste0(
+      "SELECT DISTINCT b.entity_id FROM prov_run_entity_bindings b JOIN prov_commits c ON c.commit_id=b.commit_id ",
+      "WHERE b.run_id=? AND b.binding_name=? AND b.direction='output' AND b.entity_kind='space' AND c.state='complete';"),
+      params = list(run_id, output))
+    .wb_operation_pack_assert(nrow(bindings) == 1L, "PRIMITIVE_OUTPUT_INVALID", "Committed space association is missing or ambiguous.")
+    id <- bindings$entity_id[[1L]]; value <- .wb_operation_pack_v7_bind_space(source, wb_prim_space(id))
+    attr(value, "native_space_plan") <- NULL
+    producer <- wb_entity_certificate(source, "space", id)$producer
+    identity <- .wb_prov_payload_identity(source, value)
+    .wb_operation_pack_assert(identical(producer$run_id, run_id) && identical(producer$output$output_name, output) &&
+      all(rows$content_sha256 == identity$content_sha256) && all(rows$content_identity_scheme == identity$content_identity_scheme),
+      "PRIMITIVE_OUTPUT_INVALID", "Published space differs from its exact committed output.")
+    return(list(committed = TRUE, published = TRUE, value = value, artifact_id = NA_character_,
+      snapshot_id = producer$snapshot_id))
+  }
   ids <- unique(rows$artifact_id)
   if (all(is.na(ids) | !nzchar(ids))) return(list(committed = TRUE, published = FALSE))
   .wb_operation_pack_assert(length(ids) == 1L && !anyNA(ids) && nzchar(ids) &&

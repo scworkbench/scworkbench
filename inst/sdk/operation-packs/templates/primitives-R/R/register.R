@@ -4,5 +4,6 @@ register_operation_pack <- function() {
     list(`@NAMESPACE@::keyed_contrast` = .keyed_contrast,
       `@NAMESPACE@::produce_features` = .produce_features,
       `@NAMESPACE@::shift_vector` = .shift_vector,
-      `@NAMESPACE@::shift_family` = .shift_family))
+      `@NAMESPACE@::shift_family` = .shift_family,
+      `@NAMESPACE@::shift_space` = .shift_space))
 }
