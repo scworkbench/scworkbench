@@ -406,6 +406,9 @@
         primitive <- runs[[rid]]$outputs[[name]]
         relative <- .wb_pack_assert_retention(staging_bundle, runs[[rid]], name, primitive)
         .wb_prepare_staged_payload(staging_bundle, workspace, relative)
+        if (identical(primitive$kind, "obs_table"))
+          .wb_promotion_workspace_retire_after_commit(workspace,
+            file.path(relative, "outputs", name, "payload.rds"))
       }
       next
     }

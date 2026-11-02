@@ -451,7 +451,7 @@ wb_promote_analysis <- function(bundle,
   promotion_error <- NULL
   on.exit({
     if (transaction_open) try(DBI::dbRollback(bundle$con), silent = TRUE)
-    if (!is.null(promotion_error)) .wb_promotion_workspace_cleanup(workspace)
+    if (!is.null(promotion_error) && transaction_open) .wb_promotion_workspace_cleanup(workspace)
   }, add = TRUE, after = FALSE)
   DBI::dbBegin(bundle$con)
   transaction_open <- TRUE
@@ -711,6 +711,8 @@ wb_promote_analysis <- function(bundle,
   }
   DBI::dbCommit(bundle$con)
   transaction_open <- FALSE
+  .wb_promotion_transaction_fault("after_database_commit_before_retirement",
+    commit_id = commit_id, workspace = workspace)
   .wb_promotion_workspace_retire(workspace)
   if (dir.exists(workspace$pending_root)) unlink(workspace$pending_root, recursive = TRUE, force = TRUE)
   # The enclosing successful writer scope publishes exactly after both the

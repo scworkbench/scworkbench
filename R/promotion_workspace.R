@@ -32,6 +32,20 @@
 
 .wb_promotion_workspace_retire <- function(workspace) {
   for (path in workspace$retire_after_commit) {
+    if (identical(basename(path), "payload.rds") && identical(basename(dirname(dirname(path))), "outputs")) {
+      call <- dirname(dirname(dirname(path)))
+      if (file.exists(file.path(call, "invocation.json"))) {
+        result <- .wb_operation_pack_record_validate(call, bundle = workspace$bundle)
+        .wb_operation_pack_assert(isTRUE(result$ok), "PRIMITIVE_OUTPUT_INVALID", "Committed table retirement validation failed.")
+        name <- basename(dirname(path))
+        if (!name %in% result$published_outputs) next
+        ledger <- result$ledger
+        ledger$outputs <- lapply(ledger$outputs, function(output) {
+          if (identical(output$name, name)) list(name = name, kind = "obs_table") else output
+        })
+        if (!identical(ledger, result$ledger)) .wb_pack_write_ledger(ledger, call)
+      }
+    }
     if (file.exists(path) || dir.exists(path)) unlink(path, recursive = TRUE, force = TRUE)
   }
   invisible(TRUE)

@@ -1198,8 +1198,18 @@
         return(fail("invocation_call_facts_mismatch"))
     }
   }
-  values <- list()
+  values <- list(); published_outputs <- character()
   for (output in ledger$outputs) {
+    if (!grepl("^[A-Za-z][A-Za-z0-9_]*$", output$name)) return(fail("invalid_output_reference"))
+    if (!is.null(bundle) && identical(output$kind, "obs_table")) {
+      published <- tryCatch(.wb_pack_published_table(bundle, ledger$run_id, output$name), error = identity)
+      if (inherits(published, "error")) return(fail("committed_table_invalid"))
+      if (isTRUE(published$published)) {
+        published_outputs <- c(published_outputs, output$name)
+        if (load_payloads) values[[output$name]] <- published$value
+        next
+      }
+    }
     expected <- file.path("outputs", output$name, "payload.rds")
     if (!identical(output$path, expected) || !grepl("^[A-Za-z][A-Za-z0-9_]*$", output$name))
       return(fail("invalid_output_reference"))
@@ -1255,7 +1265,7 @@
     if (load_payloads) values[[output$name]] <- value
   }
   list(ok = TRUE, state = list(state = if (ledger$completion == "complete") "reopened" else "published"),
-    ledger = ledger, retained_payloads = values)
+    ledger = ledger, retained_payloads = values, published_outputs = published_outputs)
 }
 
 .wb_operation_pack_record_validate <- function(path, load_payloads = FALSE,
@@ -1561,6 +1571,22 @@
   if (!dir.exists(root)) return(invisible(TRUE))
   records <- setdiff(list.dirs(root, recursive = FALSE, full.names = TRUE), pending)
   for (record in records) {
+    if (file.exists(file.path(record, "invocation.json"))) {
+      ledger <- tryCatch(jsonlite::read_json(file.path(record, "invocation.json")), error = identity)
+      if (!inherits(ledger, "error")) {
+        committed <- tryCatch(.wb_pack_published_table(bundle, ledger$run_id)$committed, error = function(e) TRUE)
+        reference_only <- any(vapply(ledger$outputs, function(x) identical(x$kind, "obs_table") && is.null(x$path), logical(1)))
+        if (committed || reference_only) {
+          result <- .wb_operation_pack_record_validate(record, bundle = bundle)
+          .wb_operation_pack_assert(isTRUE(result$ok), "PRIMITIVE_OUTPUT_INVALID",
+            paste0("Committed invocation is invalid and preserved: ", basename(record), " (", result$code, ")."))
+          paths <- vapply(result$published_outputs, function(name)
+            file.path(record, "outputs", name, "payload.rds"), character(1))
+          .wb_promotion_workspace_retire(list(bundle = bundle, retire_after_commit = paths))
+          next
+        }
+      }
+    }
     result <- .wb_operation_pack_record_validate(record, load_payloads = FALSE)
     state <- as.character(result$state$state %||% "")[1]
     if (isTRUE(result$ok) && identical(state, "published")) {

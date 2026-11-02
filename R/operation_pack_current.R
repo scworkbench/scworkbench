@@ -269,7 +269,9 @@
 .wb_pack_assert_retention <- function(bundle, run, output, primitive) {
   if (primitive$kind == "obs_table") {
     path <- .wb_pack_call_path(bundle, run$run_id)
-    checked <- .wb_operation_pack_record_validate(path, load_payloads = TRUE)
+    committed <- .wb_pack_published_table(bundle, run$run_id)$committed
+    checked <- .wb_operation_pack_record_validate(path, load_payloads = TRUE,
+      bundle = if (committed) bundle else NULL)
     .wb_operation_pack_assert(isTRUE(checked$ok) && identical(checked$ledger$completion, "complete") &&
       .wb_pack_call_matches(checked$ledger, run$op_name, run$params, run$operation_pack, run$inputs) &&
       identical(checked$retained_payloads[[output]], primitive),
@@ -363,6 +365,41 @@
   }, paths)
   .wb_operation_pack_assert(length(paths) == 1L, "PRIMITIVE_SOURCE_UNAVAILABLE", "The exact invocation is unavailable or ambiguous.")
   paths[[1L]]
+}
+
+# Read the same canonical database through a separate reader on writable
+# bundles: rows visible only inside the caller's transaction are not durable.
+# Finalized read-only bundles already have a committed immutable connection.
+.wb_pack_published_table <- function(bundle, run_id, output = NULL) {
+  source <- bundle
+  source$con <- .wb_sqlite_aux_read_connect(bundle$con)
+  on.exit(DBI::dbDisconnect(source$con), add = TRUE)
+  source$read_only <- TRUE
+  committed <- DBI::dbGetQuery(source$con, paste0(
+    "SELECT 1 FROM prov_runs r JOIN prov_heads h ON h.snapshot_id=r.snapshot_id ",
+    "JOIN prov_commits c ON c.commit_id=h.commit_id ",
+    "WHERE r.run_id=? AND c.state='complete' LIMIT 1;"), params = list(run_id))
+  if (!nrow(committed)) return(list(committed = FALSE))
+  if (is.null(output)) return(list(committed = TRUE))
+  rows <- DBI::dbGetQuery(source$con, paste0(
+    "SELECT o.artifact_id,o.primitive_kind,o.content_sha256,o.content_identity_scheme ",
+    "FROM prov_run_outputs o JOIN prov_heads h ON h.snapshot_id=o.snapshot_id ",
+    "JOIN prov_commits c ON c.commit_id=h.commit_id ",
+    "WHERE o.run_id=? AND o.output_name=? AND c.state='complete';"), params = list(run_id, output))
+  .wb_operation_pack_assert(nrow(rows) > 0L, "PRIMITIVE_OUTPUT_INVALID", "Committed output association is missing.")
+  ids <- unique(rows$artifact_id)
+  if (all(is.na(ids) | !nzchar(ids))) return(list(committed = TRUE, published = FALSE))
+  .wb_operation_pack_assert(length(ids) == 1L && !anyNA(ids) && nzchar(ids) &&
+    all(rows$primitive_kind == "obs_table"), "PRIMITIVE_OUTPUT_INVALID", "Committed table association is ambiguous.")
+  value <- wb_art_load(source, ids[[1L]], expected_kind = "obs_table")
+  producer <- wb_entity_certificate(source, "artifact", ids[[1L]])$producer
+  identity <- .wb_prov_payload_identity(source, value)
+  .wb_operation_pack_assert(identical(producer$run_id, run_id) &&
+    identical(producer$output$output_name, output) &&
+    all(rows$content_sha256 == identity$content_sha256) &&
+    all(rows$content_identity_scheme == identity$content_identity_scheme),
+    "PRIMITIVE_OUTPUT_INVALID", "Published table differs from its exact committed output.")
+  list(committed = TRUE, published = TRUE, value = value)
 }
 
 .wb_pack_table_source <- function(bundle, name, value) {
