@@ -277,6 +277,9 @@
     declaration <- operation$outputs[[match(name, expected)]]
     if (value$kind %in% c("cell_vector", "cell_vector_family")) .wb_operation_pack_assert(
       identical(value$value_type, declaration$value_kind), "PRIMITIVE_OUTPUT_INVALID", "Vector semantics differ from the declaration.")
+    if (value$kind == "cell_vector_family") .wb_operation_pack_assert(
+      is.double(value$value) && !any(is.nan(value$value) | is.infinite(value$value)),
+      "PRIMITIVE_OUTPUT_INVALID", "Family values must retain double precision and admit only NA_real_ as missing.")
     if (value$kind %in% c("feature_table", "obs_table")) {
       storage <- .wb_table_storage(value)
       .wb_operation_pack_assert(!is.null(storage) && !any(storage$types == "legacy"),

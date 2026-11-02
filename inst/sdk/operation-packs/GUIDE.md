@@ -8,6 +8,10 @@ also includes the existing finite numeric `shift_vector` method. Its current
 `cell_vector` input declares selected participation; core carries the ordered
 selected-cell axis to the output declared with `axis_source` and `value_kind`.
 The public tutorial demonstrates staged and retained reuse for all three methods.
+The same owners also support `cell_vector_family`: `shift_family` preserves
+runtime keys and each member's sparse selected-cell axis without padding.
+Its unchanged numeric science allows `NA_real_` and rejects NaN/Inf. The full
+family retains one exact input/output occurrence and one typed artifact.
 Versioned recipes below describe unmigrated
 routes; their historical reference envelopes are not the current table API.
 
