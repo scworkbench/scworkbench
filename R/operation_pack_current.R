@@ -134,12 +134,13 @@
 .wb_pack_prepare <- function(bundle, registration, operation, inputs, params,
     transition_id, session_id, run_id, generation, preflight, stage_root,
     effective_cells = NULL, source_refs = list()) {
-  state <- .wb_operation_pack_v2_identity_plain("scworkbench.scientific_state.v1",
-    .wb_operation_pack_registry_snapshot(bundle))
   request <- list(current = TRUE, params = params, transition = list(transition_id = transition_id,
-    session_id = session_id, run_id = run_id), execution_capability = list(source_state_identity = state))
+    session_id = session_id, run_id = run_id))
   request$inputs <- lapply(operation$inputs, function(input)
     .wb_operation_pack_v5_matrix_input_descriptor(bundle, input$name, inputs[[input$name]], input, stage_root))
+  request$execution_capability <- list(source_state_identity =
+    .wb_operation_pack_v2_identity_plain("scworkbench.invocation.sources",
+      lapply(request$inputs, function(record) record$descriptor$source_reference)))
   request$outputs <- lapply(operation$outputs, function(output)
     .wb_operation_pack_v5_matrix_output_grant(bundle, request, operation, output, inputs, params,
       list(name = output$name, descriptor = list(kind = "matrix", writer = "write_matrix"))))
@@ -275,5 +276,5 @@
     !is.null(value) && identical(value$matrix_id, primitive$matrix_id) &&
     identical(value$feature_id, primitive$feature_id) && identical(value$cell_id, primitive$cell_id),
     "PRIMITIVE_OUTPUT_INVALID", "Retained matrix differs from its actual completed invocation output.")
-  invisible(TRUE)
+  invisible(relative)
 }

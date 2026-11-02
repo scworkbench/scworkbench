@@ -678,7 +678,8 @@
       "Matrix membership differs from the issued selected cell axis.",
       "publication")
   manifest <- value$fragment_manifest
-  source <- as.character(value$meta$source %||% "operation_pack_v3")[1]
+  source <- as.character(value$meta$source %||%
+    if (isTRUE(attr(operation, "current_contract"))) operation$qualified_name else "operation_pack_v3")[1]
   description <- as.character(value$meta$description %||% paste0(
     "Operation-pack materialization from ", source_id))[1]
   paths <- vapply(manifest$fragments, function(x) file.path(

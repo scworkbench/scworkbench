@@ -399,6 +399,16 @@
   if (is.null(staging_bundle)) return(invisible(workspace))
   for (rid in topo) {
     if (.wb_run_is_committed(bundle, rid)) next
+    if (.wb_pack_current(runs[[rid]]$operation_pack)) {
+      # Reuse the same publication workspace for the actual completed output
+      # record. No synthetic receipt or new per-run witness pointer is needed.
+      for (name in names(runs[[rid]]$outputs)) {
+        primitive <- runs[[rid]]$outputs[[name]]
+        relative <- .wb_pack_assert_retention(staging_bundle, runs[[rid]], name, primitive)
+        .wb_prepare_staged_payload(staging_bundle, workspace, relative)
+      }
+      next
+    }
     transition <- runs[[rid]]$operation_pack_transition %||% NULL
     if (is.null(transition)) next
     transition_id <- .wb_operation_pack_v2_safe_component(

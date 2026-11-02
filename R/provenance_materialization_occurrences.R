@@ -29,6 +29,31 @@
   root <- .wb_operation_pack_v2_store(bundle)
   paths <- if(dir.exists(root))list.dirs(root,recursive=FALSE,full.names=TRUE)else character()
   for(path in paths){
+    if (file.exists(file.path(path, 'invocation.json'))) {
+      # Current records contain actual invocation/output references. Project
+      # these facts directly; do not synthesize request/receipt witnesses.
+      ledger <- tryCatch({
+        relative <- substring(path, nchar(bundle$dir) + 2L)
+        safe <- .wb_bundle_path_require(bundle, relative, expected_type='directory', purpose='invocation metadata')
+        jsonlite::read_json(file.path(safe, 'invocation.json'), simplifyVector=FALSE)
+      }, error=function(e) NULL)
+      if (is.null(ledger) || !identical(ledger$completion, 'complete')) next
+      rid <- scalar(ledger$run_id)
+      recorded <- call_rows[call_rows$run_id==rid,,drop=FALSE]
+      if (is.null(read_call(recorded)) || !all(as.character(recorded$op_name)==ledger$operation)) next
+      for (o in ledger$outputs) {
+        kind <- normalize_kind(scalar(o$kind)); id <- scalar(o$matrix_id); name <- scalar(o$name)
+        if (is.null(kind) || is.null(id) || is.null(name)) next
+        hits <- outputs[outputs$run_id==rid & outputs$output_name==name &
+          vapply(as.character(outputs$primitive_kind),normalize_kind,character(1))==kind,,drop=FALSE]
+        keys <- unique(paste(hits$content_identity_scheme,hits$content_sha256,sep=':'))
+        if (!nrow(hits) || length(keys)!=1L) next
+        producers[[length(producers)+1L]] <- list(kind=kind,id=id,run_id=rid,output=name,
+          snapshots=sort(unique(as.character(hits$snapshot_id))),
+          identity=list(sha256=scalar(hits$content_sha256),scheme=scalar(hits$content_identity_scheme)))
+      }
+      next
+    }
     # Only contained, self-consistent JSON invocation records; never load RDS.
     header <- tryCatch({
       relative <- substring(path,nchar(bundle$dir)+2L)
