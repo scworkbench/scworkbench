@@ -28,16 +28,16 @@
       .wb_operation_pack_assert(all(keys %in% names(op$params_schema$properties)),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Axis/block parameter is undeclared.")
     }
-    owned_only <- all(vapply(c(op$inputs, op$outputs), function(x) x$kind %in% c("cell_vector", "feature_table", "obs_table"), logical(1)))
+    owned_only <- all(vapply(c(op$inputs, op$outputs), function(x) x$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table"), logical(1)))
     .wb_operation_pack_assert(owned_only || (length(op$inputs) == 1L && length(op$outputs) == 1L),
       "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "The matrix route admits one input/output.")
     .wb_operation_pack_assert(owned_only || all(vapply(c(op$inputs, op$outputs),
       function(x) x$kind == "matrix", logical(1))), "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID",
       "Current operations use matrix IO or owned primitives.")
-    for (output in op$outputs) if (output$kind == "cell_vector")
+    for (output in op$outputs) if (output$kind %in% c("cell_vector", "cell_vector_family"))
       .wb_operation_pack_assert(output$axis_source %in% ins &&
-        identical(op$inputs[[match(output$axis_source, ins)]]$kind, "cell_vector"),
-        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Vector output requires its declared inherited cell-vector axis.")
+        identical(op$inputs[[match(output$axis_source, ins)]]$kind, output$kind),
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Cell output requires its declared inherited input axes.")
     for (output in op$outputs) if (output$kind == "matrix")
       .wb_operation_pack_assert(output$axis_source %in% ins &&
         output$matrix_id_parameter %in% names(op$params_schema$properties),
@@ -75,7 +75,7 @@
     op$outputs <- lapply(op$outputs, function(x) {
       x$required <- TRUE; x$category <- "terminal_materialization"
       x$storage_profile <- if (x$kind == "matrix") "matrix_backed_chunked_v1" else "r_primitive_rds_v1"
-      if (x$kind %in% c("cell_vector", "feature_table", "obs_table")) x$category <- "terminal_artifact"
+      if (x$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table")) x$category <- "terminal_artifact"
       x$promotion_group <- x$name
       x$allocated_id_key <- x$matrix_id_parameter; x
     })
@@ -126,12 +126,25 @@
     op <- .wb_operation_pack_registry$operations[[op_name]]$definition$current_definition
     bound <- stats::setNames(lapply(op$inputs, function(input) {
       value <- resolved[[input$name]]
-      if (input$kind == "cell_vector") {
+      if (input$kind %in% c("cell_vector", "cell_vector_family")) {
         ids <- value$cell_id
-        .wb_operation_pack_assert(is.character(ids) && !anyNA(ids) && !anyDuplicated(ids) &&
+        .wb_operation_pack_assert(is.character(ids) && !anyNA(ids) &&
           all(nzchar(ids)) && length(ids) == length(value$value),
           "PRIMITIVE_INPUT_AXIS_INVALID", "Cell vectors require unique nonmissing keys and one value per cell.")
-        index <- match(effective_cells, ids)
+        if (input$kind == "cell_vector_family") {
+          .wb_operation_pack_assert(is.character(value$key) && length(value$key) == length(ids) &&
+            !anyNA(value$key) && all(nzchar(value$key)) &&
+            !anyDuplicated(data.frame(key = value$key, cell_id = ids)) && is.numeric(value$value),
+            "PRIMITIVE_INPUT_AXIS_INVALID", "Families require unique nonmissing key/cell tuples and numeric values.")
+          index <- unlist(lapply(unique(value$key), function(key) {
+            rows <- which(value$key == key)
+            rows[match(effective_cells[effective_cells %in% ids[rows]], ids[rows])]
+          }), use.names = FALSE)
+          value$key <- value$key[index]
+        } else {
+          .wb_operation_pack_assert(!anyDuplicated(ids), "PRIMITIVE_INPUT_AXIS_INVALID", "Vector cell IDs must be unique.")
+          index <- match(effective_cells, ids)
+        }
         .wb_operation_pack_assert(!anyNA(index), "PRIMITIVE_INPUT_AXIS_INVALID", "Selected cells exceed the vector axis.")
         value$cell_id <- ids[index]; value$value <- value$value[index]
         if (!is.null(names(value$value))) names(value$value) <- value$cell_id
@@ -175,7 +188,7 @@
       run_id = context$run_id, effective_cells = effective_cells)
     value <- list(outputs = result$outputs, params = params,
       primitive_source_occurrences = .wb_prov_native_source_occurrences(bundle, result$request$inputs))
-    tables <- Filter(function(x) x$kind %in% c("cell_vector", "feature_table", "obs_table"), resolved)
+    tables <- Filter(function(x) x$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table"), resolved)
     if (length(tables)) value$primitive_input_references <- lapply(tables, .wb_prim_summary)
     value
   }
@@ -195,7 +208,7 @@
     list(name = input$name, descriptor = list(kind = input$kind,
       source_reference = attr(inputs, "current_sources")[[input$name]] %||%
         .wb_pack_primitive_source(bundle, input$name, value),
-      dimensions = as.list(if (input$kind == "cell_vector") length(value$value) else dim(value$table))))
+      dimensions = as.list(if (input$kind %in% c("cell_vector", "cell_vector_family")) length(value$value) else dim(value$table))))
   })
   request$execution_capability <- list(source_state_identity =
     .wb_operation_pack_v2_identity_plain("scworkbench.invocation.sources",
@@ -262,7 +275,7 @@
   outputs <- lapply(expected, function(name) {
     value <- writes[[name]]$value
     declaration <- operation$outputs[[match(name, expected)]]
-    if (value$kind == "cell_vector") .wb_operation_pack_assert(
+    if (value$kind %in% c("cell_vector", "cell_vector_family")) .wb_operation_pack_assert(
       identical(value$value_type, declaration$value_kind), "PRIMITIVE_OUTPUT_INVALID", "Vector semantics differ from the declaration.")
     if (value$kind %in% c("feature_table", "obs_table")) {
       storage <- .wb_table_storage(value)
@@ -301,14 +314,15 @@
 }
 
 .wb_pack_assert_retention <- function(bundle, run, output, primitive) {
-  if (primitive$kind %in% c("cell_vector", "feature_table", "obs_table")) {
+  if (primitive$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table")) {
     path <- .wb_pack_call_path(bundle, run$run_id)
     committed <- .wb_pack_published_primitive(bundle, run$run_id)$committed
     checked <- .wb_operation_pack_record_validate(path, load_payloads = TRUE,
       bundle = if (committed) bundle else NULL)
     .wb_operation_pack_assert(isTRUE(checked$ok) && identical(checked$ledger$completion, "complete") &&
       .wb_pack_call_matches(checked$ledger, run$op_name, run$params, run$operation_pack, run$inputs,
-        if (primitive$kind == "cell_vector") primitive$cell_id else NULL) &&
+        if (primitive$kind %in% c("cell_vector", "cell_vector_family")) primitive$cell_id else NULL,
+        if (primitive$kind == "cell_vector_family") primitive$key else NULL) &&
       identical(checked$retained_payloads[[output]], primitive),
       "PRIMITIVE_OUTPUT_INVALID", "Retained table differs from its actual completed invocation output.")
     return(invisible(substring(path, nchar(bundle$dir) + 2L)))
@@ -335,7 +349,7 @@
 }
 
 # Compare actual call facts, without another persisted hash/witness layer.
-.wb_pack_call_matches <- function(ledger, operation, params, source, inputs, cell_ids = NULL) {
+.wb_pack_call_matches <- function(ledger, operation, params, source, inputs, cell_ids = NULL, cell_keys = NULL) {
   same <- function(x, y) identical(.wb_operation_pack_canonical_json(x),
     .wb_operation_pack_canonical_json(y))
   # Canonical run params include engine controls as well as scientific params.
@@ -356,7 +370,7 @@
     actual <- resolved[[input$name]]
     fact <- inputs$primitive_source_occurrences[[input$name]]
     symbolic <- inputs$user_inputs[[input$name]]
-    if (actual$kind %in% c("cell_vector", "feature_table", "obs_table")) {
+    if (actual$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table")) {
       expected <- list(name = input$name, kind = actual$kind, matrix_id = NULL,
         source = list(reference = fact$entity_id, content_identity = fact$content_identity,
           producer_occurrence = fact$producer_occurrence %||% NULL))
@@ -385,8 +399,14 @@
   if (!is.null(cell_ids) && length(coverage) == 1L &&
       identical(coverage[[1L]]$coverage_mode, "cell_indexed")) {
     selected <- unlist(inputs$user_inputs$cell_ids, use.names = FALSE)
-    if (length(cell_ids) != inputs$effective_n ||
-        (length(selected) && !identical(cell_ids, selected[selected %in% cell_ids]))) return(FALSE)
+    if (is.null(cell_keys)) {
+      if (length(cell_ids) != inputs$effective_n ||
+          (length(selected) && !identical(cell_ids, selected[selected %in% cell_ids]))) return(FALSE)
+    } else if (length(unique(cell_ids)) != inputs$effective_n ||
+      (length(selected) && !all(vapply(unique(cell_keys), function(key) {
+        member <- cell_ids[cell_keys == key]
+        identical(member, selected[selected %in% member])
+      }, logical(1))))) return(FALSE)
   }
   TRUE
 }
@@ -429,7 +449,7 @@
   ids <- unique(rows$artifact_id)
   if (all(is.na(ids) | !nzchar(ids))) return(list(committed = TRUE, published = FALSE))
   .wb_operation_pack_assert(length(ids) == 1L && !anyNA(ids) && nzchar(ids) &&
-    length(unique(rows$primitive_kind)) == 1L && all(rows$primitive_kind %in% c("cell_vector", "feature_table", "obs_table")), "PRIMITIVE_OUTPUT_INVALID", "Committed table association is ambiguous.")
+    length(unique(rows$primitive_kind)) == 1L && all(rows$primitive_kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table")), "PRIMITIVE_OUTPUT_INVALID", "Committed table association is ambiguous.")
   value <- wb_art_load(source, ids[[1L]], expected_kind = rows$primitive_kind[[1L]])
   producer <- wb_entity_certificate(source, "artifact", ids[[1L]])$producer
   identity <- .wb_prov_payload_identity(source, value)

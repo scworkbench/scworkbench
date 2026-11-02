@@ -130,6 +130,38 @@
         },
         "additionalProperties": false
       }
+    },
+    {
+      "name": "shift_family",
+      "qualified_name": "@NAMESPACE@::shift_family",
+      "title": "shift_family",
+      "description": "Tiny exact public cell_vector_family transform.",
+      "runner": ".shift_family",
+      "inputs": [
+        {
+          "name": "x",
+          "kind": "cell_vector_family",
+          "participation": "selected"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "kind": "cell_vector_family",
+          "axis_source": "x",
+          "value_kind": "continuous"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "properties": {
+          "delta": {
+            "type": "number",
+            "default": 1
+          }
+        },
+        "additionalProperties": false
+      }
     }
   ]
 }

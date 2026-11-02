@@ -218,7 +218,7 @@ wb_cells_with_matrix <- function(bundle, matrix_id) {
   } else if (kind %in% c("cell_vector_family", "relation_family")) {
     .wb_assert(length(primitive$key) == length(primitive$cell_id), paste0("Resolved ", kind, " input '", name, "' has inconsistent row lengths."))
     cells <- .wb_coverage_validate_ids(primitive$cell_id, canonical, paste0("Resolved ", kind, " input '", name, "'"), allow_duplicates = TRUE)
-    pairs <- paste(as.character(primitive$key), as.character(primitive$cell_id), sep = "\r")
+    pairs <- data.frame(key = as.character(primitive$key), cell_id = as.character(primitive$cell_id))
     .wb_assert(!anyDuplicated(pairs), paste0("Resolved ", kind, " input '", name, "' contains duplicate key/cell rows."))
   } else if (kind %in% c("obs_table", "feature_table")) {
     tbl <- primitive$table %||% data.frame()

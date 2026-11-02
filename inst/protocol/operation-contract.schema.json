@@ -117,7 +117,10 @@
               "type": "string"
             },
             "kind": {
-              "const": "cell_vector"
+              "enum": [
+                "cell_vector",
+                "cell_vector_family"
+              ]
             },
             "participation": {
               "const": "selected"
@@ -218,7 +221,10 @@
               "type": "string"
             },
             "kind": {
-              "const": "cell_vector"
+              "enum": [
+                "cell_vector",
+                "cell_vector_family"
+              ]
             },
             "axis_source": {
               "type": "string"

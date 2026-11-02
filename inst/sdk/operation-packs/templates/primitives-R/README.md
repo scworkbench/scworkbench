@@ -59,3 +59,14 @@ representation: `wb_prim_cell_vector()` stores values as character strings,
 with continuous semantics. Its conversion and precision behavior are unchanged.
 Typed vector publication and exact producer associations become authoritative
 after commit; the same current retirement/recovery owner removes staging RDS.
+
+`shift_family` reuses the existing numeric family shift unchanged. It adds
+optional `delta` (default 1), allows `NA_real_`, and rejects NaN/Inf input.
+Declare selected participation and an output `axis_source` of the same family
+kind, with `value_kind="continuous"`. Core preserves runtime key order and
+supplies each member's ordered intersection with selected cells. Absent member
+memberships stay absent; no zero/NA Cartesian padding is introduced. Keys with
+no selected rows have no output rows. Core inherits omitted key/cell fields
+and rejects provided keys or membership/order that contradict the source.
+The full family is one typed artifact with one exact producer occurrence;
+staged/retained chaining uses the same current owners as vectors and tables.

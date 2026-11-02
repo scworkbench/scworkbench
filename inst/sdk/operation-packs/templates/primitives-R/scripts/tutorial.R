@@ -68,3 +68,26 @@ fresh <- wb_session_run_op(wb_session_new(),b,"@NAMESPACE@::shift_vector",
 stopifnot(identical(fresh$run$outputs$result,expected))
 wb_session_discard(fresh$session);wb_finalize_recipient_bundle(b);wb_close_bundle(b)
 cat("CURRENT_VECTOR_PUBLIC_AUTHOR_CHAIN_PASS",vector_root,"\n")
+
+# Runtime sparse family memberships, with no Cartesian padding.
+family_root <- tempfile("current-family-")
+b <- wb_init_bundle(family_root);wb_define_cells(b,c("c4","c1","c3","c2"))
+selected <- c("c3","c4","c1")
+x <- wb_prim_cell_vector_family(c("late|2","early:1","late|2","early:1","late|2"),
+  c("c1","c4","c3","c1","c2"),c(pi,NA_real_,2^-40,-2,8))
+first <- wb_session_run_op(wb_session_new(),b,"@NAMESPACE@::shift_family",
+  inputs=list(x=x,cell_ids=selected,min_cells=1L))
+second <- wb_session_run_op(first$session,b,"@NAMESPACE@::shift_family",
+  inputs=list(x=wb_ref_run(first$run$run_id,"result"),delta=.25,cell_ids=selected,min_cells=1L))
+expected <- wb_prim_cell_vector_family(c("late|2","late|2","early:1","early:1"),
+  c("c3","c1","c4","c1"),(c(2^-40,pi,NA_real_,-2)+1)+.25)
+stopifnot(identical(second$run$outputs$result,expected),first$run$params$delta==1)
+saved <- wb_session_promote_current(b,second$session,outputs=list(
+  wb_ref_run(first$run$run_id,"result"),wb_ref_run(second$run$run_id,"result")))
+stopifnot(all(saved$promoted$status=="ok"));wb_session_discard(second$session)
+id <- saved$promoted$artifact_id[saved$promoted$run_id==first$run$run_id]
+fresh <- wb_session_run_op(wb_session_new(),b,"@NAMESPACE@::shift_family",
+  inputs=list(x=wb_ref_artifact(id,"result"),delta=.25,cell_ids=selected,min_cells=1L))
+stopifnot(identical(fresh$run$outputs$result,expected))
+wb_session_discard(fresh$session);wb_finalize_recipient_bundle(b);wb_close_bundle(b)
+cat("CURRENT_SPARSE_FAMILY_PUBLIC_AUTHOR_CHAIN_PASS",family_root,"\n")
