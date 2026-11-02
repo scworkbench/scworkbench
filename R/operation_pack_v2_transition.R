@@ -1178,11 +1178,23 @@
 }
 
 # Current matrix scientific records and unmigrated records share this owner.
-.wb_pack_matrix_record <- function(path, load_payloads = FALSE) {
+.wb_pack_matrix_record <- function(path, load_payloads = FALSE, bundle = NULL) {
   fail <- function(code) list(ok = FALSE, code = code)
   ledger <- tryCatch(jsonlite::read_json(file.path(path, "invocation.json"), simplifyVector = FALSE), error = identity)
   if (inherits(ledger, "error") || !identical(ledger$schema, "scworkbench.operation.invocation") ||
       !ledger$completion %in% c("published", "complete") || !length(ledger$outputs)) return(fail("invalid_invocation"))
+  if (!is.null(bundle)) {
+    calls <- DBI::dbGetQuery(bundle$con,
+      "SELECT op_name,params_json,contract_json FROM prov_runs WHERE run_id=?;",
+      params = list(ledger$run_id))
+    if (!nrow(calls)) return(fail("invocation_not_retained"))
+    for (i in seq_len(nrow(calls))) {
+      params <- jsonlite::fromJSON(calls$params_json[[i]], simplifyVector = FALSE)
+      contract <- jsonlite::fromJSON(calls$contract_json[[i]], simplifyVector = FALSE)
+      if (!.wb_pack_call_matches(ledger, calls$op_name[[i]], params, contract$interface$source_pack))
+        return(fail("invocation_call_facts_mismatch"))
+    }
+  }
   values <- list()
   for (output in ledger$outputs) {
     expected <- file.path("outputs", output$name, "payload.rds")
@@ -1222,9 +1234,9 @@
 .wb_operation_pack_record_validate <- function(path, load_payloads = FALSE,
     graph_connections = list(), fresh_rds_outputs = character(),
     .retain_payloads = character(), .retain_graph_payload = FALSE,
-    .expected_graph_identities = NULL) {
+    .expected_graph_identities = NULL, bundle = NULL) {
   if (file.exists(file.path(path, "invocation.json")))
-    return(.wb_pack_matrix_record(path, load_payloads))
+    return(.wb_pack_matrix_record(path, load_payloads, bundle))
   retained_payloads <- list()
   computed_matrix_layers <- list()
   receipt_path <- file.path(path, "receipt.json")
@@ -1552,7 +1564,7 @@
   if (!dir.exists(root)) return(invisible(TRUE))
   records <- setdiff(list.dirs(root, recursive = FALSE, full.names = TRUE), pending)
   for (record in records) {
-    result <- .wb_operation_pack_record_validate(record, load_payloads = FALSE)
+    result <- .wb_operation_pack_record_validate(record, load_payloads = FALSE, bundle = bundle)
     .wb_operation_pack_assert(isTRUE(result$ok) && identical(result$state$state, "reopened"),
       "PYBENCH_REOPEN_VALIDATION_FAILED",
       paste0("Recipient ABI v2 transition record is invalid: ", basename(record), " (", result$code %||% "not_reopened", ")."),

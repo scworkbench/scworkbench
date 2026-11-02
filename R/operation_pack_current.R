@@ -235,9 +235,23 @@
   checked <- .wb_operation_pack_record_validate(path, load_payloads = TRUE)
   value <- checked$retained_payloads[[output]]
   .wb_operation_pack_assert(isTRUE(checked$ok) && identical(checked$ledger$completion, "complete") &&
-    identical(checked$ledger$run_id, run$run_id) && identical(checked$ledger$operation, run$op_name) &&
+    identical(checked$ledger$run_id, run$run_id) &&
+    .wb_pack_call_matches(checked$ledger, run$op_name, run$params, run$operation_pack) &&
     !is.null(value) && identical(value$matrix_id, primitive$matrix_id) &&
     identical(value$feature_id, primitive$feature_id) && identical(value$cell_id, primitive$cell_id),
     "PRIMITIVE_OUTPUT_INVALID", "Retained matrix differs from its actual completed invocation output.")
   invisible(relative)
+}
+
+# Compare actual call facts, without another persisted hash/witness layer.
+.wb_pack_call_matches <- function(ledger, operation, params, source) {
+  same <- function(x, y) identical(.wb_operation_pack_canonical_json(x),
+    .wb_operation_pack_canonical_json(y))
+  is.list(source) && !is.null(source$distribution_identity) &&
+    !is.null(source$operation_definition_identities[[operation]]) &&
+    identical(ledger$operation, operation) &&
+    all(names(ledger$parameters) %in% names(params)) &&
+    same(ledger$parameters, params[names(ledger$parameters)]) &&
+    same(ledger$source$distribution, source$distribution_identity) &&
+    same(ledger$source$definition, source$operation_definition_identities[[operation]])
 }
