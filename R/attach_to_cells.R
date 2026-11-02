@@ -192,7 +192,9 @@ wb_attach_to_cells <- function(
       feature_ids <- as_chr(rownames(mat))
       col_cells <- as_chr(colnames(mat))
 
-      keep_cols <- intersect(existing, intersect(col_cells, keep))
+      # Supplied matrix columns define its intrinsic axis; membership only
+      # filters that sequence and never substitutes the bundle cell order.
+      keep_cols <- col_cells[col_cells %in% keep & col_cells %in% existing]
       .wb_assert(length(keep_cols) > 0, paste0("Matrix ", matrix_id, " has no columns matching bundle cells."))
 
       mat2 <- mat[, match(keep_cols, col_cells), drop = FALSE]
