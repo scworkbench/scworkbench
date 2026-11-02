@@ -295,6 +295,37 @@
         },
         "additionalProperties": false
       }
+    },
+    {
+      "name": "shift_path",
+      "qualified_name": "@NAMESPACE@::shift_path",
+      "title": "shift_path",
+      "description": "Tiny exact public ordered path_2d_family transform.",
+      "runner": ".shift_path",
+      "inputs": [
+        {
+          "name": "x",
+          "kind": "path_2d_family",
+          "participation": "selected"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "kind": "path_2d_family",
+          "axis_source": "x"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "properties": {
+          "delta": {
+            "type": "number",
+            "default": 1
+          }
+        },
+        "additionalProperties": false
+      }
     }
   ]
 }

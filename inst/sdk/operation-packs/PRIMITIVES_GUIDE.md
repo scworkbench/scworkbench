@@ -244,3 +244,15 @@ scaling method can produce `-0` from `0 * negative_delta`; its native signed-zer
 flag restores that value exactly. Contradictory flags reject. Comparisons intended
 to check this distinction should use raw binary64 bytes or `1/x`, since R's
 ordinary numeric equality considers positive and negative zero equal.
+
+The current `primitives` scaffold also includes the original `shift_path` method
+for `path_2d_family`: finite x/y coordinates become `x + delta`, `y - delta`,
+with optional `delta` defaulting to 1. Run `scripts/path_2d_tutorial.R` after
+installing the scaffold as `scwbPathPilot/pathpilot`. It demonstrates an owned,
+cell-free two-call chain, explicit retention, and a fresh retained consumer.
+The ordered sparse `(key, point)` tuples keep their supplied order, even when
+keys are interleaved and point indices have gaps. Omitted writer key/point axes
+inherit their declared input; supplied contradictory axes fail. No cell,
+space, or frame is inferred. Input metadata remains part of source identity;
+the unchanged method's output constructor supplies empty metadata. Retained
+science lives in the native path rows, and can be read without the pack.

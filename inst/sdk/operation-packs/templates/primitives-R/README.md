@@ -109,3 +109,10 @@ and run the installed core `sdk/operation-packs/scripts/relation_tutorial.R`
 with a new output root and that library path. It demonstrates reciprocal keys,
 a sparse selected endpoint, nonidentity scaling, staged reuse and a fresh
 retained consumer using the ordinary typed reader and terminal writer.
+
+`@NAMESPACE@::shift_path` accepts an owned `path_2d_family` and applies the
+original finite-coordinate method `x + delta`, `y - delta` (optional delta1).
+Its output inherits the exact ordered sparse key/point axis. These display
+paths do not require cells or imply a linked space/frame. The public
+`scripts/path_2d_tutorial.R` demonstrates staged and fresh retained reuse when
+this scaffold is installed as `scwbPathPilot/pathpilot`.

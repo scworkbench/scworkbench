@@ -931,6 +931,14 @@
     }
     if (!is.null(state$writes[[name]])) .wb_operation_pack_v2_error("PYBENCH_RECEIPT_MISMATCH",
       paste0("Output '", name, "' was written more than once."), "receipt", output = name)
+    if (isTRUE(request$current) && identical(declaration$kind, "path_2d_family")) {
+      source <- inputs[[declaration$axis_source]]
+      for (field in c("key", "point")) if (is.null(value[[field]]))
+        value <- structure(append(unclass(value), stats::setNames(list(source[[field]]), field),
+          after = match(if (field == "key") "kind" else "key", names(value))), class = class(value))
+      .wb_operation_pack_assert(identical(value$key, source$key) && identical(value$point, source$point),
+        "PRIMITIVE_OUTPUT_AXIS_INVALID", "Path output differs from its inherited ordered key/point tuples.")
+    }
     value <- .wb_operation_pack_v2_writer_value(declaration, value,
       bundle = bundle)
     if (isTRUE(request$current) && identical(declaration$kind, "feature_table")) {
@@ -1241,7 +1249,7 @@
   values <- list(); published_outputs <- character()
   for (output in ledger$outputs) {
     if (!grepl("^[A-Za-z][A-Za-z0-9_]*$", output$name)) return(fail("invalid_output_reference"))
-    if (!is.null(bundle) && output$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family")) {
+    if (!is.null(bundle) && output$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family")) {
       published <- tryCatch(.wb_pack_published_primitive(bundle, ledger$run_id, output$name), error = identity)
       if (inherits(published, "error")) return(fail("committed_table_invalid"))
       if (isTRUE(published$published)) {
@@ -1276,9 +1284,10 @@
       if (load_payloads) values[[output$name]] <- value
       next
     }
-    if (output$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family")) {
+    if (output$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family")) {
       valid <- tryCatch({ .wb_assert_kind(value, output$kind)
-        if (output$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) {
+        if (output$kind == "path_2d_family") .wb_path_2d_family_validate(value)
+        else if (output$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) {
           stopifnot(is.character(value$cell_id), !anyNA(value$cell_id),
             all(nzchar(value$cell_id)), output$kind == "relation_family" || length(value$cell_id) == length(value$value))
           if (output$kind %in% c("cell_vector_family", "relation_family")) stopifnot(is.character(value$key), !anyNA(value$key),
@@ -1643,7 +1652,7 @@
       ledger <- tryCatch(jsonlite::read_json(file.path(record, "invocation.json")), error = identity)
       if (!inherits(ledger, "error")) {
         committed <- tryCatch(.wb_pack_published_primitive(bundle, ledger$run_id)$committed, error = function(e) TRUE)
-        reference_only <- any(vapply(ledger$outputs, function(x) x$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family") && is.null(x$path), logical(1)))
+        reference_only <- any(vapply(ledger$outputs, function(x) x$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family") && is.null(x$path), logical(1)))
         if (committed || reference_only) {
           result <- .wb_operation_pack_record_validate(record, bundle = bundle)
           .wb_operation_pack_assert(isTRUE(result$ok), "PRIMITIVE_OUTPUT_INVALID",
