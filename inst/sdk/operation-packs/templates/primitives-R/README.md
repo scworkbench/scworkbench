@@ -94,3 +94,18 @@ canonical registry entity is `space`. Selected/reference participation,new
 identity,finite real values,empty metadata,HDF5 materialization and metadata
 header/coordinate-RDS retirement rules are shared with multidimensional spaces.
 This recipe does not introduce projection,merge or cross-frame model semantics.
+
+The `scale_relation` example multiplies finite relation values by `delta`
+(default 1), preserving optional weights/distances and actual ordered sparse
+key/cell tuples. Declare `axis_source = "x"` so omitted output keys/cell IDs
+inherit the issued tuple axis. Keys may be opaque labels; selection filters the
+cell endpoint while retaining source row order. It does not reorder by query
+order, regroup by key or fill missing pairs. Auxiliary NA/NaN/Inf retain their
+native meaning. The original callback creates empty output metadata.
+
+For the public staged/retained recipe, scaffold this template as package
+`scwbRelationPilot`, namespace `relationpilot`, install it into a private library,
+and run the installed core `sdk/operation-packs/scripts/relation_tutorial.R`
+with a new output root and that library path. It demonstrates reciprocal keys,
+a sparse selected endpoint, nonidentity scaling, staged reuse and a fresh
+retained consumer using the ordinary typed reader and terminal writer.

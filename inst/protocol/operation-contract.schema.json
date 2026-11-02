@@ -142,7 +142,8 @@
             "kind": {
               "enum": [
                 "space",
-                "space_2d"
+                "space_2d",
+                "relation_family"
               ]
             },
             "participation": {
@@ -286,6 +287,26 @@
               "type": "string"
             },
             "space_id_parameter": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind",
+            "axis_source"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "relation_family"
+            },
+            "axis_source": {
               "type": "string"
             }
           }

@@ -6,5 +6,6 @@ register_operation_pack <- function() {
       `@NAMESPACE@::shift_vector` = .shift_vector,
       `@NAMESPACE@::shift_family` = .shift_family,
       `@NAMESPACE@::shift_space` = .shift_space,
-      `@NAMESPACE@::shift_2d` = .shift_2d))
+      `@NAMESPACE@::shift_2d` = .shift_2d,
+      `@NAMESPACE@::scale_relation` = .scale_relation))
 }

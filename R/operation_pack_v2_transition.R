@@ -951,19 +951,26 @@
         value$meta$matrix_id <- source$meta$matrix_id
       }
     }
-    if (isTRUE(request$current) && declaration$kind %in% c("cell_vector", "cell_vector_family")) {
+    if (isTRUE(request$current) && declaration$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) {
       axis <- inputs[[declaration$axis_source]]$cell_id
       if (is.null(value$cell_id)) value <- structure(
-        append(unclass(value), list(cell_id = axis), after = if (declaration$kind == "cell_vector_family" &&
+        append(unclass(value), list(cell_id = axis), after = if (declaration$kind %in% c("cell_vector_family", "relation_family") &&
           !is.null(value$key)) match("key", names(value)) else match("kind", names(value))), class = class(value))
-      if (declaration$kind == "cell_vector_family") {
+      if (declaration$kind %in% c("cell_vector_family", "relation_family")) {
         keys <- inputs[[declaration$axis_source]]$key
         if (is.null(value$key)) value <- structure(append(unclass(value), list(key = keys),
           after = match("kind", names(value))), class = class(value))
         .wb_operation_pack_assert(identical(value$key, keys),
           "PRIMITIVE_OUTPUT_AXIS_INVALID", "Family output differs from its inherited runtime keys and sparse membership.")
       }
-      .wb_operation_pack_assert(identical(value$cell_id, axis) && length(value$value) == length(axis),
+      if (declaration$kind == "relation_family") for (field in c("weight", "value", "distance")) {
+        source <- inputs[[declaration$axis_source]]
+        .wb_operation_pack_assert(identical(is.null(value[[field]]), is.null(source[[field]])) &&
+          (is.null(value[[field]]) || (is.double(value[[field]]) && length(value[[field]]) == length(axis))),
+          "PRIMITIVE_OUTPUT_INVALID", "Relation optional numeric-field presence, type or row count changed.")
+      }
+      .wb_operation_pack_assert(identical(value$cell_id, axis) &&
+        (declaration$kind == "relation_family" || length(value$value) == length(axis)),
         "PRIMITIVE_OUTPUT_AXIS_INVALID", "Vector output differs from its inherited ordered selected-cell axis.")
     }
     output_dir <- file.path(stage_root, "outputs", name)
@@ -1234,17 +1241,17 @@
   values <- list(); published_outputs <- character()
   for (output in ledger$outputs) {
     if (!grepl("^[A-Za-z][A-Za-z0-9_]*$", output$name)) return(fail("invalid_output_reference"))
-    if (!is.null(bundle) && output$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table")) {
+    if (!is.null(bundle) && output$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family")) {
       published <- tryCatch(.wb_pack_published_primitive(bundle, ledger$run_id, output$name), error = identity)
       if (inherits(published, "error")) return(fail("committed_table_invalid"))
       if (isTRUE(published$published)) {
         if (!identical(published$value$kind, output$kind)) return(fail("invalid_output_kind"))
-        if (output$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family")) for (i in seq_len(nrow(calls))) {
+        if (output$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "relation_family")) for (i in seq_len(nrow(calls))) {
           if (!.wb_pack_call_matches(ledger, calls$op_name[[i]],
               jsonlite::fromJSON(calls$params_json[[i]], simplifyVector = FALSE),
               jsonlite::fromJSON(calls$contract_json[[i]], simplifyVector = FALSE)$interface$source_pack,
               jsonlite::fromJSON(calls$inputs_json[[i]], simplifyVector = FALSE), published$value$cell_id,
-              if (output$kind == "cell_vector_family") published$value$key else NULL))
+              if (output$kind %in% c("cell_vector_family", "relation_family")) published$value$key else NULL))
             return(fail("invocation_selection_mismatch"))
         }
         published_outputs <- c(published_outputs, output$name)
@@ -1269,15 +1276,17 @@
       if (load_payloads) values[[output$name]] <- value
       next
     }
-    if (output$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table")) {
+    if (output$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family")) {
       valid <- tryCatch({ .wb_assert_kind(value, output$kind)
-        if (output$kind %in% c("cell_vector", "cell_vector_family")) {
+        if (output$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) {
           stopifnot(is.character(value$cell_id), !anyNA(value$cell_id),
-            all(nzchar(value$cell_id)), length(value$cell_id) == length(value$value))
-          if (output$kind == "cell_vector_family") stopifnot(is.character(value$key), !anyNA(value$key),
+            all(nzchar(value$cell_id)), output$kind == "relation_family" || length(value$cell_id) == length(value$value))
+          if (output$kind %in% c("cell_vector_family", "relation_family")) stopifnot(is.character(value$key), !anyNA(value$key),
             all(nzchar(value$key)), length(value$key) == length(value$cell_id),
             !anyDuplicated(data.frame(key = value$key, cell_id = value$cell_id)))
           else stopifnot(!anyDuplicated(value$cell_id))
+          if (output$kind == "relation_family") for (field in c("weight", "value", "distance"))
+            stopifnot(is.null(value[[field]]) || (is.double(value[[field]]) && length(value[[field]]) == length(value$cell_id)))
         } else .wb_table_storage(value)
         TRUE }, error = function(e) FALSE)
       if (!valid) return(fail("invalid_table_output"))
@@ -1634,7 +1643,7 @@
       ledger <- tryCatch(jsonlite::read_json(file.path(record, "invocation.json")), error = identity)
       if (!inherits(ledger, "error")) {
         committed <- tryCatch(.wb_pack_published_primitive(bundle, ledger$run_id)$committed, error = function(e) TRUE)
-        reference_only <- any(vapply(ledger$outputs, function(x) x$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table") && is.null(x$path), logical(1)))
+        reference_only <- any(vapply(ledger$outputs, function(x) x$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family") && is.null(x$path), logical(1)))
         if (committed || reference_only) {
           result <- .wb_operation_pack_record_validate(record, bundle = bundle)
           .wb_operation_pack_assert(isTRUE(result$ok), "PRIMITIVE_OUTPUT_INVALID",

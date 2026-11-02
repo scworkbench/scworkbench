@@ -222,3 +222,19 @@ Relation numeric fields retain absent, present `NA`, and present `NaN` as distin
 states. Native relation SQL carries per-field NaN flags beside its numeric values;
 `Inf` and `-Inf` remain numeric values. Getters reject contradictory missingness
 flags and restore the original tuple order and optional-field presence.
+
+## Current relation families
+
+The primitives scaffold's `scale_relation` uses the current contract and the
+same native artifact/publication/source owners as other current typed outputs.
+Its one relation input declares selected or reference participation; its one
+relation output declares `axis_source`. Selected participation stably filters
+actual rows by the cell endpoint. Reference participation retains all source
+rows. Ordered `(key, cell_id)` tuples, opaque key domains, sparse membership and
+optional numeric-field presence remain intact; no graph/frame is inferred.
+Writers inherit omitted tuple axes and reject contradictory axes or numeric
+field shape/presence. Scientific numeric transformations remain callback-owned.
+The original finite-value input guard and optional delta default 1 are unchanged.
+Auxiliary NULL, NA, NaN and infinities use the accepted native relation codec.
+Retained outputs use canonical SQL and exact producer/output facts, with no
+permanent generic or current-invocation scientific RDS copy.
