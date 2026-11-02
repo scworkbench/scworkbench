@@ -1,51 +1,29 @@
 {
-  "schema_version": "scworkbench.operation_pack.v5",
-  "pack_abi_version": "5",
-  "identity_scheme": "scworkbench.operation_pack.canonical_json.v1",
+  "schema_version": "scworkbench.operation_pack.current",
   "namespace": "@NAMESPACE@",
   "package": {
     "name": "@PACKAGE@",
     "version": "0.1.0"
   },
   "backend": "R",
-  "compatibility": {
-    "scworkbench": {
-      "minimum": "0.1.0",
-      "maximum_exclusive": "0.2.0"
-    },
-    "pack_abi": {
-      "minimum": "5",
-      "maximum": "5"
-    }
-  },
   "entry_point": "@PACKAGE@::register_operation_pack",
   "operations": [
     {
       "name": "keyed_contrast",
       "qualified_name": "@NAMESPACE@::keyed_contrast",
+      "runner": ".keyed_contrast",
       "title": "Keyed table contrast",
       "description": "Subtracts matched rows using exact key tuples and preserves left row order.",
-      "runner": ".keyed_contrast",
-      "cell_axis_policy": "none",
-      "trust_policy": "stable_foundation_inputs_v1",
       "inputs": [
         {
           "name": "left",
           "kind": "obs_table",
-          "required": true,
-          "alignment": "none",
-          "participation": "reference",
-          "access": "whole_owned_primitive_v1",
-          "reference_policy": "optional_current_provenance_v1"
+          "participation": "reference"
         },
         {
           "name": "right",
           "kind": "obs_table",
-          "required": true,
-          "alignment": "none",
-          "participation": "reference",
-          "access": "whole_owned_primitive_v1",
-          "reference_policy": "optional_current_provenance_v1"
+          "participation": "reference"
         }
       ],
       "outputs": [
@@ -53,11 +31,7 @@
           "name": "contrast",
           "kind": "obs_table",
           "table_type": "keyed_contrast",
-          "entity_kind": "comparison",
-          "depends_on": [
-            "left",
-            "right"
-          ]
+          "entity_kind": "comparison"
         }
       ],
       "params_schema": {
@@ -82,8 +56,7 @@
           "value"
         ],
         "additionalProperties": false
-      },
-      "dependencies": []
+      }
     }
   ]
 }

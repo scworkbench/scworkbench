@@ -546,7 +546,8 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
       stage_root = normalizePath(work_bundle$dir, winslash = "/", mustWork = TRUE)
     ))
   )
-  if ((.wb_operation_pack_registry$operations[[op_name]]$definition$pack_abi_version %||% "") %in% c("7", "8")) {
+  if (!is.null(.wb_operation_pack_registry$operations[[op_name]]$definition$current_definition) ||
+      (.wb_operation_pack_registry$operations[[op_name]]$definition$pack_abi_version %||% "") %in% c("7", "8")) {
     work_bundle$pybench_session_binding$source_runs <- lapply(dependency_bindings, function(binding) {
       if (!length(binding)) return(NULL)
       run <- .wb_get_run(session, binding$run_id)
@@ -556,6 +557,7 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
           attr(run$outputs[[binding$output]], "graph_stage", exact = TRUE) else NULL)
     })
   }
+  work_bundle$pybench_session_binding$input_refs <- inputs
   if (!is.null(session$durable)) {
     .wb_session_operation_marker(session, op_name = op_name, run_id = planned_run_id)
     completed_operation <- FALSE
@@ -584,7 +586,8 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
 
   recorded_inputs <- inputs
   for (name in names(res$primitive_input_references %||% list()))
-    if (.wb_is_primitive(recorded_inputs[[name]]) && !is.null(recorded_inputs[[name]]$values))
+    if (.wb_is_primitive(recorded_inputs[[name]]) &&
+        (!is.null(recorded_inputs[[name]]$values) || !is.null(recorded_inputs[[name]]$table)))
       recorded_inputs[[name]] <- res$primitive_input_references[[name]]
   run_inputs <- list(
     cell_set = cell_set,

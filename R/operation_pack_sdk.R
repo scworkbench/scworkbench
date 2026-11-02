@@ -85,8 +85,8 @@ wb_operation_pack_scaffold <- function(path, package, namespace, author, email,
   publish_hook <- getOption("scworkbench.sdk_scaffold_publication_test_hook", NULL)
   if (is.function(publish_hook)) publish_hook(stage, destination)
   .Call(C_scwb_sdk_publish_noreplace, stage, destination)
-  list(sdk_version = if (template == "current") "1.6.0" else if (template == "native_space") "1.4.0" else if (template == "coexistence") "1.3.0" else if (template %in% c("primitives","native_matrix")) "1.2.0" else if (template == "graph") "1.1.0" else "1.0.0",
-    pack_abi_version = if (template == "current") "current" else if (template == "native_space") "7" else if (template == "coexistence") "6" else if (template %in% c("primitives","native_matrix")) "5" else if (template == "graph") "4" else "3",
+  list(sdk_version = if (template %in% c("current", "primitives")) "1.6.0" else if (template == "native_space") "1.4.0" else if (template == "coexistence") "1.3.0" else if (template == "native_matrix") "1.2.0" else if (template == "graph") "1.1.0" else "1.0.0",
+    pack_abi_version = if (template %in% c("current", "primitives")) "current" else if (template == "native_space") "7" else if (template == "coexistence") "6" else if (template == "native_matrix") "5" else if (template == "graph") "4" else "3",
     path = destination, package = package,
     namespace = namespace, manifest = file.path(destination, "inst",
       "scworkbench", "operation-pack.json"))

@@ -50,62 +50,114 @@
   },
   "$defs": {
     "input": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "name",
-        "kind",
-        "participation",
-        "block_size_parameter"
-      ],
-      "properties": {
-        "name": {
-          "type": "string"
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind",
+            "participation",
+            "block_size_parameter"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "matrix"
+            },
+            "participation": {
+              "enum": [
+                "selected",
+                "reference"
+              ]
+            },
+            "block_size_parameter": {
+              "type": "string"
+            },
+            "feature_selection_parameter": {
+              "type": "string"
+            }
+          }
         },
-        "kind": {
-          "const": "matrix"
-        },
-        "participation": {
-          "enum": [
-            "selected",
-            "reference"
-          ]
-        },
-        "block_size_parameter": {
-          "type": "string"
-        },
-        "feature_selection_parameter": {
-          "type": "string"
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind",
+            "participation"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "obs_table"
+            },
+            "participation": {
+              "const": "reference"
+            }
+          }
         }
-      }
+      ]
     },
     "output": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "name",
-        "kind",
-        "axis_source",
-        "matrix_id_parameter",
-        "layer"
-      ],
-      "properties": {
-        "name": {
-          "type": "string"
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind",
+            "axis_source",
+            "matrix_id_parameter",
+            "layer"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "matrix"
+            },
+            "axis_source": {
+              "type": "string"
+            },
+            "matrix_id_parameter": {
+              "type": "string"
+            },
+            "layer": {
+              "type": "string"
+            }
+          }
         },
-        "kind": {
-          "const": "matrix"
-        },
-        "axis_source": {
-          "type": "string"
-        },
-        "matrix_id_parameter": {
-          "type": "string"
-        },
-        "layer": {
-          "type": "string"
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind",
+            "table_type",
+            "entity_kind"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "obs_table"
+            },
+            "table_type": {
+              "type": "string"
+            },
+            "entity_kind": {
+              "type": "string"
+            }
+          }
         }
-      }
+      ]
     },
     "operation": {
       "type": "object",
@@ -142,7 +194,7 @@
           "items": {
             "$ref": "#/$defs/input"
           },
-          "maxItems": 1
+          "maxItems": 2
         },
         "outputs": {
           "type": "array",

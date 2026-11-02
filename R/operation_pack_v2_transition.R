@@ -889,6 +889,8 @@
       }
     } else {
       function(...) {
+        if (isTRUE(state$used)) .wb_operation_pack_v2_error("PRIMITIVE_READER_CLOSED",
+          "Primitive reader is closed.", "execution")
         if (length(list(...))) .wb_operation_pack_v2_error(
           "PYBENCH_CAPABILITY_MISMATCH",
           "Only read_matrix accepts a typed selection.", "execution")
@@ -1205,7 +1207,14 @@
     if (!file.exists(payload) || !identical(.wb_operation_pack_v2_file_sha256(payload), output$payload_sha256))
       return(fail("output_payload_mismatch"))
     value <- tryCatch(readRDS(payload), error = identity)
-    if (inherits(value, "error") || !identical(value$kind, "matrix") || !is.null(value$values) ||
+    if (inherits(value, "error") || !identical(value$kind, output$kind)) return(fail("invalid_output_kind"))
+    if (identical(output$kind, "obs_table")) {
+      valid <- tryCatch({ .wb_assert_kind(value, "obs_table"); .wb_table_storage(value); TRUE }, error = function(e) FALSE)
+      if (!valid) return(fail("invalid_table_output"))
+      if (load_payloads) values[[output$name]] <- value
+      next
+    }
+    if (!identical(value$kind, "matrix") || !is.null(value$values) ||
         !identical(value$matrix_id, output$matrix_id)) return(fail("invalid_matrix_output"))
     if (!is.null(bundle)) for (i in seq_len(nrow(calls))) {
       inputs <- jsonlite::fromJSON(calls$inputs_json[[i]], simplifyVector = FALSE)

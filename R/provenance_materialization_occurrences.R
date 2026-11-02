@@ -228,6 +228,14 @@
   result<-list()
   for(record in records){
     kind<-record$descriptor$kind
+    if(identical(kind,'obs_table')) {
+      source<-record$descriptor$source_reference
+      result[[record$name]]<-list(kind=kind,entity_id=source$reference,
+        content_identity=source$content_identity,
+        status=if(is.null(source$producer_occurrence))'unknown'else'recorded',
+        producer_occurrence=source$producer_occurrence)
+      next
+    }
     if(!kind %in% c('matrix','space','space_2d'))next
     if(kind=='space_2d')kind<-'space'
     source<-record$descriptor$source_reference
