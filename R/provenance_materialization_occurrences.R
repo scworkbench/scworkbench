@@ -235,6 +235,8 @@
     if(!startsWith(reference,prefix))next
     id<-substring(reference,nchar(prefix)+1L);identity<-source$content_identity
     fact<-list(kind=kind,entity_id=id,content_identity=identity,status='unknown',reason='no_unique_current_source_producer')
+    # Preserve an issued staged occurrence even before it has a snapshot.
+    if(!is.null(source$producer_occurrence))fact$producer_occurrence<-source$producer_occurrence
     rows<-DBI::dbGetQuery(bundle$con,paste0("SELECT b.snapshot_id,b.run_id,b.binding_name,b.content_hash,b.content_identity_scheme,",
       "r.run_hash,r.run_hash_scheme,o.content_sha256 AS output_sha,o.content_identity_scheme AS output_scheme ",
       "FROM prov_run_entity_bindings b LEFT JOIN prov_runs r ON r.snapshot_id=b.snapshot_id AND r.run_id=b.run_id ",

@@ -524,4 +524,3 @@
   published <- TRUE
   result
 }
-

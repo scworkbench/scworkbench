@@ -239,7 +239,8 @@
   value <- checked$retained_payloads[[output]]
   .wb_operation_pack_assert(isTRUE(checked$ok) && identical(checked$ledger$completion, "complete") &&
     identical(checked$ledger$run_id, run$run_id) &&
-    .wb_pack_call_matches(checked$ledger, run$op_name, run$params, run$operation_pack) &&
+    .wb_pack_call_matches(checked$ledger, run$op_name, run$params, run$operation_pack,
+      run$inputs, value$cell_id) &&
     !is.null(value) && identical(value$matrix_id, primitive$matrix_id) &&
     identical(value$feature_id, primitive$feature_id) && identical(value$cell_id, primitive$cell_id),
     "PRIMITIVE_OUTPUT_INVALID", "Retained matrix differs from its actual completed invocation output.")
@@ -247,14 +248,46 @@
 }
 
 # Compare actual call facts, without another persisted hash/witness layer.
-.wb_pack_call_matches <- function(ledger, operation, params, source) {
+.wb_pack_call_matches <- function(ledger, operation, params, source, inputs, cell_ids = NULL) {
   same <- function(x, y) identical(.wb_operation_pack_canonical_json(x),
     .wb_operation_pack_canonical_json(y))
-  is.list(source) && !is.null(source$distribution_identity) &&
+  # Canonical run params include engine controls as well as scientific params.
+  # Compare the entire scientific closure, including applied defaults.
+  scientific <- params[setdiff(names(params), names(.wb_op_engine_input_specs()))]
+  if (!(is.list(source) && !is.null(source$distribution_identity) &&
     !is.null(source$operation_definition_identities[[operation]]) &&
     identical(ledger$operation, operation) &&
-    all(names(ledger$parameters) %in% names(params)) &&
-    same(ledger$parameters, params[names(ledger$parameters)]) &&
+    !anyDuplicated(names(ledger$parameters)) &&
+    setequal(names(ledger$parameters), names(scientific)) &&
+    same(ledger$parameters, scientific) &&
     same(ledger$source$distribution, source$distribution_identity) &&
-    same(ledger$source$definition, source$operation_definition_identities[[operation]])
+    same(ledger$source$definition, source$operation_definition_identities[[operation]]))) return(FALSE)
+  resolved <- inputs$execution_inputs$resolved
+  input_names <- vapply(ledger$inputs, function(x) x$name %||% "", character(1))
+  if (anyDuplicated(input_names) || !setequal(input_names, names(resolved))) return(FALSE)
+  for (input in ledger$inputs) {
+    actual <- resolved[[input$name]]
+    fact <- inputs$primitive_source_occurrences[[input$name]]
+    symbolic <- inputs$user_inputs[[input$name]]
+    # Staged run references record a run/output occurrence without a durable
+    # snapshot. Retained direct references record their association in fact;
+    # their invocation source has no staged occurrence. Never resolve today's
+    # logical name or infer an occurrence from equal content.
+    occurrence <- if (identical(symbolic$ref_type, "run"))
+      list(run_id = symbolic$run_id, output = symbolic$output) else
+      if (is.null(fact$producer_occurrence$snapshot_id)) fact$producer_occurrence else NULL
+    expected <- list(name = input$name, kind = actual$kind, matrix_id = actual$matrix_id,
+      source = list(reference = paste0(actual$kind, ":", actual$matrix_id),
+        content_identity = fact$content_identity, producer_occurrence = occurrence))
+    if (is.null(fact$content_identity) || !identical(fact$kind, actual$kind) ||
+        !identical(fact$entity_id, actual$matrix_id) || !same(input, expected)) return(FALSE)
+  }
+  coverage <- inputs$coverage$per_input
+  if (!is.null(cell_ids) && length(coverage) == 1L &&
+      identical(coverage[[1L]]$coverage_mode, "cell_indexed")) {
+    selected <- unlist(inputs$user_inputs$cell_ids, use.names = FALSE)
+    if (length(cell_ids) != inputs$effective_n ||
+        (length(selected) && !identical(cell_ids, selected[selected %in% cell_ids]))) return(FALSE)
+  }
+  TRUE
 }

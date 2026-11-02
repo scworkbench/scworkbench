@@ -1185,13 +1185,14 @@
       !ledger$completion %in% c("published", "complete") || !length(ledger$outputs)) return(fail("invalid_invocation"))
   if (!is.null(bundle)) {
     calls <- DBI::dbGetQuery(bundle$con,
-      "SELECT op_name,params_json,contract_json FROM prov_runs WHERE run_id=?;",
+      "SELECT op_name,params_json,inputs_json,contract_json FROM prov_runs WHERE run_id=?;",
       params = list(ledger$run_id))
     if (!nrow(calls)) return(fail("invocation_not_retained"))
     for (i in seq_len(nrow(calls))) {
       params <- jsonlite::fromJSON(calls$params_json[[i]], simplifyVector = FALSE)
+      inputs <- jsonlite::fromJSON(calls$inputs_json[[i]], simplifyVector = FALSE)
       contract <- jsonlite::fromJSON(calls$contract_json[[i]], simplifyVector = FALSE)
-      if (!.wb_pack_call_matches(ledger, calls$op_name[[i]], params, contract$interface$source_pack))
+      if (!.wb_pack_call_matches(ledger, calls$op_name[[i]], params, contract$interface$source_pack, inputs))
         return(fail("invocation_call_facts_mismatch"))
     }
   }
@@ -1206,6 +1207,14 @@
     value <- tryCatch(readRDS(payload), error = identity)
     if (inherits(value, "error") || !identical(value$kind, "matrix") || !is.null(value$values) ||
         !identical(value$matrix_id, output$matrix_id)) return(fail("invalid_matrix_output"))
+    if (!is.null(bundle)) for (i in seq_len(nrow(calls))) {
+      inputs <- jsonlite::fromJSON(calls$inputs_json[[i]], simplifyVector = FALSE)
+      params <- jsonlite::fromJSON(calls$params_json[[i]], simplifyVector = FALSE)
+      contract <- jsonlite::fromJSON(calls$contract_json[[i]], simplifyVector = FALSE)
+      if (!.wb_pack_call_matches(ledger, calls$op_name[[i]], params,
+          contract$interface$source_pack, inputs, value$cell_id))
+        return(fail("invocation_selection_mismatch"))
+    }
     manifest <- value$fragment_manifest
     cursor <- 1L
     for (part in manifest$fragments) {
