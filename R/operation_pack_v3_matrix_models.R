@@ -111,7 +111,7 @@
     if (is.null(header) || !as.character(header$transition$run_id %||% "") %in%
         bindings$run_id) next
     # Byte/receipt closure is checked before inspecting any payload shape.
-    preliminary <- .wb_operation_pack_v2_record_validate(path,
+    preliminary <- .wb_operation_pack_record_validate(path,
       load_payloads=FALSE,graph_connections=.wb_graph_bundle_connections(bundle))
     if (!isTRUE(preliminary$ok)) .wb_operation_pack_v3_error(
       "PYBENCH_INPUT_IDENTITY_MISMATCH","Bound model receipt is invalid.","resolution")
@@ -141,7 +141,7 @@
     # Own the reservation through deep validation and the durable comparison.
     # Finally releases it on every throw; only compact observations escape.
     candidate <- tryCatch(local({
-    result <- .wb_operation_pack_v2_record_validate(path,
+    result <- .wb_operation_pack_record_validate(path,
       load_payloads = TRUE, graph_connections = .wb_graph_bundle_connections(bundle),
       .retain_payloads=vapply(spaces,`[[`,character(1),"name"))
     if (!isTRUE(result$ok) || !identical(result$state$state, "reopened"))

@@ -173,11 +173,11 @@ wb_operation_pack_sdk_run <- function(bundle, operation, inputs, fault = NULL, s
       output <- names(value$run$outputs)[[1L]]
       relative <- .wb_pack_assert_retention(value$session$staging_bundle, value$run,
         output, value$run$outputs[[output]])
-      record <- .wb_pack_record_validate(file.path(value$session$staging_bundle$dir, relative))
+      record <- .wb_operation_pack_record_validate(file.path(value$session$staging_bundle$dir, relative))
       observations <- record$ledger$reads
     } else {
       id <- value$run$operation_pack_transition$transition_id
-      record <- .wb_operation_pack_v2_record_validate(file.path(
+      record <- .wb_operation_pack_record_validate(file.path(
         .wb_operation_pack_v2_store(value$session$staging_bundle), id), load_payloads = FALSE)
       if (!isTRUE(record$ok)) stop("SDK cannot inspect the audited transition.")
       observations <- record$receipt$typed_slice_usage

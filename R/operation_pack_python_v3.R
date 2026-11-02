@@ -236,7 +236,7 @@
       "Python v4 private stage contains undeclared files.", "audit",
       unexpected = setdiff(inventory, expected_inventory),
       missing = setdiff(expected_inventory, inventory))
-  retained <- .wb_operation_pack_v2_record_validate(stage,
+  retained <- .wb_operation_pack_record_validate(stage,
     load_payloads = TRUE, graph_connections = graph_connections)
   if (!isTRUE(retained$ok)) .wb_operation_pack_v3_error(
     "PYBENCH_RECEIPT_MISMATCH",

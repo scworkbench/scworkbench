@@ -222,47 +222,6 @@
   invisible(ledger)
 }
 
-.wb_pack_record_validate <- function(path, load_payloads = FALSE) {
-  fail <- function(code) list(ok = FALSE, code = code)
-  ledger <- tryCatch(jsonlite::read_json(file.path(path, "invocation.json"), simplifyVector = FALSE), error = identity)
-  if (inherits(ledger, "error") || !identical(ledger$schema, "scworkbench.operation.invocation") ||
-      !ledger$completion %in% c("published", "complete") || !length(ledger$outputs)) return(fail("invalid_invocation"))
-  values <- list()
-  for (output in ledger$outputs) {
-    expected <- file.path("outputs", output$name, "payload.rds")
-    if (!identical(output$path, expected) || !grepl("^[A-Za-z][A-Za-z0-9_]*$", output$name))
-      return(fail("invalid_output_reference"))
-    payload <- file.path(path, expected)
-    if (!file.exists(payload) || !identical(.wb_operation_pack_v2_file_sha256(payload), output$payload_sha256))
-      return(fail("output_payload_mismatch"))
-    value <- tryCatch(readRDS(payload), error = identity)
-    if (inherits(value, "error") || !identical(value$kind, "matrix") || !is.null(value$values) ||
-        !identical(value$matrix_id, output$matrix_id)) return(fail("invalid_matrix_output"))
-    manifest <- value$fragment_manifest
-    cursor <- 1L
-    for (part in manifest$fragments) {
-      cells <- value$cell_id[seq.int(cursor, length.out = part$cell_count)]
-      relative <- file.path("outputs", output$name, "fragments", sprintf("part_%06d", part$ordinal))
-      fragment <- file.path(path, relative)
-      if (!dir.exists(fragment)) return(fail("missing_matrix_fragment"))
-      actual <- .wb_operation_pack_v2_identity_scoped(
-        "scworkbench.operation_pack.payload_manifest.v2", "matrix fragment payload tree",
-        list(path = relative, sha256 = .wb_prov_file_tree_sha256(fragment)))
-      if (!identical(actual, part$payload_manifest_identity)) return(fail("matrix_fragment_bytes_mismatch"))
-      matrix <- tryCatch(.wb_bp_open_matrix_dir(fragment), error = identity)
-      if (inherits(matrix, "error") || !identical(rownames(matrix), value$feature_id) ||
-          !identical(colnames(matrix), cells) ||
-          !identical(as.integer(dim(matrix)), c(length(value$feature_id), length(cells))))
-        return(fail("matrix_fragment_axis_mismatch"))
-      cursor <- cursor + length(cells)
-    }
-    if (cursor != length(value$cell_id) + 1L) return(fail("matrix_fragment_coverage_gap"))
-    if (load_payloads) values[[output$name]] <- value
-  }
-  list(ok = TRUE, state = list(state = if (ledger$completion == "complete") "reopened" else "published"),
-    ledger = ledger, retained_payloads = values)
-}
-
 .wb_pack_assert_retention <- function(bundle, run, output, primitive) {
   info <- wb_matrix_info(bundle, primitive$matrix_id)
   .wb_operation_pack_assert(nrow(info) == 1L, "PRIMITIVE_SOURCE_UNAVAILABLE", "Staged output is unavailable.")
@@ -273,7 +232,7 @@
     "PRIMITIVE_OUTPUT_INVALID", "Staged matrix does not resolve its named invocation output.")
   relative <- paste(parts[seq_len(at + 1L)], collapse = "/")
   path <- .wb_bundle_path_require(bundle, relative, expected_type = "directory", purpose = "current output retention")
-  checked <- .wb_pack_record_validate(path, load_payloads = TRUE)
+  checked <- .wb_operation_pack_record_validate(path, load_payloads = TRUE)
   value <- checked$retained_payloads[[output]]
   .wb_operation_pack_assert(isTRUE(checked$ok) && identical(checked$ledger$completion, "complete") &&
     identical(checked$ledger$run_id, run$run_id) && identical(checked$ledger$operation, run$op_name) &&

@@ -1,3 +1,5 @@
+Current matrix pilot: use the default `current` scaffold and [logical matrix selections](MATRIX_SELECTIONS.md). It uses one current declaration and invocation facts. The versioned recipes below describe unmigrated routes, not additional contracts for the current pilot.
+
 # Authoring ABI-v3 operation packs (SDK 1.0.0)
 
 See [REFERENCE_CONTEXT.md](REFERENCE_CONTEXT.md) for exact public reference fields,

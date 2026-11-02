@@ -469,7 +469,7 @@
     .wb_graph_stage_discard(owned_stage), add = TRUE)
   retain_fresh_graph <- abi_v4 && !python_backend &&
     length(request$graph_write_grants %||% list()) == 1L
-  reopen <- if (current) .wb_pack_record_validate(final, load_payloads = TRUE) else .wb_operation_pack_v2_record_validate(final,
+  reopen <- if (current) .wb_operation_pack_record_validate(final, load_payloads = TRUE) else .wb_operation_pack_record_validate(final,
     load_payloads = TRUE, fresh_rds_outputs = direct_rds_names,
     graph_connections = graph_connections,
     .retain_graph_payload = retain_fresh_graph,

@@ -141,14 +141,16 @@
           "minItems": 1,
           "items": {
             "$ref": "#/$defs/input"
-          }
+          },
+          "maxItems": 1
         },
         "outputs": {
           "type": "array",
           "minItems": 1,
           "items": {
             "$ref": "#/$defs/output"
-          }
+          },
+          "maxItems": 1
         },
         "params_schema": {
           "type": "object"

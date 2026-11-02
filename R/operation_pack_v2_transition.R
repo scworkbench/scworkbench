@@ -1177,12 +1177,54 @@
     .wrapped=FALSE)$value_sha
 }
 
-.wb_operation_pack_v2_record_validate <- function(path, load_payloads = FALSE,
+# Current matrix scientific records and unmigrated records share this owner.
+.wb_pack_matrix_record <- function(path, load_payloads = FALSE) {
+  fail <- function(code) list(ok = FALSE, code = code)
+  ledger <- tryCatch(jsonlite::read_json(file.path(path, "invocation.json"), simplifyVector = FALSE), error = identity)
+  if (inherits(ledger, "error") || !identical(ledger$schema, "scworkbench.operation.invocation") ||
+      !ledger$completion %in% c("published", "complete") || !length(ledger$outputs)) return(fail("invalid_invocation"))
+  values <- list()
+  for (output in ledger$outputs) {
+    expected <- file.path("outputs", output$name, "payload.rds")
+    if (!identical(output$path, expected) || !grepl("^[A-Za-z][A-Za-z0-9_]*$", output$name))
+      return(fail("invalid_output_reference"))
+    payload <- file.path(path, expected)
+    if (!file.exists(payload) || !identical(.wb_operation_pack_v2_file_sha256(payload), output$payload_sha256))
+      return(fail("output_payload_mismatch"))
+    value <- tryCatch(readRDS(payload), error = identity)
+    if (inherits(value, "error") || !identical(value$kind, "matrix") || !is.null(value$values) ||
+        !identical(value$matrix_id, output$matrix_id)) return(fail("invalid_matrix_output"))
+    manifest <- value$fragment_manifest
+    cursor <- 1L
+    for (part in manifest$fragments) {
+      cells <- value$cell_id[seq.int(cursor, length.out = part$cell_count)]
+      relative <- file.path("outputs", output$name, "fragments", sprintf("part_%06d", part$ordinal))
+      fragment <- file.path(path, relative)
+      if (!dir.exists(fragment)) return(fail("missing_matrix_fragment"))
+      actual <- .wb_operation_pack_v2_identity_scoped(
+        "scworkbench.operation_pack.payload_manifest.v2", "matrix fragment payload tree",
+        list(path = relative, sha256 = .wb_prov_file_tree_sha256(fragment)))
+      if (!identical(actual, part$payload_manifest_identity)) return(fail("matrix_fragment_bytes_mismatch"))
+      matrix <- tryCatch(.wb_bp_open_matrix_dir(fragment), error = identity)
+      if (inherits(matrix, "error") || !identical(rownames(matrix), value$feature_id) ||
+          !identical(colnames(matrix), cells) ||
+          !identical(as.integer(dim(matrix)), c(length(value$feature_id), length(cells))))
+        return(fail("matrix_fragment_axis_mismatch"))
+      cursor <- cursor + length(cells)
+    }
+    if (cursor != length(value$cell_id) + 1L) return(fail("matrix_fragment_coverage_gap"))
+    if (load_payloads) values[[output$name]] <- value
+  }
+  list(ok = TRUE, state = list(state = if (ledger$completion == "complete") "reopened" else "published"),
+    ledger = ledger, retained_payloads = values)
+}
+
+.wb_operation_pack_record_validate <- function(path, load_payloads = FALSE,
     graph_connections = list(), fresh_rds_outputs = character(),
     .retain_payloads = character(), .retain_graph_payload = FALSE,
     .expected_graph_identities = NULL) {
   if (file.exists(file.path(path, "invocation.json")))
-    return(.wb_pack_record_validate(path, load_payloads))
+    return(.wb_pack_matrix_record(path, load_payloads))
   retained_payloads <- list()
   computed_matrix_layers <- list()
   receipt_path <- file.path(path, "receipt.json")
@@ -1480,10 +1522,10 @@
   if (!dir.exists(root)) return(invisible(TRUE))
   records <- setdiff(list.dirs(root, recursive = FALSE, full.names = TRUE), pending)
   for (record in records) {
-    result <- .wb_operation_pack_v2_record_validate(record, load_payloads = FALSE)
+    result <- .wb_operation_pack_record_validate(record, load_payloads = FALSE)
     state <- as.character(result$state$state %||% "")[1]
     if (isTRUE(result$ok) && identical(state, "published")) {
-      complete <- .wb_operation_pack_v2_record_validate(record, load_payloads = TRUE,
+      complete <- .wb_operation_pack_record_validate(record, load_payloads = TRUE,
         graph_connections = .wb_graph_bundle_connections(bundle))
       if (isTRUE(complete$ok) && !is.null(complete$ledger)) {
         .wb_pack_write_ledger(complete$ledger, record, "complete")
@@ -1510,7 +1552,7 @@
   if (!dir.exists(root)) return(invisible(TRUE))
   records <- setdiff(list.dirs(root, recursive = FALSE, full.names = TRUE), pending)
   for (record in records) {
-    result <- .wb_operation_pack_v2_record_validate(record, load_payloads = FALSE)
+    result <- .wb_operation_pack_record_validate(record, load_payloads = FALSE)
     .wb_operation_pack_assert(isTRUE(result$ok) && identical(result$state$state, "reopened"),
       "PYBENCH_REOPEN_VALIDATION_FAILED",
       paste0("Recipient ABI v2 transition record is invalid: ", basename(record), " (", result$code %||% "not_reopened", ")."),
@@ -1723,7 +1765,7 @@ wb_operation_pack_transition_outputs <- function(bundle, transition_id) {
   .wb_assert(inherits(bundle, "scworkbench_bundle"), "bundle must be scworkbench_bundle")
   transition_id <- .wb_operation_pack_v2_safe_component(transition_id, "transition_id")
   path <- file.path(.wb_operation_pack_v2_store(bundle), transition_id)
-  result <- .wb_operation_pack_v2_record_validate(path, load_payloads = FALSE)
+  result <- .wb_operation_pack_record_validate(path, load_payloads = FALSE)
   .wb_operation_pack_assert(isTRUE(result$ok) && identical(result$state$state, "reopened"),
     "PYBENCH_REOPEN_VALIDATION_FAILED", paste0("Transition is absent or invalid: ", result$code %||% "not_reopened"),
     class = "wb_operation_pack_v2_error")

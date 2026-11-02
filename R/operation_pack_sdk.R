@@ -13,7 +13,8 @@
 
 #' Scaffold an Explicit Operation Pack
 #'
-#' Generate an ABI3 matrix, ABI4 graph, ABI5 native primitive, or ABI6 mixed R project without installation,
+#' Generate the current matrix pilot project, or an explicitly selected unmigrated
+#' template, without installation,
 #' activation, network access or Git mutation. The destination must not exist
 #' and its parent must exist. Generation is published by one directory rename.
 #' Publication uses Linux `renameat2(RENAME_NOREPLACE)` and atomically refuses

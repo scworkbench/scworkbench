@@ -122,7 +122,7 @@
     file.path("operation_calls", transition_id), expected_type = "directory",
     must_exist = TRUE, purpose = "retained graph transition")
   connections <- c(.wb_graph_bundle_connections(bundle), connections)
-  checked <- .wb_operation_pack_v2_record_validate(path, load_payloads = TRUE,
+  checked <- .wb_operation_pack_record_validate(path, load_payloads = TRUE,
     graph_connections = connections)
   .wb_operation_pack_assert(isTRUE(checked$ok) && identical(checked$state$state, "reopened"),
     "PYBENCH_REOPEN_VALIDATION_FAILED", paste0("Invalid retained graph transition: ",

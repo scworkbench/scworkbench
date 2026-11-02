@@ -415,7 +415,7 @@
       transition$transition_id, "transition_id")
     source <- file.path(.wb_operation_pack_v2_store(staging_bundle),
       transition_id)
-    record <- .wb_operation_pack_v2_record_validate(source,
+    record <- .wb_operation_pack_record_validate(source,
       load_payloads = TRUE, graph_connections = graph_connections)
     .wb_operation_pack_assert(
       isTRUE(record$ok) && identical(record$state$state, "reopened") &&
@@ -571,7 +571,7 @@ wb_operation_pack_registry_receipts <- function(bundle, transition_id = NULL) {
     transition <- file.path(.wb_operation_pack_v2_store(bundle),
       .wb_operation_pack_v2_safe_component(payload$transition_id,
         "transition_id"))
-    record <- .wb_operation_pack_v2_record_validate(transition,
+    record <- .wb_operation_pack_record_validate(transition,
       load_payloads = TRUE, graph_connections = .wb_graph_bundle_connections(bundle))
     request_names <- vapply(record$receipt$registry_requests %||% list(),
       `[[`, character(1), "name")
