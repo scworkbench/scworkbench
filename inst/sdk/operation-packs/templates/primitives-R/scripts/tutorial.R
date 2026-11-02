@@ -106,12 +106,12 @@ first <- wb_session_run_op(wb_session_new(),b,"@NAMESPACE@::shift_space",
 second <- wb_session_run_op(first$session,b,"@NAMESPACE@::shift_space",
   inputs=list(x=wb_ref_run(first$run$run_id,"result"),delta=.25,target_id="shift2",cell_ids=selected,min_cells=1L))
 expected <- coords[selected,,drop=FALSE]+1+.25
-stopifnot(coordinate_equal(wb_space(wb_session_view(second$session),"shift2"),expected))
+stopifnot(coordinate_equal(wb_space(wb_session_view(second$session),"shift2",cells=selected),expected))
 saved <- wb_session_promote_current(b,second$session,outputs=list(
   wb_ref_run(first$run$run_id,"result"),wb_ref_run(second$run$run_id,"result")))
 stopifnot(all(saved$promoted$status=="ok"));wb_session_discard(second$session)
 fresh <- wb_session_run_op(wb_session_new(),b,"@NAMESPACE@::shift_space",
   inputs=list(x=wb_prim_space("shift1"),delta=.25,target_id="shift3",cell_ids=selected,min_cells=1L))
-stopifnot(coordinate_equal(wb_space(wb_session_view(fresh$session),"shift3"),expected))
+stopifnot(coordinate_equal(wb_space(wb_session_view(fresh$session),"shift3",cells=selected),expected))
 wb_session_discard(fresh$session);wb_finalize_recipient_bundle(b);wb_close_bundle(b)
 cat("CURRENT_SPACE_PUBLIC_AUTHOR_CHAIN_PASS",space_root,"\n")
