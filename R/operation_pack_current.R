@@ -452,8 +452,13 @@
         source = list(reference = fact$entity_id, content_identity = fact$content_identity,
           producer_occurrence = fact$producer_occurrence %||% NULL))
       if (is.null(fact$content_identity) || !same(input, expected)) return(FALSE)
-      if (identical(symbolic$ref_type, "run") &&
-          !same(fact$producer_occurrence, list(run_id = symbolic$run_id, output = symbolic$output))) return(FALSE)
+      if (identical(symbolic$ref_type, "run")) {
+        if (identical(actual$kind, "relation_family") && is.null(fact$producer_occurrence)) {
+          if (!identical(fact$status, "unknown") || !identical(fact$entity_id,
+              paste0("run:", symbolic$run_id, "/", symbolic$output))) return(FALSE)
+        } else if (!same(fact$producer_occurrence,
+            list(run_id = symbolic$run_id, output = symbolic$output))) return(FALSE)
+      }
       if (identical(symbolic$ref_type, "artifact") &&
           (!identical(fact$entity_id, paste0("artifact:", symbolic$artifact_id)) ||
            !identical(fact$producer_occurrence$output, symbolic$output))) return(FALSE)
@@ -576,9 +581,7 @@
   occurrence <- NULL
   reference <- paste0("input:", name)
   if (!is.null(binding)) {
-    source_definition <- .wb_operation_pack_registry$operations[[binding$operation %||% ""]]$definition$current_definition
-    claims_current <- identical(binding$source_schema, "scworkbench.operation_pack.current") ||
-      ((is.null(binding$source_schema) || identical(binding$source_schema, "")) && !is.null(source_definition))
+    claims_current <- identical(binding$source_schema, "scworkbench.operation_pack.current")
     if (identical(value$kind, "relation_family") && claims_current) {
       path <- .wb_pack_call_path(bundle, binding$run_id)
       path <- .wb_bundle_path_require(bundle, substring(path, nchar(bundle$dir) + 2L),
@@ -587,10 +590,13 @@
       output <- Filter(function(x) identical(x$name, binding$output), call$outputs)
       .wb_operation_pack_assert(identical(call$schema, "scworkbench.operation.invocation") &&
         identical(call$completion, "complete") && identical(call$run_id, binding$run_id) &&
+        identical(call$operation, binding$operation) &&
         length(output) == 1L && identical(output[[1L]]$kind, value$kind),
         "PRIMITIVE_SOURCE_UNAVAILABLE", "Selected relation source is not its actual completed current output.")
     }
     occurrence <- list(run_id = binding$run_id, output = binding$output)
+    if (identical(value$kind, "relation_family") &&
+        (is.null(binding$source_schema) || identical(binding$source_schema, ""))) occurrence <- NULL
     reference <- paste0("run:", binding$run_id, "/", binding$output)
   } else if (identical(ref$ref_type, "artifact")) {
     reference <- paste0("artifact:", ref$artifact_id)
