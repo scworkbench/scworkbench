@@ -18,11 +18,11 @@ test_native_relation_signed_zero_contract <- function() {
   stopifnot(identical(loaded, value, num.eq = FALSE))
   for (field in c("weight", "value", "distance"))
     stopifnot(identical(1/loaded[[field]], c(-Inf, Inf)))
-  identity <- getFromNamespace(".wb_prov_payload_identity", "scworkbench")(b, loaded)
+  native_identity <- getFromNamespace(".wb_prov_payload_identity", "scworkbench")(b, loaded)
   recorded <- DBI::dbGetQuery(b$con,
     "SELECT content_sha256,content_identity_scheme FROM prov_run_outputs WHERE artifact_id=?;", params = list(id))
-  stopifnot(identical(recorded$content_sha256[[1L]], identity$content_sha256),
-    identical(recorded$content_identity_scheme[[1L]], identity$content_identity_scheme))
+  stopifnot(identical(recorded$content_sha256[[1L]], native_identity$content_sha256),
+    identical(recorded$content_identity_scheme[[1L]], native_identity$content_identity_scheme))
   DBI::dbExecute(b$con,
     "UPDATE artifact_relation_rows SET value=1 WHERE artifact_id=? AND relation_key='negative';", params = list(id))
   failed <- tryCatch(wb_art_load(b, id), error = identity)
