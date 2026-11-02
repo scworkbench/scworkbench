@@ -422,7 +422,7 @@ wb_promote_analysis <- function(bundle,
   }
   requested <- sum(vapply(heads, function(rid)
     length(selected_by_run[[rid]] %||% selected_outputs), integer(1)))
-  if (length(reused) == requested && length(reused)) {
+  if (is.null(target_reproduction_receipts) && length(reused) == requested && length(reused)) {
     reused <- do.call(rbind, reused)
     if (length(unique(reused$snapshot_id)) == 1L) {
       .wb_promotion_workspace_retire(list(bundle = bundle, retire_after_commit = reuse_paths))
