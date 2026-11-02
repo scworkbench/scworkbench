@@ -953,7 +953,8 @@
     }
     if (isTRUE(request$current) && identical(declaration$kind, "cell_vector")) {
       axis <- inputs[[declaration$axis_source]]$cell_id
-      if (is.null(value$cell_id)) value$cell_id <- axis
+      if (is.null(value$cell_id)) value <- structure(
+        append(unclass(value), list(cell_id = axis), after = match("kind", names(value))), class = class(value))
       .wb_operation_pack_assert(identical(value$cell_id, axis) && length(value$value) == length(axis),
         "PRIMITIVE_OUTPUT_AXIS_INVALID", "Vector output differs from its inherited ordered selected-cell axis.")
     }
