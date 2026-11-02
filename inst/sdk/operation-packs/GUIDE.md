@@ -25,6 +25,11 @@ core/pack architecture and analyst workflow. This guide is for pack authors;
 the source-distributed engine-extension loop is not required for a new method
 over supported primitives.
 
+For an explicitly ordered real feature subset with owned or streamed matrix-only
+output, use `template="matrix_subset"`, `pack_abi_version="9"`, and
+[MATRIX_SELECTIONS.md](MATRIX_SELECTIONS.md). Owning9 retains existing3/4/5/7/8
+operation selections; the new native9 contract adds declared matrix selection.
+
 Use `wb_operation_pack_scaffold(path, package, namespace, author, email)` into
 a nonexistent directory with an existing parent. Spaces work; traversal,
 reserved namespaces, overwrite and malformed maintainer metadata reject.

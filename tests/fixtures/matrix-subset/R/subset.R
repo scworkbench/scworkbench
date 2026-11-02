@@ -1,0 +1,35 @@
+# Adversarial IO controls remain test-only; normal science delegates unchanged.
+.subset_matrix_only <- function(readers,writers,params,context) {
+ fault<-params$test_fault
+ reader_faults<-c('foreign_features_read','duplicate_features_read','missing_features_read')
+ writer_faults<-c('foreign_features_write','duplicate_features_write','missing_features_write')
+ if(fault%in%reader_faults){
+  prior<-readers$matrix
+  readers$matrix<-function(features,cells){
+   if(fault=='foreign_features_read')features[[1L]]<-'foreign_feature'
+   if(fault=='duplicate_features_read')features[[2L]]<-features[[1L]]
+   if(fault=='missing_features_read')features<-head(features,-1L)
+   prior(features,cells)
+  }
+ }
+ last<-opened<-NULL
+ if(fault%in%c(writer_faults,'extra_block')){
+  prior_open<-writers$open_matrix
+  writers$open_matrix<-function(name){
+   h<-prior_open(name);write<-h$write_block
+   h$write_block<-function(values,feature_ids=rownames(values),cell_ids=colnames(values)){
+    if(fault=='foreign_features_write')feature_ids[[1L]]<-'foreign_feature'
+    if(fault=='duplicate_features_write')feature_ids[[2L]]<-feature_ids[[1L]]
+    if(fault=='missing_features_write')feature_ids<-head(feature_ids,-1L)
+    last<<-list(values=values,feature_ids=feature_ids,cell_ids=cell_ids)
+    write(values,feature_ids,cell_ids)
+   }
+   opened<<-h;h
+  }
+ }
+ if(fault%in%c(reader_faults,writer_faults,'extra_read','extra_block'))params$test_fault<-'none'
+ .matrix_only(readers,writers,params,context)
+ if(fault=='extra_read')readers$matrix(features=context$inputs$matrix$features,cells=head(context$inputs$matrix$cells,1L))
+ if(fault=='extra_block')do.call(opened$write_block,last)
+ invisible(NULL)
+}

@@ -340,7 +340,7 @@
   invisible(TRUE)
 }
 
-.wb_operation_pack_v5_bind_matrix <- function(bundle,value,selection=NULL) {
+.wb_operation_pack_v5_bind_matrix <- function(bundle,value,selection=NULL,features=NULL) {
   # Ordinary R copy-on-modify; do not serialize an owned numerical matrix merely
   # to bind its axes. A backed source remains a getter reference.
   if (!is.null(value$native_reference))
@@ -349,13 +349,14 @@
   native <- !is.null(value$native_reference)
   available <- if (is.null(value$values) && !native) wb_cells_with_matrix(bundle,value$matrix_id) else value$cell_id
   cells <- selection %||% available
-  features <- if (is.null(value$values) && !native) wb_feature_ids(bundle,value$matrix_id) else value$feature_id
+  available_features <- if (is.null(value$values) && !native) wb_feature_ids(bundle,value$matrix_id) else value$feature_id
+  features <- features %||% available_features
   if (!length(cells) || anyNA(cells) || anyDuplicated(cells) || any(!cells %in% available) ||
-      !length(features) || anyNA(features) || anyDuplicated(features))
+      !length(features) || anyNA(features) || anyDuplicated(features) || any(!features %in% available_features))
     .wb_operation_pack_v3_error("PRIMITIVE_SELECTION_INVALID","Native source selection has invalid axes.","resolution")
   out$feature_id<-features;out$cell_id<-cells
-  if (!is.null(value$values) && !identical(cells,available))
-    out$values <- value$values[,match(cells,available),drop=FALSE]
+  if (!is.null(value$values) && (!identical(cells,available) || !identical(features,available_features)))
+    out$values <- value$values[match(features,available_features),match(cells,available),drop=FALSE]
   out$dimensions<-as.integer(c(length(features),length(cells)))
   out$storage_profile<-if(is.null(value$values)) "matrix_backed_chunked_v1" else "matrix_ordinary_v1"
   out
@@ -376,7 +377,7 @@
   .wb_operation_pack_v3_assert_self_identity(receipt,"receipt_identity","PRIMITIVE_SOURCE_UNAVAILABLE","resolution")
   record <- Filter(function(x) identical(x$name,input),request$inputs)
   contract <- Filter(function(x) identical(x$name,input),request$input_contracts %||% list())
-  valid <- identical(request$pack_abi_version,"5") && identical(state$state,"reopened") &&
+  valid <- request$pack_abi_version %in% c("5","9") && identical(state$state,"reopened") &&
     identical(state$receipt_identity,receipt$receipt_identity) &&
     identical(receipt$request_identity,request$request_identity) &&
     identical(request$transition$run_id,ref$run_id) && length(record)==1L && length(contract)==1L &&

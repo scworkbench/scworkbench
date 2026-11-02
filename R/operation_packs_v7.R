@@ -157,7 +157,7 @@
 
 # Shared catalog/promotion classification; legacy matrix behavior is unchanged.
 .wb_operation_pack_direct_materialization <- function(definition, name, kind) {
-  if (identical(definition$pack_abi_version %||% "", "5") && identical(kind, "matrix")) return(TRUE)
+  if ((definition$pack_abi_version %||% "") %in% c("5","9") && identical(kind, "matrix")) return(TRUE)
   if (!identical(definition$pack_abi_version %||% "", "7")) return(FALSE)
   output <- Filter(function(x) identical(x$name, name), definition$v3_definition$outputs)
   length(output) == 1L && identical(output[[1]]$category, "terminal_materialization") &&

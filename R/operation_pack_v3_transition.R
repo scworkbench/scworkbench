@@ -3032,7 +3032,8 @@
   fail <- function(code, output = NULL) list(ok = FALSE, code = code,
     output = output)
   checked <- tryCatch({
-    schema_assert <- if (identical(request$pack_abi_version, "8"))
+    schema_assert <- if (identical(request$pack_abi_version, "9"))
+      .wb_operation_pack_v9_schema_assert else if (identical(request$pack_abi_version, "8"))
       .wb_operation_pack_v8_schema_assert else if (identical(request$pack_abi_version, "7"))
       .wb_operation_pack_v7_schema_assert else if (identical(request$pack_abi_version, "5"))
       .wb_operation_pack_v5_schema_assert else if (identical(request$pack_abi_version, "4"))
@@ -3041,6 +3042,8 @@
       "PYBENCH_REOPEN_VALIDATION_FAILED")
     schema_assert(receipt, "receipt",
       "PYBENCH_REOPEN_VALIDATION_FAILED")
+    if (identical(request$pack_abi_version, "9"))
+      .wb_operation_pack_v9_record_assert(request, receipt, path)
     if (identical(request$pack_abi_version, "7"))
       .wb_operation_pack_v7_contract_assert(request, receipt, path = path,
         code = "PYBENCH_REOPEN_VALIDATION_FAILED")
@@ -4024,7 +4027,7 @@
     }
     typed_inputs <- unique(vapply(operation$typed_slice_reads %||% list(),
       `[[`, character(1), "input"))
-    if (abi == "5") typed_inputs <- unique(c(typed_inputs,vapply(Filter(
+    if (abi %in% c("5","9")) typed_inputs <- unique(c(typed_inputs,vapply(Filter(
       function(x) x$kind == "matrix",attr(operation,"primitive_contract")$inputs),
       `[[`,character(1),"name")))
     typed_space_inputs <- unique(vapply(operation$typed_space_reads %||%
@@ -4091,12 +4094,14 @@
             bundle, stats::setNames(list(value), name),
             effective_cells)[[name]])
       selection <- effective_cells
-      if (abi == "5") {
+      if (abi %in% c("5","9")) {
         declaration <- Filter(function(x) identical(x$name,name),
           attr(operation,"primitive_contract")$inputs)[[1L]]
         if (declaration$participation == "reference") selection <- NULL
       }
-      if (abi == "5") .wb_operation_pack_v5_bind_matrix(bundle,value,selection) else
+      features <- if (abi == "9") .wb_operation_pack_v9_selected_features(
+        inputs[[declaration$feature_selection_parameter]]) else NULL
+      if (abi %in% c("5","9")) .wb_operation_pack_v5_bind_matrix(bundle,value,selection,features) else
         .wb_operation_pack_v3_bind_typed_matrix(bundle, value, selection)
     }), names(resolved))
     attr(bound, "operation_pack_v3_source_refs") <- source_refs
@@ -4123,6 +4128,10 @@
       params, bound, effective_cells)
     params <- .wb_operation_pack_v3_bind_cell_selectors(bundle, operation,
       params)
+    if (abi == "9") for (declaration in attr(operation,"primitive_contract")$inputs) {
+      key <- declaration$feature_selection_parameter
+      params[[key]] <- unname(as.list(.wb_operation_pack_v9_selected_features(params[[key]])))
+    }
     result <- .wb_operation_pack_v2_execute(bundle, op_name, bound,
       params = params, session_id = binding$session_id %||% NULL,
       run_id = as.character(mutation_context$run_id)[1],
@@ -4158,9 +4167,9 @@
       operation_pack_transition = list(transition_id = result$transition_id,
         receipt_identity = result$receipt$receipt_identity),
       operation_pack_registry_requests = registry_requests)
-    if (abi %in% c("5", "7")) returned$primitive_source_occurrences <-
+    if (abi %in% c("5", "7", "9")) returned$primitive_source_occurrences <-
       .wb_prov_native_source_occurrences(bundle, result$request$inputs)
-    if (abi == "5") returned$primitive_input_references <- stats::setNames(lapply(
+    if (abi %in% c("5","9")) returned$primitive_input_references <- stats::setNames(lapply(
         Filter(function(x) x$descriptor$kind == "matrix",result$request$inputs),
         function(x) {
           reference <- list(ref_type=if (x$descriptor$source_reference$source_kind == "owned_intake") "native_intake" else "primitive_input",

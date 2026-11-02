@@ -268,7 +268,7 @@
   .wb_assert(all(names(resolved) %in% names(declared)), paste0("Op '", op_name, "' resolved undeclared typed inputs."))
   for (nm in names(op$requires %||% list())) .wb_assert(nm %in% names(resolved), paste0("Op '", op_name, "' did not resolve required input '", nm, "'."))
   definition <- (.wb_operation_pack_registry$operations[[op_name]] %||% list())$definition
-  if (!identical(definition$pack_abi_version,"5") && any(vapply(resolved,
+  if (!(definition$pack_abi_version %||% "") %in% c("5","9") && any(vapply(resolved,
       function(x) !is.null(x$native_reference),logical(1))))
     .wb_assert(FALSE,"Native intake references require the native primitive contract.")
   for (nm in names(resolved)) .wb_assert_kind(resolved[[nm]], declared[[nm]], where = paste0(" for resolved input '", nm, "'"))
