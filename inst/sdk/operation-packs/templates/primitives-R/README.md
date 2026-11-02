@@ -24,8 +24,10 @@ result with `wb_ref_run(run_id,"contrast")`; after promotion/discard use
 `wb_ref_artifact(artifact_id,"contrast")`. The canonical run records full effective params
 and exact input content/occurrences. Owned inputs honestly have no retained
 producer occurrence. No copies of source tables, numerical read proofs or
-request/receipt/state hierarchy are needed. Retained scientific output RDS and
-the existing artifact table store remain output storage, not input archives.
+request/receipt/state hierarchy are needed. Scientific output RDS supports
+transient staging and retry. After the typed artifact and canonical output
+association durably commit, core retires that RDS and uses the exact published
+typed getter for committed inspection and recovery.
 
 Run `wb_operation_pack_check(path,"static")`, then the installed contract test
 in `tests/run_contract_tests.R`. See `scripts/tutorial.R` for staged chaining,
