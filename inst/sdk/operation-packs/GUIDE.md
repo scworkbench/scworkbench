@@ -19,6 +19,10 @@ inputs retain their full source frame. Transient coordinate RDS retires after
 registered payload and canonical provenance commit. The shared public tutorial
 also demonstrates this space chain; `wb_space(...,cells=)` requests an explicit
 returned cell order.
+The same native owners admit `space_2d` for actual two-component sources.
+`shift_2d` preserves its scientific kind,ordered cells and x/y component roles;
+canonical entity bindings remain `space`. The shared tutorial includes its
+selected/reference-compatible staged and retained path without a new adapter.
 Versioned recipes below describe unmigrated
 routes; their historical reference envelopes are not the current table API.
 
