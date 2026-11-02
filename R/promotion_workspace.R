@@ -46,7 +46,9 @@
         if (!identical(ledger, result$ledger)) .wb_pack_write_ledger(ledger, call)
       }
     }
+    .wb_promotion_transaction_fault("before_retire_payload", workspace = workspace, path = path)
     if (file.exists(path) || dir.exists(path)) unlink(path, recursive = TRUE, force = TRUE)
+    .wb_promotion_transaction_fault("after_retire_payload", workspace = workspace, path = path)
   }
   invisible(TRUE)
 }
