@@ -933,6 +933,24 @@
       paste0("Output '", name, "' was written more than once."), "receipt", output = name)
     value <- .wb_operation_pack_v2_writer_value(declaration, value,
       bundle = bundle)
+    if (isTRUE(request$current) && identical(declaration$kind, "feature_table")) {
+      source <- inputs[[declaration$axis_source]]
+      axis <- source$table$feature_id
+      if (!"feature_id" %in% names(value$table)) {
+        .wb_operation_pack_assert(nrow(value$table) == length(axis),
+          "PRIMITIVE_OUTPUT_AXIS_INVALID", "Feature output cannot inherit an axis with different row count.")
+        value$table <- data.frame(feature_id = axis, value$table, check.names = FALSE)
+        value$table_storage <- .wb_table_storage_declaration(value$table)
+      }
+      .wb_operation_pack_assert(identical(value$table$feature_id, axis),
+        "PRIMITIVE_OUTPUT_AXIS_INVALID", "Feature output differs from its declared inherited ordered axis.")
+      if (!is.null(source$meta$matrix_id)) {
+        .wb_operation_pack_assert(is.null(value$meta$matrix_id) ||
+          identical(value$meta$matrix_id, source$meta$matrix_id),
+          "PRIMITIVE_OUTPUT_AXIS_INVALID", "Feature output contradicts its inherited registry link.")
+        value$meta$matrix_id <- source$meta$matrix_id
+      }
+    }
     output_dir <- file.path(stage_root, "outputs", name)
     dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
     payload <- file.path(output_dir, "payload.rds")
@@ -1201,10 +1219,11 @@
   values <- list(); published_outputs <- character()
   for (output in ledger$outputs) {
     if (!grepl("^[A-Za-z][A-Za-z0-9_]*$", output$name)) return(fail("invalid_output_reference"))
-    if (!is.null(bundle) && identical(output$kind, "obs_table")) {
+    if (!is.null(bundle) && output$kind %in% c("feature_table", "obs_table")) {
       published <- tryCatch(.wb_pack_published_table(bundle, ledger$run_id, output$name), error = identity)
       if (inherits(published, "error")) return(fail("committed_table_invalid"))
       if (isTRUE(published$published)) {
+        if (!identical(published$value$kind, output$kind)) return(fail("invalid_output_kind"))
         published_outputs <- c(published_outputs, output$name)
         if (load_payloads) values[[output$name]] <- published$value
         next
@@ -1218,8 +1237,8 @@
       return(fail("output_payload_mismatch"))
     value <- tryCatch(readRDS(payload), error = identity)
     if (inherits(value, "error") || !identical(value$kind, output$kind)) return(fail("invalid_output_kind"))
-    if (identical(output$kind, "obs_table")) {
-      valid <- tryCatch({ .wb_assert_kind(value, "obs_table"); .wb_table_storage(value); TRUE }, error = function(e) FALSE)
+    if (output$kind %in% c("feature_table", "obs_table")) {
+      valid <- tryCatch({ .wb_assert_kind(value, output$kind); .wb_table_storage(value); TRUE }, error = function(e) FALSE)
       if (!valid) return(fail("invalid_table_output"))
       if (!is.null(bundle)) {
         recorded <- DBI::dbGetQuery(bundle$con,
@@ -1575,7 +1594,7 @@
       ledger <- tryCatch(jsonlite::read_json(file.path(record, "invocation.json")), error = identity)
       if (!inherits(ledger, "error")) {
         committed <- tryCatch(.wb_pack_published_table(bundle, ledger$run_id)$committed, error = function(e) TRUE)
-        reference_only <- any(vapply(ledger$outputs, function(x) identical(x$kind, "obs_table") && is.null(x$path), logical(1)))
+        reference_only <- any(vapply(ledger$outputs, function(x) x$kind %in% c("feature_table", "obs_table") && is.null(x$path), logical(1)))
         if (committed || reference_only) {
           result <- .wb_operation_pack_record_validate(record, bundle = bundle)
           .wb_operation_pack_assert(isTRUE(result$ok), "PRIMITIVE_OUTPUT_INVALID",

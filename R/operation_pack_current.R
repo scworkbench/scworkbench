@@ -28,9 +28,9 @@
       .wb_operation_pack_assert(all(keys %in% names(op$params_schema$properties)),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Axis/block parameter is undeclared.")
     }
-    table_only <- all(vapply(c(op$inputs, op$outputs), function(x) x$kind == "obs_table", logical(1)))
-    .wb_operation_pack_assert(table_only || length(op$inputs) == 1L,
-      "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "The matrix route admits one input.")
+    table_only <- all(vapply(c(op$inputs, op$outputs), function(x) x$kind %in% c("feature_table", "obs_table"), logical(1)))
+    .wb_operation_pack_assert(table_only || (length(op$inputs) == 1L && length(op$outputs) == 1L),
+      "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "The matrix route admits one input/output.")
     .wb_operation_pack_assert(table_only || all(vapply(c(op$inputs, op$outputs),
       function(x) x$kind == "matrix", logical(1))), "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID",
       "Current operations use matrix IO or cell-independent observation tables.")
@@ -38,6 +38,10 @@
       .wb_operation_pack_assert(output$axis_source %in% ins &&
         output$matrix_id_parameter %in% names(op$params_schema$properties),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Output source/target is undeclared.")
+    for (output in op$outputs) if (output$kind == "feature_table")
+      .wb_operation_pack_assert(output$axis_source %in% ins &&
+        identical(op$inputs[[match(output$axis_source, ins)]]$kind, "feature_table"),
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Feature output requires its declared inherited feature-table axis.")
   }
   manifest
 }
@@ -67,7 +71,7 @@
     op$outputs <- lapply(op$outputs, function(x) {
       x$required <- TRUE; x$category <- "terminal_materialization"
       x$storage_profile <- if (x$kind == "matrix") "matrix_backed_chunked_v1" else "r_primitive_rds_v1"
-      if (x$kind == "obs_table") x$category <- "terminal_artifact"
+      if (x$kind %in% c("feature_table", "obs_table")) x$category <- "terminal_artifact"
       x$promotion_group <- x$name
       x$allocated_id_key <- x$matrix_id_parameter; x
     })
@@ -77,7 +81,7 @@
     definition <- .wb_operation_pack_v2_catalog_definition(op)
     definition$pack_abi_version <- definition$v2_definition <- NULL
     definition$current_definition <- op
-    definition$cell_axis_policy <- if (all(vapply(op$inputs, function(x) x$kind == "obs_table", logical(1)))) "none" else "required"
+    definition$cell_axis_policy <- if (all(vapply(op$inputs, function(x) x$kind %in% c("feature_table", "obs_table"), logical(1)))) "none" else "required"
     definition$coverage <- stats::setNames(lapply(op$inputs, function(x)
       if (x$participation == "reference") "reference_only" else "cell_indexed"),
       vapply(op$inputs, `[[`, character(1), "name"))
@@ -118,10 +122,18 @@
     op <- .wb_operation_pack_registry$operations[[op_name]]$definition$current_definition
     bound <- stats::setNames(lapply(op$inputs, function(input) {
       value <- resolved[[input$name]]
-      if (input$kind == "obs_table") {
+      if (input$kind %in% c("feature_table", "obs_table")) {
         storage <- .wb_table_storage(value)
         .wb_operation_pack_assert(!is.null(storage) && !any(storage$types == "legacy"),
           "PRIMITIVE_INPUT_INVALID", "Current tables require scalar integer, double, logical or character columns.")
+        if (input$kind == "feature_table") {
+          ids <- value$table$feature_id
+          .wb_operation_pack_assert(is.character(ids) && !anyNA(ids) && !anyDuplicated(ids) &&
+            all(nzchar(ids)), "PRIMITIVE_FEATURE_KEY_INVALID", "Feature tables require unique nonmissing character feature IDs.")
+          if (!is.null(value$meta$matrix_id)) .wb_operation_pack_assert(
+            all(ids %in% wb_feature_ids(bundle, value$meta$matrix_id)),
+            "PRIMITIVE_FEATURE_KEY_INVALID", "Feature IDs are outside their explicitly linked matrix registry.")
+        }
         return(value)
       }
       .wb_operation_pack_assert(is.null(value$values) && !is.null(value$matrix_id),
@@ -145,7 +157,7 @@
       run_id = context$run_id, effective_cells = effective_cells)
     value <- list(outputs = result$outputs, params = params,
       primitive_source_occurrences = .wb_prov_native_source_occurrences(bundle, result$request$inputs))
-    tables <- Filter(function(x) x$kind == "obs_table", bound)
+    tables <- Filter(function(x) x$kind %in% c("feature_table", "obs_table"), bound)
     if (length(tables)) value$primitive_input_references <- lapply(tables, .wb_prim_summary)
     value
   }
@@ -162,7 +174,7 @@
     if (input$kind == "matrix") return(.wb_operation_pack_v5_matrix_input_descriptor(
       bundle, input$name, inputs[[input$name]], input, stage_root))
     value <- inputs[[input$name]]
-    list(name = input$name, descriptor = list(kind = "obs_table",
+    list(name = input$name, descriptor = list(kind = input$kind,
       source_reference = .wb_pack_table_source(bundle, input$name, value),
       dimensions = as.list(dim(value$table))))
   })
@@ -173,7 +185,7 @@
     if (output$kind == "matrix") return(.wb_operation_pack_v5_matrix_output_grant(
       bundle, request, operation, output, inputs, params,
       list(name = output$name, descriptor = list(kind = "matrix", writer = "write_matrix"))))
-    list(name = output$name, descriptor = list(kind = "obs_table", writer = "write_terminal_primitive"))
+    list(name = output$name, descriptor = list(kind = output$kind, writer = "write_terminal_primitive"))
   })
   request$input_contracts <- lapply(operation$inputs, function(input) list(name = input$name,
     kind = input$kind, cell_count = length(inputs[[input$name]]$cell_id),
@@ -212,7 +224,8 @@
   list(inputs = stats::setNames(lapply(names(inputs), function(name) {
     value <- inputs[[name]]
     contract <- Filter(function(x) identical(x$name, name), request$input_contracts)[[1L]]
-    list(kind = value$kind, features = value$feature_id, cells = value$cell_id,
+    list(kind = value$kind, features = if (value$kind %in% c("matrix", "feature_table"))
+      .wb_operation_pack_v2_primitive_features(value) else NULL, cells = value$cell_id,
       max_block_cells = contract$max_block_cells)
   }), names(inputs)))
 }
@@ -222,7 +235,7 @@
   .wb_operation_pack_assert(setequal(names(writes), expected),
     "PRIMITIVE_OUTPUT_INCOMPLETE", "Required output closure is incomplete.")
   reads <- unname(lapply(adapter$state$native_readers, function(reader) reader$completion()))
-  for (input in operation$inputs) if (input$kind == "obs_table") {
+  for (input in operation$inputs) if (input$kind %in% c("feature_table", "obs_table")) {
     calls <- Filter(function(x) identical(x$input, input$name), adapter$state$reader_calls)
     .wb_operation_pack_assert(length(calls) > 0L, "PRIMITIVE_READER_INCOMPLETE", "A table input was not read.")
     reads[[length(reads) + 1L]] <- list(name = input$name, call_count = length(calls), completion = "complete")
@@ -230,7 +243,7 @@
   outputs <- lapply(expected, function(name) {
     value <- writes[[name]]$value
     declaration <- operation$outputs[[match(name, expected)]]
-    if (value$kind == "obs_table") {
+    if (value$kind %in% c("feature_table", "obs_table")) {
       storage <- .wb_table_storage(value)
       .wb_operation_pack_assert(!is.null(storage) && !any(storage$types == "legacy"),
         "PRIMITIVE_OUTPUT_INVALID", "Current output tables require supported scalar columns.")
@@ -267,7 +280,7 @@
 }
 
 .wb_pack_assert_retention <- function(bundle, run, output, primitive) {
-  if (primitive$kind == "obs_table") {
+  if (primitive$kind %in% c("feature_table", "obs_table")) {
     path <- .wb_pack_call_path(bundle, run$run_id)
     committed <- .wb_pack_published_table(bundle, run$run_id)$committed
     checked <- .wb_operation_pack_record_validate(path, load_payloads = TRUE,
@@ -321,7 +334,7 @@
     actual <- resolved[[input$name]]
     fact <- inputs$primitive_source_occurrences[[input$name]]
     symbolic <- inputs$user_inputs[[input$name]]
-    if (identical(actual$kind, "obs_table")) {
+    if (actual$kind %in% c("feature_table", "obs_table")) {
       expected <- list(name = input$name, kind = actual$kind, matrix_id = NULL,
         source = list(reference = fact$entity_id, content_identity = fact$content_identity,
           producer_occurrence = fact$producer_occurrence %||% NULL))
@@ -394,8 +407,8 @@
   ids <- unique(rows$artifact_id)
   if (all(is.na(ids) | !nzchar(ids))) return(list(committed = TRUE, published = FALSE))
   .wb_operation_pack_assert(length(ids) == 1L && !anyNA(ids) && nzchar(ids) &&
-    all(rows$primitive_kind == "obs_table"), "PRIMITIVE_OUTPUT_INVALID", "Committed table association is ambiguous.")
-  value <- wb_art_load(source, ids[[1L]], expected_kind = "obs_table")
+    length(unique(rows$primitive_kind)) == 1L && all(rows$primitive_kind %in% c("feature_table", "obs_table")), "PRIMITIVE_OUTPUT_INVALID", "Committed table association is ambiguous.")
+  value <- wb_art_load(source, ids[[1L]], expected_kind = rows$primitive_kind[[1L]])
   producer <- wb_entity_certificate(source, "artifact", ids[[1L]])$producer
   identity <- .wb_prov_payload_identity(source, value)
   .wb_operation_pack_assert(identical(producer$run_id, run_id) &&

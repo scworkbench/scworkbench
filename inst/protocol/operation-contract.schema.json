@@ -100,6 +100,26 @@
               "const": "reference"
             }
           }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind",
+            "participation"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "feature_table"
+            },
+            "participation": {
+              "const": "reference"
+            }
+          }
         }
       ]
     },
@@ -156,6 +176,30 @@
               "type": "string"
             }
           }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind",
+            "table_type",
+            "axis_source"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "feature_table"
+            },
+            "table_type": {
+              "type": "string"
+            },
+            "axis_source": {
+              "type": "string"
+            }
+          }
         }
       ]
     },
@@ -202,7 +246,7 @@
           "items": {
             "$ref": "#/$defs/output"
           },
-          "maxItems": 1
+          "maxItems": 2
         },
         "params_schema": {
           "type": "object"

@@ -57,6 +57,47 @@
         ],
         "additionalProperties": false
       }
+    },
+    {
+      "name": "produce_features",
+      "qualified_name": "@NAMESPACE@::produce_features",
+      "runner": ".produce_features",
+      "title": "Feature table shift and summary",
+      "description": "Shifts feature values by delta, preserving the feature axis, and emits their sum.",
+      "inputs": [
+        {
+          "name": "x",
+          "kind": "feature_table",
+          "participation": "reference"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "features",
+          "kind": "feature_table",
+          "table_type": "native_features",
+          "axis_source": "x"
+        },
+        {
+          "name": "summary",
+          "kind": "obs_table",
+          "table_type": "native_summary",
+          "entity_kind": "generic"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "delta"
+        ],
+        "properties": {
+          "delta": {
+            "type": "number",
+            "default": 1
+          }
+        }
+      }
     }
   ]
 }

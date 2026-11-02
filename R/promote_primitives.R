@@ -408,7 +408,7 @@ wb_promote_analysis <- function(bundle,
     run <- runs[[rid]]
     selected <- as.character(selected_by_run[[rid]] %||% selected_outputs)
     if (!.wb_pack_current(run$operation_pack) || !length(selected) ||
-        any(!vapply(run$outputs[selected], function(x) identical(x$kind, "obs_table"), logical(1)))) break
+        any(!vapply(run$outputs[selected], function(x) x$kind %in% c("feature_table", "obs_table"), logical(1)))) break
     for (name in selected) {
       published <- .wb_pack_published_table(bundle, rid, name)
       if (!isTRUE(published$published)) break
