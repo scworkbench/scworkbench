@@ -179,8 +179,18 @@ test_matrix_subset_producer_history_contract <- function() {
     wb_session_promote_current(b,r$session,outputs=outputs)
     invisible(wb_session_discard(r$session))
   }
-  unknown <- consume('source','unknown_child');retain(unknown)
+  # Intake has a real producer. Make that producer binding unavailable only
+  # in this owned test bundle, observe unknown (never guess it), then restore
+  # the exact original rows before the retained-history cases.
+  source_rows <- DBI::dbGetQuery(b$con,"SELECT rowid,* FROM prov_run_entity_bindings WHERE direction='output' AND entity_kind='matrix' AND entity_id='source' ORDER BY rowid")
+  restore_source <- TRUE
+  on.exit(if(restore_source)DBI::dbAppendTable(b$con,'prov_run_entity_bindings',source_rows),add=TRUE)
+  DBI::dbExecute(b$con,"DELETE FROM prov_run_entity_bindings WHERE direction='output' AND entity_kind='matrix' AND entity_id='source'")
+  unknown <- consume('source','unknown_child')
   stopifnot(identical(unknown$run$inputs$primitive_source_occurrences$matrix$status,'unknown'))
+  invisible(wb_session_discard(unknown$session))
+  DBI::dbAppendTable(b$con,'prov_run_entity_bindings',source_rows);restore_source <- FALSE
+  stopifnot(identical(source_rows,DBI::dbGetQuery(b$con,"SELECT rowid,* FROM prov_run_entity_bindings WHERE direction='output' AND entity_kind='matrix' AND entity_id='source' ORDER BY rowid")))
   first <- f$generic();retain(first,f$closure)
   original <- wb_entity_certificate(b,'matrix','answer')
   child <- consume('answer','subset_child')
@@ -219,6 +229,6 @@ test_matrix_subset_producer_history_contract <- function() {
     original_headers_exact=TRUE))
   stopifnot(wb_finalize_recipient_bundle(b)$ready)
   env$.replacement_recipient(f,list(answer=f$expected,subset_child=expected,
-    fresh_child=expected,unknown_child=f$x[features,,drop=FALSE]*.25-.5))
+    fresh_child=expected))
   TRUE
 }
