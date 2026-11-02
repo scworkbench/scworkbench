@@ -15,7 +15,7 @@ wb_operation_pack_capabilities(
 
 \item{kind}{Optional primitive kind filter.}
 
-\item{pack_abi_version}{Inventory version, \code{"3"} (default), \code{"4"}, \code{"5"}, \code{"6"}, or \code{"7"}.}
+\item{pack_abi_version}{Inventory version, \code{"3"} (default), \code{"4"}, \code{"5"}, \code{"6"}, \code{"7"}, \code{"8"}, or \code{"9"}.}
 }
 \value{
 Versioned catalog with distinct manifest, request and runtime support.

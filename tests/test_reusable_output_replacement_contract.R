@@ -1,10 +1,10 @@
 # Generic lifecycle qualification. Scientific callbacks remain unchanged in
 # existing native and ABI3 fixture packages; no replacement executor lives here.
-.replacement_fixture <- function(kind) {
+.replacement_fixture <- function(kind, matrix_subset = FALSE) {
   registry <- .wb_operation_pack_registry
   image <- list(packs=registry$packs,operations=registry$operations)
   oldlibs <- .libPaths(); lib <- tempfile('replacement_packs_');dir.create(lib)
-  fixtures <- if(kind=='matrix')c('operation-pack-v5-matrix','computed-matrix-publication') else
+  fixtures <- if(kind=='matrix')c(if(matrix_subset)'matrix-subset'else'operation-pack-v5-matrix','computed-matrix-publication') else
     c('native-space-staged','operation-pack-v3-space-association')
   packages <- if(kind=='matrix')c('scwbNativeMatrixFixture','scwbComputedMatrixFixture') else
     c('scwbNativeSpaceStaged','scwbFitAssociationFixture')

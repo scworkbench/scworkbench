@@ -156,3 +156,69 @@ test_matrix_subset_sdk_discovery_contract <- function() {
   stopifnot(check$qualified,check$tests$executed==1L,check$tests$passed==1L,check$tests$skipped==0L)
   TRUE
 }
+
+# Generic native9 occurrence capture uses accepted history owners, including
+# equal-content replacement and explicitly unknown initial foundations.
+test_matrix_subset_producer_history_contract <- function() {
+  env <- new.env(parent = environment())
+  sys.source('tests/test_reusable_output_replacement_contract.R', env)
+  f <- env$.replacement_fixture('matrix', matrix_subset = TRUE)
+  on.exit(f$close(), add = TRUE); b <- f$b
+  sessions <- list(); on.exit(for(s in sessions)try(wb_session_discard(s),silent=TRUE),add=TRUE)
+  features <- c('f2','f3')
+  consume <- function(source, target) {
+    r <- wb_session_run_op(wb_session_new(), b,
+      'nativematrixfixture::subset_matrix_only', inputs=list(matrix=source,
+        features=features,output_matrix_id=target,output_mode='stream',
+        transform='affine',chunk_size=2L,min_cells=1L))
+    sessions[[length(sessions)+1L]] <<- r$session
+    stopifnot(identical(names(r$run$outputs),'matrix'))
+    r
+  }
+  retain <- function(r, outputs='matrix') {
+    wb_session_promote_current(b,r$session,outputs=outputs)
+    invisible(wb_session_discard(r$session))
+  }
+  unknown <- consume('source','unknown_child');retain(unknown)
+  stopifnot(identical(unknown$run$inputs$primitive_source_occurrences$matrix$status,'unknown'))
+  first <- f$generic();retain(first,f$closure)
+  original <- wb_entity_certificate(b,'matrix','answer')
+  child <- consume('answer','subset_child')
+  header <- env$.replacement_request(child$session$staging_bundle,child)
+  retain(child)
+  expected <- f$expected[features,,drop=FALSE]*.25-.5
+  stopifnot(identical(f$values('subset_child'),expected),
+    identical(wb_feature_ids(b,'subset_child'),features),
+    identical(child$run$inputs$primitive_source_occurrences$matrix$status,'recorded'),
+    identical(child$run$inputs$primitive_source_occurrences$matrix$producer_occurrence$run_id,
+      first$run$run_id))
+  rows <- DBI::dbGetQuery(b$con,"SELECT * FROM prov_run_entity_bindings WHERE run_id=? AND direction='input' ORDER BY binding_name",params=list(child$run$run_id))
+  second <- f$generic(TRUE);retain(second,f$closure)
+  current <- wb_entity_certificate(b,'matrix','answer')
+  certificate <- wb_entity_certificate(b,'matrix','subset_child')
+  stopifnot(identical(original$identity$content_sha256,current$identity$content_sha256),
+    identical(current$producer$run_id,second$run$run_id),
+    identical(f$values('subset_child'),expected),
+    any(vapply(certificate$relationships$upstream$items,function(z)
+      z$kind=='matrix'&&z$id=='answer'&&identical(z$source_occurrence$run_id,first$run$run_id),logical(1))),
+    !any(vapply(certificate$relationships$upstream$items,function(z)
+      z$node_id==paste0('run:',second$run$run_id),logical(1))),
+    identical(rows,DBI::dbGetQuery(b$con,"SELECT * FROM prov_run_entity_bindings WHERE run_id=? AND direction='input' ORDER BY binding_name",params=list(child$run$run_id))))
+  fresh <- consume('answer','fresh_child');retain(fresh)
+  stopifnot(identical(fresh$run$inputs$primitive_source_occurrences$matrix$producer_occurrence$run_id,
+    second$run$run_id),identical(f$values('fresh_child'),expected))
+  path <- file.path(b$dir,header$relative)
+  stopifnot(identical(header$bytes,readBin(path,'raw',file.info(path)$size)))
+  env$.replacement_record('native9_history',list(first_run=first$run$run_id,
+    replacement_run=second$run$run_id,old_child=child$run$run_id,
+    fresh_child=fresh$run$run_id,features=features,expected=expected,
+    unknown_source=unknown$run$inputs$primitive_source_occurrences,
+    old_source=child$run$inputs$primitive_source_occurrences,
+    fresh_source=fresh$run$inputs$primitive_source_occurrences,
+    old_child_certificate=certificate,current=current,input_rows=rows,
+    original_headers_exact=TRUE))
+  stopifnot(wb_finalize_recipient_bundle(b)$ready)
+  env$.replacement_recipient(f,list(answer=f$expected,subset_child=expected,
+    fresh_child=expected,unknown_child=f$x[features,,drop=FALSE]*.25-.5))
+  TRUE
+}

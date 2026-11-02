@@ -31,7 +31,7 @@ wb_operation_pack_scaffold(
 \item{backend}{Supported installed template backend, currently \code{"R"}.}
 
 \item{template}{\code{"matrix_cell_sum"} (ABI3), \code{"graph"} (ABI4), or
-\code{"primitives"} (ABI5 tables), or \code{"native_matrix"} (ABI5 logical matrix IO), or \code{"coexistence"} (ABI3/5 in one ABI6 pack), or \code{"native_space"} (ABI7 spaces/staged tables).}
+\code{"primitives"} (ABI5 tables), or \code{"native_matrix"} (ABI5 logical matrix IO), or \code{"coexistence"} (ABI3/5 in one ABI6 pack), or \code{"native_space"} (ABI7 spaces/staged tables), or \code{"matrix_subset"} (ABI9 declared logical matrix selection).}
 }
 \value{
 Descriptor with SDK version, project, package, namespace and manifest.
