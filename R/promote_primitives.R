@@ -401,6 +401,36 @@ wb_promote_analysis <- function(bundle,
         paste(required, collapse = ", "), "."))
   }
 
+  # A retry of an already durable current-table closure reuses its exact
+  # original occurrence; another artifact/snapshot would make it ambiguous.
+  reused <- list(); reuse_paths <- character(); reuse_pool <- list()
+  for (rid in heads) {
+    run <- runs[[rid]]
+    selected <- as.character(selected_by_run[[rid]] %||% selected_outputs)
+    if (!.wb_pack_current(run$operation_pack) || !length(selected) ||
+        any(!vapply(run$outputs[selected], function(x) identical(x$kind, "obs_table"), logical(1)))) break
+    for (name in selected) {
+      published <- .wb_pack_published_table(bundle, rid, name)
+      if (!isTRUE(published$published)) break
+      relative <- .wb_pack_assert_retention(bundle, run, name, run$outputs[[name]])
+      reuse_paths <- c(reuse_paths, file.path(bundle$dir, relative, "outputs", name, "payload.rds"))
+      reuse_pool[[name]] <- published$artifact_id
+      reused[[length(reused) + 1L]] <- data.frame(run_id = rid, op_name = run$op_name,
+        output = name, artifact_id = published$artifact_id, status = "skipped", error = NA_character_,
+        snapshot_id = published$snapshot_id, stringsAsFactors = FALSE)
+    }
+  }
+  requested <- sum(vapply(heads, function(rid)
+    length(selected_by_run[[rid]] %||% selected_outputs), integer(1)))
+  if (length(reused) == requested && length(reused)) {
+    reused <- do.call(rbind, reused)
+    if (length(unique(reused$snapshot_id)) == 1L) {
+      .wb_promotion_workspace_retire(list(bundle = bundle, retire_after_commit = reuse_paths))
+      return(list(artifact_pool = reuse_pool, promoted = reused,
+        provenance_snapshot_id = reused$snapshot_id[[1L]], target_reproduction_verification = NULL))
+    }
+  }
+
   graph_outputs <- Filter(function(prim) .wb_is_primitive(prim) && identical(prim$kind, "graph"),
     unlist(lapply(runs[topo], function(run) unname(run$outputs %||% list())), recursive = FALSE))
   graph_connections <- list()

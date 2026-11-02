@@ -378,7 +378,11 @@
   committed <- DBI::dbGetQuery(source$con, paste0(
     "SELECT 1 FROM prov_runs r JOIN prov_heads h ON h.snapshot_id=r.snapshot_id ",
     "JOIN prov_commits c ON c.commit_id=h.commit_id ",
-    "WHERE r.run_id=? AND c.state='complete' LIMIT 1;"), params = list(run_id))
+    "WHERE r.run_id=? AND c.state='complete' UNION ",
+    "SELECT 1 FROM prov_run_outputs o JOIN prov_heads h ON h.snapshot_id=o.snapshot_id ",
+    "JOIN prov_commits c ON c.commit_id=h.commit_id WHERE o.run_id=? AND c.state='complete' UNION ",
+    "SELECT 1 FROM prov_run_entity_bindings b JOIN prov_commits c ON c.commit_id=b.commit_id ",
+    "WHERE b.run_id=? AND c.state='complete' LIMIT 1;"), params = list(run_id, run_id, run_id))
   if (!nrow(committed)) return(list(committed = FALSE))
   if (is.null(output)) return(list(committed = TRUE))
   rows <- DBI::dbGetQuery(source$con, paste0(
@@ -399,7 +403,8 @@
     all(rows$content_sha256 == identity$content_sha256) &&
     all(rows$content_identity_scheme == identity$content_identity_scheme),
     "PRIMITIVE_OUTPUT_INVALID", "Published table differs from its exact committed output.")
-  list(committed = TRUE, published = TRUE, value = value)
+  list(committed = TRUE, published = TRUE, value = value,
+    artifact_id = ids[[1L]], snapshot_id = producer$snapshot_id)
 }
 
 .wb_pack_table_source <- function(bundle, name, value) {
