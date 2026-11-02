@@ -737,10 +737,16 @@ wb_promote_analysis <- function(bundle,
   }
   DBI::dbCommit(bundle$con)
   transaction_open <- FALSE
+  # All registered payloads have moved and the scientific transaction is durable.
+  # Retirement may be interrupted; it must not strand the empty private tree.
+  if (dir.exists(workspace$pending_root)) {
+    contents <- as.character(fs::dir_ls(workspace$pending_root, recurse = TRUE, all = TRUE, follow = FALSE))
+    if (all(dir.exists(contents)) && !any(nzchar(Sys.readlink(contents))))
+      unlink(workspace$pending_root, recursive = TRUE, force = TRUE)
+  }
   .wb_promotion_transaction_fault("after_database_commit_before_retirement",
     commit_id = commit_id, workspace = workspace)
   .wb_promotion_workspace_retire(workspace)
-  if (dir.exists(workspace$pending_root)) unlink(workspace$pending_root, recursive = TRUE, force = TRUE)
   # The enclosing successful writer scope publishes exactly after both the
   # scientific-state transaction and payload workspace have committed. Both
   # production callers own that scope; publication failure propagates there.

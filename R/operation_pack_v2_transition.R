@@ -1628,8 +1628,7 @@
     entries <- list.dirs(pending, recursive = FALSE, full.names = TRUE)
     for (entry in entries) unlink(entry, recursive = TRUE, force = TRUE)
   }
-  if (!dir.exists(root)) return(invisible(TRUE))
-  records <- setdiff(list.dirs(root, recursive = FALSE, full.names = TRUE), pending)
+  records <- if (dir.exists(root)) setdiff(list.dirs(root, recursive = FALSE, full.names = TRUE), pending) else character()
   for (record in records) {
     if (file.exists(file.path(record, "invocation.json"))) {
       ledger <- tryCatch(jsonlite::read_json(file.path(record, "invocation.json")), error = identity)
@@ -1664,6 +1663,19 @@
       unlink(record, recursive = TRUE, force = TRUE)
     }
   }
+  # A crash after COMMIT can leave only directory scaffolding from the generic
+  # promotion workspace. Keep unknown/incomplete commits and every remaining
+  # file or link; primary payload recovery is not inferred from an empty seal.
+  private <- file.path(bundle$dir, "provenance", ".pending")
+  if (dir.exists(private) && .wb_table_exists(bundle$con, "prov_commits"))
+    for (entry in list.dirs(private, recursive = FALSE, full.names = TRUE)) {
+      commit <- DBI::dbGetQuery(bundle$con, "SELECT state FROM prov_commits WHERE commit_id=?;", params = list(basename(entry)))
+      if (nrow(commit) != 1L || !identical(commit$state[[1L]], "complete") || nzchar(Sys.readlink(entry))) next
+      contained <- .wb_path_status(bundle$dir, file.path("provenance", ".pending", basename(entry)), expected_type = "directory", purpose = "completed private promotion workspace")
+      if (!isTRUE(contained$ok)) next
+      contents <- as.character(fs::dir_ls(entry, recurse = TRUE, all = TRUE, follow = FALSE))
+      if (all(dir.exists(contents)) && !any(nzchar(Sys.readlink(contents)))) unlink(entry, recursive = TRUE, force = TRUE)
+    }
   invisible(TRUE)
 }
 
