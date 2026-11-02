@@ -112,8 +112,11 @@
         "PRIMITIVE_SOURCE_UNAVAILABLE", "The pilot requires a registered getter-backed matrix input.")
       features <- if (is.null(input$feature_selection_parameter)) NULL else
         as.character(unlist(inputs[[input$feature_selection_parameter]], use.names = FALSE))
-      .wb_operation_pack_v5_bind_matrix(bundle, value,
-        if (input$participation == "reference") NULL else effective_cells, features)
+      selection <- if (input$participation == "reference") NULL else if (is.null(inputs$cell_ids)) {
+        intrinsic <- wb_cells_with_matrix(bundle, value$matrix_id)
+        intrinsic[intrinsic %in% effective_cells]
+      } else effective_cells
+      .wb_operation_pack_v5_bind_matrix(bundle, value, selection, features)
     }), vapply(op$inputs, `[[`, character(1), "name"))
     params <- inputs[setdiff(names(inputs), c(names(bound), names(.wb_op_engine_input_specs())))]
     for (key in names(params)) if (identical(op$params_schema$properties[[key]]$type, "array"))
