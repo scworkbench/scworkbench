@@ -1,33 +1,35 @@
-# Non-cell table primitive pack
+# Cell-independent keyed table contrast
 
-Generated from the installed ABI 5 native R table template. Edit the scientific
-input/output declarations and runner; core generates grants and retention.
-Run `wb_operation_pack_check(path, "static")`, then trusted installed and
-contract checks. No dependency downloads are performed.
+This package uses `scworkbench.operation_pack.current`, the same current
+declaration as the matrix scaffold. Generate it with
+`wb_operation_pack_scaffold(..., template="primitives")`. Installation is inert;
+activate explicitly with `wb_operation_pack_load()`.
 
-Use `wb_prim_obs_table()` and `wb_prim_feature_table()` for owned table inputs.
-Invoke through `wb_session_run_op()` with `inputs`, including `keys` and `value`.
-This template declares no cell axis: zero-cell bundles work and incidental
-`cell_id` columns are ordinary data. Explicit cell selection is rejected.
+The unchanged keyed contrast callback reads `readers$left()` and
+`readers$right()`, matches exact character key tuples, subtracts the selected
+finite numeric column, and writes `contrast` through the granted typed writer.
+Composite keys containing delimiters remain distinct. Left row/column order and
+other columns survive. Duplicate/missing keys, unequal key sets and nonfinite
+values reject. This method does not define subtraction of missing values.
 
-`context$inputs[[name]]` contains kind, participation, access, axis counts and
-identities, and a `reference` object. Owned inputs have status `unavailable`.
-Retained artifacts have status `verified` only after core authenticates current,
-provenance-bound, nonsuperseded ancestry. Sibling identity means equal
-`producer_occurrence` (snapshot ID and run ID) AND equal `source_scope_identity`
-within this invocation. Equal values or run hashes alone do not prove siblings.
-Set `reference_policy` to `current_provenance_bound_v1` when proof is required.
+Current table inputs/outputs are `obs_table` with scalar integer, double,
+logical and character columns. The existing typed table codec preserves types,
+binary double precision and typed missing values. List/matrix/attributed columns
+are outside this bounded current route. `table_type` and `entity_kind` are
+declared scientific output semantics. The engine infers no cell axis; bundles
+with zero cells work, and explicit cell selection rejects.
 
-The admitted trust policy is `stable_foundation_inputs_v1`: foundation data is assumed stable during an invocation. Deliberate foundation
-replacement may make dependent validation or reproduction stale/unavailable.
-No permanent immutability or mandatory historical ground-data copy is promised.
-If old ground remains available, historical reproduction is distinct from
-validation against new ground. Existing consistency, inspection, recovery and
-recipient checks remain authoritative. This table checkpoint still uses the
-existing table canonical identities; it makes no matrix performance claim.
-Matrix, space, model and Python inputs are not supported by this template.
+Invoke through `wb_session_run_op()` with `keys` and `value`. Consume a staged
+result with `wb_ref_run(run_id,"contrast")`; after promotion/discard use
+`wb_ref_artifact(artifact_id)`. The canonical run records full effective params
+and exact input content/occurrences. Owned inputs honestly have no retained
+producer occurrence. No copies of source tables, numerical read proofs or
+request/receipt/state hierarchy are needed. Retained scientific output RDS and
+the existing artifact table store remain output storage, not input archives.
 
-Verified reference status authenticates the retained artifact and its producer
-occurrence. It does not certify a historical result against a newly replaced
-foundation. Core retains existing mutation/consistency/atomicity owners; this
-contract creates no mandatory archive of every historical foundation.
+Run `wb_operation_pack_check(path,"static")`, then the installed contract test
+in `tests/run_contract_tests.R`. See `scripts/tutorial.R` for staged chaining,
+promotion, discard and fresh-session artifact reuse through public APIs.
+Finalized recipients support pack-free inspection; new execution requires
+explicit compatible pack activation. Scientific validation remains the author's
+responsibility.

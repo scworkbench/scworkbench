@@ -1180,7 +1180,7 @@
 }
 
 # Current matrix scientific records and unmigrated records share this owner.
-.wb_pack_matrix_record <- function(path, load_payloads = FALSE, bundle = NULL) {
+.wb_pack_record <- function(path, load_payloads = FALSE, bundle = NULL) {
   fail <- function(code) list(ok = FALSE, code = code)
   ledger <- tryCatch(jsonlite::read_json(file.path(path, "invocation.json"), simplifyVector = FALSE), error = identity)
   if (inherits(ledger, "error") || !identical(ledger$schema, "scworkbench.operation.invocation") ||
@@ -1211,6 +1211,15 @@
     if (identical(output$kind, "obs_table")) {
       valid <- tryCatch({ .wb_assert_kind(value, "obs_table"); .wb_table_storage(value); TRUE }, error = function(e) FALSE)
       if (!valid) return(fail("invalid_table_output"))
+      if (!is.null(bundle)) {
+        recorded <- DBI::dbGetQuery(bundle$con,
+          "SELECT content_sha256,content_identity_scheme FROM prov_run_outputs WHERE run_id=? AND output_name=?;",
+          params = list(ledger$run_id, output$name))
+        actual <- .wb_prov_payload_identity(bundle, value)
+        if (!nrow(recorded) || !all(recorded$content_sha256 == actual$content_sha256) ||
+            !all(recorded$content_identity_scheme == actual$content_identity_scheme))
+          return(fail("invocation_output_content_mismatch"))
+      }
       if (load_payloads) values[[output$name]] <- value
       next
     }
@@ -1254,7 +1263,7 @@
     .retain_payloads = character(), .retain_graph_payload = FALSE,
     .expected_graph_identities = NULL, bundle = NULL) {
   if (file.exists(file.path(path, "invocation.json")))
-    return(.wb_pack_matrix_record(path, load_payloads, bundle))
+    return(.wb_pack_record(path, load_payloads, bundle))
   retained_payloads <- list()
   computed_matrix_layers <- list()
   receipt_path <- file.path(path, "receipt.json")
