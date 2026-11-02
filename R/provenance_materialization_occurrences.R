@@ -256,7 +256,7 @@
       "LEFT JOIN prov_run_outputs o ON o.snapshot_id=b.snapshot_id AND o.run_id=b.run_id AND o.output_name=b.binding_name ",
       "WHERE b.direction='output' AND b.entity_kind=? AND b.entity_id=? ",
       if(exact)"AND b.snapshot_id=? AND b.run_id=? AND b.binding_name=? "else"", "LIMIT 2;"),
-      params=if(exact)c(list(kind,id),occurrence[c('snapshot_id','run_id','output')])else list(kind,id))
+      params=if(exact)c(list(kind,id),unname(occurrence[c('snapshot_id','run_id','output')]))else list(kind,id))
     if((is.null(occurrence)||exact)&&nrow(rows)==1L&&!is.na(rows$run_hash[[1L]])&&
         identical(rows$content_hash[[1L]],identity$sha256)&&identical(rows$content_identity_scheme[[1L]],identity$scheme)&&
         identical(rows$output_sha[[1L]],identity$sha256)&&identical(rows$output_scheme[[1L]],identity$scheme)){
