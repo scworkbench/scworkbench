@@ -125,7 +125,8 @@
     adapter$state$native_readers[[name]] <- local({
       value <- value; plan <- plan; name <- name; declaration <- declaration
       cells <- value$cell_id; features <- value$feature_id; cursor <- 1L; calls <- 0L
-      width <- as.integer(request$params[[declaration$block_size_parameter]])
+      width <- if (isTRUE(request$current) && is.null(declaration$block_size_parameter)) length(cells) else
+        as.integer(request$params[[declaration$block_size_parameter]])
       read <- function(features_requested=NULL,cells_requested=NULL) {
         if (isTRUE(adapter$state$used) || cursor>length(cells))
           .wb_operation_pack_v3_error("PRIMITIVE_READER_CLOSED","Native reader is complete or closed.","execution")

@@ -579,6 +579,342 @@
           "call_discipline": "exactly_once"
         }
       ]
+    },
+    {
+      "name": "matrix_to_topology",
+      "qualified_name": "@NAMESPACE@::matrix_to_topology",
+      "runner": ".matrix_to_topology",
+      "title": "matrix_to_topology",
+      "description": "Public ABI4 graph SDK reference; no scientific interpretation is asserted.",
+      "inputs": [
+        {
+          "name": "matrix",
+          "kind": "matrix",
+          "participation": "selected"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "kind": "graph",
+          "binding_policy": "optional",
+          "axis_sources": [],
+          "resource_budgets": {
+            "max_attribute_fields": "100000",
+            "max_collect_bytes": "16777216",
+            "max_edges": "1000000",
+            "max_incidences": "8000000",
+            "max_memory_bytes": "67108864",
+            "max_nodes": "1000000",
+            "max_published_bytes": "1073741824",
+            "max_spill_bytes": "1073741824",
+            "max_staged_bytes": "1073741824",
+            "max_wal_bytes": "1073741824",
+            "partition_limits": {
+              "max_decoded_bytes": "1048576",
+              "max_rows": "4096"
+            }
+          }
+        }
+      ],
+      "params_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      }
+    },
+    {
+      "name": "matrix_to_graph",
+      "qualified_name": "@NAMESPACE@::matrix_to_graph",
+      "runner": ".matrix_to_graph",
+      "title": "matrix_to_graph",
+      "description": "Public ABI4 graph SDK reference; no scientific interpretation is asserted.",
+      "inputs": [
+        {
+          "name": "matrix",
+          "kind": "matrix",
+          "participation": "selected"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "kind": "graph",
+          "binding_policy": "optional",
+          "axis_sources": [],
+          "resource_budgets": {
+            "max_attribute_fields": "100000",
+            "max_collect_bytes": "16777216",
+            "max_edges": "1000000",
+            "max_incidences": "8000000",
+            "max_memory_bytes": "67108864",
+            "max_nodes": "1000000",
+            "max_published_bytes": "1073741824",
+            "max_spill_bytes": "1073741824",
+            "max_staged_bytes": "1073741824",
+            "max_wal_bytes": "1073741824",
+            "partition_limits": {
+              "max_decoded_bytes": "1048576",
+              "max_rows": "4096"
+            }
+          }
+        }
+      ],
+      "params_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      }
+    },
+    {
+      "name": "transform_graph",
+      "qualified_name": "@NAMESPACE@::transform_graph",
+      "runner": ".transform_graph",
+      "title": "transform_graph",
+      "description": "Public ABI4 graph SDK reference; no scientific interpretation is asserted.",
+      "inputs": [
+        {
+          "name": "source",
+          "kind": "graph",
+          "participation": "reference",
+          "source_policy": "completed_staged_or_retained_v1",
+          "binding_policy": "forbidden"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "kind": "graph",
+          "binding_policy": "forbidden",
+          "axis_sources": [],
+          "resource_budgets": {
+            "max_attribute_fields": "100000",
+            "max_collect_bytes": "16777216",
+            "max_edges": "1000000",
+            "max_incidences": "8000000",
+            "max_memory_bytes": "67108864",
+            "max_nodes": "1000000",
+            "max_published_bytes": "1073741824",
+            "max_spill_bytes": "1073741824",
+            "max_staged_bytes": "1073741824",
+            "max_wal_bytes": "1073741824",
+            "partition_limits": {
+              "max_decoded_bytes": "1048576",
+              "max_rows": "4096"
+            }
+          }
+        }
+      ],
+      "params_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      }
+    },
+    {
+      "name": "transform_bound_graph",
+      "qualified_name": "@NAMESPACE@::transform_bound_graph",
+      "runner": ".transform_bound_graph",
+      "title": "transform_bound_graph",
+      "description": "Public ABI4 graph SDK reference; no scientific interpretation is asserted.",
+      "inputs": [
+        {
+          "name": "source",
+          "kind": "graph",
+          "participation": "reference",
+          "source_policy": "completed_staged_or_retained_v1",
+          "binding_policy": "required"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "kind": "graph",
+          "binding_policy": "required",
+          "axis_sources": [
+            {
+              "input_name": "source",
+              "axis_kind": "cell",
+              "selection_mode": "selected_graph_binding",
+              "source_binding_selector": {
+                "kind": "fixed_binding_id_v1",
+                "binding_id": "annotations"
+              }
+            }
+          ],
+          "resource_budgets": {
+            "max_attribute_fields": "100000",
+            "max_collect_bytes": "16777216",
+            "max_edges": "1000000",
+            "max_incidences": "8000000",
+            "max_memory_bytes": "67108864",
+            "max_nodes": "1000000",
+            "max_published_bytes": "1073741824",
+            "max_spill_bytes": "1073741824",
+            "max_staged_bytes": "1073741824",
+            "max_wal_bytes": "1073741824",
+            "partition_limits": {
+              "max_decoded_bytes": "1048576",
+              "max_rows": "4096"
+            }
+          }
+        }
+      ],
+      "params_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      }
+    },
+    {
+      "name": "staged_graph_to_table",
+      "qualified_name": "@NAMESPACE@::staged_graph_to_table",
+      "runner": ".staged_graph_to_table",
+      "title": "graph_to_table",
+      "description": "Public ABI4 graph SDK reference; no scientific interpretation is asserted.",
+      "inputs": [
+        {
+          "name": "source",
+          "kind": "graph",
+          "participation": "reference",
+          "source_policy": "completed_staged_or_retained_v1",
+          "binding_policy": "optional"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "summary",
+          "kind": "obs_table",
+          "table_type": "graph_summary",
+          "entity_kind": "cell"
+        }
+      ],
+      "params_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      }
+    },
+    {
+      "name": "staged_graph_and_cell_metadata",
+      "qualified_name": "@NAMESPACE@::staged_graph_and_cell_metadata",
+      "runner": ".staged_graph_and_cell_metadata",
+      "title": "graph_and_cell_metadata",
+      "description": "Public ABI4 graph SDK reference; no scientific interpretation is asserted.",
+      "inputs": [
+        {
+          "name": "source",
+          "kind": "graph",
+          "participation": "reference",
+          "source_policy": "completed_staged_or_retained_v1",
+          "binding_policy": "forbidden"
+        },
+        {
+          "name": "metadata",
+          "kind": "cell_vector",
+          "participation": "selected"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "kind": "graph",
+          "binding_policy": "required",
+          "axis_sources": [
+            {
+              "input_name": "metadata",
+              "axis_kind": "cell",
+              "selection_mode": "retained_input_axis",
+              "source_binding_selector": {}
+            }
+          ],
+          "resource_budgets": {
+            "max_attribute_fields": "100000",
+            "max_collect_bytes": "16777216",
+            "max_edges": "1000000",
+            "max_incidences": "8000000",
+            "max_memory_bytes": "67108864",
+            "max_nodes": "1000000",
+            "max_published_bytes": "1073741824",
+            "max_spill_bytes": "1073741824",
+            "max_staged_bytes": "1073741824",
+            "max_wal_bytes": "1073741824",
+            "partition_limits": {
+              "max_decoded_bytes": "1048576",
+              "max_rows": "4096"
+            }
+          }
+        },
+        {
+          "name": "summary",
+          "kind": "obs_table",
+          "table_type": "graph_summary",
+          "entity_kind": "cell"
+        }
+      ],
+      "params_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      }
+    },
+    {
+      "name": "incomplete_graph",
+      "qualified_name": "@NAMESPACE@::incomplete_graph",
+      "runner": ".incomplete_graph",
+      "title": "incomplete_graph",
+      "description": "Public ABI4 graph SDK reference; no scientific interpretation is asserted.",
+      "inputs": [
+        {
+          "name": "source",
+          "kind": "graph",
+          "participation": "reference",
+          "source_policy": "completed_staged_or_retained_v1",
+          "binding_policy": "optional"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "summary",
+          "kind": "obs_table",
+          "table_type": "graph_summary",
+          "entity_kind": "cell"
+        }
+      ],
+      "params_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      }
+    },
+    {
+      "name": "retired_graph",
+      "qualified_name": "@NAMESPACE@::retired_graph",
+      "runner": ".retired_graph",
+      "title": "retired_graph",
+      "description": "Public ABI4 graph SDK reference; no scientific interpretation is asserted.",
+      "inputs": [
+        {
+          "name": "source",
+          "kind": "graph",
+          "participation": "reference",
+          "source_policy": "completed_staged_or_retained_v1",
+          "binding_policy": "optional"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "summary",
+          "kind": "obs_table",
+          "table_type": "graph_summary",
+          "entity_kind": "cell"
+        }
+      ],
+      "params_schema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      }
     }
   ]
 }

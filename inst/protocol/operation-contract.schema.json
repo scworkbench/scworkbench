@@ -57,8 +57,7 @@
           "required": [
             "name",
             "kind",
-            "participation",
-            "block_size_parameter"
+            "participation"
           ],
           "properties": {
             "name": {
@@ -153,6 +152,41 @@
               "enum": [
                 "selected",
                 "reference"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind",
+            "participation",
+            "source_policy",
+            "binding_policy"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "graph"
+            },
+            "participation": {
+              "const": "reference"
+            },
+            "source_policy": {
+              "enum": [
+                "completed_staged_or_retained_v1",
+                "retained_only_v1"
+              ]
+            },
+            "binding_policy": {
+              "enum": [
+                "optional",
+                "required",
+                "forbidden"
               ]
             }
           }
@@ -388,6 +422,43 @@
               }
             }
           }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind",
+            "binding_policy",
+            "axis_sources",
+            "resource_budgets"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "kind": {
+              "const": "graph"
+            },
+            "binding_policy": {
+              "enum": [
+                "forbidden",
+                "optional",
+                "required"
+              ]
+            },
+            "axis_sources": {
+              "type": "array",
+              "minItems": 0,
+              "items": {
+                "$ref": "#/$defs/graph_axis_source"
+              }
+            },
+            "resource_budgets": {
+              "$ref": "#/$defs/resource_budgets"
+            }
+          }
         }
       ]
     },
@@ -503,6 +574,206 @@
           }
         }
       }
+    },
+    "graph_axis_source": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "input_name",
+            "axis_kind",
+            "selection_mode",
+            "source_binding_selector"
+          ],
+          "properties": {
+            "input_name": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "axis_kind": {
+              "const": "cell"
+            },
+            "selection_mode": {
+              "const": "retained_input_axis"
+            },
+            "source_binding_selector": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "input_name",
+            "axis_kind",
+            "selection_mode",
+            "source_binding_selector"
+          ],
+          "properties": {
+            "input_name": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "axis_kind": {
+              "enum": [
+                "cell",
+                "feature"
+              ]
+            },
+            "selection_mode": {
+              "const": "selected_graph_binding"
+            },
+            "source_binding_selector": {
+              "$ref": "#/$defs/graph_axis_source_selector"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "input_name",
+            "axis_kind",
+            "selection_mode",
+            "source_binding_selector"
+          ],
+          "properties": {
+            "input_name": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "axis_kind": {
+              "enum": [
+                "cell",
+                "feature"
+              ]
+            },
+            "selection_mode": {
+              "const": "retained_matrix_axis"
+            },
+            "source_binding_selector": {
+              "type": "null"
+            }
+          }
+        }
+      ]
+    },
+    "resource_budgets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_nodes",
+        "max_edges",
+        "max_incidences",
+        "max_attribute_fields",
+        "max_staged_bytes",
+        "max_published_bytes",
+        "max_wal_bytes",
+        "max_spill_bytes",
+        "max_memory_bytes",
+        "max_collect_bytes",
+        "partition_limits"
+      ],
+      "properties": {
+        "max_nodes": {
+          "$ref": "#/$defs/uint64"
+        },
+        "max_edges": {
+          "$ref": "#/$defs/uint64"
+        },
+        "max_incidences": {
+          "$ref": "#/$defs/uint64"
+        },
+        "max_attribute_fields": {
+          "$ref": "#/$defs/uint64"
+        },
+        "max_staged_bytes": {
+          "$ref": "#/$defs/uint64"
+        },
+        "max_published_bytes": {
+          "$ref": "#/$defs/uint64"
+        },
+        "max_wal_bytes": {
+          "$ref": "#/$defs/uint64"
+        },
+        "max_spill_bytes": {
+          "$ref": "#/$defs/uint64"
+        },
+        "max_memory_bytes": {
+          "$ref": "#/$defs/uint64"
+        },
+        "max_collect_bytes": {
+          "$ref": "#/$defs/uint64"
+        },
+        "partition_limits": {
+          "$ref": "#/$defs/partition_limits"
+        }
+      }
+    },
+    "graph_axis_source_selector": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "binding_id"
+          ],
+          "properties": {
+            "kind": {
+              "const": "fixed_binding_id_v1"
+            },
+            "binding_id": {
+              "$ref": "#/$defs/graph_binding_id"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "parameter"
+          ],
+          "properties": {
+            "kind": {
+              "const": "parameter_binding_id_v1"
+            },
+            "parameter": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            }
+          }
+        }
+      ]
+    },
+    "uint64": {
+      "type": "string",
+      "pattern": "^(?:0|[1-9][0-9]*)$",
+      "maxLength": 19
+    },
+    "partition_limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_rows",
+        "max_decoded_bytes"
+      ],
+      "properties": {
+        "max_rows": {
+          "$ref": "#/$defs/uint64"
+        },
+        "max_decoded_bytes": {
+          "$ref": "#/$defs/uint64"
+        }
+      }
+    },
+    "graph_binding_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
     }
   }
 }

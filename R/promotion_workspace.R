@@ -52,6 +52,10 @@
     if (exists("call", inherits = FALSE) && file.exists(file.path(call, "invocation.json"))) {
       checked <- .wb_operation_pack_record_validate(call, bundle = workspace$bundle)
       if (isTRUE(checked$ok) && all(vapply(checked$ledger$outputs, `[[`, character(1), "name") %in% checked$published_outputs)) {
+        for (output in checked$ledger$outputs) if (output$kind == "graph") {
+          unlink(file.path(call, "outputs", output$name, "graph.parts.ndjson"), force = TRUE)
+          unlink(file.path(call, "outputs", output$name, "payload.json"), force = TRUE)
+        }
         for (output in checked$ledger$outputs) if (output$kind == "model_ref") {
           native <- .wb_pack_published_primitive(workspace$bundle, checked$ledger$run_id, output$name)$value
           primary <- normalizePath(native$model_tree_root, winslash = "/", mustWork = TRUE)

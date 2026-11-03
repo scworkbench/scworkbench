@@ -28,6 +28,7 @@
       .wb_operation_pack_assert(all(keys %in% names(op$params_schema$properties)),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Axis/block parameter is undeclared.")
     }
+    graph_route <- any(vapply(c(op$inputs, op$outputs), function(x) x$kind == "graph", logical(1)))
     owned_only <- all(vapply(c(op$inputs, op$outputs), function(x) x$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table"), logical(1)))
     managed_model <- any(vapply(op$inputs, function(x) x$kind == "model_ref", logical(1))) ||
       any(vapply(op$outputs, function(x) x$kind == "model_ref", logical(1)))
@@ -49,11 +50,15 @@
           function(x) identical(x$input, input$name), logical(1))) == 1L,
           "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Each model input requires one scoped managed payload reader.")
     }
-    .wb_operation_pack_assert(managed_model || owned_only || (length(op$inputs) == 1L && length(op$outputs) == 1L),
+    .wb_operation_pack_assert(graph_route || managed_model || owned_only || (length(op$inputs) == 1L && length(op$outputs) == 1L),
       "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "The matrix route admits one input/output.")
-    .wb_operation_pack_assert(managed_model || owned_only || all(vapply(c(op$inputs, op$outputs),
+    .wb_operation_pack_assert(graph_route || managed_model || owned_only || all(vapply(c(op$inputs, op$outputs),
       function(x) x$kind == op$inputs[[1L]]$kind && x$kind %in% c("matrix", "space", "space_2d", "relation_family", "path_2d_family", "space_path_family"), logical(1))), "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID",
       "Current operations use matrix IO or owned primitives.")
+    if (graph_route) .wb_operation_pack_assert(
+      all(vapply(op$inputs, function(x) x$kind %in% c("matrix", "graph", "cell_vector"), logical(1))) &&
+      all(vapply(op$outputs, function(x) x$kind %in% c("graph", "obs_table"), logical(1))),
+      "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Graph operations require existing graph source and terminal owners.")
     for (output in op$outputs) if (output$kind %in% c("cell_vector", "cell_vector_family", "relation_family", "path_2d_family", "space_path_family"))
       .wb_operation_pack_assert(output$axis_source %in% ins &&
         (identical(op$inputs[[match(output$axis_source, ins)]]$kind, output$kind) ||
@@ -102,7 +107,8 @@
       x$required <- TRUE; x$category <- "terminal_materialization"
       x$storage_profile <- if (x$kind == "matrix") "matrix_backed_chunked_v1" else
         if (x$kind == "space_2d") "space_2d_dense_v1" else if (x$kind == "space") "space_dense_v1" else "r_primitive_rds_v1"
-      if (x$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref")) x$category <- "terminal_artifact"
+      if (x$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph")) x$category <- "terminal_artifact"
+      if (x$kind == "graph") { x$category <- "terminal_artifact"; x$storage_profile <- "graph_sqlite_v1" }
       if (x$kind == "model_ref") x$storage_profile <- "model_ref_contained_tree_v1"
       x$promotion_group <- x$name
       x$allocated_id_key <- x$matrix_id_parameter %||% x$space_id_parameter; x
@@ -114,13 +120,13 @@
       op$promotion_closure <- stats::setNames(rep(list(as.list(terminals)), length(terminals)), terminals)
       for (i in seq_along(op$outputs)) op$outputs[[i]]$promotion_group <- "managed_model"
     }
-    op$replay_equivalence <- stats::setNames(lapply(op$outputs, function(x) if (x$kind == "model_ref") "loadable_reference" else "exact_canonical_value"), vapply(op$outputs, `[[`, character(1), "name"))
+    op$replay_equivalence <- stats::setNames(lapply(op$outputs, function(x) if (x$kind == "model_ref") "loadable_reference" else if (x$kind == "graph") "exact_graph_descriptor" else "exact_canonical_value"), vapply(op$outputs, `[[`, character(1), "name"))
     attr(op, "current_contract") <- TRUE
     definition <- .wb_operation_pack_v2_catalog_definition(op)
     definition$pack_abi_version <- definition$v2_definition <- NULL
     definition$current_definition <- op
     definition$replay_equivalence <- op$replay_equivalence
-    definition$cell_axis_policy <- if (all(vapply(op$inputs, function(x) x$kind %in% c("feature_table", "obs_table", "path_2d_family"), logical(1)))) "none" else "required"
+    definition$cell_axis_policy <- if (all(vapply(op$inputs, function(x) x$kind %in% c("feature_table", "obs_table", "path_2d_family", "graph"), logical(1)))) "none" else "required"
     definition$coverage <- stats::setNames(lapply(op$inputs, function(x)
       if (x$participation == "reference") "reference_only" else "cell_indexed"),
       vapply(op$inputs, `[[`, character(1), "name"))
@@ -163,7 +169,7 @@
       value <- resolved[[input$name]]
       if (input$kind %in% c("space", "space_2d")) return(.wb_operation_pack_v7_bind_space(bundle, value,
         if (input$participation == "reference") NULL else effective_cells))
-      if (input$kind == "model_ref") return(value)
+      if (input$kind %in% c("model_ref", "graph")) return(value)
       if (input$kind == "space_path_family") {
         .wb_pack_space_path_validate(value, bundle)
         return(value)
@@ -248,7 +254,7 @@
       run_id = context$run_id, effective_cells = effective_cells)
     value <- list(outputs = result$outputs, params = params,
       primitive_source_occurrences = .wb_prov_native_source_occurrences(bundle, result$request$inputs))
-    tables <- Filter(function(x) x$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref"), resolved)
+    tables <- Filter(function(x) x$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph"), resolved)
     if (length(tables)) value$primitive_input_references <- lapply(tables, .wb_prim_summary)
     value
   }
@@ -314,15 +320,17 @@
   })
   request$input_contracts <- lapply(operation$inputs, function(input) list(name = input$name,
     kind = input$kind, cell_count = length(inputs[[input$name]]$cell_id),
-    max_block_cells = if (input$kind == "matrix") as.integer(params[[input$block_size_parameter]]) else NULL))
+    max_block_cells = if (input$kind == "matrix") if (is.null(input$block_size_parameter)) length(inputs[[input$name]]$cell_id) else as.integer(params[[input$block_size_parameter]]) else NULL))
   attr(operation, "primitive_contract") <- list(inputs = operation$inputs, outputs = operation$outputs)
   attr(request, "current_operation") <- operation
   attr(request, "source_guards") <- lapply(Filter(function(value) value$kind == "matrix", inputs), function(value)
     .wb_operation_pack_matrix_light_guard(bundle, value$matrix_id))
-  .wb_pack_model_prepare(bundle, request, operation, inputs, params, stage_root)
+  request <- .wb_pack_model_prepare(bundle, request, operation, inputs, params, stage_root)
+  .wb_pack_graph_prepare(bundle, request, operation, inputs, params, stage_root, source_refs)
 }
 
 .wb_pack_sources_current <- function(bundle, request) {
+  .wb_pack_graph_sources_current(bundle, request)
   for (guard in attr(request, "source_guards")) guard()
   for (grant in request$self_linked_model_payload_grants %||% list())
     .wb_operation_pack_v3_validate_model_read(attr(request, "current_stage_root"), grant)
@@ -353,11 +361,14 @@
   base <- .wb_operation_pack_v5_native_adapter(base, request,
     attr(request, "current_operation"), inputs, bundle, stage_root)
   base <- .wb_operation_pack_v7_adapter(base, request, operation, inputs, bundle)
-  .wb_operation_pack_v3_model_adapters(base, request, operation, stage_root)
+  base <- .wb_operation_pack_v3_model_adapters(base, request, operation, stage_root)
+  .wb_pack_graph_adapter(base, request, bundle, stage_root)
 }
 
 .wb_pack_context <- function(request, inputs) {
-  list(run_id = request$transition$run_id, input_ids = lapply(inputs, function(x) x$space_id %||% x$model_space_id),
+  list(graph_source_axes = stats::setNames(lapply(request$graph_write_grants %||% list(), `[[`, "authorized_source_axes"),
+    vapply(request$graph_write_grants %||% list(), `[[`, character(1), "output_name")),
+    run_id = request$transition$run_id, input_ids = lapply(inputs, function(x) x$space_id %||% x$model_space_id),
     inputs = stats::setNames(lapply(names(inputs), function(name) {
     value <- inputs[[name]]
     contract <- Filter(function(x) identical(x$name, name), request$input_contracts)[[1L]]
@@ -373,6 +384,12 @@
     "PRIMITIVE_OUTPUT_INCOMPLETE", "Required output closure is incomplete.")
   reads <- unname(lapply(adapter$state$native_readers, function(reader) reader$completion()))
   for (input in operation$inputs) if (input$kind != "matrix") {
+    if (input$kind == "graph") {
+      cursor <- adapter$state$graph_cursors[[input$name]]
+      .wb_graph_require(!is.null(cursor), "GRAPH_READER_INCOMPLETE", "Graph reader was never consumed.")
+      reads[[length(reads) + 1L]] <- cursor$usage()
+      next
+    }
     if (input$kind == "model_ref") {
       grant <- Filter(function(x) x$input_name == input$name, request$self_linked_model_payload_grants)[[1L]]
       .wb_operation_pack_assert(identical(adapter$state$model_payload_calls[[grant$name]], 1L),
@@ -385,6 +402,7 @@
     reads[[length(reads) + 1L]] <- list(name = input$name, call_count = length(calls), completion = "complete")
   }
   writes <- .wb_pack_model_writes(request, writes)
+  writes <- .wb_pack_graph_writes(request, writes)
   outputs <- lapply(expected, function(name) {
     value <- writes[[name]]$value
     declaration <- operation$outputs[[match(name, expected)]]
@@ -422,7 +440,9 @@
       value <- writes[[name]]$value
       list(name = name, kind = value$kind, matrix_id = value$matrix_id, space_id = value$space_id,
         path = file.path("outputs", name, "payload.rds"),
-        payload_sha256 = .wb_operation_pack_v2_file_sha256(writes[[name]]$payload))
+        payload_sha256 = .wb_operation_pack_v2_file_sha256(writes[[name]]$payload),
+        graph = writes[[name]]$graph_observation, graph_policy = if (value$kind == "graph")
+          Filter(function(x) identical(x$output_name, name), request$graph_write_grants)[[1L]] else NULL)
     }), reads = reads, completion = "published")
   list(outputs = outputs, ledger = ledger)
 }
@@ -445,7 +465,7 @@
       "PRIMITIVE_OUTPUT_INVALID", "Retained space differs from its exact invocation output.")
     return(invisible(substring(path, nchar(bundle$dir) + 2L)))
   }
-  if (primitive$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref")) {
+  if (primitive$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph")) {
     path <- .wb_pack_call_path(bundle, run$run_id)
     committed <- .wb_pack_published_primitive(bundle, run$run_id)$committed
     checked <- .wb_operation_pack_record_validate(path, load_payloads = TRUE,
@@ -454,7 +474,9 @@
       .wb_pack_call_matches(checked$ledger, run$op_name, run$params, run$operation_pack, run$inputs,
         if (primitive$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) primitive$cell_id else NULL,
         if (primitive$kind %in% c("cell_vector_family", "relation_family")) primitive$key else NULL) &&
-      (if (primitive$kind == "model_ref") all(vapply(c(
+      (if (primitive$kind == "graph") all(vapply(c("content_identity", "binding_identity", "descriptor_identity"),
+        function(field) identical(checked$retained_payloads[[output]][[field]], primitive[[field]]), logical(1))) else
+      if (primitive$kind == "model_ref") all(vapply(c(
         "engine", "model_type", "model_space_id", "in_space_id", "model_primary_path",
         "model_tree_manifest", "model_payload_manifest_identity", "model_source_linkage"),
         function(field) identical(checked$retained_payloads[[output]][[field]], primitive[[field]]), logical(1))) else
@@ -507,13 +529,13 @@
     actual <- resolved[[input$name]]
     fact <- inputs$primitive_source_occurrences[[input$name]]
     symbolic <- inputs$user_inputs[[input$name]]
-    if (actual$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref")) {
+    if (actual$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph")) {
       expected <- list(name = input$name, kind = actual$kind, matrix_id = NULL,
         source = list(reference = fact$entity_id, content_identity = fact$content_identity,
           producer_occurrence = fact$producer_occurrence %||% NULL))
       if (is.null(fact$content_identity) || !same(input, expected)) return(FALSE)
       if (identical(symbolic$ref_type, "run")) {
-        if (actual$kind %in% c("relation_family", "path_2d_family", "space_path_family", "model_ref") && is.null(fact$producer_occurrence)) {
+        if (actual$kind %in% c("relation_family", "path_2d_family", "space_path_family", "model_ref", "graph") && is.null(fact$producer_occurrence)) {
           if (!identical(fact$status, "unknown") || !identical(fact$entity_id,
               paste0("run:", symbolic$run_id, "/", symbolic$output))) return(FALSE)
         } else if (!same(fact$producer_occurrence,
@@ -657,7 +679,7 @@
   reference <- paste0("input:", name)
   if (!is.null(binding)) {
     claims_current <- identical(binding$source_schema, "scworkbench.operation_pack.current")
-    if (value$kind %in% c("relation_family", "path_2d_family", "space_path_family", "model_ref") && claims_current) {
+    if (value$kind %in% c("relation_family", "path_2d_family", "space_path_family", "model_ref", "graph") && claims_current) {
       path <- .wb_pack_call_path(bundle, binding$run_id)
       path <- .wb_bundle_path_require(bundle, substring(path, nchar(bundle$dir) + 2L),
         expected_type = "directory", purpose = "completed primitive source invocation")
@@ -670,7 +692,7 @@
         "PRIMITIVE_SOURCE_UNAVAILABLE", "Selected primitive source is not its actual completed current output.")
     }
     occurrence <- list(run_id = binding$run_id, output = binding$output)
-    if (value$kind %in% c("relation_family", "path_2d_family", "space_path_family", "model_ref") &&
+    if (value$kind %in% c("relation_family", "path_2d_family", "space_path_family", "model_ref", "graph") &&
         (is.null(binding$source_schema) || identical(binding$source_schema, ""))) occurrence <- NULL
     reference <- paste0("run:", binding$run_id, "/", binding$output)
   } else if (identical(ref$ref_type, "artifact")) {

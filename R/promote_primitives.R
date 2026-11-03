@@ -408,7 +408,7 @@ wb_promote_analysis <- function(bundle,
     run <- runs[[rid]]
     selected <- as.character(selected_by_run[[rid]] %||% selected_outputs)
     if (!.wb_pack_current(run$operation_pack) || !length(selected) ||
-        any(!vapply(run$outputs[selected], function(x) x$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref"), logical(1)))) break
+        any(!vapply(run$outputs[selected], function(x) x$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph"), logical(1)))) break
     for (name in selected) {
       published <- .wb_pack_published_primitive(bundle, rid, name)
       if (!isTRUE(published$published)) break
