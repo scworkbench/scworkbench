@@ -10,10 +10,22 @@
         "matrix"
       ],
       "declaration": "operation-contract.schema.json",
-      "access": "getter-backed bounded sequential logical blocks",
+      "access": "getter-backed ordered cell blocks, one indexed selection, or ordered feature partitions, explicitly declared",
       "outputs": "owned or streamed matrix",
-      "runtime": "pilot only; other primitive roles require their migration",
-      "observations": "call count and admitted schedule completion; no numerical read proofs"
+      "runtime": "R native getter with exact declared named IO and required output closure",
+      "observations": "actual call dimensions and schedule completion; no numerical read proofs"
+    },
+    {
+      "id": "supplied_feature_associations",
+      "backends": [
+        "R"
+      ],
+      "kinds": [
+        "feature_table"
+      ],
+      "declaration": "operation-contract.schema.json",
+      "access": "typed native rows in supplied order, including subsets, repeats and empty tables; optional explicit registry source",
+      "runtime": "same native row_idx table store; inherited axes remain strict"
     }
   ]
 }

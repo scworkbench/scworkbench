@@ -1,5 +1,5 @@
-# Current scientific declaration and actual invocation facts. The bounded pilot
-# admits matrix and owned primitives, never routed by ABI.
+# Current scientific declaration and actual invocation facts use existing native
+# matrix and primitive owners, never routing by ABI.
 .wb_pack_current <- function(x) identical(x$schema_version, "scworkbench.operation_pack.current")
 
 # Supplied feature IDs are row associations, not a unique matrix axis. The
@@ -285,8 +285,9 @@
         return(value)
       }
       .wb_operation_pack_assert(is.null(value$values) && !is.null(value$matrix_id),
-        "PRIMITIVE_SOURCE_UNAVAILABLE", "The pilot requires a registered getter-backed matrix input.")
-      features <- if (is.null(input$feature_selection_parameter)) NULL else
+        "PRIMITIVE_SOURCE_UNAVAILABLE", "Current matrix inputs require a registered getter-backed source.")
+      features <- if (is.null(input$feature_selection_parameter) ||
+        is.null(inputs[[input$feature_selection_parameter]])) NULL else
         as.character(unlist(inputs[[input$feature_selection_parameter]], use.names = FALSE))
       selection <- if (input$participation == "reference") NULL else if (is.null(inputs$cell_ids)) {
         intrinsic <- wb_cells_with_matrix(bundle, value$matrix_id)
