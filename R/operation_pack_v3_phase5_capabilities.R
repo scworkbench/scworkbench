@@ -242,7 +242,7 @@
     # Model bytes have their own G1 capability. A G4 metadata reference must
     # not leak a committed/runtime path or silently become a model-tree reader.
     for (field in c("model_path", "model_tree_root", "model_primary_path",
-        "model_payload_entry", "model_tree_manifest")) value[[field]] <- NULL
+        "model_payload_entry", "model_tree_manifest", "model_obj")) value[[field]] <- NULL
   }
   value
 }
@@ -334,22 +334,23 @@
         relative <- paste0("artifact_collection_reads/", name, "/",
           resolved_ordinal, "/", slot_name, "/payload.rds")
         path <- file.path(stage_root, relative)
-        dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
+        if (!isTRUE(attr(operation, "current_contract"))) dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
         private_primitive <- .wb_operation_pack_v3_phase5_private_primitive(
           primitive)
-        saveRDS(private_primitive, path, version = 3L, compress = FALSE)
+        current <- isTRUE(attr(operation, "current_contract"))
+        if (!current) saveRDS(private_primitive, path, version = 3L, compress = FALSE)
         ancestry_relative <- paste0("artifact_collection_reads/", name, "/",
           resolved_ordinal, "/", slot_name, "/ancestry.json")
         ancestry_path <- file.path(stage_root, ancestry_relative)
-        .wb_operation_pack_v3_atomic_canonical_json(ancestry, ancestry_path)
-        bytes <- as.numeric(file.info(path)$size) +
+        if (!current) .wb_operation_pack_v3_atomic_canonical_json(ancestry, ancestry_path)
+        bytes <- if (current) as.numeric(object.size(private_primitive)) else as.numeric(file.info(path)$size) +
           as.numeric(file.info(ancestry_path)$size)
         if (bytes > as.numeric(declaration$maximum_single_payload_bytes))
           .wb_operation_pack_v3_error("PYBENCH_CAPABILITY_MISMATCH",
             "Artifact collection payload exceeds its per-payload limit.",
             "staging")
         total_bytes <- total_bytes + bytes
-        payload_manifest <- .wb_operation_pack_v3_phase5_payload_manifest(
+        payload_manifest <- if (current) NULL else .wb_operation_pack_v3_phase5_payload_manifest(
           path, relative)
         reference <- list(slot = slot_name, artifact_id = ref$artifact_id,
           output_name = as.character(ancestry$source_output_name)[1],
@@ -496,7 +497,7 @@
       relative <- paste0("named_cell_axis_reads/", name, "/", i,
         "/payload.json")
       path <- file.path(stage_root, relative)
-      .wb_operation_pack_v3_atomic_canonical_json(resolved$axis, path)
+      if (!isTRUE(attr(operation, "current_contract"))) .wb_operation_pack_v3_atomic_canonical_json(resolved$axis, path)
       descriptor <- list(ordinal = as.integer(i), name = set_name,
         role = "checkpoint", source_count = resolved$selection$source_count,
         selected_count = resolved$selection$selected_count,
@@ -507,7 +508,7 @@
         cell_order_identity = resolved$axis$cell_order_identity,
         axis_identity = resolved$axis$axis_identity,
         payload_manifest_identity =
-          .wb_operation_pack_v3_phase5_payload_manifest(path, relative))
+          if (isTRUE(attr(operation, "current_contract"))) NULL else .wb_operation_pack_v3_phase5_payload_manifest(path, relative))
       axes[[i]] <- descriptor; axis_values[[i]] <- resolved$axis
       sources[[paste(name, i, sep = "\034")]] <- list(name = set_name,
         source_cells = source_cells, space_name = space_name,
@@ -634,7 +635,8 @@
         "PYBENCH_INPUT_IDENTITY_MISMATCH",
         "Activated endpoint axes require an authorized display space.",
         "resolution")
-      coordinates <- tryCatch(.wb_as_coord_matrix(
+      coordinates <- tryCatch(if (isTRUE(attr(operation, "current_contract")))
+        .wb_space_payload_read(bundle, space_id, cells = .wb_space_payload_native_plan(bundle, space_id)$meta$cell_ids) else .wb_as_coord_matrix(
         wb_space(bundle, space_id)),
         error = identity)
       verified_display <- tryCatch(.wb_space_payload_summary(bundle, space_id,
@@ -661,8 +663,10 @@
       display_relative <- paste0("optional_display_axis_groups/", name, "/",
         group_index, "/display.rds")
       display_path <- file.path(stage_root, display_relative)
-      dir.create(dirname(display_path), recursive = TRUE, showWarnings = FALSE)
-      saveRDS(primitive, display_path, version = 3L, compress = FALSE)
+      if (!isTRUE(attr(operation, "current_contract"))) {
+        dir.create(dirname(display_path), recursive = TRUE, showWarnings = FALSE)
+        saveRDS(primitive, display_path, version = 3L, compress = FALSE)
+      }
       display <- list(space_id = space_id,
         space_descriptor_identity = .wb_operation_pack_v3_unscoped_identity(
           display_record$descriptor_identity),
@@ -671,7 +675,7 @@
         dimension_count = 2L, cell_count = as.integer(length(cells)),
         cell_order_identity = display_record$cell_order_identity,
         payload_manifest_identity =
-          .wb_operation_pack_v3_phase5_payload_manifest(display_path,
+          if (isTRUE(attr(operation, "current_contract"))) NULL else .wb_operation_pack_v3_phase5_payload_manifest(display_path,
             display_relative))
       display_identity <- .wb_operation_pack_v2_identity_plain(
         "scworkbench.operation_pack.optional_display_space.v1", display)
@@ -702,7 +706,7 @@
         relative <- paste0("optional_display_axis_groups/", name, "/",
           group_index, "/endpoint_", ordinal, ".json")
         path <- file.path(stage_root, relative)
-        .wb_operation_pack_v3_atomic_canonical_json(resolved$axis, path)
+        if (!isTRUE(attr(operation, "current_contract"))) .wb_operation_pack_v3_atomic_canonical_json(resolved$axis, path)
         descriptor <- list(ordinal = as.integer(ordinal), role = role,
           name = selected$name, source_kind = selected$kind,
           source_identity = resolved$axis$source_identity,
@@ -710,7 +714,7 @@
           cell_order_identity = resolved$axis$cell_order_identity,
           axis_identity = resolved$axis$axis_identity,
           payload_manifest_identity =
-            .wb_operation_pack_v3_phase5_payload_manifest(path, relative))
+            if (isTRUE(attr(operation, "current_contract"))) NULL else .wb_operation_pack_v3_phase5_payload_manifest(path, relative))
         endpoint_axes[[ordinal]] <- descriptor
         endpoint_values[[ordinal]] <- resolved$axis
         sources[[paste(name, group$key, role, sep = "\034")]] <- list(
@@ -1033,7 +1037,7 @@
 .wb_operation_pack_v3_phase5_sources_assert_current <- function(bundle,
     operation, request, params, inputs = list()) {
   .wb_operation_pack_v3_dfa_parent_current(bundle, request, phase = "audit")
-  .wb_operation_pack_v3_phase5_staged_payloads_assert(request,
+  if (!isTRUE(request$current)) .wb_operation_pack_v3_phase5_staged_payloads_assert(request,
     phase = "audit")
   stage <- attr(request, "operation_pack_stage_root")
   for (grant in request$self_linked_model_payload_grants %||% list()) {
@@ -1124,7 +1128,7 @@
   for (source in axis_sources) {
     cells <- tryCatch(as.character(wb_cells(bundle, cell_set = source$name)),
       error = identity)
-    space_cells <- tryCatch(rownames(wb_space(bundle, source$space_id)),
+    space_cells <- tryCatch(if (isTRUE(request$current)) inputs[[source$space_name]]$cell_id else rownames(wb_space(bundle, source$space_id)),
       error = identity)
     if (inherits(cells, "error") || inherits(space_cells, "error"))
       .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
@@ -1144,7 +1148,8 @@
     grant <- request$optional_display_axis_group_grants[[match(key, vapply(
       request$optional_display_axis_group_grants, function(x) paste(x$name,
         x$group_key, sep = "\034"), character(1)))]]
-    current <- tryCatch(.wb_as_coord_matrix(wb_space(bundle,
+    current <- tryCatch(if (isTRUE(request$current)) .wb_space_payload_read(bundle,
+      grant$display_space$space_id, cells = .wb_space_payload_native_plan(bundle, grant$display_space$space_id)$meta$cell_ids) else .wb_as_coord_matrix(wb_space(bundle,
       grant$display_space$space_id)), error = identity)
     if (inherits(current, "error") || !identical(rownames(current),
         as.character(display_values[[key]]$display$cell_id)) ||

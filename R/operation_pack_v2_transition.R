@@ -937,7 +937,8 @@
     }
     if (!is.null(state$writes[[name]])) .wb_operation_pack_v2_error("PYBENCH_RECEIPT_MISMATCH",
       paste0("Output '", name, "' was written more than once."), "receipt", output = name)
-    if (isTRUE(request$current) && identical(declaration$kind, "path_2d_family")) {
+    computed <- isTRUE(request$current) && name %in% attr(request, "current_computed_outputs")
+    if (isTRUE(request$current) && !computed && identical(declaration$kind, "path_2d_family")) {
       source <- inputs[[declaration$axis_source]]
       for (field in c("key", "point")) if (is.null(value[[field]]))
         value <- structure(append(unclass(value), stats::setNames(list(source[[field]]), field),
@@ -945,7 +946,7 @@
       .wb_operation_pack_assert(identical(value$key, source$key) && identical(value$point, source$point),
         "PRIMITIVE_OUTPUT_AXIS_INVALID", "Path output differs from its inherited ordered key/point tuples.")
     }
-    if (isTRUE(request$current) && identical(declaration$kind, "space_path_family")) {
+    if (isTRUE(request$current) && !computed && identical(declaration$kind, "space_path_family")) {
       source <- inputs[[declaration$axis_source]]
       fields <- c("space_id", "path_id", "point", "dim")
       for (i in seq_along(fields)) {
@@ -961,6 +962,7 @@
     }
     value <- .wb_operation_pack_v2_writer_value(declaration, value,
       bundle = bundle)
+    if (isTRUE(request$current) && computed && declaration$kind == "space_path_family") .wb_pack_space_path_validate(value, bundle)
     if (isTRUE(request$current) && identical(declaration$kind, "feature_table") &&
         !is.null(declaration$feature_associations))
       .wb_pack_feature_associations(value, declaration, inputs, bundle)
@@ -986,7 +988,7 @@
     sparse <- attr(request, "sparse_axes")[[name]]
     if (isTRUE(request$current) && !is.null(sparse))
       .wb_operation_pack_v3_sparse_ledger(value, sparse)
-    if (isTRUE(request$current) && is.null(sparse) && declaration$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) {
+    if (isTRUE(request$current) && !computed && is.null(sparse) && declaration$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) {
       source <- inputs[[declaration$axis_source]] %||% attr(request, "registry_values")[[declaration$axis_source]]
       axis <- source$cell_id
       grouped_keys <- NULL

@@ -214,10 +214,6 @@
         setequal(unlist(x, use.names = FALSE), outs), logical(1))),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Declared closure cannot waive mandatory native siblings.")
     if (managed_model) {
-      .wb_operation_pack_assert(all(vapply(op$inputs, function(x) x$kind %in% c("space", "model_ref"), logical(1))) &&
-        sum(vapply(op$inputs, function(x) x$kind == "space", logical(1))) == 1L &&
-        all(vapply(op$outputs, function(x) x$kind %in% c("model_ref", "cell_vector", "obs_table", "space_2d"), logical(1))),
-        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Managed models require their explicit source and scientific terminal closure.")
       for (output in op$outputs) if (output$kind == "model_ref") {
         if (!is.null(output$contained_model_policy)) {
           policy <- output$contained_model_policy
@@ -232,15 +228,23 @@
         policy <- output$contained_model_sibling_closure_policy
         .wb_operation_pack_assert(policy$source_space_input %in% ins &&
           op$inputs[[match(policy$source_space_input, ins)]]$kind == "space" &&
-          policy$dimensions_parameter %in% names(op$params_schema$properties) &&
-          setequal(unlist(policy$required_sibling_terminals), setdiff(outs, output$name)) && length(outs) == 2L,
-          "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "A managed model requires its declared scientific sibling and fitted source dimensions.")
+          (is.null(policy$dimensions_parameter) || policy$dimensions_parameter %in% names(op$params_schema$properties)) &&
+          all(unlist(policy$required_sibling_terminals) %in% setdiff(outs, output$name)),
+          "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "A managed model requires its declared scientific siblings and fitted source dimensions.")
       }
       for (input in Filter(function(x) x$kind == "model_ref", op$inputs))
         .wb_operation_pack_assert(sum(vapply(c(op$self_linked_contained_model_reads, op$contained_model_reads) %||% list(),
-          function(x) identical(x$input, input$name), logical(1))) == 1L,
-          "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Each model input requires one scoped managed payload reader.")
+            function(x) identical(x$input, input$name), logical(1))) ==
+              if (identical(input$read_mode, "metadata_only")) 0L else 1L,
+          "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "A model input requires a scoped payload reader or explicit metadata-only role.")
     }
+    roles <- .wb_pack_scientific_roles(op)
+    imap <- stats::setNames(roles$inputs, ins); omap <- stats::setNames(roles$outputs, outs)
+    .wb_operation_pack_v3_phase5_semantic_validate(roles, imap, omap, op$params_schema$properties)
+    .wb_operation_pack_v3_dfa_semantic_validate(roles, imap, omap, "R")
+    .wb_operation_pack_v3_g7_semantic_validate(roles, imap, omap, op$params_schema$properties, "R")
+    .wb_operation_pack_v3_sscf_semantic_validate(roles, imap, omap, "R")
+    .wb_operation_pack_v3_rf_semantic_validate(roles, imap, omap, "R")
     if (graph_route) .wb_operation_pack_assert(
       sum(vapply(op$inputs, function(x) x$kind == "graph", logical(1))) <= 1L &&
       sum(vapply(op$outputs, function(x) x$kind == "graph", logical(1))) <= 1L &&
@@ -248,6 +252,7 @@
       all(vapply(op$outputs, function(x) x$kind %in% c("graph", "obs_table"), logical(1))),
       "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Graph operations require existing graph source and terminal owners.")
     for (output in op$outputs) if (output$kind %in% c("cell_vector", "cell_vector_family", "relation_family", "path_2d_family", "space_path_family")) {
+      if (output$name %in% .wb_pack_computed_outputs(op)) next
       registry_axis <- output$kind == "cell_vector" && output$axis_source %in% registry_names &&
         registry[[match(output$axis_source, registry_names)]]$kind == "session_cell_axis"
       groups <- output$key_groups
@@ -681,6 +686,7 @@
   attr(request, "source_guards") <- lapply(Filter(function(value) value$kind == "matrix", inputs), function(value)
     .wb_operation_pack_matrix_light_guard(bundle, value$matrix_id))
   request <- .wb_pack_model_prepare(bundle, request, operation, inputs, params, stage_root)
+  request <- .wb_pack_scientific_prepare(bundle, request, operation, inputs, params, stage_root)
   .wb_pack_graph_prepare(bundle, request, operation, inputs, params, stage_root, source_refs)
 }
 
@@ -692,6 +698,12 @@
   for (contract in request$input_contracts) if (identical(contract$reference$status, "verified"))
     .wb_operation_pack_v3_lifecycle_snapshot(bundle$con, contract$reference$artifact_id)
   .wb_operation_pack_v5_sources_assert_current(bundle, request, attr(request, "registry_inputs"))
+  .wb_operation_pack_v3_phase5_sources_assert_current(bundle, attr(request, "current_operation"), request,
+    request$params, attr(request, "registry_inputs"))
+  .wb_operation_pack_v3_g7_sources_assert_current(attr(request, "current_operation"),
+    attr(request, "registry_inputs"), request$params, request)
+  .wb_operation_pack_v3_sscf_source_assert_current(bundle, request, attr(request, "registry_inputs"), "audit")
+  .wb_operation_pack_v3_rf_source_assert_current(bundle, request, attr(request, "registry_inputs"), "audit")
   for (guard in attr(request, "source_guards")) guard()
   for (grant in c(request$self_linked_model_payload_grants, request$model_payload_grants) %||% list())
     .wb_operation_pack_v3_validate_model_read(attr(request, "current_stage_root"), grant)
@@ -719,13 +731,45 @@
   base <- .wb_operation_pack_v5_native_adapter(base, request,
     attr(request, "current_operation"), inputs, bundle, stage_root)
   base <- .wb_operation_pack_v7_adapter(base, request, operation, inputs, bundle)
+  base <- .wb_operation_pack_v3_dfa_adapter(base, request, bundle, stage_root)
   base <- .wb_operation_pack_v3_model_adapters(base, request, operation, stage_root)
+  base <- .wb_operation_pack_v3_sscf_adapter(base, request, bundle, inputs)
+  base <- .wb_operation_pack_v3_rf_adapter(base, request, bundle, inputs)
+  base <- .wb_operation_pack_v3_add_phase5_readers(base, request)
+  base$state$current_axis_declarations <- list()
+  base$writers$declare_cell_output_axis <- function(name, cells, member_selections = NULL) {
+    grants <- request$derived_cell_output_axis_grants %||% list()
+    selected <- Filter(function(x) identical(x$name, name), grants)
+    .wb_operation_pack_assert(!isTRUE(state$used) && length(selected) == 1L &&
+      is.null(state$current_axis_declarations[[name]]), "PRIMITIVE_OUTPUT_AXIS_INVALID",
+      "A derived output axis must be declared once against its issued source.")
+    state$current_axis_declarations[[name]] <- wb_derived_cell_output_axis_declaration(
+      selected[[1L]], cells, member_selections)
+    invisible(NULL)
+  }
+  for (input in operation$inputs) if (identical(input$kind, "model_ref") && identical(input$read_mode, "metadata_only")) {
+    name <- input$name
+    base$readers[[name]] <- local({ name <- name; value <- .wb_operation_pack_v3_phase5_private_primitive(inputs[[name]])
+      function(...) {
+        .wb_operation_pack_assert(!isTRUE(state$used) && !length(list(...)), "PRIMITIVE_READER_CLOSED", "Metadata reader is closed or has invalid arguments.")
+        state$reader_calls[[length(state$reader_calls)+1L]] <- list(category = "input", input = name)
+        .wb_operation_pack_v2_deep_copy(value)
+      }
+    })
+  }
   .wb_pack_graph_adapter(base, request, bundle, stage_root)
 }
 
 .wb_pack_context <- function(request, inputs) {
   list(effective_cells = attr(request, "effective_cells"),
     space_reads = attr(request, "space_reads"),
+    optional_display_axis_groups = lapply(request$optional_display_axis_group_grants %||% list(), function(grant) {
+      key <- paste(grant$name, grant$group_key, sep = "\034")
+      value <- attr(request, "operation_pack_v3_optional_display_values")[[key]]
+      list(name = grant$name, group_key = grant$group_key, scope = grant$scope,
+        display_cells = as.character(value$display$cell_id),
+        endpoint_roles = vapply(grant$endpoint_axes, `[[`, character(1), "role"))
+    }),
     graph_source_axes = .wb_operation_pack_v4_graph_source_context(request),
     run_id = request$transition$run_id, input_ids = lapply(inputs, function(x) x$matrix_id %||% x$space_id %||% x$model_space_id),
     inputs = stats::setNames(lapply(names(inputs), function(name) {
@@ -747,7 +791,7 @@
   .wb_operation_pack_assert(setequal(names(writes), expected),
     "PRIMITIVE_OUTPUT_INCOMPLETE", "Required output closure is incomplete.")
   reads <- unname(lapply(adapter$state$native_readers, function(reader) reader$completion()))
-  for (input in operation$inputs) if (identical(input$read_mode, "metadata_only")) {
+  for (input in operation$inputs) if (input$kind == "matrix" && identical(input$read_mode, "metadata_only")) {
     calls <- Filter(function(x) identical(x$input, input$name), adapter$state$reader_calls)
     reads[[length(reads) + 1L]] <- list(name = input$name, call_count = length(calls), completion = "bound_metadata")
   }
@@ -764,7 +808,7 @@
       reads[[length(reads) + 1L]] <- cursor$usage()
       next
     }
-    if (input$kind == "model_ref") {
+    if (input$kind == "model_ref" && !identical(input$read_mode, "metadata_only")) {
       grant <- Filter(function(x) x$input_name == input$name,
         c(request$self_linked_model_payload_grants, request$model_payload_grants))[[1L]]
       .wb_operation_pack_assert(identical(adapter$state$model_payload_calls[[grant$name]], 1L),
@@ -776,6 +820,7 @@
     .wb_operation_pack_assert(length(calls) > 0L, "PRIMITIVE_READER_INCOMPLETE", "An owned primitive input was not read.")
     reads[[length(reads) + 1L]] <- list(name = input$name, call_count = length(calls), completion = "complete")
   }
+  reads <- c(reads, .wb_pack_scientific_complete(request, operation, writes, adapter))
   writes <- .wb_pack_graph_writes(request, writes)
   writes <- .wb_pack_model_writes(request, writes)
   sparse <- lapply(names(attr(request, "sparse_axes")), function(name)
@@ -842,7 +887,8 @@
         payload_sha256 = .wb_operation_pack_v2_file_sha256(writes[[name]]$payload),
         graph = writes[[name]]$graph_observation, graph_policy = if (value$kind == "graph")
           Filter(function(x) identical(x$output_name, name), request$graph_write_grants)[[1L]] else NULL)
-    }), dependencies = .wb_pack_dependency_facts(operation, attr(request, "registry_values")),
+    }), dependencies = c(.wb_pack_dependency_facts(operation, attr(request, "registry_values")),
+      attr(request, "scientific_dependency_facts") %||% list()),
     reads = reads, completion = "published")
   list(outputs = Filter(function(x) x$descriptor$kind != "cell_set_family_admission", outputs),
     registry_requests = Filter(function(x) x$descriptor$kind == "cell_set_family_admission", outputs), ledger = ledger)
@@ -1178,7 +1224,7 @@
   records <- stats::setNames(lapply(request$inputs, `[[`, "descriptor"), vapply(request$inputs, `[[`, character(1), "name"))
   plans <- list()
   on.exit(for (plan in plans) plan$close(), add = TRUE)
-  for (input in operation$inputs) if (input$kind == "space") {
+  for (input in operation$inputs) if (input$kind %in% c("space", "space_2d")) {
     value <- inputs[[input$name]]
     plan <- .wb_space_payload_reader(bundle, value$space_id)
     plan$cells <- value$cell_id; plan$dimensions <- value$dimensions
@@ -1198,7 +1244,7 @@
       grant <- .wb_operation_pack_v3_model_write_grant(output, operation,
         inputs, records, params, unname(output_records))
       output_records[[output$name]]$descriptor$contained_model_write_grant <- grant
-    } else {
+    } else if (is.null(output$derived_fitted_axis_policy)) {
       grant <- .wb_operation_pack_v3_model_sibling_write_grant(bundle, output, operation,
         inputs, records, params, output_records)
       output_records[[output$name]]$descriptor$contained_model_sibling_write_grant <- grant
@@ -1249,4 +1295,196 @@
     saveRDS(value, write$payload, version = 3L, compress = FALSE)
   }
   writes
+}
+
+# Scientific role preparation reuses existing kind owners directly. These private
+# bindings are transient; only actual source/read/output/completion facts persist.
+.wb_pack_scientific_roles <- function(operation) {
+  seal <- function(value, schema, field, scope) {
+    value$schema <- schema
+    value[[field]] <- NULL
+    value[[field]] <- .wb_operation_pack_v2_identity_scoped(schema, scope, value)
+    value
+  }
+  operation$inputs <- lapply(operation$inputs, function(x) {
+    x$required <- x$required %||% TRUE
+    x$alignment <- switch(x$kind, matrix = "cell_and_feature_ordered", model_ref = "model_linked",
+      space_path_family = "associated_space", path_2d_family = "canonical_row_ordered",
+      feature_table = "feature_ordered", obs_table = "none", "cell_ordered")
+    x
+  })
+  operation$outputs <- lapply(operation$outputs, function(x) {
+    x$required <- TRUE
+    x$category <- "terminal_artifact"
+    x$promotion_group <- paste(sort(unique(as.character(unlist(operation$promotion_closure[[x$name]] %||% list(x$name))))), collapse = ":")
+    if (!is.null(x$derived_fitted_axis_policy)) x$derived_fitted_axis_policy <- seal(
+      x$derived_fitted_axis_policy, "scworkbench.operation_pack.derived_fitted_axis_policy.v1",
+      "policy_identity", "policy excluding policy_identity")
+    x
+  })
+  operation$dimension_policies <- lapply(operation$dimension_policies %||% list(), function(x) {
+    if (x$policy == "standalone_sparse_cell_family_v1") x <- seal(x,
+      "scworkbench.operation_pack.standalone_sparse_cell_family_policy.v1", "policy_identity", "policy excluding policy_identity")
+    if (x$policy == "sealed_relation_family_v1") x <- seal(x,
+      "scworkbench.operation_pack.sealed_relation_family_policy.v1", "policy_identity", "policy excluding policy_identity")
+    x
+  })
+  operation$derived_cell_output_axes <- lapply(operation$derived_cell_output_axes %||% list(), function(x)
+    seal(x, "scworkbench.operation_pack.derived_cell_output_axis.v1", "declaration_identity",
+      "derived cell output axis declaration excluding declaration_identity"))
+  attr(operation, "current_contract") <- TRUE
+  operation
+}
+
+.wb_pack_computed_outputs <- function(operation) {
+  unique(c(vapply(Filter(function(x) x$policy %in% c("authenticated_output_axes_v1",
+    "standalone_sparse_cell_family_v1", "sealed_relation_family_v1", "data_dependent_family_v1"),
+    operation$dimension_policies %||% list()), `[[`, character(1), "output"),
+    unlist(lapply(operation$derived_cell_output_axes %||% list(), function(x)
+      vapply(x$linked_outputs, `[[`, character(1), "name")), use.names = FALSE),
+    unlist(lapply(operation$outputs, function(x) vapply(x$derived_fitted_axis_policy$required_siblings %||% list(),
+      `[[`, character(1), "name")), use.names = FALSE)))
+}
+.wb_pack_scientific_prepare <- function(bundle, request, operation, inputs, params, stage_root) {
+  operation <- .wb_pack_scientific_roles(operation)
+  attr(request, "current_operation") <- operation
+  attr(request, "current_computed_outputs") <- .wb_pack_computed_outputs(operation)
+  attr(request, "operation_pack_stage_root") <- stage_root
+  request$transition$transition_identity <- .wb_operation_pack_v2_identity_plain(
+    "scworkbench.invocation", list(run_id = request$transition$run_id,
+      sources = request$execution_capability$source_state_identity))
+  records <- stats::setNames(lapply(request$inputs, `[[`, "descriptor"), vapply(request$inputs, `[[`, character(1), "name"))
+  for (name in names(records)) {
+    value <- inputs[[name]]
+    if (is.null(records[[name]]$content_identity)) records[[name]]$content_identity <- records[[name]]$source_reference$content_identity
+    records[[name]]$cell_order_identity <- .wb_operation_pack_v2_identity_plain("scworkbench.cell_order.v1", as.list(value$cell_id))
+    records[[name]]$descriptor_identity <- .wb_operation_pack_v2_identity_plain("scworkbench.input.binding", records[[name]])
+  }
+  collections <- .wb_operation_pack_v3_prepare_artifact_collections(bundle, operation, params, stage_root)
+  named <- .wb_operation_pack_v3_prepare_named_axis_collections(bundle, operation, inputs, records, params, stage_root)
+  displays <- .wb_operation_pack_v3_prepare_optional_display_groups(bundle, operation, params, stage_root, collections)
+  request$artifact_collection_grants <- unname(collections$grants)
+  request$named_cell_axis_collection_grants <- unname(named$grants)
+  request$optional_display_axis_group_grants <- unname(displays$grants)
+  attr(request, "operation_pack_v3_artifact_collection_values") <- collections$values
+  attr(request, "operation_pack_v3_artifact_collection_sources") <- collections$sources
+  attr(request, "operation_pack_v3_named_axis_values") <- named$values
+  attr(request, "operation_pack_v3_named_axis_sources") <- named$sources
+  attr(request, "operation_pack_v3_optional_display_values") <- displays$values
+  attr(request, "operation_pack_v3_optional_display_sources") <- displays$sources
+  facts <- lapply(collections$sources, function(source) list(name = paste0("artifact_collection:", source$reference$slot),
+    kind = "artifact_ancestry", reference = paste0("artifact:", source$reference$artifact_id), count = 1L,
+    content_identity = source$reference$content_identity,
+    producer_occurrence = list(snapshot_id = source$ancestry$source_snapshot_id,
+      run_id = source$ancestry$source_run_id, output = source$ancestry$source_output_name)))
+  facts <- c(facts, lapply(named$sources, function(source) list(name = "named_cell_axis", kind = "cell_set",
+    reference = paste0("set:", source$name), count = source$descriptor$selected_count,
+    content_identity = source$descriptor$selection_identity)),
+    lapply(displays$sources, function(source) list(name = source$descriptor$role, kind = "cell_axis",
+      reference = if (source$selected$kind == "named_cell_set") paste0("set:", source$selected$name) else "parameter:endpoint_cells",
+      count = length(source$descriptor$cell_id %||% source$source_cells), content_identity = source$descriptor$selection_identity)))
+  attr(request, "scientific_dependency_facts") <- unname(facts)
+  outputs <- stats::setNames(request$outputs, vapply(request$outputs, `[[`, character(1), "name"))
+  for (name in names(outputs)) {
+    declaration <- operation$outputs[[match(name, vapply(operation$outputs, `[[`, character(1), "name"))]]
+    if (!is.null(declaration$value_kind)) outputs[[name]]$descriptor$semantic_constraints <- list(value_kind = declaration$value_kind)
+    outputs[[name]]$descriptor$grant_identity <- outputs[[name]]$descriptor$grant_identity %||%
+      .wb_operation_pack_v2_identity_plain("scworkbench.output.binding", list(run_id = request$transition$run_id, output = name))
+  }
+  plans <- lapply(Filter(function(value) value$kind %in% c("space", "space_2d"), inputs),
+    function(value) .wb_space_payload_reader(bundle, value$space_id))
+  on.exit(for (plan in plans) plan$close(), add = TRUE)
+  attr(inputs, "operation_pack_v3_space_plans") <- plans
+  fitted <- .wb_operation_pack_v3_dfa_prepare(bundle, operation, inputs, records, params,
+    outputs, request$transition$transition_identity)
+  request$derived_fitted_axis_grants <- fitted$grants
+  if (length(fitted$grants)) {
+    attr(request, "operation_pack_v3_dfa_parent_cells") <- fitted$values$parent_cells
+    attr(request, "operation_pack_v3_dfa_session_cells") <- fitted$values$session_cells
+    attr(request, "operation_pack_v3_dfa_sibling_policy") <- fitted$values$sibling_policy
+    attr(request, "operation_pack_v3_dfa_promotion_group") <- .wb_operation_pack_v3_dfa_policy(operation)$output$promotion_group
+  }
+  derived <- .wb_operation_pack_v3_g7_prepare(operation, inputs, records, params, collections, outputs)
+  request$derived_cell_output_axis_grants <- derived$grants
+  attr(request, "operation_pack_v3_derived_axis_state") <- derived$state
+  linked <- .wb_operation_pack_v3_g7_linked_map(operation)
+  for (name in names(linked)) outputs[[name]]$descriptor$derived_cell_output_axis_policy <-
+    .wb_operation_pack_v3_g7_output_policy(linked[[name]]$declaration, linked[[name]]$policy, inputs, params, records, list())
+  self_reads <- list(grants = request$self_linked_model_payload_grants %||% list(),
+    values = attr(request, "operation_pack_v3_self_linked_model_read_values") %||% list())
+  request$standalone_sparse_cell_family_grants <- lapply(.wb_operation_pack_v3_sscf_policy(operation), function(policy) {
+    source <- .wb_operation_pack_v3_sscf_source(bundle, policy, inputs, records, self_reads,
+      request$execution_capability$source_state_identity)
+    .wb_operation_pack_v3_sscf_grant(policy, source, outputs[[policy$output]], request$transition$transition_identity)
+  })
+  request$sealed_relation_family_grants <- lapply(.wb_operation_pack_v3_rf_policy(operation), function(policy) {
+    source <- if (identical(policy$axis_source$source, "typed_input_v1"))
+      .wb_operation_pack_v3_rf_typed_source(bundle, policy, inputs, records,
+        request$execution_capability$source_state_identity) else NULL
+    .wb_operation_pack_v3_rf_grant(policy, outputs[[policy$output]], request$transition$transition_identity,
+      source_axis = source, g2_grant = if (is.null(source)) fitted$grants[[1L]] else NULL)
+  })
+  cardinality <- Filter(function(x) identical(x$policy, "authenticated_output_axes_v1"), operation$dimension_policies)
+  attr(request, "current_cardinality") <- stats::setNames(lapply(cardinality, function(policy)
+    .wb_operation_pack_v3_cardinality_grant(policy,
+      operation$outputs[[match(policy$output, vapply(operation$outputs, `[[`, character(1), "name"))]],
+      inputs, params, records, attr(request, "effective_cells"))), vapply(cardinality, `[[`, character(1), "output"))
+  for (name in names(records)) request$inputs[[match(name, vapply(request$inputs, `[[`, character(1), "name"))]]$descriptor <- records[[name]]
+  request$outputs <- unname(outputs)
+  request
+}
+
+.wb_pack_scientific_complete <- function(request, operation, writes, adapter) {
+  state <- adapter$state
+  for (name in names(attr(request, "current_cardinality")))
+    .wb_operation_pack_v3_observe_cardinality(writes[[name]]$value, attr(request, "current_cardinality")[[name]])
+  if (length(request$derived_fitted_axis_grants)) {
+    fitted <- state$derived_fitted_axis
+    .wb_operation_pack_assert(!is.null(fitted) &&
+      fitted$sibling_write_count == length(fitted$sibling_grants), "PRIMITIVE_OUTPUT_INCOMPLETE",
+      "Fitted scientific siblings or their axis declaration are incomplete.")
+    name <- fitted$model_grant$output
+    .wb_operation_pack_assert(!is.null(writes[[name]]) &&
+      identical(writes[[name]]$value$model_source_linkage, fitted$model_source_linkage),
+      "PRIMITIVE_OUTPUT_INVALID", "Model differs from its sealed fitted-axis source.")
+  }
+  if (length(request$standalone_sparse_cell_family_grants)) {
+    layout <- state$standalone_sparse_cell_family
+    name <- request$standalone_sparse_cell_family_grants[[1L]]$output_name
+    .wb_operation_pack_assert(!is.null(layout), "PRIMITIVE_OUTPUT_INCOMPLETE", "Sparse family layout was not declared.")
+    .wb_operation_pack_v3_sscf_assert_value(writes[[name]]$value, layout)
+  }
+  if (length(request$sealed_relation_family_grants)) {
+    layout <- state$sealed_relation_family
+    name <- request$sealed_relation_family_grants[[1L]]$output_name
+    .wb_operation_pack_assert(!is.null(layout), "PRIMITIVE_OUTPUT_INCOMPLETE", "Relation rows were not declared.")
+    .wb_operation_pack_v3_rf_assert_value(writes[[name]]$value, layout)
+  }
+  grants <- request$derived_cell_output_axis_grants %||% list()
+  declarations <- lapply(grants, function(x) state$current_axis_declarations[[x$name]])
+  sealed <- .wb_operation_pack_v3_g7_seal(request, declarations)
+  output_map <- stats::setNames(request$outputs, vapply(request$outputs, `[[`, character(1), "name"))
+  for (axis in sealed) for (output in axis$grant$linked_output_closure$linked_outputs) {
+    name <- output$name
+    policy <- .wb_operation_pack_v3_g7_sealed_cardinality(output_map[[name]], axis)
+    .wb_operation_pack_v3_g7_observe_cardinality(writes[[name]]$value, policy)
+  }
+  reads <- list()
+  check <- function(name, count, expected) {
+    .wb_operation_pack_assert(identical(as.integer(count), as.integer(expected)), "PRIMITIVE_READER_INCOMPLETE",
+      "A declared scientific dependency reader did not complete its ordered schedule.")
+    reads[[length(reads)+1L]] <<- list(name = name, call_count = count, completion = "complete")
+  }
+  for (grant in request$artifact_collection_grants %||% list()) check(grant$name,
+    length(state$artifact_collection_calls[[grant$name]]), sum(vapply(grant$items, function(x) length(x$references), integer(1))))
+  for (grant in request$named_cell_axis_collection_grants %||% list()) check(grant$name,
+    length(state$named_axis_calls[[grant$name]]), length(grant$axes))
+  for (grant in request$optional_display_axis_group_grants %||% list()) {
+    key <- paste(grant$name, grant$group_key, sep = "\034")
+    calls <- state$optional_display_calls[[key]] %||% list()
+    .wb_operation_pack_assert(sum(vapply(calls, function(x) x$count, integer(1))) == grant$display_space$cell_count,
+      "PRIMITIVE_READER_INCOMPLETE", "Optional display reader did not cover its full declared axis.")
+    check(key, length(state$optional_endpoint_calls[[key]]), length(grant$endpoint_axes))
+  }
+  reads
 }
