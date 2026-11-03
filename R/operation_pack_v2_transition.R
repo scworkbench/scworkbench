@@ -1298,7 +1298,7 @@
         return(fail("invocation_call_facts_mismatch"))
     }
   }
-  values <- list(); published_outputs <- character(); complete <- FALSE
+  values <- list(); published_outputs <- character(); unavailable_outputs <- character(); complete <- FALSE
   on.exit(if (!complete) for (value in values) {
     stage <- attr(value, "graph_stage", exact = TRUE)
     if (is.environment(stage)) .wb_graph_stage_discard(stage)
@@ -1322,8 +1322,12 @@
       next
     }
     if (!is.null(bundle) && output$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph")) {
-      published <- tryCatch(.wb_pack_published_primitive(bundle, ledger$run_id, output$name), error = identity)
+      published <- tryCatch(.wb_pack_published_primitive(bundle, ledger$run_id, output$name, space_id = output$space_id), error = identity)
       if (inherits(published, "error")) return(fail("committed_table_invalid"))
+      if (isTRUE(published$unavailable)) {
+        unavailable_outputs <- c(unavailable_outputs, output$name)
+        next
+      }
       if (isTRUE(published$published)) {
         if (!identical(published$value$kind, output$kind)) return(fail("invalid_output_kind"))
         if (output$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "relation_family")) for (i in seq_len(nrow(calls))) {
@@ -1442,7 +1446,8 @@
   }
   complete <- TRUE
   list(ok = TRUE, state = list(state = if (ledger$completion == "complete") "reopened" else "published"),
-    ledger = ledger, retained_payloads = values, published_outputs = published_outputs)
+    ledger = ledger, retained_payloads = values, published_outputs = published_outputs,
+    unavailable_outputs = unavailable_outputs)
 }
 
 .wb_operation_pack_record_validate <- function(path, load_payloads = FALSE,

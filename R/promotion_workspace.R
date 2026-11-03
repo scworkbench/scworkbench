@@ -43,6 +43,7 @@
         ledger$outputs <- lapply(ledger$outputs, function(output) {
           if (identical(output$name, name)) {
             reference <- list(name = name, kind = output$kind)
+            if (!is.null(output$space_id)) reference$space_id <- output$space_id
             if (!is.null(output$family_identity)) reference$family_identity <- output$family_identity
             reference
           } else output

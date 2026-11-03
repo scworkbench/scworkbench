@@ -42,7 +42,7 @@
       recorded <- call_rows[call_rows$run_id==rid,,drop=FALSE]
       if (is.null(read_call(recorded)) || !all(as.character(recorded$op_name)==ledger$operation)) next
       for (o in ledger$outputs) {
-        kind <- normalize_kind(scalar(o$kind)); id <- scalar(o$matrix_id); name <- scalar(o$name)
+        kind <- normalize_kind(scalar(o$kind)); id <- scalar(o$matrix_id %||% o$space_id); name <- scalar(o$name)
         if (is.null(kind) || is.null(id) || is.null(name)) next
         hits <- outputs[outputs$run_id==rid & outputs$output_name==name &
           vapply(as.character(outputs$primitive_kind),normalize_kind,character(1))==kind,,drop=FALSE]

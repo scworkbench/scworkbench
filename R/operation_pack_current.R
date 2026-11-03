@@ -1015,7 +1015,7 @@
 # Read the same canonical database through a separate reader on writable
 # bundles: rows visible only inside the caller's transaction are not durable.
 # Finalized read-only bundles already have a committed immutable connection.
-.wb_pack_published_primitive <- function(bundle, run_id, output = NULL) {
+.wb_pack_published_primitive <- function(bundle, run_id, output = NULL, space_id = NULL) {
   source <- bundle
   source$con <- .wb_sqlite_aux_read_connect(bundle$con)
   on.exit(DBI::dbDisconnect(source$con), add = TRUE)
@@ -1031,7 +1031,7 @@
   if (!nrow(committed)) return(list(committed = FALSE))
   if (is.null(output)) return(list(committed = TRUE))
   rows <- DBI::dbGetQuery(source$con, paste0(
-    "SELECT o.artifact_id,o.primitive_kind,o.content_sha256,o.content_identity_scheme ",
+    "SELECT o.artifact_id,o.primitive_kind,o.content_sha256,o.content_identity_scheme,o.structural_fingerprint ",
     "FROM prov_run_outputs o JOIN prov_heads h ON h.snapshot_id=o.snapshot_id ",
     "JOIN prov_commits c ON c.commit_id=h.commit_id ",
     "WHERE o.run_id=? AND o.output_name=? AND c.state='complete';"), params = list(run_id, output))
@@ -1041,6 +1041,26 @@
       "SELECT DISTINCT b.entity_id FROM prov_run_entity_bindings b JOIN prov_commits c ON c.commit_id=b.commit_id ",
       "WHERE b.run_id=? AND b.binding_name=? AND b.direction='output' AND b.entity_kind='space' AND c.state='complete';"),
       params = list(run_id, output))
+    if (!nrow(bindings) && is.character(space_id) && length(space_id) == 1L &&
+        !is.na(space_id) && nzchar(space_id)) {
+      primitive <- if (rows$primitive_kind[[1L]] == "space_2d") wb_prim_space_2d(space_id) else wb_prim_space(space_id)
+      # The retained logical ID must agree with the immutable output summary.
+      # A different, independently valid committed producer proves name reuse;
+      # its coordinates are never returned as the old output's payload.
+      .wb_operation_pack_assert(all(rows$structural_fingerprint == .wb_prov_structural_fingerprint(primitive)),
+        "PRIMITIVE_OUTPUT_INVALID", "Historical space ID differs from its committed output summary.")
+      current <- DBI::dbGetQuery(source$con, paste0(
+        "SELECT DISTINCT b.run_id,b.binding_name FROM prov_run_entity_bindings b ",
+        "JOIN prov_commits c ON c.commit_id=b.commit_id WHERE b.entity_kind='space' ",
+        "AND b.entity_id=? AND b.direction='output' AND c.state='complete';"), params = list(space_id))
+      .wb_operation_pack_assert(nrow(current) == 1L && !identical(current$run_id[[1L]], run_id),
+        "PRIMITIVE_OUTPUT_INVALID", "Missing space association has no exact committed replacement.")
+      replacement <- .wb_pack_published_primitive(source, current$run_id[[1L]], current$binding_name[[1L]])
+      .wb_operation_pack_assert(isTRUE(replacement$published) && identical(replacement$value$space_id, space_id),
+        "PRIMITIVE_OUTPUT_INVALID", "Replacement space does not match its exact current producer.")
+      return(list(committed = TRUE, published = FALSE, unavailable = TRUE,
+        reason = "superseded_space", space_id = space_id))
+    }
     .wb_operation_pack_assert(nrow(bindings) == 1L, "PRIMITIVE_OUTPUT_INVALID", "Committed space association is missing or ambiguous.")
     id <- bindings$entity_id[[1L]]
     primitive <- if (rows$primitive_kind[[1L]] == "space_2d") wb_prim_space_2d(id) else wb_prim_space(id)
