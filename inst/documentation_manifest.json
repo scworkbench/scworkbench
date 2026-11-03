@@ -563,6 +563,17 @@
       "installed_relative_path": "protocol/graph-v1.schema.json"
     },
     {
+      "path": "inst/protocol/pybench-op-v2.schema.json",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/protocol/pybench-op-v2.schema.json",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "protocol/pybench-op-v2.schema.json"
+    },
+    {
       "path": "inst/sdk/operation-packs/GRAPH_GUIDE.md",
       "class": "public_canonical",
       "audience": "public",
@@ -803,6 +814,72 @@
       "source_tarball": true,
       "installed_package": true,
       "installed_relative_path": "protocol/fixtures/operation-pack-canonical-json-v1/cases.json"
+    },
+    {
+      "path": "inst/protocol/fixtures/valid/read_only_request.json",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/protocol/fixtures/valid/read_only_request.json",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "protocol/fixtures/valid/read_only_request.json"
+    },
+    {
+      "path": "inst/protocol/fixtures/valid/staging_write_receipt.json",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/protocol/fixtures/valid/staging_write_receipt.json",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "protocol/fixtures/valid/staging_write_receipt.json"
+    },
+    {
+      "path": "inst/protocol/fixtures/valid/staging_write_request.json",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/protocol/fixtures/valid/staging_write_request.json",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "protocol/fixtures/valid/staging_write_request.json"
+    },
+    {
+      "path": "inst/protocol/fixtures/invalid/escaping_payload_path.json",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/protocol/fixtures/invalid/escaping_payload_path.json",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "protocol/fixtures/invalid/escaping_payload_path.json"
+    },
+    {
+      "path": "inst/protocol/fixtures/invalid/read_only_with_write.json",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/protocol/fixtures/invalid/read_only_with_write.json",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "protocol/fixtures/invalid/read_only_with_write.json"
+    },
+    {
+      "path": "inst/protocol/fixtures/invalid/v1_request.json",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/protocol/fixtures/invalid/v1_request.json",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "protocol/fixtures/invalid/v1_request.json"
     },
     {
       "path": "inst/protocol/fixtures/graph-v1/binding-descriptor-identities.json",

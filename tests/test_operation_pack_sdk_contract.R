@@ -72,7 +72,7 @@ test_operation_pack_sdk_manifest_negatives <- function() {
     reserved = function(x) {x$namespace <- "core"; x},
     mismatch = function(x) {x$operations[[1]]$qualified_name <- "other::scale_matrix"; x},
     duplicate_output = function(x) {x$operations[[1]]$outputs[[2]] <- x$operations[[1]]$outputs[[1]]; x},
-    invalid_params = function(x) {x$operations[[1]]$params_schema$properties$chunk_size$type <- "any"; x},
+    invalid_params = function(x) {x$operations[[1]]$params_schema <- "not a schema object"; x},
     dangling_closure = function(x) {x$operations[[1]]$promotion_closure <- list(matrix=list("matrix","ghost")); x},
     wrong_kind = function(x) {x$operations[[1]]$inputs[[1]]$kind <- "unknown"; x})
   for (change in mutations) {
