@@ -601,7 +601,8 @@
   .wb_assert(isTRUE(checked$ok), "Native fitted-model primary payload is not contained")
   expected <- file.path(root, primary)
   mapped <- if (inherits(workspace, "wb_promotion_workspace"))
-    .wb_promotion_workspace_final_rel_for_source(workspace, checked$absolute) else NULL
+    .wb_promotion_workspace_final_rel_for_source(workspace, root) else NULL
+  if (!is.null(mapped)) mapped <- file.path(mapped, primary)
   .wb_assert(as.character(row$model_path[[1L]]) %in% c(expected, mapped),
     "Native model registry does not point at its producing output's primary file")
   # The native lifecycle alias already denotes this complete retained tree.
