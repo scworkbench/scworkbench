@@ -862,6 +862,11 @@
         }
       }
     },
+    "graph_binding_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
     "public_interface": {
       "type": "object",
       "additionalProperties": false,
