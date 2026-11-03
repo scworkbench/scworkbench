@@ -1092,6 +1092,45 @@ wb_bundle_validation_report <- function(bundle_dir,
             else add("RUN_TYPED_INPUT_BINDING_LEGACY_UNVERIFIABLE",severity="warning",check_class="provenance",entity_kind=binding$entity_kind,entity_id=binding$entity_id,table="prov_run_entity_bindings",expected=binding$binding_name,observed=run_entity,message="Legacy run predates exact typed input bindings and remains ancestry-unverifiable.")
           }
         }
+        # Current capability readers record consumed native sources as flat
+        # invocation facts. Match those facts to ordinary native bindings;
+        # they do not manufacture a legacy named-set resolution witness.
+        declared_native_cell_keys <- character(0)
+        for (dependency in parsed$inputs_json$registry_dependencies %||% list()) {
+          kind <- as.character(dependency$entity_kind %||% "")[1L]
+          if (!kind %in% c("space", "cell_set")) next
+          id <- as.character(dependency$entity_id %||% "")[1L]
+          name <- as.character(dependency$name %||% "")[1L]
+          role <- paste0("declared_dependency.", name, ".", kind, ".", id)
+          identity <- dependency$entity_content_identity %||% dependency$content_identity
+          scheme <- if (is.list(identity)) as.character(identity$scheme %||% "")[1L] else ""
+          sha <- if (is.list(identity)) as.character(identity$sha256 %||% "")[1L] else ""
+          reference <- if (kind == "cell_set") id else paste0("space:", id)
+          valid <- nzchar(name) && nzchar(id) && identical(dependency$kind, kind) &&
+            identical(dependency$reference, reference) && is.list(identity) &&
+            nzchar(scheme) && grepl("^[a-f0-9]{64}$", sha)
+          if (!isTRUE(valid)) {
+            add("RUN_DECLARED_NATIVE_DEPENDENCY_INVALID",check_class="provenance",entity_kind=kind,entity_id=id,table="prov_runs",observed=role,message="Declared native source fact lacks its actual canonical reference or content identity.")
+            next
+          }
+          hit <- if (nrow(binding_index)) which(binding_index$snapshot_id==sid &
+            binding_index$run_id==rid & binding_index$direction=="input" &
+            binding_index$relationship_type=="CONSUMES" & binding_index$entity_kind==kind &
+            binding_index$entity_id==id & binding_index$binding_name==role &
+            binding_index$source=="declared_native_dependency") else integer(0)
+          if (!length(hit)) {
+            add("RUN_DECLARED_NATIVE_BINDING_MISSING",check_class="provenance",entity_kind=kind,entity_id=id,table="prov_run_entity_bindings",expected=role,observed=run_entity,message="Declared native source lacks its exact persisted CONSUMES binding.")
+            next
+          }
+          row <- binding_index[hit[[1L]],,drop=FALSE]
+          if (!identical(as.character(row$content_hash), sha) ||
+              !identical(as.character(row$content_identity_scheme), scheme)) {
+            add("RUN_DECLARED_NATIVE_BINDING_IDENTITY_MISMATCH",check_class="provenance",entity_kind=kind,entity_id=id,table="prov_run_entity_bindings",expected=sha,observed=row$content_hash,message="Declared native source identity differs from its persisted binding.")
+            next
+          }
+          if (kind == "cell_set") declared_native_cell_keys <- c(
+            declared_native_cell_keys, paste(role,id,sep="\r"))
+        }
         if (schema_version %in% c("1.10", "1.11")) {
           resolutions <- .wb_cell_set_resolution_records(
             parsed$inputs_json$cell_set_resolutions %||% list()
@@ -1101,7 +1140,7 @@ wb_bundle_validation_report <- function(bundle_dir,
               binding_index$direction=="input" & binding_index$entity_kind=="cell_set" &
               binding_index$relationship_type=="CONSUMES",,drop=FALSE
           ] else data.frame()
-          declared_keys <- character(0)
+          declared_keys <- declared_native_cell_keys
           if (length(resolutions)) for (resolution in resolutions) {
             role <- as.character(resolution$binding_name %||% "")[1]
             set_id <- as.character(resolution$entity_id %||% "")[1]
