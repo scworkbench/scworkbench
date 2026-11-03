@@ -1296,6 +1296,9 @@
                   "overwrite_parameter": {
                     "type": "string",
                     "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "transaction_scope": {
+                    "const": "promotion_group_v1"
                   }
                 }
               },
