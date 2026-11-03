@@ -132,8 +132,8 @@
     } else if (source_mode == "static_typed_space_union_v1") {
       read_names <- as.character(unlist(source$typed_space_reads,
         use.names = FALSE))
-      declared_reads <- stats::setNames(operation$typed_space_reads %||%
-        list(), vapply(operation$typed_space_reads %||% list(), `[[`,
+      reads <- if (isTRUE(attr(operation, "current_contract"))) operation$space_reads else operation$typed_space_reads
+      declared_reads <- stats::setNames(reads %||% list(), vapply(reads %||% list(), `[[`,
           character(1), "name"))
       if (length(read_names) < 2L || anyDuplicated(read_names) ||
           length(read_names) > as.integer(limits$maximum_source_axes) ||
@@ -1285,17 +1285,19 @@ wb_derived_cell_output_axis_declaration <- function(grant, final_cell_ids,
           "Derived-axis source changed after authentication.", "audit")
     } else if (identical(as.character(source$mode)[1],
         "static_typed_space_union_v1")) {
-      typed <- stats::setNames(request$typed_space_grants %||% list(),
-        vapply(request$typed_space_grants %||% list(), `[[`, character(1),
-          "name"))
+      typed <- if (isTRUE(request$current)) attr(request, "current_space_axis_sources") else
+        stats::setNames(request$typed_space_grants %||% list(),
+          vapply(request$typed_space_grants %||% list(), `[[`, character(1), "name"))
       definitions <- stats::setNames(operation$inputs, vapply(
         operation$inputs, `[[`, character(1), "name"))
       for (i in seq_along(grant$source_axes)) {
         reference <- grant$source_axes[[i]]
         input_name <- as.character(reference$input_name)[1]
         read_name <- as.character(reference$typed_space_read_name)[1]
-        current <- .wb_operation_pack_v2_input_descriptor(input_name,
-          inputs[[input_name]], definitions[[input_name]])$descriptor
+        current <- if (isTRUE(request$current)) request$inputs[[match(input_name,
+          vapply(request$inputs, `[[`, character(1), "name"))]]$descriptor else
+            .wb_operation_pack_v2_input_descriptor(input_name,
+              inputs[[input_name]], definitions[[input_name]])$descriptor
         cells <- .wb_operation_pack_v3_g7_project_cells(
           inputs[[input_name]], "space_cell_axis_v1")
         if (!identical(.wb_operation_pack_v3_unscoped_identity(
