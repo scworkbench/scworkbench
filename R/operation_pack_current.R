@@ -1381,12 +1381,36 @@
     content_identity = source$reference$content_identity,
     producer_occurrence = list(snapshot_id = source$ancestry$source_snapshot_id,
       run_id = source$ancestry$source_run_id, output = source$ancestry$source_output_name)))
-  facts <- c(facts, lapply(named$sources, function(source) list(name = "named_cell_axis", kind = "cell_set",
-    reference = paste0("set:", source$name), count = source$descriptor$selected_count,
-    content_identity = source$descriptor$selection_identity)),
-    lapply(displays$sources, function(source) list(name = source$descriptor$role, kind = "cell_axis",
-      reference = if (source$selected$kind == "named_cell_set") paste0("set:", source$selected$name) else "parameter:endpoint_cells",
-      count = length(source$descriptor$cell_id %||% source$source_cells), content_identity = source$descriptor$selection_identity)))
+  # Carry native source identities into the ordinary provenance binding owner.
+  # Selection identity and native registry identity describe different facts.
+  cell_set_fact <- function(name, role, count, selection) {
+    fact <- list(name = role, kind = "cell_set", reference = name,
+      count = as.integer(count), content_identity = selection)
+    if (name %in% wb_cell_sets(bundle, include_history = TRUE)) {
+      fact$entity_kind <- "cell_set"; fact$entity_id <- name
+      fact$entity_content_identity <- list(
+        scheme = unname(.wb_content_identity_schemes()[["registry"]]),
+        sha256 = .wb_registry_entity_content_hash(bundle, "cell_set", name))
+    }
+    fact
+  }
+  facts <- c(facts, lapply(named$sources, function(source) cell_set_fact(
+    source$name, "named_cell_axis", source$descriptor$selected_count,
+    source$descriptor$selection_identity)),
+    lapply(displays$grants, function(grant) {
+      id <- grant$display_space$space_id
+      list(name = paste("display_space", grant$name, grant$group_key, sep = ":"),
+        kind = "space", reference = paste0("space:", id), entity_kind = "space", entity_id = id,
+        count = as.integer(grant$display_space$cell_count),
+        content_identity = .wb_space_payload_native_source(bundle, id)$source$content_identity)
+    }), lapply(displays$sources, function(source) {
+      count <- sum(source$display_cells %in% source$source_cells)
+      if (source$selected$kind == "named_cell_set") return(cell_set_fact(
+        source$selected$name, source$descriptor$role, count, source$descriptor$selection_identity))
+      list(name = source$descriptor$role, kind = "cell_axis",
+        reference = paste0("parameter:", source$selected$selector$parameter_path),
+        count = as.integer(count), content_identity = source$descriptor$selection_identity)
+    }))
   attr(request, "scientific_dependency_facts") <- unname(facts)
   outputs <- stats::setNames(request$outputs, vapply(request$outputs, `[[`, character(1), "name"))
   for (name in names(outputs)) {

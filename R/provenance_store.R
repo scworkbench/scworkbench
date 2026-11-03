@@ -1639,6 +1639,22 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
           effective_member_count = as.integer(resolution$effective_member_count)[1]
         )
       }
+      # Current scientific readers can consume declared native sources outside
+      # fixed primitive ports. Bind those actual sources with their recorded
+      # invocation-snapshot identities, without re-reading scientific payloads.
+      for (dependency in run$inputs$registry_dependencies %||% list()) {
+        kind <- as.character(dependency$entity_kind %||% "")[1L]
+        if (!kind %in% c("space", "cell_set")) next
+        id <- as.character(dependency$entity_id %||% "")[1L]
+        identity <- dependency$entity_content_identity %||% dependency$content_identity
+        .wb_assert(nzchar(id) && nzchar(as.character(identity$scheme %||% "")) &&
+          grepl("^[a-f0-9]{64}$", as.character(identity$sha256 %||% "")),
+          "Declared native dependency lacks its actual entity identity.")
+        .wb_prov_insert_entity_binding(con, sid, commit_id, rid, "input",
+          paste0("declared_dependency.", dependency$name, ".", kind, ".", id), kind, id, "CONSUMES",
+          content_hash = identity$sha256, content_identity_scheme = identity$scheme,
+          source = "declared_native_dependency")
+      }
       # Fixed typed inputs contribute to provenance_refs during ordinary input
       # resolution. Capability-owned parameters (for example ABI-v3 G4
       # artifact collections) remain nested in user_inputs and are resolved
