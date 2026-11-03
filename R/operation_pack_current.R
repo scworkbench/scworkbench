@@ -579,7 +579,8 @@
 }
 
 .wb_pack_context <- function(request, inputs) {
-  list(graph_source_axes = .wb_operation_pack_v4_graph_source_context(request),
+  list(effective_cells = attr(request, "effective_cells"),
+    graph_source_axes = .wb_operation_pack_v4_graph_source_context(request),
     run_id = request$transition$run_id, input_ids = lapply(inputs, function(x) x$matrix_id %||% x$space_id %||% x$model_space_id),
     inputs = stats::setNames(lapply(names(inputs), function(name) {
     value <- inputs[[name]]
@@ -590,7 +591,8 @@
       max_block_cells = contract$max_block_cells,
       chunk_axis = if (value$kind == "matrix") if (identical(declaration$read_mode, "ordered_features")) "features" else "cells" else NULL,
       requested_chunk_size = if (value$kind == "matrix") if (is.null(declaration$block_size_parameter)) length(value$cell_id) else as.integer(request$params[[declaration$block_size_parameter]]) else NULL,
-      call_discipline = if (value$kind == "matrix" && !identical(declaration$read_mode, "indexed_selection")) "ordered_partition_exactly_once" else NULL)
+      call_discipline = if (value$kind == "matrix") if (declaration$read_mode %in% c("indexed_selection", "indexed_multipass", "metadata_only"))
+        declaration$read_mode else "ordered_partition_exactly_once" else NULL)
   }), names(inputs)))
 }
 
