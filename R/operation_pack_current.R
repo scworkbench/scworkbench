@@ -401,8 +401,8 @@
     .wb_operation_pack_assert(length(calls) > 0L, "PRIMITIVE_READER_INCOMPLETE", "An owned primitive input was not read.")
     reads[[length(reads) + 1L]] <- list(name = input$name, call_count = length(calls), completion = "complete")
   }
-  writes <- .wb_pack_model_writes(request, writes)
   writes <- .wb_pack_graph_writes(request, writes)
+  writes <- .wb_pack_model_writes(request, writes)
   outputs <- lapply(expected, function(name) {
     value <- writes[[name]]$value
     declaration <- operation$outputs[[match(name, expected)]]
