@@ -724,8 +724,8 @@
     inputs, records, stage_root, params)
   request$self_linked_contained_model_read_grants <- prepared$grants
   attr(request, "operation_pack_v3_self_linked_model_read_values") <- prepared$values
-  attr(request, "current_final_root") <- .wb_path_relative_to_root(
-    file.path(.wb_operation_pack_v2_store(bundle), basename(stage_root)), bundle$dir)
+  attr(request, "current_final_root") <- file.path(substring(
+    .wb_operation_pack_v2_store(bundle), nchar(bundle$dir) + 2L), basename(stage_root))
   request
 }
 
