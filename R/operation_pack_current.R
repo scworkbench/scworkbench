@@ -705,7 +705,7 @@
     plan$cells <- value$cell_id; plan$dimensions <- value$dimensions
     plans[[input$name]] <- plan
     records[[input$name]] <- .wb_operation_pack_v2_input_descriptor(input$name, value,
-      list(kind = "space", alignment = "cell_ordered"), space_plan = plan)
+      list(kind = "space", alignment = "cell_ordered"), space_plan = plan)$descriptor
   }
   attr(inputs, "operation_pack_v3_space_plans") <- plans
   output_records <- stats::setNames(request$outputs, vapply(request$outputs, `[[`, character(1), "name"))
