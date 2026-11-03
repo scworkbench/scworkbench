@@ -614,7 +614,21 @@
   if (all(is.na(ids) | !nzchar(ids))) return(list(committed = TRUE, published = FALSE))
   .wb_operation_pack_assert(length(ids) == 1L && !anyNA(ids) && nzchar(ids) &&
     length(unique(rows$primitive_kind)) == 1L && all(rows$primitive_kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph")), "PRIMITIVE_OUTPUT_INVALID", "Committed table association is ambiguous.")
-  value <- wb_art_load(source, ids[[1L]], expected_kind = rows$primitive_kind[[1L]])
+  getter_source <- source
+  native_owner <- source$staging_source_bundle
+  projected_model <- identical(rows$primitive_kind[[1L]], "model_ref") &&
+    inherits(native_owner, "scworkbench_bundle") && nrow(DBI::dbGetQuery(native_owner$con,
+      "SELECT 1 FROM artifacts WHERE artifact_id=?;", params = list(ids[[1L]]))) == 1L
+  if (projected_model) {
+    retained <- .wb_pack_published_primitive(native_owner, run_id, output)
+    anchor <- DBI::dbGetQuery(source$con,
+      "SELECT provenance_snapshot_id FROM artifacts WHERE artifact_id=?;", params = list(ids[[1L]]))
+    .wb_operation_pack_assert(isTRUE(retained$published) && identical(retained$artifact_id, ids[[1L]]) &&
+      nrow(anchor) == 1L && identical(anchor$provenance_snapshot_id[[1L]], retained$snapshot_id),
+      "PRIMITIVE_OUTPUT_INVALID", "Projected model differs from its exact native artifact anchor.")
+    getter_source <- native_owner
+    value <- retained$value
+  } else value <- wb_art_load(source, ids[[1L]], expected_kind = rows$primitive_kind[[1L]])
   if (value$kind == "space_path_family") .wb_pack_space_path_validate(value, source)
   owner <- DBI::dbGetQuery(source$con, "SELECT provenance_json,source_op FROM artifacts WHERE artifact_id=?;", params = list(ids[[1L]]))
   fact <- if (nrow(owner) == 1L) jsonlite::fromJSON(owner$provenance_json[[1L]], simplifyVector = FALSE) else NULL
@@ -622,8 +636,8 @@
   .wb_operation_pack_assert(identical(fact$run_id, run_id) && identical(fact$output_name, output) &&
     length(operations) == 1L && identical(fact$op_name, operations[[1L]]) && identical(owner$source_op[[1L]], operations[[1L]]),
     "PRIMITIVE_OUTPUT_INVALID", "Published artifact differs from its exact native producer/output slot.")
-  producer <- wb_entity_certificate(source, "artifact", ids[[1L]])$producer
-  identity <- .wb_prov_payload_identity(source, value)
+  producer <- wb_entity_certificate(getter_source, "artifact", ids[[1L]])$producer
+  identity <- .wb_prov_payload_identity(getter_source, value)
   .wb_operation_pack_assert(identical(producer$run_id, run_id) &&
     identical(producer$output$output_name, output) &&
     all(rows$content_sha256 == identity$content_sha256) &&
@@ -634,7 +648,7 @@
 }
 
 .wb_pack_primitive_source <- function(bundle, name, value) {
-  identity <- .wb_prov_payload_identity(bundle, value)
+  identity <- .wb_prov_payload_identity(bundle, value, staging_bundle = bundle$staging_source_bundle)
   binding <- bundle$pybench_session_binding$source_runs[[name]]
   ref <- bundle$pybench_session_binding$input_refs[[name]]
   occurrence <- NULL
