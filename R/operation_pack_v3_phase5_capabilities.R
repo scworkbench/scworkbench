@@ -853,7 +853,7 @@
       value <- .wb_operation_pack_v2_deep_copy(values)
       value$values <- values$values[index, , drop = FALSE]
       value$cell_id <- cells; value$dimensions <- as.integer(dim(value$values))
-      result <- .wb_operation_pack_v2_identity_plain(
+      result <- if (!isTRUE(request$current)) .wb_operation_pack_v2_identity_plain(
         "scworkbench.operation_pack.optional_display_result.v1", list(
           grant_identity = .wb_operation_pack_v3_unscoped_identity(
             grant$grant_identity), ordinal = as.integer(length(prior) + 1L),
