@@ -14,7 +14,7 @@ test_current_registry_axis_dependency_and_family_groups_contract <- function() {
   bad <- m; bad$operations[[1L]]$registry_reads <- NULL
   e <- tryCatch(normalize(bad), error = identity)
   stopifnot(inherits(e, "error"), e$code == "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID")
-  b <- wb_init_bundle(file.path(root, "bundle")); on.exit(wb_close_bundle(b), add = TRUE)
+  b <- wb_init_bundle(file.path(root, "bundle")); on.exit(wb_close_bundle(b), add = TRUE, after = FALSE)
   cells <- c("c2", "c1")
   declaration <- list(name = "out", kind = "cell_vector_family", axis_source = "matrix", value_kind = "continuous",
     key_groups = list(required_keys = list("count"), optional_groups = list(list(name = "optional", keys = list("a", "b")))))
