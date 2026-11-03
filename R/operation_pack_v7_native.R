@@ -36,6 +36,7 @@
   for (record in request$inputs) if (record$descriptor$kind %in% c("space", "space_2d")) {
     name <- record$name
     adapter$readers[[name]] <- local({
+      name <- name
       value <- inputs[[name]]; plan <- attr(value, "native_space_plan", exact = TRUE)
       function(...) {
         if (isTRUE(adapter$state$used) || length(list(...))) .wb_operation_pack_v3_error(
