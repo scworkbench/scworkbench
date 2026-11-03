@@ -476,8 +476,9 @@
     committed <- .wb_pack_published_primitive(bundle, run$run_id)$committed
     checked <- .wb_operation_pack_record_validate(path, load_payloads = TRUE,
       bundle = if (committed) bundle else NULL)
-    verification_stage <- attr(checked$retained_payloads[[output]], "graph_stage", exact = TRUE)
-    if (is.environment(verification_stage)) on.exit(.wb_graph_stage_discard(verification_stage), add = TRUE)
+    verification_stages <- lapply(checked$retained_payloads, function(value) attr(value, "graph_stage", exact = TRUE))
+    verification_stages <- Filter(is.environment, verification_stages)
+    on.exit(for (stage in verification_stages) .wb_graph_stage_discard(stage), add = TRUE)
     .wb_operation_pack_assert(isTRUE(checked$ok) && identical(checked$ledger$completion, "complete") &&
       .wb_pack_call_matches(checked$ledger, run$op_name, run$params, run$operation_pack, run$inputs,
         if (primitive$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) primitive$cell_id else NULL,
