@@ -1316,7 +1316,11 @@
   operation$outputs <- lapply(operation$outputs, function(x) {
     x$required <- TRUE
     x$category <- "terminal_artifact"
-    x$promotion_group <- paste(sort(unique(as.character(unlist(operation$promotion_closure[[x$name]] %||% list(x$name))))), collapse = ":")
+    closure <- operation$promotion_closure[[x$name]]
+    if (is.null(closure) && any(vapply(operation$outputs, function(output)
+        identical(output$kind, "model_ref"), logical(1))))
+      closure <- vapply(operation$outputs, `[[`, character(1), "name")
+    x$promotion_group <- paste(sort(unique(as.character(unlist(closure %||% list(x$name))))), collapse = ":")
     if (!is.null(x$derived_fitted_axis_policy)) x$derived_fitted_axis_policy <- seal(
       x$derived_fitted_axis_policy, "scworkbench.operation_pack.derived_fitted_axis_policy.v1",
       "policy_identity", "policy excluding policy_identity")
