@@ -921,6 +921,7 @@
       structure(value, class = c(switch(kind,
         session_cell_axis = "wb_operation_pack_session_cell_axis",
         matrix_feature_annotations = "wb_operation_pack_matrix_feature_annotations",
+        artifact_ancestry = "wb_operation_pack_artifact_ancestry",
         "wb_operation_pack_feature_set_registry"), "list"))
     }
   }), names(registry_read_values))

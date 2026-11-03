@@ -124,7 +124,8 @@
           .wb_operation_pack_assert(!isTRUE(adapter$state$used) && !length(list(...)),
             "PRIMITIVE_READER_CLOSED", "Metadata reader accepts no numeric selection.")
           adapter$state$reader_calls[[length(adapter$state$reader_calls) + 1L]] <- list(category = "input", input = name)
-          .wb_operation_pack_v2_deep_copy(value)
+          structure(.wb_operation_pack_v2_deep_copy(value[c("kind", "matrix_id", "dimensions",
+            "feature_id", "cell_id", "storage_profile", "meta")]), class = "wb_primitive")
         }
       })
       next

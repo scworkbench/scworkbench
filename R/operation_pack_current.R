@@ -763,6 +763,9 @@
   resolved <- inputs$execution_inputs$resolved
   input_names <- vapply(ledger$inputs, function(x) x$name %||% "", character(1))
   if (!same(ledger$dependencies %||% list(), inputs$registry_dependencies %||% list())) return(FALSE)
+  admissions <- lapply(Filter(function(x) identical(x$kind, "cell_set_family_admission"), ledger$outputs),
+    function(x) list(output_name = x$name, request_kind = x$kind, family_identity = x$family_identity))
+  if (!same(admissions, inputs$operation_pack_registry_requests %||% list())) return(FALSE)
   if (anyDuplicated(input_names) || !setequal(input_names, names(resolved))) return(FALSE)
   for (input in ledger$inputs) {
     actual <- resolved[[input$name]]
@@ -809,6 +812,17 @@
     if (length(resolved) == 1L && identical(resolved[[1L]]$kind, "relation_family")) {
       if (length(unique(cell_ids)) != inputs$effective_n ||
           (length(selected) && !all(cell_ids %in% selected))) return(FALSE)
+    } else if (length(resolved) == 1L && identical(resolved[[1L]]$kind, "cell_vector_family")) {
+      # A scientific key selection can reduce the distinct cell axis of sparse
+      # input tuples. The writer checks that exact first-occurrence axis; native
+      # output identity retains its order without copying the original input.
+      n <- length(unique(cell_ids))
+      if (n < 1L || n > inputs$effective_n ||
+          (length(selected) && !all(cell_ids %in% selected))) return(FALSE)
+      if (!is.null(cell_keys) && length(selected) && !all(vapply(unique(cell_keys), function(key) {
+        member <- cell_ids[cell_keys == key]
+        identical(member, selected[selected %in% member])
+      }, logical(1)))) return(FALSE)
     } else if (is.null(cell_keys)) {
       if (length(cell_ids) != inputs$effective_n ||
           (length(selected) && !identical(cell_ids, selected[selected %in% cell_ids]))) return(FALSE)
