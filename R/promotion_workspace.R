@@ -41,7 +41,11 @@
         if (!name %in% result$published_outputs) next
         ledger <- result$ledger
         ledger$outputs <- lapply(ledger$outputs, function(output) {
-          if (identical(output$name, name)) list(name = name, kind = output$kind) else output
+          if (identical(output$name, name)) {
+            reference <- list(name = name, kind = output$kind)
+            if (!is.null(output$family_identity)) reference$family_identity <- output$family_identity
+            reference
+          } else output
         })
         if (!identical(ledger, result$ledger)) .wb_pack_write_ledger(ledger, call)
       }
