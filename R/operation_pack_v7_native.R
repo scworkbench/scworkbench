@@ -103,6 +103,14 @@
     identical(value$kind, grant$descriptor$kind), "PYBENCH_OUTPUT_INVALID", "Space output kind differs.")
   axes <- attr(grant, "current_axes")
   if (!is.null(axes)) {
+    if (is.null(axes$components) && isTRUE(attr(grant, "current_computed_axes"))) {
+      labels <- colnames(value$values)
+      .wb_operation_pack_assert(is.character(labels) && length(labels) == axes$component_count &&
+        !anyNA(labels) && all(nzchar(labels)) && !anyDuplicated(labels),
+        "PRIMITIVE_OUTPUT_AXIS_INVALID", "Learned output requires a complete unique intrinsic component axis.")
+      axes$components <- labels
+      grant$descriptor$expected_dimension_order_identity <- .wb_operation_pack_v2_identity_plain("scworkbench.dimension_order.v1", labels)
+    }
     .wb_operation_pack_assert(isTRUE(attr(grant, "current_computed_axes")) || !length(value$meta %||% list()), "PRIMITIVE_OUTPUT_INVALID",
       "Current registered spaces carry frame/component semantics through their declared source and labels; primitive metadata must be empty.")
     .wb_operation_pack_assert((is.null(value$cell_id) || identical(value$cell_id, axes$cells)) &&

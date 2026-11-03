@@ -155,9 +155,9 @@
   # There is no lineage authority to compare in this case. Computing a full
   # registry fingerprint here previously discarded its result unconditionally.
   if (!length(grants)) return(invisible(TRUE))
-  records <- stats::setNames(lapply(request$inputs, `[[`, "descriptor"),
+  records <- if (isTRUE(request$current)) attr(request, "current_lineage_input_records") else stats::setNames(lapply(request$inputs, `[[`, "descriptor"),
     vapply(request$inputs, `[[`, character(1), "name"))
-  current_state <- .wb_operation_pack_v2_identity_plain(
+  current_state <- if (isTRUE(request$current)) request$execution_capability$source_state_identity else .wb_operation_pack_v2_identity_plain(
     "scworkbench.scientific_state.v1",
     .wb_operation_pack_registry_snapshot(bundle))
   for (i in seq_along(grants)) {

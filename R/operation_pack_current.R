@@ -10,7 +10,7 @@
 
 # Reuse the existing registry getters/snapshot owners, retaining only logical
 # scientific metadata for these invocation-scoped, single-use readers.
-.wb_pack_registry_values <- function(bundle, operation, inputs, cells, params = list()) {
+.wb_pack_registry_values <- function(bundle, operation, inputs, cells, params = list(), input_records = list()) {
   declarations <- operation$registry_reads %||% list()
   stats::setNames(lapply(declarations, function(read) {
     if (read$kind == "artifact_ancestry") {
@@ -21,6 +21,9 @@
     }
     if (read$kind == "feature_set_registry") return(
       .wb_operation_pack_v2_feature_set_registry_snapshot(bundle, read, inputs, params))
+    if (read$kind == "ordered_cell_metadata") return(
+      .wb_operation_pack_v3_cell_metadata_snapshot(bundle, read, inputs,
+        input_records, params, cells))
     if (read$kind == "session_cell_axis") {
       axis <- .wb_operation_pack_v3_session_axis_snapshot(list(
         selection_policy = "effective_session_cells_v1", coverage_policy = "exact_complete_order_v1"),
@@ -41,9 +44,9 @@
     value <- values[[read$name]]
     list(name = read$name, kind = read$kind, reference = if (read$kind == "session_cell_axis")
       "session:selected_cells" else if (read$kind == "artifact_ancestry") paste0("artifact:", value$artifact_id) else
-        paste0("matrix:", value$matrix_id, "/", if (read$kind == "matrix_feature_annotations") "feature_annotations" else "feature_sets"),
+        paste0("matrix:", value$matrix_id, "/", if (read$kind == "matrix_feature_annotations") "feature_annotations" else if (read$kind == "ordered_cell_metadata") "cell_metadata" else "feature_sets"),
       count = if (read$kind == "session_cell_axis") length(value$cell_id) else
-        if (read$kind == "feature_set_registry") length(value$sets) else if (read$kind == "artifact_ancestry") 1L else length(value$rows),
+        if (read$kind == "feature_set_registry") length(value$sets) else if (read$kind == "artifact_ancestry") 1L else if (read$kind == "ordered_cell_metadata") length(value$cell_id) else length(value$rows),
       content_identity = .wb_operation_pack_v2_identity_plain("scworkbench.registry.selection", value))
   })
 }
@@ -130,7 +133,7 @@
     .wb_operation_pack_assert(length(ins) > 0L || length(op$artifact_collection_reads %||% list()) > 0L ||
       any(vapply(registry, function(x) x$kind == "session_cell_axis", logical(1))), "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID",
       "An operation without primitive inputs requires an explicit artifact collection or selected session-cell dependency.")
-    for (read in registry) if (read$kind %in% c("matrix_feature_annotations", "feature_set_registry"))
+    for (read in registry) if (read$kind %in% c("matrix_feature_annotations", "feature_set_registry", "ordered_cell_metadata"))
       .wb_operation_pack_assert(read$matrix_input %in% ins &&
         op$inputs[[match(read$matrix_input, ins)]]$kind == "matrix",
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Matrix registry reads require a declared matrix input.")
@@ -150,6 +153,15 @@
       if (read$kind == "artifact_ancestry") .wb_operation_pack_assert(read$input %in% ins &&
         all(unlist(read$parameter_assertions, use.names = FALSE) %in% names(op$params_schema$properties)),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Ancestry requires its explicit input and parameter assertions.")
+      if (read$kind == "ordered_cell_metadata") {
+        selections <- read$field_parameters
+        .wb_operation_pack_assert(length(selections) > 0L &&
+          !anyDuplicated(vapply(selections, `[[`, character(1), "parameter")) &&
+          all(vapply(selections, function(x) .wb_operation_pack_v3_param_is(
+            op$params_schema$properties, x$parameter,
+            if (x$cardinality == "zero_or_one") "string" else "array", nullable = TRUE), logical(1))),
+          "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Ordered metadata requires declared typed covariate parameters.")
+      }
       parameters <- unlist(read[c("namespace_parameter", "namespaces_parameter", "feature_sets_parameter")], use.names = FALSE)
       .wb_operation_pack_assert(all(parameters %in% names(op$params_schema$properties)),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Registry selectors require declared parameters.")
@@ -225,6 +237,19 @@
             "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Contained model requires its source and paired coordinate output.")
           next
         }
+        if (!is.null(output$matrix_trained_contained_model_closure_policy)) {
+          policy <- output$matrix_trained_contained_model_closure_policy
+          source <- op$inputs[[match(policy$source_matrix_input, ins)]]
+          paired <- op$outputs[[match(policy$paired_space_output, outs)]]
+          .wb_operation_pack_assert(identical(source$kind, "matrix") &&
+            identical(paired$kind, "space") && identical(paired$axis_source, source$name) &&
+            policy$latent_dimensions_parameter %in% names(op$params_schema$properties) &&
+            all(unlist(policy$required_sibling_terminals, use.names = FALSE) %in% setdiff(outs, output$name)) &&
+            policy$paired_space_output %in% unlist(policy$required_sibling_terminals, use.names = FALSE) &&
+            is.null(output$contained_model_sibling_closure_policy),
+            "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Matrix-trained models require their actual matrix, latent parameter, paired space and complete native sibling closure.")
+          next
+        }
         policy <- output$contained_model_sibling_closure_policy
         .wb_operation_pack_assert(policy$source_space_input %in% ins &&
           op$inputs[[match(policy$source_space_input, ins)]]$kind == "space" &&
@@ -283,15 +308,20 @@
           (output$kind == "cell_vector" && op$inputs[[match(output$axis_source, ins)]]$kind == "space"))),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Output requires its declared inherited input axes.")
     }
-    for (output in op$outputs) if (output$kind %in% c("space", "space_2d"))
-      .wb_operation_pack_assert(output$axis_source %in% ins &&
-        (identical(op$inputs[[match(output$axis_source, ins)]]$kind, output$kind) ||
-          (output$kind == "space_2d" && op$inputs[[match(output$axis_source, ins)]]$kind == "space") ||
-          (op$inputs[[match(output$axis_source, ins)]]$kind == "matrix" &&
-            any(vapply(op$dimension_policies %||% list(), function(x)
-              identical(x$output, output$name) && identical(x$policy, "cell_by_parameter_axis_v1"), logical(1))))) &&
-        output$space_id_parameter %in% names(op$params_schema$properties),
-        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Space source/target is undeclared.")
+    for (output in op$outputs) if (output$kind %in% c("space", "space_2d")) {
+      source <- if (output$axis_source %in% ins) op$inputs[[match(output$axis_source, ins)]] else NULL
+      paired <- Filter(function(x) identical(x$matrix_trained_contained_model_closure_policy$paired_space_output, output$name), op$outputs)
+      learned <- identical(source$kind, "matrix") && (length(paired) == 1L ||
+        length(op$self_linked_contained_model_reads %||% list()) == 1L)
+      .wb_operation_pack_assert(!is.null(source) &&
+        (identical(source$kind, output$kind) ||
+          (output$kind == "space_2d" && source$kind == "space") ||
+          (source$kind == "matrix" && (learned || any(vapply(op$dimension_policies %||% list(), function(x)
+            identical(x$output, output$name) && identical(x$policy, "cell_by_parameter_axis_v1"), logical(1)))))) &&
+        ((is.null(output$space_id_parameter) && length(paired) == 1L) ||
+          output$space_id_parameter %in% names(op$params_schema$properties)),
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Space axes and explicit or model-paired allocated target must be declared.")
+    }
     for (output in op$outputs) if (output$kind == "matrix")
       .wb_operation_pack_assert(output$axis_source %in% ins &&
         identical(op$inputs[[match(output$axis_source, ins)]]$kind, "matrix") &&
@@ -593,7 +623,10 @@
   request$execution_capability <- list(source_state_identity =
     .wb_operation_pack_v2_identity_plain("scworkbench.invocation.sources",
       lapply(request$inputs, function(record) record$descriptor$source_reference)))
-  attr(request, "registry_values") <- .wb_pack_registry_values(bundle, operation, inputs, effective_cells, params)
+  attr(request, "registry_values") <- .wb_pack_registry_values(bundle, operation, inputs, effective_cells, params,
+    stats::setNames(lapply(request$inputs, `[[`, "descriptor"), vapply(request$inputs, `[[`, character(1), "name")))
+  attr(request, "current_registry_input_records") <- stats::setNames(
+    lapply(request$inputs, `[[`, "descriptor"), vapply(request$inputs, `[[`, character(1), "name"))
   attr(request, "registry_inputs") <- inputs
   attr(request, "effective_cells") <- effective_cells
   attr(request, "space_reads") <- stats::setNames(lapply(operation$space_reads %||% list(), function(read) {
@@ -606,7 +639,7 @@
       length(width) == 1L && !is.na(width) && width > 0L,
       "PRIMITIVE_SELECTION_INVALID", "Space read requires its declared unique source axis and positive block bound.")
     list(name = read$name, input_name = read$input, role = read$role,
-      cells = cells, requested_chunk_size = width)
+      cells = cells, dimension_count = as.integer(source$dimensions[[2L]]), requested_chunk_size = width)
   }), vapply(operation$space_reads %||% list(), `[[`, character(1), "name"))
   attr(request, "parameter_axes") <- stats::setNames(lapply(operation$parameter_axes %||% list(), function(axis) {
     source <- Filter(function(input) identical(input$reader_name %||% input$name,
@@ -647,19 +680,33 @@
         identical(x$policy, "cell_by_parameter_axis_v1"), operation$dimension_policies %||% list())
       computed <- length(axis) > 0L || !identical(source$kind, output$kind)
       if (length(axis)) labels <- attr(attr(request, "parameter_axes")[[axis[[1L]]$dimension_axis]], "operation_pack_v3_labels")
+      paired <- Filter(function(x) identical(x$matrix_trained_contained_model_closure_policy$paired_space_output, output$name), operation$outputs)
+      learned_count <- NULL
+      if (length(paired) == 1L) learned_count <- as.integer(params[[paired[[1L]]$matrix_trained_contained_model_closure_policy$latent_dimensions_parameter]])
+      else if (!length(axis) && source$kind == "matrix" && length(operation$self_linked_contained_model_reads) == 1L) {
+        model <- inputs[[operation$self_linked_contained_model_reads[[1L]]$input]]
+        learned_count <- as.integer((model$model_source_linkage %||% model$model_linkage)$latent_dimension_count)
+      }
+      if (!is.null(learned_count)) {
+        .wb_operation_pack_assert(length(learned_count) == 1L && !is.na(learned_count) && learned_count > 0L && learned_count <= 4096L,
+          "PRIMITIVE_OUTPUT_AXIS_INVALID", "Learned output requires its declared model dimension count.")
+        labels <- NULL; computed <- TRUE
+      }
       if (output$kind == "space_2d") labels <- c("x", "y")
+      allocated <- if (is.null(output$space_id_parameter)) .wb_allocate_identifier(
+        paste0(output$name, "_"), 16L, purpose = "current model-paired space") else params[[output$space_id_parameter]]
       policy <- .wb_operation_pack_v3_publication_map(operation)[[output$name]] %||%
         list(output = output$name, policy = "native_space_add_v7", target_kind = "space",
           target_id_parameter = output$space_id_parameter)
-      publication <- if (policy$policy == "authenticated_space_2d_publication_v1") NULL else
+      publication <- if (is.null(output$space_id_parameter) || policy$policy == "authenticated_space_2d_publication_v1") NULL else
         .wb_operation_pack_v3_publication_grant(bundle, policy, operation, params,
           request$execution_capability$source_state_identity)
-      grant <- list(name = output$name, allocated_id = params[[output$space_id_parameter]],
+      grant <- list(name = output$name, allocated_id = allocated,
         descriptor = list(kind = output$kind, writer = if (output$kind == "space_2d") "write_space_2d" else "write_space", publication_grant = publication,
-          expected_dimensions = as.list(as.integer(c(length(source$cell_id), length(labels)))),
+          expected_dimensions = as.list(as.integer(c(length(source$cell_id), learned_count %||% length(labels)))),
           expected_cell_order_identity = .wb_operation_pack_v2_identity_plain("scworkbench.cell_order.v1", source$cell_id),
           expected_dimension_order_identity = .wb_operation_pack_v2_identity_plain("scworkbench.dimension_order.v1", labels)))
-      attr(grant, "current_axes") <- list(cells = source$cell_id, components = labels)
+      attr(grant, "current_axes") <- list(cells = source$cell_id, components = labels, component_count = learned_count %||% length(labels))
       attr(grant, "current_computed_axes") <- computed
       return(grant)
     }
@@ -692,7 +739,8 @@
 
 .wb_pack_sources_current <- function(bundle, request) {
   .wb_operation_pack_assert(identical(attr(request, "registry_values"), .wb_pack_registry_values(bundle,
-    attr(request, "current_operation"), attr(request, "registry_inputs"), attr(request, "effective_cells"), request$params)),
+    attr(request, "current_operation"), attr(request, "registry_inputs"), attr(request, "effective_cells"), request$params,
+      attr(request, "current_registry_input_records"))),
     "PRIMITIVE_SOURCE_STALE", "A declared registry selection changed during invocation.")
   .wb_pack_graph_sources_current(bundle, request)
   for (contract in request$input_contracts) if (identical(contract$reference$status, "verified"))
@@ -700,6 +748,9 @@
   .wb_operation_pack_v5_sources_assert_current(bundle, request, attr(request, "registry_inputs"))
   .wb_operation_pack_v3_phase5_sources_assert_current(bundle, attr(request, "current_operation"), request,
     request$params, attr(request, "registry_inputs"))
+  .wb_operation_pack_v3_producer_lineage_assert_current(bundle,
+    attr(request, "current_operation"), attr(request, "registry_inputs"),
+    bundle$pybench_session_binding$input_refs %||% list(), request)
   .wb_operation_pack_v3_g7_sources_assert_current(attr(request, "current_operation"),
     attr(request, "registry_inputs"), request$params, request)
   .wb_operation_pack_v3_sscf_source_assert_current(bundle, request, attr(request, "registry_inputs"), "audit")
@@ -736,6 +787,16 @@
   base <- .wb_operation_pack_v3_sscf_adapter(base, request, bundle, inputs)
   base <- .wb_operation_pack_v3_rf_adapter(base, request, bundle, inputs)
   base <- .wb_operation_pack_v3_add_phase5_readers(base, request)
+  for (name in names(attr(request, "producer_lineage_values"))) base$readers[[name]] <- local({
+    name <- name; value <- attr(request, "producer_lineage_values")[[name]]
+    function(...) {
+      .wb_operation_pack_assert(!isTRUE(state$used) && !length(list(...)) &&
+        !any(vapply(state$reader_calls, function(x) identical(x$category, "producer_lineage_read") && identical(x$name, name), logical(1))),
+        "PRIMITIVE_READER_CLOSED", "Producer lineage reader is closed, repeated or has arguments.")
+      state$reader_calls[[length(state$reader_calls) + 1L]] <- list(category = "producer_lineage_read", name = name)
+      .wb_operation_pack_v2_deep_copy(value)
+    }
+  })
   base$state$current_axis_declarations <- list()
   base$writers$declare_cell_output_axis <- function(name, cells, member_selections = NULL) {
     grants <- request$derived_cell_output_axis_grants %||% list()
@@ -1244,6 +1305,13 @@
       grant <- .wb_operation_pack_v3_model_write_grant(output, operation,
         inputs, records, params, unname(output_records))
       output_records[[output$name]]$descriptor$contained_model_write_grant <- grant
+    } else if (!is.null(output$matrix_trained_contained_model_closure_policy)) {
+      source <- inputs[[output$matrix_trained_contained_model_closure_policy$source_matrix_input]]
+      grant <- .wb_operation_pack_v3_matrix_model_grant(bundle, output, operation,
+        inputs, records, params, list(), output_records,
+        request$execution_capability$source_state_identity,
+        current_axes = list(cells = source$cell_id, features = source$feature_id))
+      output_records[[output$name]]$descriptor$contained_matrix_model_sibling_write_grant <- grant
     } else if (is.null(output$derived_fitted_axis_policy)) {
       grant <- .wb_operation_pack_v3_model_sibling_write_grant(bundle, output, operation,
         inputs, records, params, output_records)
@@ -1263,6 +1331,12 @@
     inputs, records, stage_root, params)
   request$self_linked_model_payload_grants <- prepared$grants
   attr(request, "operation_pack_v3_self_linked_model_read_values") <- prepared$values
+  attr(request, "current_lineage_input_records") <- records
+  request$producer_lineage_grants <- .wb_operation_pack_v3_producer_lineage_records(bundle, operation,
+    inputs, bundle$pybench_session_binding$input_refs %||% list(), records,
+    request$execution_capability$source_state_identity)
+  attr(request, "producer_lineage_values") <- stats::setNames(request$producer_lineage_grants,
+    vapply(request$producer_lineage_grants, `[[`, character(1), "name"))
   attr(request, "current_final_root") <- file.path(substring(
     .wb_operation_pack_v2_store(bundle), nchar(bundle$dir) + 2L), basename(stage_root))
   request
@@ -1315,7 +1389,7 @@
   })
   operation$outputs <- lapply(operation$outputs, function(x) {
     x$required <- TRUE
-    x$category <- "terminal_artifact"
+    x$category <- if (x$kind %in% c("matrix", "space", "space_2d")) "materialization" else "terminal_artifact"
     closure <- operation$promotion_closure[[x$name]]
     if (is.null(closure) && any(vapply(operation$outputs, function(output)
         identical(output$kind, "model_ref"), logical(1))))
@@ -1411,6 +1485,11 @@
         reference = paste0("parameter:", source$selected$selector$parameter_path),
         count = as.integer(count), content_identity = source$descriptor$selection_identity)
     }))
+  facts <- c(facts, lapply(request$producer_lineage_grants %||% list(), function(x)
+    list(name = x$name, kind = "producer_lineage", reference = paste0("run:", x$source_run_id),
+      count = 1L, producer_occurrence = list(snapshot_id = x$source_snapshot_id, run_id = x$source_run_id),
+      query_space_id = x$query_space$space_id, summary_artifact_id = x$projection_summary$artifact_id,
+      model_artifact_id = x$model$artifact_id, fitted_space_id = x$fitted_space$space_id)))
   attr(request, "scientific_dependency_facts") <- unname(facts)
   outputs <- stats::setNames(request$outputs, vapply(request$outputs, `[[`, character(1), "name"))
   for (name in names(outputs)) {
@@ -1434,6 +1513,13 @@
   }
   derived <- .wb_operation_pack_v3_g7_prepare(operation, inputs, records, params, collections, outputs)
   request$derived_cell_output_axis_grants <- derived$grants
+  for (grant in derived$grants) for (linked in grant$linked_output_closure$linked_outputs) if (identical(linked$shape, "one_per_cell_space_v1")) {
+    name <- linked$name; axes <- attr(outputs[[name]], "current_axes")
+    axes$cells <- attr(request, "effective_cells")
+    attr(outputs[[name]], "current_axes") <- axes
+    outputs[[name]]$descriptor$expected_dimensions[[1L]] <- as.integer(length(axes$cells))
+    outputs[[name]]$descriptor$expected_cell_order_identity <- .wb_operation_pack_v2_identity_plain("scworkbench.cell_order.v1", axes$cells)
+  }
   attr(request, "operation_pack_v3_derived_axis_state") <- derived$state
   linked <- .wb_operation_pack_v3_g7_linked_map(operation)
   for (name in names(linked)) outputs[[name]]$descriptor$derived_cell_output_axis_policy <-
@@ -1504,6 +1590,8 @@
       "A declared scientific dependency reader did not complete its ordered schedule.")
     reads[[length(reads)+1L]] <<- list(name = name, call_count = count, completion = "complete")
   }
+  for (grant in request$producer_lineage_grants %||% list()) check(grant$name,
+    sum(vapply(state$reader_calls, function(x) identical(x$category, "producer_lineage_read") && identical(x$name, grant$name), logical(1))), 1L)
   for (grant in request$artifact_collection_grants %||% list()) check(grant$name,
     length(state$artifact_collection_calls[[grant$name]]), sum(vapply(grant$items, function(x) length(x$references), integer(1))))
   for (grant in request$named_cell_axis_collection_grants %||% list()) check(grant$name,

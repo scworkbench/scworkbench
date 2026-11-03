@@ -118,6 +118,12 @@
     declaration <- Filter(function(x) identical(x$name,name),declarations)[[1]]
     contract <- Filter(function(x) identical(x$name,name),request$input_contracts)[[1]]
     value <- inputs[[name]]
+    if (identical(declaration$value_policy, "nonnegative_integer_v1")) {
+      info <- wb_matrix_info(bundle, value$matrix_id)
+      .wb_operation_pack_assert(nrow(info) == 1L && identical(tolower(info$layer[[1L]]), "counts") &&
+        !grepl("log|norm|scale|cp10k|tfidf", tolower(value$matrix_id)),
+        "PYBENCH_INPUT_IDENTITY_MISMATCH", "Count-like typed input requires its original counts layer and source naming policy.")
+    }
     if (isTRUE(request$current) && identical(declaration$read_mode, "metadata_only")) {
       reader_name <- declaration$reader_name %||% name
       adapter$readers[[name]] <- NULL
@@ -164,6 +170,10 @@
           .wb_operation_pack_v3_error("PRIMITIVE_SELECTION_INVALID",
             "Native read differs from its declared bounded selection discipline.","execution")
         values <- if (is.null(plan)) value$values[match(f,features),match(selected,cells),drop=FALSE] else plan$read(f,selected)
+        numbers <- if (inherits(values, "sparseMatrix")) values@x else values
+        if (identical(declaration$value_policy, "nonnegative_integer_v1") &&
+            (any(!is.finite(numbers)) || any(numbers < 0) || any(abs(numbers - round(numbers)) > 1e-8)))
+          .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH", "Typed matrix slice violates its nonnegative integer policy.", "execution")
         cursor <<- if (mode %in% c("indexed_selection", "indexed_multipass")) length(cells)+1L else end+1L
         calls <<- calls+1L
         observations[[calls]] <<- list(feature_count=length(f),cell_count=length(selected))

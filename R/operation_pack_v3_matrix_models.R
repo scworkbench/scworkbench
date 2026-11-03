@@ -100,6 +100,38 @@
   bindings <- unique(DBI::dbGetQuery(bundle$con, paste0(
     "SELECT run_id, output_name FROM prov_run_outputs ",
     "WHERE artifact_id = ?;"), params = list(artifact_id)))
+  # Current models bind their native fitted space through the actual producer
+  # run/output rows and minimal invocation. No legacy receipt/template is built.
+  native <- lapply(seq_len(nrow(bindings)), function(i) {
+    path <- tryCatch(.wb_pack_call_path(bundle, bindings$run_id[[i]]), error = function(e) NULL)
+    if (!is.null(path) && file.exists(file.path(path, "invocation.json"))) path else NULL
+  })
+  native <- Filter(Negate(is.null), native)
+  if (length(native)) {
+    if (length(native) != 1L || nrow(bindings) != 1L) .wb_operation_pack_v3_error(
+      "PYBENCH_INPUT_IDENTITY_MISMATCH", "Matrix-trained native producer is ambiguous.", "resolution")
+    checked <- .wb_operation_pack_record_validate(native[[1L]], load_payloads = FALSE, bundle = bundle)
+    ledger <- checked$ledger
+    model <- Filter(function(x) identical(x$name, bindings$output_name[[1L]]) &&
+      identical(x$kind, "model_ref"), ledger$outputs %||% list())
+    space <- Filter(function(x) identical(x$kind, "space") &&
+      identical(x$space_id, linkage$paired_fitted_space_id), ledger$outputs %||% list())
+    rows <- unique(DBI::dbGetQuery(bundle$con, paste0(
+      "SELECT b.binding_name,b.content_hash,b.content_identity_scheme FROM prov_run_entity_bindings b ",
+      "JOIN prov_run_outputs m ON m.snapshot_id=b.snapshot_id AND m.run_id=b.run_id ",
+      "WHERE m.artifact_id=? AND b.direction='output' AND b.entity_kind='space' AND b.entity_id=?;"),
+      params = list(artifact_id, linkage$paired_fitted_space_id)))
+    actual <- .wb_prov_payload_identity(bundle, wb_prim_space(linkage$paired_fitted_space_id))
+    if (!isTRUE(checked$ok) || !identical(ledger$completion, "complete") ||
+        length(model) != 1L || length(space) != 1L || nrow(rows) != 1L ||
+        !identical(rows$binding_name[[1L]], space[[1L]]$name) ||
+        !identical(rows$content_hash[[1L]], actual$content_sha256) ||
+        !identical(rows$content_identity_scheme[[1L]], actual$content_identity_scheme))
+      .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
+        "Matrix-trained native model and fitted space differ from their actual complete producer.", "resolution")
+    if (!is.null(.plan)) .plan$guard()
+    return(invisible(TRUE))
+  }
   root <- .wb_operation_pack_v2_store(bundle)
   paths <- if (dir.exists(root)) list.dirs(root, recursive = FALSE,
     full.names = TRUE) else character()
@@ -202,21 +234,28 @@
 
 .wb_operation_pack_v3_matrix_model_grant <- function(bundle, output,
     operation, inputs, input_records, params, typed_slice_grants,
-    output_records, transition_state) {
+    output_records, transition_state, current_axes = NULL) {
   policy <- output$matrix_trained_contained_model_closure_policy
   if (is.null(policy)) return(NULL)
   source_name <- as.character(policy$source_matrix_input)[1]
   source <- inputs[[source_name]]
   source_record <- input_records[[source_name]]
-  candidates <- Filter(function(x) identical(as.character(x$input_name)[1],
-    source_name), typed_slice_grants)
-  if (length(candidates) != 1L) .wb_operation_pack_v3_error(
-    "PYBENCH_CAPABILITY_MISMATCH",
-    "Matrix-trained model requires exactly one typed matrix reader.",
-    "resolution")
-  axis_grant <- candidates[[1L]]
-  cells <- attr(axis_grant, "operation_pack_v3_cells")
-  features <- attr(axis_grant, "operation_pack_v3_features")
+  if (!is.null(current_axes)) {
+    cells <- as.character(current_axes$cells); features <- as.character(current_axes$features)
+    axis_grant <- list()
+    attr(axis_grant, "operation_pack_v3_cells") <- cells
+    attr(axis_grant, "operation_pack_v3_features") <- features
+  } else {
+    candidates <- Filter(function(x) identical(as.character(x$input_name)[1],
+      source_name), typed_slice_grants)
+    if (length(candidates) != 1L) .wb_operation_pack_v3_error(
+      "PYBENCH_CAPABILITY_MISMATCH",
+      "Matrix-trained model requires exactly one typed matrix reader.",
+      "resolution")
+    axis_grant <- candidates[[1L]]
+    cells <- attr(axis_grant, "operation_pack_v3_cells")
+    features <- attr(axis_grant, "operation_pack_v3_features")
+  }
   if (!length(cells) || !length(features) ||
       !identical(features, as.character(source$feature_id)))
     .wb_operation_pack_v3_error("PYBENCH_CAPABILITY_MISMATCH",
