@@ -83,11 +83,15 @@
               "enum": [
                 "ordered_cells",
                 "indexed_selection",
-                "ordered_features"
+                "ordered_features",
+                "metadata_only"
               ]
             },
             "reader_name": {
               "type": "string"
+            },
+            "required": {
+              "type": "boolean"
             }
           }
         },
@@ -114,6 +118,9 @@
             },
             "feature_associations": {
               "$ref": "#/$defs/feature_associations"
+            },
+            "required": {
+              "type": "boolean"
             }
           }
         },
@@ -137,6 +144,9 @@
             },
             "participation": {
               "const": "selected"
+            },
+            "required": {
+              "type": "boolean"
             }
           }
         },
@@ -167,6 +177,9 @@
                 "selected",
                 "reference"
               ]
+            },
+            "required": {
+              "type": "boolean"
             }
           }
         },
@@ -202,6 +215,9 @@
                 "required",
                 "forbidden"
               ]
+            },
+            "required": {
+              "type": "boolean"
             }
           }
         }
@@ -429,6 +445,57 @@
                   }
                 }
               }
+            },
+            "cell_axis": {
+              "const": "distinct_input_cells"
+            },
+            "key_selector_parameter": {
+              "type": "string"
+            },
+            "key_axis": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "source",
+                    "parameter",
+                    "empty_groups"
+                  ],
+                  "properties": {
+                    "source": {
+                      "const": "feature_groups"
+                    },
+                    "parameter": {
+                      "type": "string"
+                    },
+                    "name_parameter": {
+                      "type": "string"
+                    },
+                    "empty_groups": {
+                      "enum": [
+                        "drop",
+                        "error"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "source"
+                  ],
+                  "properties": {
+                    "source": {
+                      "const": "input_keys"
+                    },
+                    "selector_parameter": {
+                      "type": "string"
+                    }
+                  }
+                }
+              ]
             }
           }
         },
@@ -588,6 +655,22 @@
             },
             "resource_budgets": {
               "$ref": "#/$defs/resource_budgets"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "cell_set_family_admission"
             }
           }
         }
@@ -1180,6 +1263,82 @@
               "maxItems": 1,
               "items": {
                 "const": "feature_type"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind",
+            "matrix_input",
+            "no_selector_policy",
+            "empty_match_policy"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "feature_set_registry"
+            },
+            "matrix_input": {
+              "type": "string"
+            },
+            "namespace_parameter": {
+              "type": "string"
+            },
+            "namespaces_parameter": {
+              "type": "string"
+            },
+            "feature_sets_parameter": {
+              "type": "string"
+            },
+            "no_selector_policy": {
+              "const": "all_namespaces"
+            },
+            "empty_match_policy": {
+              "enum": [
+                "error",
+                "allow"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind",
+            "input"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "artifact_ancestry"
+            },
+            "input": {
+              "type": "string"
+            },
+            "parameter_assertions": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [],
+              "properties": {
+                "artifact_id": {
+                  "type": "string"
+                },
+                "run_id": {
+                  "type": "string"
+                },
+                "snapshot_id": {
+                  "type": "string"
+                }
               }
             }
           }

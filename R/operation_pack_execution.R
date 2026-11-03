@@ -31,6 +31,7 @@
   }
   for (name in names(inputs)) .wb_assert_kind(inputs[[name]], declarations[[name]]$kind,
     where = paste0(" for ABI v2 input '", name, "'"))
+  if (current) operation$inputs <- Filter(function(input) input$name %in% names(inputs), operation$inputs)
   params_result <- .wb_json_schema_validate_2020(params, operation$params_schema)
   if (!isTRUE(params_result$ok)) .wb_operation_pack_v2_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
     paste0("Parameters fail the admitted schema at ", params_result$path, ": ", params_result$message), "resolution")

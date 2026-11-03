@@ -986,6 +986,14 @@
       source <- inputs[[declaration$axis_source]] %||% attr(request, "registry_values")[[declaration$axis_source]]
       axis <- source$cell_id
       grouped_keys <- NULL
+      runtime <- attr(request, "runtime_axes")[[name]]
+      if (!is.null(runtime)) {
+        axis <- runtime$cells
+        if (declaration$kind == "cell_vector_family") {
+          grouped_keys <- rep(runtime$keys, each = length(axis))
+          axis <- rep(axis, length(runtime$keys))
+        }
+      }
       if (!is.null(declaration$key_groups)) {
         groups <- declaration$key_groups
         selected <- unique(value$key)
@@ -1325,6 +1333,14 @@
     }
     value <- tryCatch(readRDS(payload), error = identity)
     if (inherits(value, "error") || !identical(value$kind, output$kind)) return(fail("invalid_output_kind"))
+    if (output$kind == "cell_set_family_admission") {
+      if (!is.null(bundle)) {
+        valid <- tryCatch({ .wb_operation_pack_cell_set_family_normalize(bundle, value); TRUE }, error = function(e) FALSE)
+        if (!valid) return(fail("invalid_cell_set_family"))
+      }
+      if (load_payloads) values[[output$name]] <- value
+      next
+    }
     if (output$kind %in% c("space", "space_2d")) {
       valid <- tryCatch({
         constructor <- if (output$kind == "space_2d") wb_prim_space_2d_values else wb_prim_space_values

@@ -235,6 +235,11 @@
   prepared <- lapply(records, function(item) {
     value <- .wb_operation_pack_v2_registry_request_value(result, item)
     kind <- as.character(item$descriptor$kind)[1]
+    if (isTRUE(result$request$current)) {
+      family <- .wb_operation_pack_cell_set_family_normalize(bundle, value)
+      return(list(transition_id = result$transition_id, output_name = item$name,
+        request_kind = kind, family_identity = attr(family, "family_identity"), family = family))
+    }
     family <- if (identical(kind, "cell_set_admission")) {
       .wb_operation_pack_single_admission_family(bundle, value)
     } else if (identical(kind, "cell_set_family_admission")) {

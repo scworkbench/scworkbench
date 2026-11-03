@@ -118,6 +118,17 @@
     declaration <- Filter(function(x) identical(x$name,name),declarations)[[1]]
     contract <- Filter(function(x) identical(x$name,name),request$input_contracts)[[1]]
     value <- inputs[[name]]
+    if (isTRUE(request$current) && identical(declaration$read_mode, "metadata_only")) {
+      adapter$readers[[name]] <- local({ value <- value; name <- name
+        function(...) {
+          .wb_operation_pack_assert(!isTRUE(adapter$state$used) && !length(list(...)),
+            "PRIMITIVE_READER_CLOSED", "Metadata reader accepts no numeric selection.")
+          adapter$state$reader_calls[[length(adapter$state$reader_calls) + 1L]] <- list(category = "input", input = name)
+          .wb_operation_pack_v2_deep_copy(value)
+        }
+      })
+      next
+    }
     plan <- if (is.null(value$values)) .wb_matrix_stream_reader(bundle,value$matrix_id,
       "cells",features=value$feature_id,cells=value$cell_id,
       .fragments=attr(value,"native_intake_fragments",exact=TRUE)) else NULL
@@ -131,7 +142,7 @@
         as.integer(request$params[[declaration$block_size_parameter]])
       read <- function(features_requested=NULL,cells_requested=NULL) {
         axis <- if (mode == "ordered_features") features else cells
-        if (isTRUE(adapter$state$used) || cursor>length(axis))
+        if (isTRUE(adapter$state$used) || (mode != "indexed_selection" && cursor>length(axis)))
           .wb_operation_pack_v3_error("PRIMITIVE_READER_CLOSED","Native reader is complete or closed.","execution")
         f <- as.character(features_requested %||% if (mode == "ordered_features")
           features[seq.int(cursor,min(length(features),cursor+width-1L))] else features)
