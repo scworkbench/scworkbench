@@ -454,9 +454,10 @@
       .wb_pack_call_matches(checked$ledger, run$op_name, run$params, run$operation_pack, run$inputs,
         if (primitive$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) primitive$cell_id else NULL,
         if (primitive$kind %in% c("cell_vector_family", "relation_family")) primitive$key else NULL) &&
-      (if (primitive$kind == "model_ref") identical(
-        .wb_prov_payload_identity(bundle, checked$retained_payloads[[output]])$content_sha256,
-        .wb_prov_payload_identity(bundle, primitive)$content_sha256) else
+      (if (primitive$kind == "model_ref") all(vapply(c(
+        "engine", "model_type", "model_space_id", "in_space_id", "model_primary_path",
+        "model_tree_manifest", "model_payload_manifest_identity", "model_source_linkage"),
+        function(field) identical(checked$retained_payloads[[output]][[field]], primitive[[field]]), logical(1))) else
         identical(checked$retained_payloads[[output]], primitive)),
       "PRIMITIVE_OUTPUT_INVALID", "Retained table differs from its actual completed invocation output.")
     return(invisible(substring(path, nchar(bundle$dir) + 2L)))
