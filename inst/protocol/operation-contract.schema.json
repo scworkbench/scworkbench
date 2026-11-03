@@ -1888,38 +1888,6 @@
             "parameter",
             "policy",
             "input",
-            "numeric_parameter",
-            "affix"
-          ],
-          "properties": {
-            "parameter": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9_]*$"
-            },
-            "policy": {
-              "const": "input_id_with_numeric_suffix_v1"
-            },
-            "input": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9_]*$"
-            },
-            "numeric_parameter": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9_]*$"
-            },
-            "affix": {
-              "type": "string",
-              "minLength": 1
-            }
-          }
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "parameter",
-            "policy",
-            "input",
             "table_input",
             "field",
             "selected_field"
@@ -1974,6 +1942,28 @@
             "affix": {
               "type": "string",
               "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "parameter",
+            "policy",
+            "input"
+          ],
+          "properties": {
+            "parameter": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "policy": {
+              "const": "model_space_id_v1"
+            },
+            "input": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
             }
           }
         }
