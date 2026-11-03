@@ -464,3 +464,15 @@ use existing exact-preimage transactions for add, replacement or selected-cell
 merge. New computed axes retain their declared order, and a selected merge keeps
 the existing stored axis followed by newly selected cells. Space callbacks use
 issued readers and logical axes; display getters may request a different view.
+
+A managed model writer's `finish()` closes the complete tree. The current
+publisher compares that closed manifest with the actual tree before accepting
+it; files cannot be added or changed after close.
+
+Retired invocation references preserve a space's intrinsic logical ID. If a
+later complete producer replaces that same ID, the old ID must still match its
+immutable output summary and the replacement must validate independently.
+The historical invocation then reports that old space output as unavailable,
+without reading replacement coordinates as the old result. Other surviving
+outputs, including its native model, retain their own exact producer authority.
+Missing or incorrect replacement bindings remain invalid.

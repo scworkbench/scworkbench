@@ -1059,7 +1059,7 @@
       .wb_operation_pack_assert(isTRUE(replacement$published) && identical(replacement$value$space_id, space_id),
         "PRIMITIVE_OUTPUT_INVALID", "Replacement space does not match its exact current producer.")
       return(list(committed = TRUE, published = FALSE, unavailable = TRUE,
-        reason = "superseded_space", space_id = space_id))
+        kind = rows$primitive_kind[[1L]], reason = "superseded_space", space_id = space_id))
     }
     .wb_operation_pack_assert(nrow(bindings) == 1L, "PRIMITIVE_OUTPUT_INVALID", "Committed space association is missing or ambiguous.")
     id <- bindings$entity_id[[1L]]
@@ -1239,6 +1239,8 @@
     }
     tree <- .wb_operation_pack_v3_model_tree_manifest(write$tree_root,
       value$engine, value$model_type, value$model_payload_entry)
+    .wb_operation_pack_assert(identical(tree, write$tree_manifest), "PRIMITIVE_OUTPUT_INVALID",
+      "Closed model tree changed after its writer finished.")
     value$model_tree_manifest <- tree
     value$model_primary_path <- tree$primary_path
     value$model_payload_manifest_identity <- .wb_operation_pack_v3_model_payload_identity(tree)

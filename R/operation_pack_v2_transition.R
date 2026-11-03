@@ -1325,6 +1325,7 @@
       published <- tryCatch(.wb_pack_published_primitive(bundle, ledger$run_id, output$name, space_id = output$space_id), error = identity)
       if (inherits(published, "error")) return(fail("committed_table_invalid"))
       if (isTRUE(published$unavailable)) {
+        if (!identical(published$kind, output$kind)) return(fail("invalid_output_kind"))
         unavailable_outputs <- c(unavailable_outputs, output$name)
         next
       }
