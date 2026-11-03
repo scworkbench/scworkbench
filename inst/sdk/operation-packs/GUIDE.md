@@ -327,3 +327,19 @@ Native R ABI8 (core 0.1.4) accepts actual completed graph run outputs before
 promotion. See [STAGED_GRAPHS.md](STAGED_GRAPHS.md) for source policies, exact
 occurrence binding, unchanged graph writers and full recovery validation.
 ABI4 retained-only operations remain supported without migration.
+
+The current primitives scaffold also carries the original finite graph chain
+`matrix_to_topology -> transform_graph -> staged_graph_to_table`.
+Run `scripts/current_graph_tutorial.R` with its installed `scwbGraphPilot`
+scaffold. Graph declarations retain explicit binding/source policies, source
+axis selectors and the existing native graph resource budgets. The finite
+producer reads its complete admitted matrix selection without a new scientific
+parameter. Graph readers consume every ordered component exactly once; writers
+use the existing graph SDK. A current declaration admits at most one graph input
+and one graph output, including the existing graph plus metadata/table closure.
+Primary graph records remain native SQL with distinct content, binding and
+descriptor identities. Completed staged inputs name the actual producer output;
+retained inputs use independently verified native getters and provenance.
+After durable publication, transient graph partitions and custody headers retire
+through the existing publication workspace. Historical versioned graph recipes
+retain their own original contracts.
