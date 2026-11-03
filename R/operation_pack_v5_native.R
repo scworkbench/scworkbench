@@ -119,7 +119,9 @@
     contract <- Filter(function(x) identical(x$name,name),request$input_contracts)[[1]]
     value <- inputs[[name]]
     if (isTRUE(request$current) && identical(declaration$read_mode, "metadata_only")) {
-      adapter$readers[[name]] <- local({ value <- value; name <- name
+      reader_name <- declaration$reader_name %||% name
+      adapter$readers[[name]] <- NULL
+      adapter$readers[[reader_name]] <- local({ value <- value; name <- name
         function(...) {
           .wb_operation_pack_assert(!isTRUE(adapter$state$used) && !length(list(...)),
             "PRIMITIVE_READER_CLOSED", "Metadata reader accepts no numeric selection.")

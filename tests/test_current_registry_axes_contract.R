@@ -53,5 +53,22 @@ test_current_runtime_sparse_axes_and_optional_defaults_contract <- function() {
   stopifnot(identical(params[[1L]]$default, c("b", "a")), identical(params[[2L]]$default, c(2L, 1L)))
   request <- list(); attr(request, "effective_cells") <- c("c3", "c1")
   stopifnot(identical(get(".wb_pack_context", ns)(request, list())$effective_cells, c("c3", "c1")))
+  # Logical metadata supports the same declared reader alias while withholding
+  # physical plan attributes and every numerical selection override.
+  state <- new.env(parent = emptyenv()); state$used <- FALSE; state$reader_calls <- list()
+  value <- structure(list(kind = "matrix", matrix_id = "m", dimensions = c(2L, 2L),
+    feature_id = c("f2", "f1"), cell_id = c("c3", "c1"), meta = list()),
+    class = "wb_primitive", native_intake_fragments = list(path = "/private/physical/plan"))
+  declaration <- list(name = "matrix", kind = "matrix", read_mode = "metadata_only", reader_name = "metadata")
+  operation <- list(); attr(operation, "primitive_contract") <- list(inputs = list(declaration))
+  request <- list(current = TRUE, inputs = list(list(name = "matrix", descriptor = list(kind = "matrix"))),
+    input_contracts = list(list(name = "matrix")), outputs = list())
+  adapter <- get(".wb_operation_pack_v5_native_adapter", ns)(
+    list(state = state, readers = list(matrix = function() stop("unscoped"))),
+    request, operation, list(matrix = value), NULL, tempfile())
+  metadata <- adapter$readers$metadata()
+  stopifnot(is.null(adapter$readers$matrix), identical(metadata$feature_id, c("f2", "f1")),
+    identical(metadata$cell_id, c("c3", "c1")), is.null(attr(metadata, "native_intake_fragments")),
+    is.null(metadata$values), inherits(tryCatch(adapter$readers$metadata(cells = "c3"), error = identity), "error"))
   TRUE
 }
