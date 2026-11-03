@@ -903,6 +903,11 @@
               "required": [
                 "contained_model_sibling_closure_policy"
               ]
+            },
+            {
+              "required": [
+                "matrix_trained_contained_model_closure_policy"
+              ]
             }
           ]
         },
