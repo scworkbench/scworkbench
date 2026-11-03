@@ -155,11 +155,35 @@
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Registry selectors require declared parameters.")
     }
     readers <- c(vapply(op$inputs, function(x) x$reader_name %||% x$name, character(1)), registry_names)
+    readers <- c(readers, vapply(op$space_reads %||% list(), `[[`, character(1), "name"),
+      vapply(op$contained_model_reads %||% list(), `[[`, character(1), "name"))
     .wb_operation_pack_assert(!anyDuplicated(readers), "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Duplicate reader name.")
+    for (read in op$space_reads %||% list()) .wb_operation_pack_assert(
+      read$input %in% ins && op$inputs[[match(read$input, ins)]]$kind == "space" &&
+        read$chunk_size_parameter %in% names(op$params_schema$properties) &&
+        (read$selection$policy == "full_input_axis_v1" ||
+          read$selection$parameter %in% names(op$params_schema$properties)),
+      "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Space read requires its declared source and selection/block parameters.")
+    for (selector in op$cell_selector_axes %||% list()) .wb_operation_pack_assert(
+      selector$parameter %in% names(op$params_schema$properties) &&
+        all(selector$include_query_parameter %||% character() %in% names(op$params_schema$properties)),
+      "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Cell selectors require declared scientific parameters.")
+    axes <- vapply(op$parameter_axes %||% list(), `[[`, character(1), "name")
+    .wb_operation_pack_assert(!anyDuplicated(axes), "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Duplicate parameter axis.")
+    for (policy in op$dimension_policies %||% list()) {
+      .wb_operation_pack_assert(policy$output %in% outs &&
+        all(unlist(policy[c("parameter_axis", "dimension_axis")], use.names = FALSE) %in% axes) &&
+        all(unlist(policy[c("query_space_read", "candidate_space_read")], use.names = FALSE) %in%
+          vapply(op$space_reads %||% list(), `[[`, character(1), "name")) &&
+        all(unlist(policy[c("k_parameter", "aggregate_parameter")], use.names = FALSE) %in%
+          names(op$params_schema$properties)) &&
+        all(unlist(policy[c("partner_output", "membership_output")], use.names = FALSE) %in% outs),
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Output axes require their declared roles and scientific parameters.")
+    }
     for (binding in op$parameter_bindings %||% list())
       .wb_operation_pack_assert(binding$parameter %in% names(op$params_schema$properties) &&
-        binding$input %in% ins && op$inputs[[match(binding$input, ins)]]$kind == "matrix",
-        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Parameter binding requires a declared parameter and matrix input.")
+        binding$input %in% ins,
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Parameter binding requires its declared parameter and input.")
     for (binding in op$parameter_bindings %||% list()) if (binding$policy == "input_id_with_numeric_suffix_v1")
       .wb_operation_pack_assert(binding$numeric_parameter %in% names(op$params_schema$properties) &&
         is.character(binding$affix) && length(binding$affix) == 1L,
@@ -182,9 +206,19 @@
     if (managed_model) {
       .wb_operation_pack_assert(all(vapply(op$inputs, function(x) x$kind %in% c("space", "model_ref"), logical(1))) &&
         sum(vapply(op$inputs, function(x) x$kind == "space", logical(1))) == 1L &&
-        all(vapply(op$outputs, function(x) x$kind %in% c("model_ref", "cell_vector", "obs_table"), logical(1))),
+        all(vapply(op$outputs, function(x) x$kind %in% c("model_ref", "cell_vector", "obs_table", "space_2d"), logical(1))),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Managed models require their explicit source and scientific terminal closure.")
       for (output in op$outputs) if (output$kind == "model_ref") {
+        if (!is.null(output$contained_model_policy)) {
+          policy <- output$contained_model_policy
+          .wb_operation_pack_assert(policy$source_space_input %in% ins &&
+            op$inputs[[match(policy$source_space_input, ins)]]$kind == "space" &&
+            policy$dimensions_parameter %in% names(op$params_schema$properties) &&
+            policy$paired_space_output %in% outs &&
+            op$outputs[[match(policy$paired_space_output, outs)]]$kind == "space_2d" && length(outs) == 2L,
+            "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Contained model requires its source and paired coordinate output.")
+          next
+        }
         policy <- output$contained_model_sibling_closure_policy
         .wb_operation_pack_assert(policy$source_space_input %in% ins &&
           op$inputs[[match(policy$source_space_input, ins)]]$kind == "space" &&
@@ -193,7 +227,7 @@
           "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "A managed model requires its declared scientific sibling and fitted source dimensions.")
       }
       for (input in Filter(function(x) x$kind == "model_ref", op$inputs))
-        .wb_operation_pack_assert(sum(vapply(op$self_linked_contained_model_reads %||% list(),
+        .wb_operation_pack_assert(sum(vapply(c(op$self_linked_contained_model_reads, op$contained_model_reads) %||% list(),
           function(x) identical(x$input, input$name), logical(1))) == 1L,
           "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Each model input requires one scoped managed payload reader.")
     }
@@ -227,14 +261,20 @@
           op$inputs[[match(output$axis_source, ins)]]$kind == "matrix",
           "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Declared family groups require unique bounded keys and inherited matrix cells.")
       }
-      .wb_operation_pack_assert(runtime_axis || registry_axis || !is.null(groups) || (output$axis_source %in% ins &&
+      sparse <- any(vapply(op$dimension_policies %||% list(), function(x)
+        identical(x$output, output$name) && identical(x$policy, "authenticated_sparse_membership_v1"), logical(1)))
+      .wb_operation_pack_assert(sparse || runtime_axis || registry_axis || !is.null(groups) || (output$axis_source %in% ins &&
         (identical(op$inputs[[match(output$axis_source, ins)]]$kind, output$kind) ||
-          (managed_model && output$kind == "cell_vector" && op$inputs[[match(output$axis_source, ins)]]$kind == "space"))),
+          (output$kind == "cell_vector" && op$inputs[[match(output$axis_source, ins)]]$kind == "space"))),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Output requires its declared inherited input axes.")
     }
     for (output in op$outputs) if (output$kind %in% c("space", "space_2d"))
       .wb_operation_pack_assert(output$axis_source %in% ins &&
-        identical(op$inputs[[match(output$axis_source, ins)]]$kind, output$kind) &&
+        (identical(op$inputs[[match(output$axis_source, ins)]]$kind, output$kind) ||
+          (output$kind == "space_2d" && op$inputs[[match(output$axis_source, ins)]]$kind == "space") ||
+          (op$inputs[[match(output$axis_source, ins)]]$kind == "matrix" &&
+            any(vapply(op$dimension_policies %||% list(), function(x)
+              identical(x$output, output$name) && identical(x$policy, "cell_by_parameter_axis_v1"), logical(1))))) &&
         output$space_id_parameter %in% names(op$params_schema$properties),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Space source/target is undeclared.")
     for (output in op$outputs) if (output$kind == "matrix")
@@ -358,6 +398,7 @@
   force(op_name)
   function(bundle, resolved, effective_cells, inputs, ...) {
     op <- .wb_operation_pack_registry$operations[[op_name]]$definition$current_definition
+    inputs <- .wb_operation_pack_v3_bind_cell_selectors(bundle, op, inputs)
     declared_inputs <- vapply(op$inputs, `[[`, character(1), "name")
     op$inputs <- Filter(function(input) !is.null(resolved[[input$name]]), op$inputs)
     bound <- stats::setNames(lapply(op$inputs, function(input) {
@@ -444,6 +485,14 @@
       vapply(op$inputs, `[[`, character(1), "name"))
     params <- inputs[setdiff(names(inputs), c(declared_inputs, names(.wb_op_engine_input_specs())))]
     params <- .wb_operation_pack_v2_bind_parameters(bundle, op, params, bound, effective_cells)
+    for (input in op$inputs) if (input$kind == "matrix" &&
+        (!is.null(input$feature_selection_parameter) || !is.null(input$cell_selection_parameter))) {
+      features <- params[[input$feature_selection_parameter %||% ""]]
+      cells <- params[[input$cell_selection_parameter %||% ""]] %||% bound[[input$name]]$cell_id
+      bound[[input$name]] <- .wb_operation_pack_v5_bind_matrix(bundle, resolved[[input$name]],
+        as.character(unlist(cells, use.names = FALSE)),
+        if (is.null(features)) NULL else as.character(unlist(features, use.names = FALSE)))
+    }
     for (key in names(params)) if (identical(op$params_schema$properties[[key]]$type, "array"))
       params[[key]] <- unname(as.list(params[[key]]))
     context <- .wb_current_mutation_context(bundle$con, bundle$dir)
@@ -503,6 +552,43 @@
   attr(request, "registry_values") <- .wb_pack_registry_values(bundle, operation, inputs, effective_cells, params)
   attr(request, "registry_inputs") <- inputs
   attr(request, "effective_cells") <- effective_cells
+  attr(request, "space_reads") <- stats::setNames(lapply(operation$space_reads %||% list(), function(read) {
+    source <- inputs[[read$input]]
+    cells <- if (identical(read$selection$policy, "full_input_axis_v1")) source$cell_id else
+      as.character(unlist(params[[read$selection$parameter]], use.names = FALSE))
+    width <- as.integer(params[[read$chunk_size_parameter]])
+    .wb_operation_pack_assert(source$kind == "space" && length(cells) > 0L &&
+      !anyNA(cells) && !anyDuplicated(cells) && all(cells %in% source$cell_id) &&
+      length(width) == 1L && !is.na(width) && width > 0L,
+      "PRIMITIVE_SELECTION_INVALID", "Space read requires its declared unique source axis and positive block bound.")
+    list(name = read$name, input_name = read$input, role = read$role,
+      cells = cells, requested_chunk_size = width)
+  }), vapply(operation$space_reads %||% list(), `[[`, character(1), "name"))
+  attr(request, "parameter_axes") <- stats::setNames(lapply(operation$parameter_axes %||% list(), function(axis) {
+    source <- Filter(function(input) identical(input$reader_name %||% input$name,
+      axis$maximum$typed_slice_read), operation$inputs)
+    .wb_operation_pack_assert(length(source) == 1L && source[[1L]]$kind == "matrix",
+      "PRIMITIVE_OUTPUT_AXIS_INVALID", "Parameter axis requires its declared matrix read.")
+    value <- inputs[[source[[1L]]$name]]; n <- as.integer(params[[axis$parameter]])
+    upper <- min(length(value$cell_id) + axis$maximum$cell_offset,
+      length(value$feature_id) + axis$maximum$feature_offset)
+    .wb_operation_pack_assert(length(n) == 1L && !is.na(n) && n >= axis$minimum && n <= upper,
+      "PRIMITIVE_OUTPUT_AXIS_INVALID", "Parameter axis exceeds its declared fitted rank bound.")
+    out <- list(value = n)
+    attr(out, "operation_pack_v3_cells") <- value$cell_id
+    attr(out, "operation_pack_v3_features") <- value$feature_id
+    attr(out, "operation_pack_v3_labels") <- paste0(axis$labels$prefix, seq_len(n))
+    out
+  }), vapply(operation$parameter_axes %||% list(), `[[`, character(1), "name"))
+  attr(request, "sparse_axes") <- stats::setNames(lapply(Filter(function(x)
+    identical(x$policy, "authenticated_sparse_membership_v1"), operation$dimension_policies %||% list()), function(policy) {
+      reads <- attr(request, "space_reads")
+      out <- list(representation = policy$representation, maximum_per_query = as.integer(params[[policy$k_parameter]]))
+      attr(out, "operation_pack_v3_query_cells") <- reads[[policy$query_space_read]]$cells
+      attr(out, "operation_pack_v3_candidate_cells") <- reads[[policy$candidate_space_read]]$cells
+      out
+    }), vapply(Filter(function(x) identical(x$policy, "authenticated_sparse_membership_v1"),
+      operation$dimension_policies %||% list()), `[[`, character(1), "output"))
   request$registry_reads <- list()
   attr(request, "runtime_axes") <- stats::setNames(lapply(operation$outputs, function(output)
     if (!is.null(output$key_axis) || identical(output$cell_axis, "distinct_input_cells"))
@@ -513,16 +599,24 @@
       list(name = output$name, descriptor = list(kind = "matrix", writer = "write_matrix"))))
     if (output$kind %in% c("space", "space_2d")) {
       source <- inputs[[output$axis_source]]; labels <- attr(source, "native_space_plan")$meta$dim_labels
-      publication <- .wb_operation_pack_v3_publication_grant(bundle,
+      axis <- Filter(function(x) identical(x$output, output$name) &&
+        identical(x$policy, "cell_by_parameter_axis_v1"), operation$dimension_policies %||% list())
+      computed <- length(axis) > 0L || !identical(source$kind, output$kind)
+      if (length(axis)) labels <- attr(attr(request, "parameter_axes")[[axis[[1L]]$dimension_axis]], "operation_pack_v3_labels")
+      if (output$kind == "space_2d") labels <- c("x", "y")
+      policy <- .wb_operation_pack_v3_publication_map(operation)[[output$name]] %||%
         list(output = output$name, policy = "native_space_add_v7", target_kind = "space",
-          target_id_parameter = output$space_id_parameter), operation, params,
-        request$execution_capability$source_state_identity)
+          target_id_parameter = output$space_id_parameter)
+      publication <- if (policy$policy == "authenticated_space_2d_publication_v1") NULL else
+        .wb_operation_pack_v3_publication_grant(bundle, policy, operation, params,
+          request$execution_capability$source_state_identity)
       grant <- list(name = output$name, allocated_id = params[[output$space_id_parameter]],
         descriptor = list(kind = output$kind, writer = if (output$kind == "space_2d") "write_space_2d" else "write_space", publication_grant = publication,
-          expected_dimensions = as.list(source$dimensions),
+          expected_dimensions = as.list(as.integer(c(length(source$cell_id), length(labels)))),
           expected_cell_order_identity = .wb_operation_pack_v2_identity_plain("scworkbench.cell_order.v1", source$cell_id),
           expected_dimension_order_identity = .wb_operation_pack_v2_identity_plain("scworkbench.dimension_order.v1", labels)))
       attr(grant, "current_axes") <- list(cells = source$cell_id, components = labels)
+      attr(grant, "current_computed_axes") <- computed
       return(grant)
     }
     list(name = output$name, descriptor = list(kind = output$kind, writer = if (output$kind == "cell_set_family_admission") "request_cell_set_family_admission" else if (output$kind == "graph") "write_graph" else if (output$kind == "path_2d_family") "write_path_2d_family" else if (output$kind == "space_path_family") "write_space_path_family" else "write_terminal_primitive"))
@@ -531,6 +625,18 @@
     kind = input$kind, cell_count = length(inputs[[input$name]]$cell_id),
     max_block_cells = if (input$kind == "matrix") if (is.null(input$block_size_parameter) ||
       identical(input$read_mode, "ordered_features")) length(inputs[[input$name]]$cell_id) else as.integer(params[[input$block_size_parameter]]) else NULL))
+  for (i in seq_along(operation$inputs)) if (!is.null(operation$inputs[[i]]$reference_policy)) {
+    input <- operation$inputs[[i]]
+    ref <- bundle$pybench_session_binding$input_refs[[input$name]]
+    ancestry <- .wb_operation_pack_v3_artifact_ancestry(bundle,
+      list(name = input$name, input = input$name), request$inputs[[i]]$descriptor, ref, params)
+    reference <- .wb_operation_pack_v5_reference(ancestry, request$execution_capability$source_state_identity)
+    if (reference$status == "verified") reference$source_associations <-
+      .wb_operation_pack_v5_source_associations(bundle, reference$producer_occurrence)
+    .wb_operation_pack_assert(input$reference_policy != "current_provenance_bound_v1" || reference$status == "verified",
+      "PRIMITIVE_REFERENCE_REQUIRED", "Input requires a current provenance-bound retained artifact.")
+    request$input_contracts[[i]]$reference <- reference
+  }
   attr(operation, "primitive_contract") <- list(inputs = operation$inputs, outputs = operation$outputs)
   attr(request, "current_operation") <- operation
   attr(request, "source_guards") <- lapply(Filter(function(value) value$kind == "matrix", inputs), function(value)
@@ -544,8 +650,9 @@
     attr(request, "current_operation"), attr(request, "registry_inputs"), attr(request, "effective_cells"), request$params)),
     "PRIMITIVE_SOURCE_STALE", "A declared registry selection changed during invocation.")
   .wb_pack_graph_sources_current(bundle, request)
+  .wb_operation_pack_v5_sources_assert_current(bundle, request, attr(request, "registry_inputs"))
   for (guard in attr(request, "source_guards")) guard()
-  for (grant in request$self_linked_model_payload_grants %||% list())
+  for (grant in c(request$self_linked_model_payload_grants, request$model_payload_grants) %||% list())
     .wb_operation_pack_v3_validate_model_read(attr(request, "current_stage_root"), grant)
   for (record in request$inputs) {
     if (record$descriptor$kind %in% c("space", "space_2d")) {
@@ -555,10 +662,6 @@
       .wb_operation_pack_assert(identical(actual, expected), "PRIMITIVE_SOURCE_STALE", "Space source changed after binding.")
       next
     }
-    if (record$descriptor$kind != "matrix") next
-    source <- .wb_operation_pack_v5_matrix_source(bundle, record$descriptor$matrix_id)
-    .wb_operation_pack_assert(identical(source, record$descriptor$source_reference),
-      "PRIMITIVE_SOURCE_STALE", "A bound matrix occurrence changed before publication.")
   }
   invisible(TRUE)
 }
@@ -581,13 +684,14 @@
 
 .wb_pack_context <- function(request, inputs) {
   list(effective_cells = attr(request, "effective_cells"),
+    space_reads = attr(request, "space_reads"),
     graph_source_axes = .wb_operation_pack_v4_graph_source_context(request),
     run_id = request$transition$run_id, input_ids = lapply(inputs, function(x) x$matrix_id %||% x$space_id %||% x$model_space_id),
     inputs = stats::setNames(lapply(names(inputs), function(name) {
     value <- inputs[[name]]
     contract <- Filter(function(x) identical(x$name, name), request$input_contracts)[[1L]]
     declaration <- Filter(function(x) identical(x$name, name), attr(request, "current_operation")$inputs)[[1L]]
-    list(kind = value$kind, features = if (value$kind %in% c("matrix", "feature_table"))
+    list(kind = value$kind, reference = contract$reference, features = if (value$kind %in% c("matrix", "feature_table"))
       .wb_operation_pack_v2_primitive_features(value) else NULL, cells = value$cell_id,
       max_block_cells = contract$max_block_cells,
       chunk_axis = if (value$kind == "matrix") if (identical(declaration$read_mode, "ordered_features")) "features" else "cells" else NULL,
@@ -620,7 +724,8 @@
       next
     }
     if (input$kind == "model_ref") {
-      grant <- Filter(function(x) x$input_name == input$name, request$self_linked_model_payload_grants)[[1L]]
+      grant <- Filter(function(x) x$input_name == input$name,
+        c(request$self_linked_model_payload_grants, request$model_payload_grants))[[1L]]
       .wb_operation_pack_assert(identical(adapter$state$model_payload_calls[[grant$name]], 1L),
         "PRIMITIVE_READER_INCOMPLETE", "The scoped managed model reader must be consumed exactly once.")
       reads[[length(reads) + 1L]] <- list(name = input$name, call_count = 1L, completion = "complete")
@@ -632,6 +737,26 @@
   }
   writes <- .wb_pack_graph_writes(request, writes)
   writes <- .wb_pack_model_writes(request, writes)
+  sparse <- lapply(names(attr(request, "sparse_axes")), function(name)
+    .wb_operation_pack_v3_sparse_ledger(writes[[name]]$value, attr(request, "sparse_axes")[[name]]))
+  names(sparse) <- names(attr(request, "sparse_axes"))
+  for (policy in operation$dimension_policies %||% list()) {
+    value <- writes[[policy$output]]$value
+    axis <- attr(request, "parameter_axes")[[policy$parameter_axis %||% policy$dimension_axis %||% ""]]
+    if (!is.null(axis)) .wb_operation_pack_v3_parameter_axis_observe(value, policy, axis)
+    if (identical(policy$policy, "authenticated_sparse_membership_v1") &&
+        !identical(policy$partner_output, policy$output)) .wb_operation_pack_assert(
+      identical(sparse[[policy$output]]$edge_ledger, sparse[[policy$partner_output]]$edge_ledger),
+      "PRIMITIVE_OUTPUT_AXIS_INVALID", "Sparse scientific siblings disagree on their actual membership.")
+    if (identical(policy$policy, "authenticated_pseudobulk_v1")) {
+      matrix <- Filter(function(x) identical(x$reader_name %||% x$name, policy$matrix_slice_read), operation$inputs)[[1L]]
+      .wb_operation_pack_v3_pseudobulk_observe(value, list(
+        query_cells = as.list(attr(request, "space_reads")[[policy$query_space_read]]$cells),
+        features = as.list(attr(request, "registry_inputs")[[matrix$name]]$feature_id),
+        aggregate = request$params[[policy$aggregate_parameter]], zero_neighbor_policy = policy$zero_neighbor_policy),
+        sparse[[policy$membership_output]])
+    }
+  }
   outputs <- lapply(expected, function(name) {
     value <- writes[[name]]$value
     declaration <- operation$outputs[[match(name, expected)]]
@@ -1003,15 +1128,29 @@
   attr(inputs, "operation_pack_v3_space_plans") <- plans
   output_records <- stats::setNames(request$outputs, vapply(request$outputs, `[[`, character(1), "name"))
   for (name in names(output_records)) {
-    output_records[[name]]$allocated_id <- name
+    output_records[[name]]$allocated_id <- output_records[[name]]$allocated_id %||% name
     output_records[[name]]$descriptor$grant_identity <- .wb_operation_pack_v2_identity_plain(
       "scworkbench.operation_pack.output_grant.v2", list(run_id = request$transition$run_id, output = name))
   }
   for (output in operation$outputs) if (output$kind == "model_ref") {
-    grant <- .wb_operation_pack_v3_model_sibling_write_grant(bundle, output, operation,
-      inputs, records, params, output_records)
-    output_records[[output$name]]$descriptor$contained_model_sibling_write_grant <- grant
+    if (!is.null(output$contained_model_policy)) {
+      grant <- .wb_operation_pack_v3_model_write_grant(output, operation,
+        inputs, records, params, unname(output_records))
+      output_records[[output$name]]$descriptor$contained_model_write_grant <- grant
+    } else {
+      grant <- .wb_operation_pack_v3_model_sibling_write_grant(bundle, output, operation,
+        inputs, records, params, output_records)
+      output_records[[output$name]]$descriptor$contained_model_sibling_write_grant <- grant
+    }
   }
+  contained <- .wb_operation_pack_v3_prepare_model_reads(bundle, operation, inputs, records, params, stage_root)
+  request$model_payload_grants <- contained$grants
+  attr(request, "operation_pack_v3_model_read_values") <- contained$values
+  records <- contained$input_records
+  for (policy in operation$publication_policies %||% list()) if (policy$policy == "authenticated_space_2d_publication_v1")
+    output_records[[policy$output]]$descriptor$publication_grant <-
+      .wb_operation_pack_v3_publication_grant(bundle, policy, operation, params,
+        request$execution_capability$source_state_identity, inputs, records, unname(output_records))
   request$outputs <- unname(output_records)
   prepared <- .wb_operation_pack_v3_prepare_self_linked_model_reads(bundle, operation,
     inputs, records, stage_root, params)

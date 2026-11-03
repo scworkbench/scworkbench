@@ -178,7 +178,9 @@
     "selected_cell_merge"
   recipient <- wb_cells(bundle, cell_set = "all")
   union_cells <- union(old_cells, selected)
-  final_cells <- recipient[recipient %in% union_cells]
+  final_cells <- if (isTRUE(attr(operation, "current_contract"))) {
+    if (mode %in% c("add", "full_replace")) selected else union(old_cells, selected)
+  } else recipient[recipient %in% union_cells]
   if (!setequal(final_cells, union_cells))
     .wb_operation_pack_v3_error("PYBENCH_CAPABILITY_MISMATCH",
       "Selected-cell publication contains cells outside the recipient axis.",
@@ -198,7 +200,8 @@
     model_policy <- model_output$contained_model_policy
     source <- inputs[[as.character(model_policy$source_space_input)[1]]]
     dims <- .wb_operation_pack_v3_selected_dimensions(source, params,
-      model_policy$dimensions_parameter)
+      model_policy$dimensions_parameter, .metadata = .wb_operation_pack_v3_space_metadata(source,
+        (attr(inputs, "operation_pack_v3_space_plans") %||% list())[[model_policy$source_space_input]]))
     allocated <- base_outputs[[match(binding_name, vapply(base_outputs,
       `[[`, character(1), "name"))]]$allocated_id
     source_model <- list(source = "sibling_output", name = binding_name,
@@ -919,7 +922,10 @@
     by_cell <- rbind(old[!rownames(old) %in% rownames(candidate), ,
       drop = FALSE], candidate)
     recipient <- wb_cells(bundle, cell_set = "all")
-    final_cells <- recipient[recipient %in% rownames(by_cell)]
+    final_cells <- if (isTRUE(result$request$current)) {
+      if (identical(grant$mode, "full_replace")) rownames(candidate) else
+        union(rownames(old), rownames(candidate))
+    } else recipient[recipient %in% rownames(by_cell)]
     by_cell[match(final_cells, rownames(by_cell)), , drop = FALSE]
   }
   observed_final <- .wb_operation_pack_v2_identity_plain(

@@ -496,6 +496,13 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
   }
 
   opt_req <- op$optional_requires %||% list()
+  # A declared contained model can supply its omitted fitted-space convenience
+  # input. Resolve it here so coverage, dependencies and canonical inputs all
+  # record the actual defaulted source through their ordinary owners.
+  current_reads <- .wb_operation_pack_registry$operations[[op_name]]$definition$current_definition$contained_model_reads
+  for (read in current_reads %||% list()) if (is.null(inputs[[read$source_space_input]]) &&
+      !is.null(resolved[[read$input]]))
+    inputs[[read$source_space_input]] <- resolved[[read$input]]$in_space_id
   if (length(opt_req)) {
     for (nm in names(opt_req)) {
       if (!.wb_optional_input_present(session, nm, inputs)) next

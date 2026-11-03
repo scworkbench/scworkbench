@@ -983,7 +983,10 @@
         value$meta$matrix_id <- source$meta$matrix_id
       }
     }
-    if (isTRUE(request$current) && declaration$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) {
+    sparse <- attr(request, "sparse_axes")[[name]]
+    if (isTRUE(request$current) && !is.null(sparse))
+      .wb_operation_pack_v3_sparse_ledger(value, sparse)
+    if (isTRUE(request$current) && is.null(sparse) && declaration$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) {
       source <- inputs[[declaration$axis_source]] %||% attr(request, "registry_values")[[declaration$axis_source]]
       axis <- source$cell_id
       grouped_keys <- NULL

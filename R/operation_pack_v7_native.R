@@ -52,6 +52,36 @@
       }
     })
   }
+  for (read in attr(request, "space_reads") %||% list()) {
+    adapter$readers[[read$input_name]] <- NULL
+    owner <- local({
+      read <- read; value <- inputs[[read$input_name]]; cursor <- 1L; calls <- 0L
+      list(read = function(cells) {
+        cells <- as.character(cells)
+        end <- cursor + length(cells) - 1L
+        .wb_operation_pack_assert(!isTRUE(adapter$state$used) && length(cells) > 0L &&
+          length(cells) <= read$requested_chunk_size && end <= length(read$cells) &&
+          identical(cells, read$cells[seq.int(cursor, end)]), "PRIMITIVE_SELECTION_INVALID",
+          "Space reads must partition the declared ordered selection within its block bound.")
+        .wb_pack_sources_current(bundle, request)
+        values <- .wb_space_payload_read(bundle, value$space_id, cells = cells,
+          .plan = attr(value, "native_space_plan"))
+        attr(values, "scworkbench_payload_read") <- NULL
+        cursor <<- end + 1L; calls <<- calls + 1L
+        adapter$state$reader_calls[[length(adapter$state$reader_calls) + 1L]] <-
+          list(category = "input", input = read$input_name, name = read$name)
+        structure(list(kind = "space", space_id = value$space_id, values = values,
+          cell_id = cells, dimensions = as.integer(dim(values)), storage_profile = "space_dense_v1",
+          meta = value$meta), class = "wb_primitive")
+      }, completion = function() {
+        .wb_operation_pack_assert(cursor == length(read$cells) + 1L, "PRIMITIVE_READER_INCOMPLETE",
+          "Space reader did not completely consume its declared ordered axis.")
+        list(name = read$name, call_count = calls, cell_count = length(read$cells), completion = "complete")
+      })
+    })
+    adapter$readers[[read$name]] <- owner$read
+    adapter$state$native_readers[[read$name]] <- owner
+  }
   space_outputs <- Filter(function(x) x$descriptor$kind %in% c("space", "space_2d"), request$outputs)
   for (writer in unique(vapply(space_outputs, function(x) x$descriptor$writer, character(1)))) {
     adapter$writers[[writer]] <- local({
@@ -72,7 +102,7 @@
     identical(value$kind, grant$descriptor$kind), "PYBENCH_OUTPUT_INVALID", "Space output kind differs.")
   axes <- attr(grant, "current_axes")
   if (!is.null(axes)) {
-    .wb_operation_pack_assert(!length(value$meta %||% list()), "PRIMITIVE_OUTPUT_INVALID",
+    .wb_operation_pack_assert(isTRUE(attr(grant, "current_computed_axes")) || !length(value$meta %||% list()), "PRIMITIVE_OUTPUT_INVALID",
       "Current registered spaces carry frame/component semantics through their declared source and labels; primitive metadata must be empty.")
     .wb_operation_pack_assert((is.null(value$cell_id) || identical(value$cell_id, axes$cells)) &&
       (is.null(rownames(value$values)) || identical(rownames(value$values), axes$cells)) &&

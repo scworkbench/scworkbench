@@ -93,6 +93,9 @@
             },
             "required": {
               "type": "boolean"
+            },
+            "cell_selection_parameter": {
+              "type": "string"
             }
           }
         },
@@ -122,6 +125,12 @@
             },
             "required": {
               "type": "boolean"
+            },
+            "reference_policy": {
+              "enum": [
+                "optional_current_provenance_v1",
+                "current_provenance_bound_v1"
+              ]
             }
           }
         },
@@ -556,8 +565,7 @@
           "additionalProperties": false,
           "required": [
             "name",
-            "kind",
-            "contained_model_sibling_closure_policy"
+            "kind"
           ],
           "properties": {
             "name": {
@@ -619,8 +627,76 @@
                   "minimum": 1
                 }
               }
+            },
+            "contained_model_policy": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "policy",
+                "engine",
+                "model_type",
+                "primary_path",
+                "source_space_input",
+                "paired_space_output",
+                "dimensions_parameter",
+                "file_order",
+                "maximum_file_count",
+                "maximum_total_bytes"
+              ],
+              "properties": {
+                "policy": {
+                  "const": "staged_contained_model_tree_v1"
+                },
+                "engine": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "model_type": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "primary_path": {
+                  "type": "string",
+                  "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*\\\\)[A-Za-z0-9._/-]+$"
+                },
+                "source_space_input": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "paired_space_output": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "dimensions_parameter": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "file_order": {
+                  "const": "utf8_path_lexicographic_v1"
+                },
+                "maximum_file_count": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "maximum_total_bytes": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
             }
-          }
+          },
+          "oneOf": [
+            {
+              "required": [
+                "contained_model_policy"
+              ]
+            },
+            {
+              "required": [
+                "contained_model_sibling_closure_policy"
+              ]
+            }
+          ]
         },
         {
           "type": "object",
@@ -818,6 +894,648 @@
           "minItems": 1,
           "items": {
             "$ref": "#/$defs/current_registry_read"
+          }
+        },
+        "parameter_axes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "policy",
+              "parameter",
+              "minimum",
+              "maximum",
+              "labels"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "policy": {
+                "const": "integer_parameter_axis_v1"
+              },
+              "parameter": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "minimum": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "maximum": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "source",
+                  "typed_slice_read",
+                  "cell_offset",
+                  "feature_offset"
+                ],
+                "properties": {
+                  "source": {
+                    "const": "typed_slice_rank_upper_bound_v1"
+                  },
+                  "typed_slice_read": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "cell_offset": {
+                    "type": "integer",
+                    "maximum": 0
+                  },
+                  "feature_offset": {
+                    "type": "integer",
+                    "maximum": 0
+                  }
+                }
+              },
+              "labels": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "policy",
+                  "prefix"
+                ],
+                "properties": {
+                  "policy": {
+                    "const": "prefix_one_based_v1"
+                  },
+                  "prefix": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          },
+          "minItems": 1
+        },
+        "cell_selector_axes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "parameter",
+              "role",
+              "default_all_cells",
+              "include_query_parameter"
+            ],
+            "properties": {
+              "parameter": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "role": {
+                "enum": [
+                  "query",
+                  "candidate"
+                ]
+              },
+              "default_all_cells": {
+                "type": "boolean"
+              },
+              "include_query_parameter": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              }
+            }
+          },
+          "minItems": 2
+        },
+        "contained_model_reads": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "input",
+              "reader",
+              "engine",
+              "model_type",
+              "source_space_input",
+              "dimensions_parameter",
+              "access",
+              "call_discipline"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "input": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "reader": {
+                "const": "read_contained_model_payload"
+              },
+              "engine": {
+                "type": "string",
+                "minLength": 1
+              },
+              "model_type": {
+                "type": "string",
+                "minLength": 1
+              },
+              "source_space_input": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "dimensions_parameter": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "access": {
+                "const": "verified_private_copy_read_only_v1"
+              },
+              "call_discipline": {
+                "const": "exactly_once"
+              }
+            }
+          },
+          "minItems": 1
+        },
+        "publication_policies": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "output",
+                  "policy",
+                  "target_kind",
+                  "target_id_parameter",
+                  "overwrite_parameter",
+                  "transaction_scope"
+                ],
+                "properties": {
+                  "output": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "policy": {
+                    "const": "authenticated_add_or_replace_v1"
+                  },
+                  "target_kind": {
+                    "enum": [
+                      "matrix",
+                      "space"
+                    ]
+                  },
+                  "target_id_parameter": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "overwrite_parameter": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "transaction_scope": {
+                    "const": "promotion_group_v1"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "output",
+                  "policy",
+                  "target_kind",
+                  "target_id_parameter",
+                  "mode",
+                  "cell_axis_input",
+                  "model_binding",
+                  "transaction_scope"
+                ],
+                "properties": {
+                  "output": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "policy": {
+                    "const": "authenticated_space_2d_publication_v1"
+                  },
+                  "target_kind": {
+                    "const": "space_2d"
+                  },
+                  "target_id_parameter": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "mode": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "policy"
+                        ],
+                        "properties": {
+                          "policy": {
+                            "const": "add_only_v1"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "policy",
+                          "overwrite_parameter"
+                        ],
+                        "properties": {
+                          "policy": {
+                            "const": "selected_merge_or_full_replace_v1"
+                          },
+                          "overwrite_parameter": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_]*$"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "cell_axis_input": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "model_binding": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "source",
+                      "name"
+                    ],
+                    "properties": {
+                      "source": {
+                        "enum": [
+                          "input",
+                          "sibling_output"
+                        ]
+                      },
+                      "name": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]*$"
+                      }
+                    }
+                  },
+                  "transaction_scope": {
+                    "const": "promotion_group_v1"
+                  }
+                }
+              }
+            ]
+          },
+          "minItems": 1
+        },
+        "space_reads": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "input",
+              "reader",
+              "kind",
+              "role",
+              "selection",
+              "chunk_size_parameter",
+              "call_discipline"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "input": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "reader": {
+                "const": "read_typed_space"
+              },
+              "kind": {
+                "const": "space"
+              },
+              "role": {
+                "enum": [
+                  "query",
+                  "candidate"
+                ]
+              },
+              "selection": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "policy",
+                      "parameter"
+                    ],
+                    "properties": {
+                      "policy": {
+                        "const": "parameter_cell_selector_v1"
+                      },
+                      "parameter": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]*$"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "policy"
+                    ],
+                    "properties": {
+                      "policy": {
+                        "const": "full_input_axis_v1"
+                      }
+                    }
+                  }
+                ]
+              },
+              "chunk_size_parameter": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "call_discipline": {
+                "const": "ordered_partition_exactly_once"
+              }
+            }
+          },
+          "minItems": 1
+        },
+        "dimension_policies": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "output",
+                  "policy",
+                  "cell_axis",
+                  "dimension_axis",
+                  "row_order",
+                  "column_order"
+                ],
+                "properties": {
+                  "output": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "policy": {
+                    "const": "cell_by_parameter_axis_v1"
+                  },
+                  "cell_axis": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "source",
+                      "typed_slice_read"
+                    ],
+                    "properties": {
+                      "source": {
+                        "const": "typed_slice_read_v1"
+                      },
+                      "typed_slice_read": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]*$"
+                      }
+                    }
+                  },
+                  "dimension_axis": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "row_order": {
+                    "const": "typed_slice_cell_order_v1"
+                  },
+                  "column_order": {
+                    "const": "parameter_axis_order_v1"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "output",
+                  "policy",
+                  "feature_axis",
+                  "parameter_axis",
+                  "row_order",
+                  "feature_field",
+                  "axis_label_field",
+                  "axis_index_field"
+                ],
+                "properties": {
+                  "output": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "policy": {
+                    "const": "feature_parameter_axis_cartesian_v1"
+                  },
+                  "feature_axis": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "source",
+                      "typed_slice_read"
+                    ],
+                    "properties": {
+                      "source": {
+                        "const": "typed_slice_read_v1"
+                      },
+                      "typed_slice_read": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]*$"
+                      }
+                    }
+                  },
+                  "parameter_axis": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "row_order": {
+                    "const": "parameter_axis_then_feature_v1"
+                  },
+                  "feature_field": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+                  },
+                  "axis_label_field": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+                  },
+                  "axis_index_field": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "output",
+                  "policy",
+                  "parameter_axis",
+                  "row_order",
+                  "axis_label_field",
+                  "axis_index_field"
+                ],
+                "properties": {
+                  "output": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "policy": {
+                    "const": "one_per_parameter_axis_v1"
+                  },
+                  "parameter_axis": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "row_order": {
+                    "const": "parameter_axis_order_v1"
+                  },
+                  "axis_label_field": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+                  },
+                  "axis_index_field": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "output",
+                  "policy",
+                  "parameter_axis",
+                  "count_field"
+                ],
+                "properties": {
+                  "output": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "policy": {
+                    "const": "singleton_parameter_echo_v1"
+                  },
+                  "parameter_axis": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "count_field": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "output",
+                  "policy",
+                  "representation",
+                  "partner_output",
+                  "query_space_read",
+                  "candidate_space_read",
+                  "k_parameter"
+                ],
+                "properties": {
+                  "output": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "policy": {
+                    "const": "authenticated_sparse_membership_v1"
+                  },
+                  "representation": {
+                    "enum": [
+                      "obs_table",
+                      "cell_vector_family"
+                    ]
+                  },
+                  "partner_output": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "query_space_read": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "candidate_space_read": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "k_parameter": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "output",
+                  "policy",
+                  "membership_output",
+                  "query_space_read",
+                  "matrix_slice_read",
+                  "aggregate_parameter",
+                  "zero_neighbor_policy"
+                ],
+                "properties": {
+                  "output": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "policy": {
+                    "const": "authenticated_pseudobulk_v1"
+                  },
+                  "membership_output": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "query_space_read": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "matrix_slice_read": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "aggregate_parameter": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "zero_neighbor_policy": {
+                    "const": "zero_rows_forbidden_v1"
+                  }
+                }
+              }
+            ]
           }
         }
       }
@@ -1130,36 +1848,151 @@
       }
     },
     "parameter_binding": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "parameter",
-        "policy",
-        "input"
-      ],
-      "properties": {
-        "parameter": {
-          "type": "string",
-          "pattern": "^[a-z][a-z0-9_]*$"
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "parameter",
+            "policy",
+            "input"
+          ],
+          "properties": {
+            "parameter": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "policy": {
+              "enum": [
+                "cell_ids_or_set_v1",
+                "feature_ids_or_all_v1"
+              ]
+            },
+            "input": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            }
+          }
         },
-        "policy": {
-          "enum": [
-            "cell_ids_or_set_v1",
-            "feature_ids_or_all_v1",
-            "input_id_with_numeric_suffix_v1"
-          ]
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "parameter",
+            "policy",
+            "input",
+            "numeric_parameter",
+            "affix"
+          ],
+          "properties": {
+            "parameter": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "policy": {
+              "const": "input_id_with_numeric_suffix_v1"
+            },
+            "input": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "numeric_parameter": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "affix": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
         },
-        "input": {
-          "type": "string",
-          "pattern": "^[a-z][a-z0-9_]*$"
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "parameter",
+            "policy",
+            "input",
+            "table_input",
+            "field",
+            "selected_field"
+          ],
+          "properties": {
+            "parameter": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "policy": {
+              "const": "feature_ids_from_table_or_matrix_v1"
+            },
+            "input": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "table_input": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "field": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "selected_field": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            }
+          }
         },
-        "numeric_parameter": {
-          "type": "string"
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "parameter",
+            "policy",
+            "input",
+            "affix"
+          ],
+          "properties": {
+            "parameter": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "policy": {
+              "const": "input_id_with_literal_affix_v1"
+            },
+            "input": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "affix": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
         },
-        "affix": {
-          "type": "string"
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "parameter",
+            "policy",
+            "input"
+          ],
+          "properties": {
+            "parameter": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "policy": {
+              "const": "model_space_id_v1"
+            },
+            "input": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*$"
+            }
+          }
         }
-      }
+      ]
     },
     "feature_associations": {
       "type": "object",
