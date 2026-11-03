@@ -184,6 +184,16 @@
       .wb_operation_pack_assert(binding$parameter %in% names(op$params_schema$properties) &&
         binding$input %in% ins,
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Parameter binding requires its declared parameter and input.")
+    for (binding in op$parameter_bindings %||% list()) {
+      kind <- op$inputs[[match(binding$input, ins)]]$kind
+      expected <- if (binding$policy == "model_space_id_v1") "model_ref" else
+        if (binding$policy == "input_id_with_literal_affix_v1") "space" else "matrix"
+      .wb_operation_pack_assert(identical(kind, expected), "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID",
+        "Scientific parameter binding differs from its declared source kind.")
+      if (binding$policy == "feature_ids_from_table_or_matrix_v1") .wb_operation_pack_assert(
+        binding$table_input %in% ins && op$inputs[[match(binding$table_input, ins)]]$kind == "feature_table",
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Feature selection requires its declared optional table source.")
+    }
     for (binding in op$parameter_bindings %||% list()) if (binding$policy == "input_id_with_numeric_suffix_v1")
       .wb_operation_pack_assert(binding$numeric_parameter %in% names(op$params_schema$properties) &&
         is.character(binding$affix) && length(binding$affix) == 1L,
@@ -302,6 +312,34 @@
       if (!is.null(source)) .wb_operation_pack_assert(source %in% ins &&
         op$inputs[[match(source, ins)]]$kind %in% c("matrix", "feature_table"),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Feature registry source must be an explicit matrix or feature-table input.")
+    }
+    publications <- op$publication_policies %||% list()
+    .wb_operation_pack_assert(!anyDuplicated(vapply(publications, `[[`, character(1), "output")),
+      "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Duplicate publication policy.")
+    for (policy in publications) {
+      .wb_operation_pack_assert(policy$output %in% outs &&
+        policy$target_id_parameter %in% names(op$params_schema$properties),
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Publication requires its declared output and target parameter.")
+      if (policy$policy != "authenticated_space_2d_publication_v1") next
+      binding <- policy$model_binding
+      .wb_operation_pack_assert(op$outputs[[match(policy$output, outs)]]$kind == "space_2d" &&
+        policy$cell_axis_input %in% ins && op$inputs[[match(policy$cell_axis_input, ins)]]$kind == "space",
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Coordinate publication requires its declared selected space source.")
+      if (binding$source == "sibling_output") {
+        model <- if (binding$name %in% outs) op$outputs[[match(binding$name, outs)]] else NULL
+        .wb_operation_pack_assert(identical(model$kind, "model_ref") &&
+          identical(model$contained_model_policy$paired_space_output, policy$output) &&
+          identical(model$contained_model_policy$source_space_input, policy$cell_axis_input) &&
+          identical(policy$mode$policy, "add_only_v1"),
+          "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Fitted coordinate publication requires its actual paired contained model.")
+      } else {
+        reads <- Filter(function(x) identical(x$input, binding$name), op$contained_model_reads %||% list())
+        .wb_operation_pack_assert(binding$name %in% ins && op$inputs[[match(binding$name, ins)]]$kind == "model_ref" &&
+          length(reads) == 1L && identical(reads[[1L]]$source_space_input, policy$cell_axis_input) &&
+          identical(policy$mode$policy, "selected_merge_or_full_replace_v1") &&
+          policy$mode$overwrite_parameter %in% names(op$params_schema$properties),
+          "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Projected coordinates require their actual model/query binding and explicit merge control.")
+      }
     }
   }
   manifest
@@ -651,6 +689,8 @@
     attr(request, "current_operation"), attr(request, "registry_inputs"), attr(request, "effective_cells"), request$params)),
     "PRIMITIVE_SOURCE_STALE", "A declared registry selection changed during invocation.")
   .wb_pack_graph_sources_current(bundle, request)
+  for (contract in request$input_contracts) if (identical(contract$reference$status, "verified"))
+    .wb_operation_pack_v3_lifecycle_snapshot(bundle$con, contract$reference$artifact_id)
   .wb_operation_pack_v5_sources_assert_current(bundle, request, attr(request, "registry_inputs"))
   for (guard in attr(request, "source_guards")) guard()
   for (grant in c(request$self_linked_model_payload_grants, request$model_payload_grants) %||% list())
@@ -842,7 +882,7 @@
         function(field) identical(checked$retained_payloads[[output]][[field]], primitive[[field]]), logical(1))) else
       if (primitive$kind == "model_ref") all(vapply(c(
         "engine", "model_type", "model_space_id", "in_space_id", "model_primary_path",
-        "model_tree_manifest", "model_payload_manifest_identity", "model_source_linkage"),
+        "model_tree_manifest", "model_payload_manifest_identity", "model_source_linkage", "model_linkage"),
         function(field) identical(checked$retained_payloads[[output]][[field]], primitive[[field]]), logical(1))) else
         identical(checked$retained_payloads[[output]], primitive)),
       "PRIMITIVE_OUTPUT_INVALID", "Retained table differs from its actual completed invocation output.")
@@ -1165,6 +1205,18 @@
 .wb_pack_model_writes <- function(request, writes) {
   for (name in names(writes)) if (writes[[name]]$value$kind == "model_ref") {
     write <- writes[[name]]; value <- write$value
+    grant <- Filter(function(x) identical(x$name, name), request$outputs)[[1L]]$descriptor$contained_model_write_grant
+    if (!is.null(grant)) {
+      source <- Filter(function(x) identical(x$name, grant$source_space$input_name), request$inputs)[[1L]]
+      source_id <- sub("^space:", "", source$descriptor$source_reference$reference)
+      linkage <- .wb_operation_pack_v3_model_linkage(grant$engine, grant$model_type, source_id,
+        list(count = grant$source_space$selected_dimension_count,
+          identity = grant$source_space$selected_dimension_order_identity))
+      .wb_operation_pack_assert(identical(value$in_space_id, source_id) &&
+        identical(value$model_space_id, grant$paired_space_output$allocated_id) &&
+        identical(value$model_linkage, linkage), "PRIMITIVE_OUTPUT_INVALID",
+        "Contained model must retain its actual fitted source, dimensions and paired coordinate target.")
+    }
     tree <- .wb_operation_pack_v3_model_tree_manifest(write$tree_root,
       value$engine, value$model_type, value$model_payload_entry)
     value$model_tree_manifest <- tree

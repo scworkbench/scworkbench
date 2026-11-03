@@ -1865,12 +1865,19 @@
             "policy": {
               "enum": [
                 "cell_ids_or_set_v1",
-                "feature_ids_or_all_v1"
+                "feature_ids_or_all_v1",
+                "input_id_with_numeric_suffix_v1"
               ]
             },
             "input": {
               "type": "string",
               "pattern": "^[a-z][a-z0-9_]*$"
+            },
+            "numeric_parameter": {
+              "type": "string"
+            },
+            "affix": {
+              "type": "string"
             }
           }
         },
@@ -1967,28 +1974,6 @@
             "affix": {
               "type": "string",
               "minLength": 1
-            }
-          }
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "parameter",
-            "policy",
-            "input"
-          ],
-          "properties": {
-            "parameter": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9_]*$"
-            },
-            "policy": {
-              "const": "model_space_id_v1"
-            },
-            "input": {
-              "type": "string",
-              "pattern": "^[a-z][a-z0-9_]*$"
             }
           }
         }
