@@ -67,6 +67,11 @@
     graph_route <- any(vapply(c(op$inputs, op$outputs), function(x) x$kind == "graph", logical(1)))
     managed_model <- any(vapply(op$inputs, function(x) x$kind == "model_ref", logical(1))) ||
       any(vapply(op$outputs, function(x) x$kind == "model_ref", logical(1)))
+    if (!is.null(op$promotion_closure) && (managed_model ||
+        (length(outs) > 1L && any(vapply(op$outputs, function(x) x$kind == "graph", logical(1))))))
+      .wb_operation_pack_assert(all(vapply(op$promotion_closure, function(x)
+        setequal(unlist(x, use.names = FALSE), outs), logical(1))),
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Declared closure cannot waive mandatory native siblings.")
     if (managed_model) {
       .wb_operation_pack_assert(all(vapply(op$inputs, function(x) x$kind %in% c("space", "model_ref"), logical(1))) &&
         sum(vapply(op$inputs, function(x) x$kind == "space", logical(1))) == 1L &&
@@ -103,6 +108,7 @@
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Space source/target is undeclared.")
     for (output in op$outputs) if (output$kind == "matrix")
       .wb_operation_pack_assert(output$axis_source %in% ins &&
+        identical(op$inputs[[match(output$axis_source, ins)]]$kind, "matrix") &&
         output$matrix_id_parameter %in% names(op$params_schema$properties),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Output source/target is undeclared.")
     for (output in op$outputs) if (output$kind == "feature_table") {
@@ -116,7 +122,7 @@
     for (port in c(op$inputs, op$outputs)) {
       source <- port$feature_associations$registry_source
       if (!is.null(source)) .wb_operation_pack_assert(source %in% ins &&
-        source != port$name && op$inputs[[match(source, ins)]]$kind %in% c("matrix", "feature_table"),
+        op$inputs[[match(source, ins)]]$kind %in% c("matrix", "feature_table"),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Feature registry source must be an explicit matrix or feature-table input.")
     }
   }

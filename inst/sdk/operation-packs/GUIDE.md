@@ -354,3 +354,32 @@ or operation name. It uses the same selected getter and existing dense/memory,
 source-axis and read-completion limits. It does not request a larger source,
 waive getter admission, or establish a total-memory guarantee. Authors should
 use an explicit block parameter for methods that need bounded input partitions.
+
+Current declarations also admit named heterogeneous inputs and outputs. Every
+port is required at execution; `promotion_closure` may name each output's
+transitive required siblings (each entry includes itself). Omitting it retains
+independent outputs. Existing graph/model sibling requirements remain mandatory.
+Scientific public parameter metadata, matrix cell-set/feature bindings and required
+R-package dependencies use the existing catalog, resolver and dependency preflight.
+
+A feature table normally inherits the exact ordered `axis_source`. To supply its
+actual scientific rows instead, declare `feature_associations: {"policy":"supplied"}`
+and omit `axis_source`. `feature_id` remains a nonmissing character association;
+subsets, sorted rows, repeated IDs and empty tables retain their supplied row order
+through native `row_idx`. Optional `registry_source` names an actual matrix or
+feature-table input; only that declared source constrains membership and its matrix
+link. Core does not infer a registry link from feature labels. Feature-table inputs
+may declare the same supplied-association rule. Matrix axes remain unique.
+An observation table with branch-dependent semantics declares `table_semantics`
+as exact `table_type`/`entity_kind` pairs instead of one fixed pair.
+
+Matrix `read_mode` defaults to `ordered_cells` as described above.
+`indexed_selection` permits one nonempty unique feature/cell selection, in supplied
+order, within the admitted input projection; its cell width is bounded by the
+optional block parameter. `ordered_features` requires a block parameter and consumes
+successive bounded feature partitions with the complete admitted ordered cell axis.
+Its logical `context$inputs` plan works with `wb_operation_pack_map_partitions`.
+Optional `reader_name` renames the granted reader without retaining an ordinary
+alias. All modes use the same getter and source guards. Returned matrix primitives
+carry the logical matrix ID, and invocation facts record actual call dimensions and
+completion. These modes do not promise bounded total algorithm memory.

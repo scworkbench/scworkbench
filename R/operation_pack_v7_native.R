@@ -32,7 +32,7 @@
   list(name = name, reference = plan$source$reference, descriptor = descriptor)
 }
 .wb_operation_pack_v7_adapter <- function(adapter, request, operation, inputs, bundle) {
-  adapter <- .wb_operation_pack_v5_adapter(adapter, request)
+  if (!isTRUE(request$current)) adapter <- .wb_operation_pack_v5_adapter(adapter, request)
   for (record in request$inputs) if (record$descriptor$kind %in% c("space", "space_2d")) {
     name <- record$name
     adapter$readers[[name]] <- local({

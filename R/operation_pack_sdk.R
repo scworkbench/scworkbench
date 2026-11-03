@@ -122,7 +122,8 @@ wb_operation_pack_capabilities <- function(backend = NULL, kind = NULL,
 
 #' Map an Already Granted Ordered Partition Reader
 #' @param reader Invocation-scoped reader supplied by core.
-#' @param grant Entry from `context$typed_slice_reads`.
+#' @param grant Ordered logical input plan from `context$inputs`, or an issued
+#'   historical `context$typed_slice_reads` entry.
 #' @param FUN Function of the returned primitive and one-based partition index.
 #' @return Ordered list of callback results. This wraps [wb_partition_axis()]
 #'   and the granted reader; it never accepts a bundle or slices storage itself.

@@ -160,8 +160,9 @@
       list(read=read,completion=function() {
         if (cursor!=(if (mode == "ordered_features") length(features) else length(cells))+1L) .wb_operation_pack_v3_error("PRIMITIVE_READER_INCOMPLETE",
           "Native input selection was not completely consumed.","execution")
-        list(name=name,call_count=calls,cell_count=length(cells),completion="complete",
-          selection_mode=mode,calls=observations)
+        result <- list(name=name,call_count=calls,cell_count=length(cells),completion="complete")
+        if (isTRUE(request$current)) result <- c(result,list(selection_mode=mode,calls=observations))
+        result
       })
     })
     reader_name <- if (isTRUE(request$current)) declaration$reader_name %||% name else name

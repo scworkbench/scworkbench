@@ -119,7 +119,6 @@ wb_operation_pack_sdk_run <- function(bundle, operation, inputs, fault = NULL, s
             if (fault == "after_first_terminal") stop("SDK injected failure after matrix output.")
           })
         }
-        return(original(readers, writers, params, context))
       }
       delegated <- writers$write_terminal_primitive
       count <- 0L
