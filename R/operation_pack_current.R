@@ -377,7 +377,8 @@
   })
   request$input_contracts <- lapply(operation$inputs, function(input) list(name = input$name,
     kind = input$kind, cell_count = length(inputs[[input$name]]$cell_id),
-    max_block_cells = if (input$kind == "matrix") if (is.null(input$block_size_parameter)) length(inputs[[input$name]]$cell_id) else as.integer(params[[input$block_size_parameter]]) else NULL))
+    max_block_cells = if (input$kind == "matrix") if (is.null(input$block_size_parameter) ||
+      identical(input$read_mode, "ordered_features")) length(inputs[[input$name]]$cell_id) else as.integer(params[[input$block_size_parameter]]) else NULL))
   attr(operation, "primitive_contract") <- list(inputs = operation$inputs, outputs = operation$outputs)
   attr(request, "current_operation") <- operation
   attr(request, "source_guards") <- lapply(Filter(function(value) value$kind == "matrix", inputs), function(value)
