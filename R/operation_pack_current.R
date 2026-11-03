@@ -1404,6 +1404,10 @@
         identical(output$kind, "model_ref"), logical(1))))
       closure <- vapply(operation$outputs, `[[`, character(1), "name")
     x$promotion_group <- paste(sort(unique(as.character(unlist(closure %||% list(x$name))))), collapse = ":")
+    if (x$kind %in% c("matrix", "space", "space_2d")) x$materialized_by_terminals <-
+      as.list(vapply(Filter(function(output) !output$kind %in% c("matrix", "space", "space_2d") &&
+        x$name %in% unlist(operation$promotion_closure[[output$name]], use.names = FALSE),
+        operation$outputs), `[[`, character(1), "name"))
     if (!is.null(x$derived_fitted_axis_policy)) x$derived_fitted_axis_policy <- seal(
       x$derived_fitted_axis_policy, "scworkbench.operation_pack.derived_fitted_axis_policy.v1",
       "policy_identity", "policy excluding policy_identity")
