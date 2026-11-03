@@ -304,9 +304,10 @@
       any(vapply(inputs,function(x) identical(x$matrix_id %||% NULL,target),logical(1))))
     .wb_operation_pack_v3_error("PRIMITIVE_OUTPUT_TARGET_INVALID","Output must name a distinct nonempty matrix identifier.","resolution")
   exists <- DBI::dbGetQuery(bundle$con,"SELECT 1 FROM matrices WHERE matrix_id=?;",params=list(target))
-  if (nrow(exists)) .wb_operation_pack_v3_error("PRIMITIVE_OUTPUT_CONFLICT","Native matrix target already exists (add-only contract).","resolution")
+  if (nrow(exists) && (is.null(output$overwrite_parameter) || !isTRUE(params[[output$overwrite_parameter]])))
+    .wb_operation_pack_v3_error("PRIMITIVE_OUTPUT_CONFLICT","Native matrix target already exists; replacement requires its declared overwrite parameter.","resolution")
   policy <- list(output=output$name,target_kind="matrix",target_id_parameter=output$matrix_id_parameter,
-    overwrite_parameter=".native_add_only")
+    overwrite_parameter=output$overwrite_parameter %||% ".native_add_only")
   publication <- .wb_operation_pack_v3_publication_grant(bundle,policy,operation,params,
     request$execution_capability$source_state_identity,inputs)
   features <- source$feature_id;cells <- source$cell_id
@@ -317,7 +318,7 @@
     source_input=output$axis_source,dimensions=list(length(features),length(cells)),
     feature_order_identity=.wb_operation_pack_v2_identity_plain("scworkbench.feature_order.v1",features),
     cell_order_identity=.wb_operation_pack_v2_identity_plain("scworkbench.cell_order.v1",cells),
-    layer=output$layer,feature_type=type)
+    layer=if (isTRUE(request$current)) .wb_pack_matrix_layer(output,params) else output$layer,feature_type=type)
   logical$grant_identity <- .wb_operation_pack_v2_identity_scoped(
     "scworkbench.operation_pack.logical_matrix_grant.v5","grant excluding grant_identity",logical)
   attr(logical,"features")<-features;attr(logical,"cells")<-cells

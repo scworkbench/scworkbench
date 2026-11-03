@@ -2,6 +2,42 @@
 # matrix and primitive owners, never routing by ABI.
 .wb_pack_current <- function(x) identical(x$schema_version, "scworkbench.operation_pack.current")
 
+.wb_pack_matrix_layer <- function(output, params) {
+  layer <- output$layer
+  if (is.list(layer)) layer <- paste0(layer$prefix %||% "", as.character(params[[layer$parameter]]))
+  wb_matrix_layer_semantics(layer)$layer
+}
+
+# Reuse the existing registry getters/snapshot owners, retaining only logical
+# scientific metadata for these invocation-scoped, single-use readers.
+.wb_pack_registry_values <- function(bundle, operation, inputs, cells) {
+  declarations <- operation$registry_reads %||% list()
+  stats::setNames(lapply(declarations, function(read) {
+    if (read$kind == "session_cell_axis") {
+      axis <- .wb_operation_pack_v3_session_axis_snapshot(list(
+        selection_policy = "effective_session_cells_v1", coverage_policy = "exact_complete_order_v1"),
+        cells, "current", "current", "current", NULL)
+      return(list(cell_id = as.character(unlist(axis$cell_id, use.names = FALSE))))
+    }
+    snapshot <- .wb_operation_pack_v3_feature_annotation_snapshot(bundle, read, inputs, list())
+    selected <- inputs[[read$matrix_input]]$feature_id
+    rows <- snapshot$rows[match(selected, vapply(snapshot$rows, `[[`, character(1), "feature_id"))]
+    .wb_operation_pack_assert(!any(vapply(rows, is.null, logical(1))),
+      "PRIMITIVE_SOURCE_UNAVAILABLE", "Selected annotations exceed their declared matrix axis.")
+    list(matrix_id = snapshot$matrix_id, fields = snapshot$fields, rows = rows)
+  }), vapply(declarations, `[[`, character(1), "name"))
+}
+
+.wb_pack_dependency_facts <- function(operation, values) {
+  lapply(operation$registry_reads %||% list(), function(read) {
+    value <- values[[read$name]]
+    list(name = read$name, kind = read$kind, reference = if (read$kind == "session_cell_axis")
+      "session:selected_cells" else paste0("matrix:", value$matrix_id, "/feature_annotations"),
+      count = if (read$kind == "session_cell_axis") length(value$cell_id) else length(value$rows),
+      content_identity = .wb_operation_pack_v2_identity_plain("scworkbench.registry.selection", value))
+  })
+}
+
 # Supplied feature IDs are row associations, not a unique matrix axis. The
 # existing table owner preserves them by row_idx, including empty/repeated rows.
 .wb_pack_feature_associations <- function(value, declaration, inputs, bundle) {
@@ -39,6 +75,17 @@
       "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Operation namespace differs.")
     ins <- vapply(op$inputs, `[[`, character(1), "name")
     outs <- vapply(op$outputs, `[[`, character(1), "name")
+    registry <- op$registry_reads %||% list()
+    registry_names <- vapply(registry, `[[`, character(1), "name")
+    .wb_operation_pack_assert(!anyDuplicated(c(ins, registry_names)),
+      "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Registry and primitive inputs require distinct names.")
+    .wb_operation_pack_assert(length(ins) > 0L || any(vapply(registry, function(x)
+      x$kind == "session_cell_axis", logical(1))), "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID",
+      "An operation without primitive inputs requires its explicit selected session-cell dependency.")
+    for (read in registry) if (read$kind == "matrix_feature_annotations")
+      .wb_operation_pack_assert(read$matrix_input %in% ins &&
+        op$inputs[[match(read$matrix_input, ins)]]$kind == "matrix",
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Feature annotations require a declared matrix input.")
     .wb_operation_pack_assert(!anyDuplicated(ins) && !anyDuplicated(outs),
       "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Duplicate input/output name.")
     for (input in op$inputs) {
@@ -51,12 +98,16 @@
         .wb_operation_pack_assert(!is.null(input$block_size_parameter),
           "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Ordered feature reads require a declared block parameter.")
     }
-    readers <- vapply(op$inputs, function(x) x$reader_name %||% x$name, character(1))
+    readers <- c(vapply(op$inputs, function(x) x$reader_name %||% x$name, character(1)), registry_names)
     .wb_operation_pack_assert(!anyDuplicated(readers), "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Duplicate reader name.")
     for (binding in op$parameter_bindings %||% list())
       .wb_operation_pack_assert(binding$parameter %in% names(op$params_schema$properties) &&
         binding$input %in% ins && op$inputs[[match(binding$input, ins)]]$kind == "matrix",
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Parameter binding requires a declared parameter and matrix input.")
+    for (binding in op$parameter_bindings %||% list()) if (binding$policy == "input_id_with_numeric_suffix_v1")
+      .wb_operation_pack_assert(binding$numeric_parameter %in% names(op$params_schema$properties) &&
+        is.character(binding$affix) && length(binding$affix) == 1L,
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Derived target requires its declared numeric parameter and affix.")
     if (!is.null(op$promotion_closure)) {
       closure <- lapply(op$promotion_closure, unlist, use.names = FALSE)
       .wb_operation_pack_assert(setequal(names(closure), outs) && all(vapply(outs, function(name)
@@ -96,11 +147,23 @@
       all(vapply(op$inputs, function(x) x$kind %in% c("matrix", "graph", "cell_vector"), logical(1))) &&
       all(vapply(op$outputs, function(x) x$kind %in% c("graph", "obs_table"), logical(1))),
       "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Graph operations require existing graph source and terminal owners.")
-    for (output in op$outputs) if (output$kind %in% c("cell_vector", "cell_vector_family", "relation_family", "path_2d_family", "space_path_family"))
-      .wb_operation_pack_assert(output$axis_source %in% ins &&
+    for (output in op$outputs) if (output$kind %in% c("cell_vector", "cell_vector_family", "relation_family", "path_2d_family", "space_path_family")) {
+      registry_axis <- output$kind == "cell_vector" && output$axis_source %in% registry_names &&
+        registry[[match(output$axis_source, registry_names)]]$kind == "session_cell_axis"
+      groups <- output$key_groups
+      if (!is.null(groups)) {
+        keys <- c(unlist(groups$required_keys, use.names = FALSE),
+          unlist(lapply(groups$optional_groups, `[[`, "keys"), use.names = FALSE))
+        .wb_operation_pack_assert(output$kind == "cell_vector_family" && !anyNA(keys) &&
+          all(nzchar(keys)) && !anyDuplicated(keys) && output$axis_source %in% ins &&
+          op$inputs[[match(output$axis_source, ins)]]$kind == "matrix",
+          "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Declared family groups require unique bounded keys and inherited matrix cells.")
+      }
+      .wb_operation_pack_assert(registry_axis || !is.null(groups) || (output$axis_source %in% ins &&
         (identical(op$inputs[[match(output$axis_source, ins)]]$kind, output$kind) ||
-          (managed_model && output$kind == "cell_vector" && op$inputs[[match(output$axis_source, ins)]]$kind == "space")),
+          (managed_model && output$kind == "cell_vector" && op$inputs[[match(output$axis_source, ins)]]$kind == "space"))),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Output requires its declared inherited input axes.")
+    }
     for (output in op$outputs) if (output$kind %in% c("space", "space_2d"))
       .wb_operation_pack_assert(output$axis_source %in% ins &&
         identical(op$inputs[[match(output$axis_source, ins)]]$kind, output$kind) &&
@@ -111,6 +174,13 @@
         identical(op$inputs[[match(output$axis_source, ins)]]$kind, "matrix") &&
         output$matrix_id_parameter %in% names(op$params_schema$properties),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Output source/target is undeclared.")
+    for (output in op$outputs) if (output$kind == "matrix") {
+      .wb_operation_pack_assert(is.null(output$overwrite_parameter) ||
+        output$overwrite_parameter %in% names(op$params_schema$properties),
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Overwrite parameter is undeclared.")
+      .wb_operation_pack_assert(!is.list(output$layer) || output$layer$parameter %in% names(op$params_schema$properties),
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Layer parameter is undeclared.")
+    }
     for (output in op$outputs) if (output$kind == "feature_table") {
       if (is.null(output$feature_associations))
         .wb_operation_pack_assert(output$axis_source %in% ins &&
@@ -179,7 +249,8 @@
     definition$pack_abi_version <- definition$v2_definition <- NULL
     definition$current_definition <- op
     definition$replay_equivalence <- op$replay_equivalence
-    definition$cell_axis_policy <- if (all(vapply(op$inputs, function(x) x$kind %in% c("feature_table", "obs_table", "path_2d_family", "graph"), logical(1)))) "none" else "required"
+    definition$cell_axis_policy <- if (!any(vapply(op$registry_reads %||% list(), function(x) x$kind == "session_cell_axis", logical(1))) &&
+      all(vapply(op$inputs, function(x) x$kind %in% c("feature_table", "obs_table", "path_2d_family", "graph"), logical(1)))) "none" else "required"
     definition$coverage <- stats::setNames(lapply(op$inputs, function(x)
       if (x$participation == "reference") "reference_only" else "cell_indexed"),
       vapply(op$inputs, `[[`, character(1), "name"))
@@ -311,7 +382,8 @@
       session_id = bundle$pybench_session_binding$session_id %||% NULL,
       run_id = context$run_id, effective_cells = effective_cells)
     value <- list(outputs = result$outputs, params = params,
-      primitive_source_occurrences = .wb_prov_native_source_occurrences(bundle, result$request$inputs))
+      primitive_source_occurrences = .wb_prov_native_source_occurrences(bundle, result$request$inputs),
+      registry_dependencies = result$receipt$ledger$dependencies %||% list())
     tables <- Filter(function(x) x$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph"), resolved)
     if (length(tables)) value$primitive_input_references <- lapply(tables, .wb_prim_summary)
     value
@@ -356,6 +428,10 @@
   request$execution_capability <- list(source_state_identity =
     .wb_operation_pack_v2_identity_plain("scworkbench.invocation.sources",
       lapply(request$inputs, function(record) record$descriptor$source_reference)))
+  attr(request, "registry_values") <- .wb_pack_registry_values(bundle, operation, inputs, effective_cells)
+  attr(request, "registry_inputs") <- inputs
+  attr(request, "effective_cells") <- effective_cells
+  request$registry_reads <- list()
   request$outputs <- lapply(operation$outputs, function(output) {
     if (output$kind == "matrix") return(.wb_operation_pack_v5_matrix_output_grant(
       bundle, request, operation, output, inputs, params,
@@ -389,6 +465,9 @@
 }
 
 .wb_pack_sources_current <- function(bundle, request) {
+  .wb_operation_pack_assert(identical(attr(request, "registry_values"), .wb_pack_registry_values(bundle,
+    attr(request, "current_operation"), attr(request, "registry_inputs"), attr(request, "effective_cells"))),
+    "PRIMITIVE_SOURCE_STALE", "A declared registry selection changed during invocation.")
   .wb_pack_graph_sources_current(bundle, request)
   for (guard in attr(request, "source_guards")) guard()
   for (grant in request$self_linked_model_payload_grants %||% list())
@@ -410,7 +489,8 @@
 }
 
 .wb_pack_adapter <- function(request, operation, inputs, stage_root, bundle) {
-  base <- .wb_operation_pack_v2_capability_adapter(request, operation, inputs, stage_root, bundle)
+  base <- .wb_operation_pack_v2_capability_adapter(request, operation, inputs, stage_root, bundle,
+    registry_read_values = attr(request, "registry_values"))
   state <- base$state
   state$matrix_reader_plans <- list(); state$native_readers <- list()
   base$close_matrix_readers <- function() {
@@ -426,7 +506,7 @@
 
 .wb_pack_context <- function(request, inputs) {
   list(graph_source_axes = .wb_operation_pack_v4_graph_source_context(request),
-    run_id = request$transition$run_id, input_ids = lapply(inputs, function(x) x$space_id %||% x$model_space_id),
+    run_id = request$transition$run_id, input_ids = lapply(inputs, function(x) x$matrix_id %||% x$space_id %||% x$model_space_id),
     inputs = stats::setNames(lapply(names(inputs), function(name) {
     value <- inputs[[name]]
     contract <- Filter(function(x) identical(x$name, name), request$input_contracts)[[1L]]
@@ -434,9 +514,9 @@
     list(kind = value$kind, features = if (value$kind %in% c("matrix", "feature_table"))
       .wb_operation_pack_v2_primitive_features(value) else NULL, cells = value$cell_id,
       max_block_cells = contract$max_block_cells,
-      chunk_axis = if (identical(declaration$read_mode, "ordered_features")) "features" else NULL,
-      requested_chunk_size = if (identical(declaration$read_mode, "ordered_features")) as.integer(request$params[[declaration$block_size_parameter]]) else NULL,
-      call_discipline = if (identical(declaration$read_mode, "ordered_features")) "ordered_partition_exactly_once" else NULL)
+      chunk_axis = if (value$kind == "matrix") if (identical(declaration$read_mode, "ordered_features")) "features" else "cells" else NULL,
+      requested_chunk_size = if (value$kind == "matrix") if (is.null(declaration$block_size_parameter)) length(value$cell_id) else as.integer(request$params[[declaration$block_size_parameter]]) else NULL,
+      call_discipline = if (value$kind == "matrix" && !identical(declaration$read_mode, "indexed_selection")) "ordered_partition_exactly_once" else NULL)
   }), names(inputs)))
 }
 
@@ -445,6 +525,11 @@
   .wb_operation_pack_assert(setequal(names(writes), expected),
     "PRIMITIVE_OUTPUT_INCOMPLETE", "Required output closure is incomplete.")
   reads <- unname(lapply(adapter$state$native_readers, function(reader) reader$completion()))
+  for (read in operation$registry_reads %||% list()) {
+    calls <- Filter(function(x) identical(x$category, "registry_read") && identical(x$name, read$name), adapter$state$reader_calls)
+    .wb_operation_pack_assert(length(calls) == 1L, "PRIMITIVE_READER_INCOMPLETE", "Declared registry reader must be consumed exactly once.")
+    reads[[length(reads) + 1L]] <- list(name = read$name, call_count = 1L, completion = "complete")
+  }
   for (input in operation$inputs) if (input$kind != "matrix") {
     if (input$kind == "graph") {
       cursor <- adapter$state$graph_cursors[[input$name]]
@@ -508,7 +593,8 @@
         payload_sha256 = .wb_operation_pack_v2_file_sha256(writes[[name]]$payload),
         graph = writes[[name]]$graph_observation, graph_policy = if (value$kind == "graph")
           Filter(function(x) identical(x$output_name, name), request$graph_write_grants)[[1L]] else NULL)
-    }), reads = reads, completion = "published")
+    }), dependencies = .wb_pack_dependency_facts(operation, attr(request, "registry_values")),
+    reads = reads, completion = "published")
   list(outputs = outputs, ledger = ledger)
 }
 
@@ -592,6 +678,7 @@
     same(ledger$source$definition, source$operation_definition_identities[[operation]]))) return(FALSE)
   resolved <- inputs$execution_inputs$resolved
   input_names <- vapply(ledger$inputs, function(x) x$name %||% "", character(1))
+  if (!same(ledger$dependencies %||% list(), inputs$registry_dependencies %||% list())) return(FALSE)
   if (anyDuplicated(input_names) || !setequal(input_names, names(resolved))) return(FALSE)
   for (input in ledger$inputs) {
     actual <- resolved[[input$name]]

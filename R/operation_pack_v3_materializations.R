@@ -645,7 +645,7 @@
     output, value, grant, operation = NULL) {
   matrix_id <- as.character(grant$target_id)[1]
   layer_semantics <- .wb_operation_pack_v3_matrix_layer_metadata(operation,
-    output, value$meta)
+    output, value$meta, result$request$params)
   layer <- if (is.null(layer_semantics))
     paste0("log1p_cp", result$request$params$scale_factor) else layer_semantics$layer
   descriptor <- result$request$outputs[[match(output,vapply(result$request$outputs, `[[`, character(1), "name"))]]$descriptor
@@ -850,7 +850,8 @@
         !identical(publication$mode, "add"))
       value$promotion_mode <- "merge_space_2d"
     result$outputs[[name]] <- value
-    if (isTRUE(attr(operation, "current_contract"))) result$outputs[[name]]$publication_grant <- NULL
+    if (isTRUE(attr(operation, "current_contract")) && identical(publication$mode, "add"))
+      result$outputs[[name]]$publication_grant <- NULL
     if (identical(publication$schema,
         "scworkbench.operation_pack.space_2d_publication_grant.v1")) {
       .wb_operation_pack_v3_publish_space2d(bundle, result, name, value,

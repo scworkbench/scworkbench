@@ -233,6 +233,28 @@
               "type": "string"
             },
             "layer": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "parameter"
+                  ],
+                  "properties": {
+                    "parameter": {
+                      "type": "string"
+                    },
+                    "prefix": {
+                      "type": "string"
+                    }
+                  }
+                }
+              ]
+            },
+            "overwrite_parameter": {
               "type": "string"
             }
           }
@@ -365,6 +387,48 @@
                 "continuous",
                 "categorical"
               ]
+            },
+            "key_groups": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "required_keys",
+                "optional_groups"
+              ],
+              "properties": {
+                "required_keys": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "optional_groups": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "name",
+                      "keys"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "keys": {
+                        "type": "array",
+                        "minItems": 1,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
             }
           }
         },
@@ -560,7 +624,7 @@
         },
         "inputs": {
           "type": "array",
-          "minItems": 1,
+          "minItems": 0,
           "items": {
             "$ref": "#/$defs/input"
           }
@@ -663,6 +727,13 @@
             "items": {
               "type": "string"
             }
+          }
+        },
+        "registry_reads": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/current_registry_read"
           }
         }
       }
@@ -990,12 +1061,19 @@
         "policy": {
           "enum": [
             "cell_ids_or_set_v1",
-            "feature_ids_or_all_v1"
+            "feature_ids_or_all_v1",
+            "input_id_with_numeric_suffix_v1"
           ]
         },
         "input": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "numeric_parameter": {
+          "type": "string"
+        },
+        "affix": {
+          "type": "string"
         }
       }
     },
@@ -1058,6 +1136,55 @@
           "type": "string"
         }
       }
+    },
+    "current_registry_read": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "session_cell_axis"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind",
+            "matrix_input",
+            "fields"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "matrix_feature_annotations"
+            },
+            "matrix_input": {
+              "type": "string"
+            },
+            "fields": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 1,
+              "items": {
+                "const": "feature_type"
+              }
+            }
+          }
+        }
+      ]
     }
   }
 }

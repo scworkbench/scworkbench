@@ -612,6 +612,8 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
     run_inputs$primitive_input_references <- res$primitive_input_references
   if (!is.null(res$primitive_source_occurrences))
     run_inputs$primitive_source_occurrences <- res$primitive_source_occurrences
+  if (length(res$registry_dependencies %||% list()))
+    run_inputs$registry_dependencies <- res$registry_dependencies
   pack_identity <- .wb_operation_pack_identity_for_op(op_name)
   # Current core wrappers return the exact admitted effective callback params,
   # including array shape for a single selected key/feature. Preserve that

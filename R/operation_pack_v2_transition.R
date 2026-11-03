@@ -916,7 +916,12 @@
       state$reader_calls[[length(state$reader_calls) + 1L]] <- list(
         category = "registry_read", name = name)
       value <- .wb_operation_pack_v2_deep_copy(registry_read_values[[name]])
-      structure(value, class = c("wb_operation_pack_feature_set_registry", "list"))
+      kind <- if (isTRUE(request$current)) Filter(function(x) identical(x$name, name),
+        operation$registry_reads)[[1L]]$kind else "feature_set_registry"
+      structure(value, class = c(switch(kind,
+        session_cell_axis = "wb_operation_pack_session_cell_axis",
+        matrix_feature_annotations = "wb_operation_pack_matrix_feature_annotations",
+        "wb_operation_pack_feature_set_registry"), "list"))
     }
   }), names(registry_read_values))
   readers <- c(readers, registry_readers)
@@ -978,12 +983,29 @@
       }
     }
     if (isTRUE(request$current) && declaration$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) {
-      axis <- inputs[[declaration$axis_source]]$cell_id
+      source <- inputs[[declaration$axis_source]] %||% attr(request, "registry_values")[[declaration$axis_source]]
+      axis <- source$cell_id
+      grouped_keys <- NULL
+      if (!is.null(declaration$key_groups)) {
+        groups <- declaration$key_groups
+        selected <- unique(value$key)
+        required <- unlist(groups$required_keys, use.names = FALSE)
+        optional <- unlist(lapply(groups$optional_groups, `[[`, "keys"), use.names = FALSE)
+        .wb_operation_pack_assert(is.character(value$key) && !anyNA(value$key) &&
+          all(required %in% selected) && all(selected %in% c(required, optional)) &&
+          all(vapply(groups$optional_groups, function(group) {
+            keys <- unlist(group$keys, use.names = FALSE)
+            !any(keys %in% selected) || all(keys %in% selected)
+          }, logical(1))) && identical(selected, c(required, optional[optional %in% selected])),
+          "PRIMITIVE_OUTPUT_AXIS_INVALID", "Family keys differ from their declared complete ordered groups.")
+        grouped_keys <- rep(selected, each = length(axis))
+        axis <- rep(axis, length(selected))
+      }
       if (is.null(value$cell_id)) value <- structure(
         append(unclass(value), list(cell_id = axis), after = if (declaration$kind %in% c("cell_vector_family", "relation_family") &&
           !is.null(value$key)) match("key", names(value)) else match("kind", names(value))), class = class(value))
       if (declaration$kind %in% c("cell_vector_family", "relation_family")) {
-        keys <- inputs[[declaration$axis_source]]$key
+        keys <- grouped_keys %||% source$key
         if (is.null(value$key)) value <- structure(append(unclass(value), list(key = keys),
           after = match("kind", names(value))), class = class(value))
         .wb_operation_pack_assert(identical(value$key, keys),
