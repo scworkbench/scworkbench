@@ -508,3 +508,34 @@ numerical proof trees. Their completion facts and actual retained producer refs
 join the ordinary invocation ledger and provenance DAG. Validation uses the
 session's bound snapshot; it does not continuously cancel work when a separate
 live bundle changes during or after the callback.
+
+A model fitted from a matrix declares the existing
+`matrix_trained_contained_model_closure_policy`: its actual matrix input,
+latent-dimension parameter, paired fitted space and mandatory terminal siblings.
+A paired fitted space may omit `space_id_parameter`; core allocates its ID and
+returns it from the space writer. The callback emits its learned component
+labels, while core checks their uniqueness and declared dimension count. Query
+outputs still declare their target parameter. Contained model readers retain
+complete fitted feature order and fitted-cell/model/space bindings; loading a
+pickle-capable scientific model still requires the method's explicit trust
+input. Native fitted-space authority comes from the actual complete producer
+and output bindings, without constructing a legacy request or receipt.
+
+`ordered_cell_metadata` registry reads resolve the declared field parameters
+against the admitted matrix cell order using the existing typed snapshot owner.
+Complete space unions declare current `space_reads` with `full_input_axis_v1`;
+the existing derived-axis owner checks their dimensions, disjointness, exact
+membership and method-emitted final order. Producer-lineage reads require their
+actual retained model, projection summary and query-space producer. A staged
+value alone does not establish that lineage.
+
+Declare pre-encoded JSON table fields as character scalar columns. A `json`
+class attribute is not a typed scalar storage declaration. Current
+`retained_parameters` may preserve an effective parameter value or actual
+output metadata such as a matrix layer's semantics; these derived facts are
+retained invocation parameters, not additional scientific callback inputs.
+A matrix input's optional `nonnegative_integer_v1` value policy applies only
+to that input. Continuous decoder outputs use the logical matrix writer and
+retain their values without integer conversion, renormalization or implicit
+log transformation. Required device dependencies use the existing core device
+preflight owner.
