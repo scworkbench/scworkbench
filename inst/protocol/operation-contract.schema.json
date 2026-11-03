@@ -3374,6 +3374,13 @@
           "items": {
             "$ref": "#/$defs/scientific_producer_lineage_read"
           }
+        },
+        "retained_parameters": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/current_retained_parameter"
+          }
         }
       }
     },
@@ -4100,6 +4107,45 @@
         },
         "call_discipline": {
           "const": "exactly_once"
+        }
+      }
+    },
+    "current_retained_parameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "source"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "source": {
+          "enum": [
+            "effective_parameter_value",
+            "output_meta"
+          ]
+        },
+        "output": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "input": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "parameter": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "field": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "required": {
+          "type": "boolean"
         }
       }
     }

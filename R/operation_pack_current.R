@@ -348,6 +348,10 @@
         op$inputs[[match(source, ins)]]$kind %in% c("matrix", "feature_table"),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Feature registry source must be an explicit matrix or feature-table input.")
     }
+    for (item in op$retained_parameters %||% list()) .wb_operation_pack_assert(
+      (item$source == "effective_parameter_value" && item$parameter %in% names(op$params_schema$properties)) ||
+        (item$source == "output_meta" && item$output %in% outs),
+      "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Retained scientific metadata requires its actual declared parameter or output.")
     publications <- op$publication_policies %||% list()
     .wb_operation_pack_assert(!anyDuplicated(vapply(publications, `[[`, character(1), "output")),
       "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Duplicate publication policy.")
@@ -575,7 +579,7 @@
       session_id = bundle$pybench_session_binding$session_id %||% NULL,
       run_id = context$run_id, effective_cells = effective_cells)
     requests <- .wb_operation_pack_v2_stage_registry_requests(bundle, result)
-    value <- list(outputs = Filter(function(x) x$kind != "cell_set_family_admission", result$outputs), params = params,
+    value <- list(outputs = Filter(function(x) x$kind != "cell_set_family_admission", result$outputs), params = result$receipt$ledger$parameters,
       operation_pack_registry_requests = requests,
       primitive_source_occurrences = .wb_prov_native_source_occurrences(bundle, result$request$inputs),
       registry_dependencies = result$receipt$ledger$dependencies %||% list())
@@ -929,12 +933,17 @@
             .wb_operation_pack_v3_unscoped_identity(value$model_tree_manifest$manifest_identity)),
           payload_manifest_identity = value$model_payload_manifest_identity) else list()))
   })
+  retained <- .wb_operation_pack_v2_retained_parameters(operation,
+    request$params, request$params, attr(request, "registry_inputs"),
+    lapply(writes, `[[`, "value"))
+  effective_parameters <- if (length(retained)) utils::modifyList(request$params,
+    retained, keep.null = TRUE) else request$params
   # Only invocation facts and scientific output references/seals are persisted.
   ledger <- list(schema = "scworkbench.operation.invocation", run_id = request$transition$run_id,
     operation = operation$qualified_name,
     source = list(distribution = registration$identity$distribution_identity,
       definition = registration$identity$operation_definition_identities[[operation$qualified_name]]),
-    parameters = request$params,
+    parameters = effective_parameters,
     inputs = lapply(request$inputs, function(record) list(name = record$name,
       kind = record$descriptor$kind, matrix_id = record$descriptor$matrix_id,
       source = list(reference = record$descriptor$source_reference$reference,
