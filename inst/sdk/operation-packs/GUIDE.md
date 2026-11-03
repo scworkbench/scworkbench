@@ -343,3 +343,14 @@ retained inputs use independently verified native getters and provenance.
 After durable publication, transient graph partitions and custody headers retire
 through the existing publication workspace. Historical versioned graph recipes
 retain their own original contracts.
+
+For a current `matrix` input, `block_size_parameter` is optional and describes
+input read scheduling. When present, it must name a declared scientific
+parameter; that value bounds each next ordered cell partition. When absent,
+there is no parameterized input partition discipline: the ordinary logical
+reader may return the whole admitted selection, or successive ordered parts of
+it. This convention applies to matrix inputs independently of the output kind
+or operation name. It uses the same selected getter and existing dense/memory,
+source-axis and read-completion limits. It does not request a larger source,
+waive getter admission, or establish a total-memory guarantee. Authors should
+use an explicit block parameter for methods that need bounded input partitions.

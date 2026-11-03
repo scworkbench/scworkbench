@@ -73,6 +73,7 @@
               ]
             },
             "block_size_parameter": {
+              "description": "Optional link to a declared parameter bounding successive ordered cell partitions. If absent, the same logical selected getter may read the whole admitted selection or ordered parts, subject to existing source/getter/dense-memory limits; this is independent of output kind.",
               "type": "string"
             },
             "feature_selection_parameter": {
