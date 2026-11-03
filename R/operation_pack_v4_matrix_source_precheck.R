@@ -2,7 +2,7 @@
 # This helper is wired only for explicit ABI4 retained_matrix_axis declarations.
 .wb_operation_pack_v4_matrix_sources_precheck <- function(session, bundle, op_name, inputs) {
   record <- .wb_operation_pack_registry$operations[[op_name]]
-  operation <- if (is.null(record)) NULL else record$definition$v4_definition
+  operation <- if (is.null(record)) NULL else record$definition$current_definition %||% record$definition$v4_definition
   if (is.null(operation)) return(list())
   declarations <- list()
   policies <- list()

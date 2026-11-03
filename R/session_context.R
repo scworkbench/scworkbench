@@ -424,7 +424,8 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
       "This operation declares no cell axis; explicit cell selection is unsupported.", "resolution")
   validated <- .wb_validate_op_inputs_contract(op_name = op_name, inputs = inputs, session = session)
   inputs <- validated$inputs
-  graph_operation <- (.wb_operation_pack_registry$operations[[op_name]] %||% list())$definition$v4_definition
+  graph_definition <- (.wb_operation_pack_registry$operations[[op_name]] %||% list())$definition
+  graph_operation <- graph_definition$current_definition %||% graph_definition$v4_definition
   if(!is.null(graph_operation)) {
     graph_outputs <- Filter(function(output)identical(output$kind,"graph"),graph_operation$outputs)
     if(length(graph_outputs)) {

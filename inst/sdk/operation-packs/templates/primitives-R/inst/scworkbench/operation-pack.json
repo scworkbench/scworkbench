@@ -825,7 +825,7 @@
               "input_name": "metadata",
               "axis_kind": "cell",
               "selection_mode": "retained_input_axis",
-              "source_binding_selector": {}
+              "source_binding_selector": null
             }
           ],
           "resource_budgets": {
