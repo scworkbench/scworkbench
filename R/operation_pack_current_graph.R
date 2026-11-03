@@ -10,12 +10,20 @@
     identical(ledger$completion, "complete") && identical(ledger$operation, issued$operation) &&
     length(outputs) == 1L && identical(outputs[[1L]]$kind, "graph"),
     "GRAPH_SOURCE_AUTHORITY_INVALID", "Graph source differs from its exact completed producer.")
+  expected <- outputs[[1L]]$graph
+  if (is.null(expected)) {
+    owner <- bundle$staging_source_bundle %||% bundle
+    native <- .wb_pack_published_primitive(owner, grant$staged_source$run_id, grant$staged_source$output)
+    .wb_graph_require(isTRUE(native$published) && identical(native$value$kind, "graph"),
+      "GRAPH_SOURCE_AUTHORITY_INVALID", "Retired graph source has no exact independently verified native producer.")
+    expected <- wb_art_graph_info(owner, native$artifact_id)
+  }
   actual <- issued$stage$seal
   actual$component_counts <- c(list(header = "1"), stats::setNames(lapply(.wb_graph_components(),
     function(component) .wb_graph_count(issued$stage$con, "staged", component)), .wb_graph_components()))
   for (field in c("content_identity", "binding_identity", "descriptor_identity", "component_counts"))
     .wb_graph_require(identical(.wb_operation_pack_canonical_json(grant[[field]]),
-      .wb_operation_pack_canonical_json(outputs[[1L]]$graph[[field]])) &&
+      .wb_operation_pack_canonical_json(expected[[field]])) &&
       identical(.wb_operation_pack_canonical_json(grant[[field]]),
         .wb_operation_pack_canonical_json(actual[[field]])),
       "GRAPH_SOURCE_AUTHORITY_INVALID", "Graph source differs from the actual producer output.")

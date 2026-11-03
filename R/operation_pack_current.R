@@ -56,6 +56,8 @@
       function(x) x$kind == op$inputs[[1L]]$kind && x$kind %in% c("matrix", "space", "space_2d", "relation_family", "path_2d_family", "space_path_family"), logical(1))), "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID",
       "Current operations use matrix IO or owned primitives.")
     if (graph_route) .wb_operation_pack_assert(
+      sum(vapply(op$inputs, function(x) x$kind == "graph", logical(1))) <= 1L &&
+      sum(vapply(op$outputs, function(x) x$kind == "graph", logical(1))) <= 1L &&
       all(vapply(op$inputs, function(x) x$kind %in% c("matrix", "graph", "cell_vector"), logical(1))) &&
       all(vapply(op$outputs, function(x) x$kind %in% c("graph", "obs_table"), logical(1))),
       "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Graph operations require existing graph source and terminal owners.")
@@ -475,6 +477,8 @@
     committed <- .wb_pack_published_primitive(bundle, run$run_id)$committed
     checked <- .wb_operation_pack_record_validate(path, load_payloads = TRUE,
       bundle = if (committed) bundle else NULL)
+    verification_stage <- attr(checked$retained_payloads[[output]], "graph_stage", exact = TRUE)
+    if (is.environment(verification_stage)) on.exit(.wb_graph_stage_discard(verification_stage), add = TRUE)
     .wb_operation_pack_assert(isTRUE(checked$ok) && identical(checked$ledger$completion, "complete") &&
       .wb_pack_call_matches(checked$ledger, run$op_name, run$params, run$operation_pack, run$inputs,
         if (primitive$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) primitive$cell_id else NULL,

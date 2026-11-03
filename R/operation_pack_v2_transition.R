@@ -1260,7 +1260,11 @@
         return(fail("invocation_call_facts_mismatch"))
     }
   }
-  values <- list(); published_outputs <- character()
+  values <- list(); published_outputs <- character(); complete <- FALSE
+  on.exit(if (!complete) for (value in values) {
+    stage <- attr(value, "graph_stage", exact = TRUE)
+    if (is.environment(stage)) .wb_graph_stage_discard(stage)
+  }, add = TRUE)
   for (output in ledger$outputs) {
     if (!grepl("^[A-Za-z][A-Za-z0-9_]*$", output$name)) return(fail("invalid_output_reference"))
     if (!is.null(bundle) && output$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph")) {
@@ -1374,6 +1378,7 @@
     if (cursor != length(value$cell_id) + 1L) return(fail("matrix_fragment_coverage_gap"))
     if (load_payloads) values[[output$name]] <- value
   }
+  complete <- TRUE
   list(ok = TRUE, state = list(state = if (ledger$completion == "complete") "reopened" else "published"),
     ledger = ledger, retained_payloads = values, published_outputs = published_outputs)
 }
