@@ -3829,49 +3829,14 @@
       }
     },
     "dependency": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "requirement_id",
-        "kind",
-        "name",
-        "version",
-        "disposition",
-        "import_probe"
-      ],
-      "properties": {
-        "requirement_id": {
-          "type": "string"
+      "oneOf": [
+        {
+          "$ref": "#/$defs/r_package_dependency"
         },
-        "kind": {
-          "const": "r_package"
-        },
-        "name": {
-          "type": "string"
-        },
-        "version": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "scheme",
-            "specifier"
-          ],
-          "properties": {
-            "scheme": {
-              "const": "r_package_version_constraint_v1"
-            },
-            "specifier": {
-              "type": "string"
-            }
-          }
-        },
-        "disposition": {
-          "const": "required"
-        },
-        "import_probe": {
-          "type": "string"
+        {
+          "$ref": "#/$defs/device_dependency"
         }
-      }
+      ]
     },
     "current_registry_read": {
       "oneOf": [
@@ -4146,6 +4111,86 @@
         },
         "required": {
           "type": "boolean"
+        }
+      }
+    },
+    "r_package_dependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requirement_id",
+        "kind",
+        "name",
+        "version",
+        "disposition",
+        "import_probe"
+      ],
+      "properties": {
+        "requirement_id": {
+          "type": "string"
+        },
+        "kind": {
+          "const": "r_package"
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "scheme",
+            "specifier"
+          ],
+          "properties": {
+            "scheme": {
+              "const": "r_package_version_constraint_v1"
+            },
+            "specifier": {
+              "type": "string"
+            }
+          }
+        },
+        "disposition": {
+          "const": "required"
+        },
+        "import_probe": {
+          "type": "string"
+        }
+      }
+    },
+    "device_dependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requirement_id",
+        "kind",
+        "name",
+        "disposition",
+        "probe"
+      ],
+      "properties": {
+        "requirement_id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "kind": {
+          "const": "device_runtime"
+        },
+        "name": {
+          "enum": [
+            "cpu",
+            "cuda",
+            "metal"
+          ]
+        },
+        "disposition": {
+          "const": "required"
+        },
+        "probe": {
+          "enum": [
+            "core_device_availability_v1"
+          ]
         }
       }
     }
