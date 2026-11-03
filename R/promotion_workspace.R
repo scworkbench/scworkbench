@@ -49,6 +49,18 @@
     .wb_promotion_transaction_fault("before_retire_payload", workspace = workspace, path = path)
     if (file.exists(path) || dir.exists(path)) unlink(path, recursive = TRUE, force = TRUE)
     .wb_promotion_transaction_fault("after_retire_payload", workspace = workspace, path = path)
+    if (exists("call", inherits = FALSE) && file.exists(file.path(call, "invocation.json"))) {
+      checked <- .wb_operation_pack_record_validate(call, bundle = workspace$bundle)
+      if (isTRUE(checked$ok) && all(vapply(checked$ledger$outputs, `[[`, character(1), "name") %in% checked$published_outputs)) {
+        for (output in checked$ledger$outputs) if (output$kind == "model_ref") {
+          native <- .wb_pack_published_primitive(workspace$bundle, checked$ledger$run_id, output$name)$value
+          primary <- .wb_bundle_path_require(workspace$bundle, native$model_tree_root, expected_type = "directory", purpose = "native managed model")
+          .wb_operation_pack_assert(!.wb_path_inside(primary, call), "PRIMITIVE_OUTPUT_INVALID", "Primary managed model must be outside its invocation before retirement.")
+          unlink(file.path(call, "outputs", output$name, "model_tree"), recursive = TRUE, force = TRUE)
+        }
+        unlink(file.path(call, "model_payload_reads"), recursive = TRUE, force = TRUE)
+      }
+    }
   }
   invisible(TRUE)
 }

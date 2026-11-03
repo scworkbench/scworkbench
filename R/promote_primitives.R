@@ -374,7 +374,7 @@ wb_promote_analysis <- function(bundle,
   # Existing ABI1/2/3 selection semantics remain unchanged.
   for (rid in heads) {
     definition <- .wb_operation_pack_registry$operations[[runs[[rid]]$op_name]]$definition
-    declaration <- definition$v4_definition %||% NULL
+    declaration <- definition$current_definition %||% definition$v4_definition %||% NULL
     if (is.null(declaration)) next
     if (is.null(selected_by_run)) selected_by_run <- stats::setNames(
       rep(list(selected_outputs), length(heads)), heads)
@@ -408,7 +408,7 @@ wb_promote_analysis <- function(bundle,
     run <- runs[[rid]]
     selected <- as.character(selected_by_run[[rid]] %||% selected_outputs)
     if (!.wb_pack_current(run$operation_pack) || !length(selected) ||
-        any(!vapply(run$outputs[selected], function(x) x$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family"), logical(1)))) break
+        any(!vapply(run$outputs[selected], function(x) x$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref"), logical(1)))) break
     for (name in selected) {
       published <- .wb_pack_published_primitive(bundle, rid, name)
       if (!isTRUE(published$published)) break

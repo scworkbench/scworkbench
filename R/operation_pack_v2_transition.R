@@ -1263,7 +1263,7 @@
   values <- list(); published_outputs <- character()
   for (output in ledger$outputs) {
     if (!grepl("^[A-Za-z][A-Za-z0-9_]*$", output$name)) return(fail("invalid_output_reference"))
-    if (!is.null(bundle) && output$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family")) {
+    if (!is.null(bundle) && output$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref")) {
       published <- tryCatch(.wb_pack_published_primitive(bundle, ledger$run_id, output$name), error = identity)
       if (inherits(published, "error")) return(fail("committed_table_invalid"))
       if (isTRUE(published$published)) {
@@ -1298,7 +1298,18 @@
       if (load_payloads) values[[output$name]] <- value
       next
     }
-    if (output$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family")) {
+    if (output$kind == "model_ref") {
+      valid <- tryCatch({
+        tree <- .wb_operation_pack_v3_model_tree_manifest(file.path(dirname(payload), "model_tree"),
+          value$engine, value$model_type, value$model_primary_path)
+        identical(tree, value$model_tree_manifest) && identical(
+          .wb_operation_pack_v3_model_payload_identity(tree), value$model_payload_manifest_identity)
+      }, error = function(e) FALSE)
+      if (!isTRUE(valid)) return(fail("invalid_model_tree_output"))
+      if (load_payloads) values[[output$name]] <- value
+      next
+    }
+    if (output$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref")) {
       valid <- tryCatch({ .wb_assert_kind(value, output$kind)
         if (output$kind == "path_2d_family") .wb_path_2d_family_validate(value)
         else if (output$kind == "space_path_family") .wb_pack_space_path_validate(value)
@@ -1667,7 +1678,7 @@
       ledger <- tryCatch(jsonlite::read_json(file.path(record, "invocation.json")), error = identity)
       if (!inherits(ledger, "error")) {
         committed <- tryCatch(.wb_pack_published_primitive(bundle, ledger$run_id)$committed, error = function(e) TRUE)
-        reference_only <- any(vapply(ledger$outputs, function(x) x$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family") && is.null(x$path), logical(1)))
+        reference_only <- any(vapply(ledger$outputs, function(x) x$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref") && is.null(x$path), logical(1)))
         if (committed || reference_only) {
           result <- .wb_operation_pack_record_validate(record, bundle = bundle)
           .wb_operation_pack_assert(isTRUE(result$ok), "PRIMITIVE_OUTPUT_INVALID",

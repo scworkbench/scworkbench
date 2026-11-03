@@ -228,7 +228,7 @@
   result<-list()
   for(record in records){
     kind<-record$descriptor$kind
-    if(kind %in% c('cell_vector','cell_vector_family','feature_table','obs_table','relation_family','path_2d_family','space_path_family')) {
+    if(kind %in% c('cell_vector','cell_vector_family','feature_table','obs_table','relation_family','path_2d_family','space_path_family','model_ref')) {
       source<-record$descriptor$source_reference
       result[[record$name]]<-list(kind=kind,entity_id=source$reference,
         content_identity=source$content_identity,
