@@ -67,7 +67,7 @@
     graph_route <- any(vapply(c(op$inputs, op$outputs), function(x) x$kind == "graph", logical(1)))
     managed_model <- any(vapply(op$inputs, function(x) x$kind == "model_ref", logical(1))) ||
       any(vapply(op$outputs, function(x) x$kind == "model_ref", logical(1)))
-    if (!is.null(op$promotion_closure) && (managed_model ||
+    if (!is.null(op$promotion_closure) && (any(vapply(op$outputs, function(x) x$kind == "model_ref", logical(1))) ||
         (length(outs) > 1L && any(vapply(op$outputs, function(x) x$kind == "graph", logical(1))))))
       .wb_operation_pack_assert(all(vapply(op$promotion_closure, function(x)
         setequal(unlist(x, use.names = FALSE), outs), logical(1))),
