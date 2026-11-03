@@ -1255,8 +1255,10 @@ wb_derived_cell_output_axis_declaration <- function(grant, final_cell_ids,
       value <- inputs[[input_name]]
       definitions <- stats::setNames(operation$inputs, vapply(
         operation$inputs, `[[`, character(1), "name"))
-      descriptor <- .wb_operation_pack_v2_input_descriptor(input_name, value,
-        definitions[[input_name]])$descriptor
+      descriptor <- if (isTRUE(request$current)) request$inputs[[match(input_name,
+        vapply(request$inputs, `[[`, character(1), "name"))]]$descriptor else
+          .wb_operation_pack_v2_input_descriptor(input_name, value,
+            definitions[[input_name]])$descriptor
       if (!identical(.wb_operation_pack_v3_unscoped_identity(
           descriptor$descriptor_identity), grant$source_axes[[1L]]$
             input_descriptor_identity))

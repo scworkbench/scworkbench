@@ -54,6 +54,9 @@
       }
       next
     }
+    # Only complete record directories are historical occurrences. A current
+    # invocation may have a private pending directory while its callback runs.
+    if (!all(file.exists(file.path(path, c("request.json", "receipt.json", "state.json"))))) next
     # Only contained, self-consistent JSON invocation records; never load RDS.
     header <- tryCatch({
       relative <- substring(path,nchar(bundle$dir)+2L)
