@@ -1452,7 +1452,8 @@
     layout <- state$standalone_sparse_cell_family
     name <- request$standalone_sparse_cell_family_grants[[1L]]$output_name
     .wb_operation_pack_assert(!is.null(layout), "PRIMITIVE_OUTPUT_INCOMPLETE", "Sparse family layout was not declared.")
-    .wb_operation_pack_v3_sscf_assert_value(writes[[name]]$value, layout)
+    .wb_operation_pack_v3_sscf_assert_value(writes[[name]]$value, layout,
+      request$outputs[[match(name, vapply(request$outputs, `[[`, character(1), "name"))]]$descriptor$semantic_constraints$value_kind)
   }
   if (length(request$sealed_relation_family_grants)) {
     layout <- state$sealed_relation_family
