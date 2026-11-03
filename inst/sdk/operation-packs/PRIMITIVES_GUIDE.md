@@ -269,3 +269,24 @@ frame/order/dimension contradictions fail. Sparse layouts stay sparse, with no
 invented full grid or frame. Source metadata remains identity-bearing; the
 original output constructor supplies empty metadata. Retained native rows and
 registered frame remain readable without the producer pack.
+
+The current `primitives` scaffold includes the original finite affine fixture
+`fit_numeric_model`, `transform_numeric_model`, and `inspect_numeric_model`.
+The first two write a managed model tree and its required real prediction
+sibling. Selecting either terminal retains their complete atomic group. The
+transform consumes an actual staged model through the existing scoped
+`fitted_model` reader; a fresh inspector reads a retained model and its original
+registered source and emits the unchanged coefficient summary. Run
+`scripts/model_tutorial.R` with the scaffold installed as `scwbModelPilot/modelpilot`.
+
+Declare the existing `contained_model_sibling_closure_policy` on a model output
+and `self_linked_contained_model_reads` on a consumer. Core issues managed
+FILE/TREE read/write capabilities directly within the current invocation; pack
+callbacks compute and write through those handles. Source snapshot, fitted
+cell/dimension order, engine/type and primary entry remain bound by the existing
+native model linkage. The same declaration/executor/retention owners keep the
+prediction and summary science; no versioned request/receipt envelope is needed.
+Required managed primary files remain in native model storage. Once the native
+closure is durably verified, invocation output trees, transient private read
+trees and scientific primitive RDS copies retire. Reopen and native getters do
+not require the producer pack.

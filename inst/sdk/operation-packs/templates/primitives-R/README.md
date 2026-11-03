@@ -122,3 +122,10 @@ this scaffold is installed as `scwbPathPilot/pathpilot`.
 exact ordered sparse space/path/point/dimension tuples; associated-cell queries
 never become a path-row axis. The public `scripts/space_path_tutorial.R` shows
 staged and fresh retained reuse as `scwbSpacePathPilot/spacepathpilot`.
+
+The unchanged affine methods `fit_numeric_model`, `transform_numeric_model`, and
+`inspect_numeric_model` demonstrate current managed model capabilities. Fit and
+transform retain the actual model plus prediction sibling atomically; the
+inspector reads retained primary bytes through a scoped handle and emits the
+original summary. Fitted source axes/labels and file format remain unchanged.
+See `scripts/model_tutorial.R` using `scwbModelPilot/modelpilot`.

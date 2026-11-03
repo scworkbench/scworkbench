@@ -174,8 +174,32 @@
     rows <- current
     producer_history <- .wb_certificate_rows(history)
   } else if (identical(kind, "artifact")) {
+    native <- .wb_certificate_query(con, "artifacts",
+      "SELECT type, source_op, provenance_snapshot_id, provenance_json FROM artifacts WHERE artifact_id = ?;", list(id))
+    anchor <- if (nrow(native) == 1L) as.character(native$provenance_snapshot_id[[1L]]) else ""
+    if (length(anchor) != 1L || is.na(anchor) || !nzchar(anchor))
+      return(.wb_certificate_state("unavailable", "artifact_producer_anchor_unavailable"))
     rows <- .wb_certificate_query(con, "prov_run_outputs",
       paste0("SELECT snapshot_id, run_id, output_name, primitive_kind, output_hash, ", .wb_prov_output_identity_select(con), ", ", .wb_prov_output_replay_select(con), " FROM prov_run_outputs WHERE artifact_id = ? ORDER BY snapshot_id, run_id, output_name;"), list(id))
+    history <- rows[rows$snapshot_id != anchor, , drop = FALSE]
+    if (nrow(history)) producer_history <- .wb_certificate_rows(history)
+    rows <- rows[rows$snapshot_id == anchor, , drop = FALSE]
+    if (!nrow(rows)) return(.wb_certificate_state("corrupt", "artifact_producer_anchor_missing_output"))
+    if (nrow(rows) == 1L) {
+      operation <- .wb_certificate_query(con, "prov_runs",
+        "SELECT op_name FROM prov_runs WHERE snapshot_id = ? AND run_id = ?;",
+        list(anchor, as.character(rows$run_id[[1L]])))
+      owner <- tryCatch(jsonlite::fromJSON(native$provenance_json[[1L]], simplifyVector = FALSE), error = function(e) NULL)
+      if (nrow(operation) != 1L || !identical(as.character(operation$op_name[[1L]]), as.character(native$source_op[[1L]])) ||
+          !identical(as.character(rows$primitive_kind[[1L]]), as.character(native$type[[1L]])) ||
+          !identical(as.character(rows$verification_status[[1L]]), "content_verified") ||
+          is.na(rows$content_sha256[[1L]]) || !grepl("^[a-f0-9]{64}$", rows$content_sha256[[1L]]) ||
+          is.na(rows$content_identity_scheme[[1L]]) || !nzchar(rows$content_identity_scheme[[1L]]) ||
+          (!is.null(owner$run_id) && !identical(owner$run_id, as.character(rows$run_id[[1L]]))) ||
+          (!is.null(owner$output_name) && !identical(owner$output_name, as.character(rows$output_name[[1L]]))) ||
+          (!is.null(owner$op_name) && !identical(owner$op_name, as.character(operation$op_name[[1L]]))))
+        return(.wb_certificate_state("corrupt", "artifact_producer_anchor_invalid"))
+    }
   } else {
     db_kinds <- if (identical(kind, "model")) c("model", "model_ref") else kind
     marks <- paste(rep("?", length(db_kinds)), collapse = ",")
