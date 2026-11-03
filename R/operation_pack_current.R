@@ -1532,6 +1532,9 @@
     source_reference = list(input_content_identity = records[[read$input_name]]$content_identity),
     grant_identity = records[[read$input_name]]$descriptor_identity))
   attr(request, "current_space_axis_sources") <- space_axes
+  linked <- .wb_operation_pack_v3_g7_linked_map(operation)
+  for (name in names(linked)) outputs[[name]]$descriptor$derived_cell_output_axis_policy <-
+    .wb_operation_pack_v3_g7_output_policy(linked[[name]]$declaration, linked[[name]]$policy, inputs, params, records, space_axes)
   derived <- .wb_operation_pack_v3_g7_prepare(operation, inputs, records, params, collections, outputs, space_axes)
   request$derived_cell_output_axis_grants <- derived$grants
   for (grant in derived$grants) for (linked in grant$linked_output_closure$linked_outputs) if (identical(linked$shape, "one_per_cell_space_v1")) {
@@ -1542,9 +1545,6 @@
     outputs[[name]]$descriptor$expected_cell_order_identity <- .wb_operation_pack_v2_identity_plain("scworkbench.cell_order.v1", axes$cells)
   }
   attr(request, "operation_pack_v3_derived_axis_state") <- derived$state
-  linked <- .wb_operation_pack_v3_g7_linked_map(operation)
-  for (name in names(linked)) outputs[[name]]$descriptor$derived_cell_output_axis_policy <-
-    .wb_operation_pack_v3_g7_output_policy(linked[[name]]$declaration, linked[[name]]$policy, inputs, params, records, space_axes)
   self_reads <- list(grants = request$self_linked_model_payload_grants %||% list(),
     values = attr(request, "operation_pack_v3_self_linked_model_read_values") %||% list())
   request$standalone_sparse_cell_family_grants <- lapply(.wb_operation_pack_v3_sscf_policy(operation), function(policy) {
