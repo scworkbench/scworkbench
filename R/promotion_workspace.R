@@ -54,7 +54,7 @@
       if (isTRUE(checked$ok) && all(vapply(checked$ledger$outputs, `[[`, character(1), "name") %in% checked$published_outputs)) {
         for (output in checked$ledger$outputs) if (output$kind == "model_ref") {
           native <- .wb_pack_published_primitive(workspace$bundle, checked$ledger$run_id, output$name)$value
-          primary <- .wb_bundle_path_require(workspace$bundle, .wb_path_relative_to_root(native$model_tree_root, workspace$bundle$dir), expected_type = "directory", purpose = "native managed model")
+          primary <- normalizePath(native$model_tree_root, winslash = "/", mustWork = TRUE)
           .wb_operation_pack_assert(!.wb_path_inside(primary, call), "PRIMITIVE_OUTPUT_INVALID", "Primary managed model must be outside its invocation before retirement.")
           unlink(file.path(call, "outputs", output$name, "model_tree"), recursive = TRUE, force = TRUE)
         }
