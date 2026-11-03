@@ -31,3 +31,27 @@ test_current_registry_axis_dependency_and_family_groups_contract <- function() {
   stopifnot(identical(readRDS(file.path(root, "outputs/out/payload.rds")), value))
   TRUE
 }
+
+test_current_runtime_sparse_axes_and_optional_defaults_contract <- function() {
+  ns <- asNamespace("scworkbench"); axes <- get(".wb_pack_output_axes", ns)
+  signal <- wb_prim_cell_vector_family(c("A", "A", "B", "B"),
+    c("c3", "c1", "c2", "c3"), c(1, NA_real_, 3, 4))
+  before <- serialize(signal, NULL)
+  declaration <- list(name = "out", kind = "cell_vector_family", axis_source = "signal",
+    key_axis = list(source = "input_keys", selector_parameter = "keys"), key_selector_parameter = "keys")
+  actual <- axes(declaration, list(signal = signal), list(keys = c("B", "A")))
+  stopifnot(identical(actual, list(cells = c("c3", "c1", "c2"), keys = c("B", "A"))),
+    identical(serialize(signal, NULL), before),
+    identical(axes(declaration, list(signal = signal), list(keys = "B")),
+      list(cells = c("c2", "c3"), keys = "B")))
+  for (keys in list(c("A", "A"), "foreign", character()))
+    stopifnot(inherits(tryCatch(axes(declaration, list(signal = signal), list(keys = keys)), error = identity), "error"))
+  project <- get(".wb_operation_pack_v2_params_to_catalog", ns)
+  schema <- list(properties = list(keys = list(type = "array", items = list(type = "string"), default = list("b", "a")),
+    dims = list(type = "array", items = list(type = "integer"), default = list(2L, 1L))))
+  params <- project(schema)
+  stopifnot(identical(params[[1L]]$default, c("b", "a")), identical(params[[2L]]$default, c(2L, 1L)))
+  request <- list(); attr(request, "effective_cells") <- c("c3", "c1")
+  stopifnot(identical(get(".wb_pack_context", ns)(request, list())$effective_cells, c("c3", "c1")))
+  TRUE
+}

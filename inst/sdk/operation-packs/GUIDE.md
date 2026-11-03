@@ -402,3 +402,35 @@ and optional prefix; core resolves it and validates the writer metadata. Logical
 matrix callbacks use `open_matrix` / `write_block` over ordered admitted cells,
 independent of physical source fragment boundaries. Block counters in scientific
 summaries count authored blocks; native physical consolidation remains core-owned.
+
+Current declarations may mark an input `required: false`. Its reader is issued
+only when the primitive is supplied. Scientific array defaults project to the
+ordinary R vector types expected at the public operator boundary; the complete
+parameter schema remains authoritative. `context$effective_cells` carries the
+admitted ordered session axis, while each input plan carries its actual axis.
+
+Matrix `read_mode: indexed_multipass` explicitly admits repeated bounded indexed
+reads within its selected feature/cell universe. Existing `indexed_selection`
+remains single-read. `metadata_only` binds the logical matrix and source without
+requiring a numerical read; its no-argument reader exposes only logical metadata.
+The invocation distinguishes bound metadata from numerical reader completion.
+
+Family outputs may declare `key_axis` from `feature_groups` (parameter, optional
+name_parameter and empty_groups policy) or `input_keys` (optional selector_parameter).
+The existing writer checks the exact key-major Cartesian output over logical
+source cells. `cell_axis: distinct_input_cells` permits vectors to inherit the
+first-occurrence cell axis of a sparse family. An optional key_selector_parameter
+links that cell axis to a declared scientific key selection. Sparse input tuples
+are preserved; these declarations do not create another axis store.
+
+Current single-use registry readers also support matrix-bound feature_set_registry
+selection and conditional artifact_ancestry for a retained artifact input. The
+ancestry getter enforces current provenance-bound lifecycle and declared parameter
+assertions. Only actual dependency references/counts/identities are recorded, with
+no persisted registry or ancestry snapshot tree.
+
+A cell_set_family_admission output uses the existing registry family normalizer,
+staging journal, atomic promotion and recipient owners. Declare its required
+closure with the scientific manifest table. The canonical invocation records its
+output identity; committed membership resides in the existing registry journal
+and cell-set owner. Transient admission payloads retire after successful promotion.

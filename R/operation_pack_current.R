@@ -358,6 +358,7 @@
   force(op_name)
   function(bundle, resolved, effective_cells, inputs, ...) {
     op <- .wb_operation_pack_registry$operations[[op_name]]$definition$current_definition
+    declared_inputs <- vapply(op$inputs, `[[`, character(1), "name")
     op$inputs <- Filter(function(input) !is.null(resolved[[input$name]]), op$inputs)
     bound <- stats::setNames(lapply(op$inputs, function(input) {
       value <- resolved[[input$name]]
@@ -441,7 +442,7 @@
     attr(bound, "current_sources") <- stats::setNames(lapply(op$inputs, function(input)
       if (input$kind %in% c("matrix", "space", "space_2d")) NULL else .wb_pack_primitive_source(bundle, input$name, resolved[[input$name]])),
       vapply(op$inputs, `[[`, character(1), "name"))
-    params <- inputs[setdiff(names(inputs), c(names(bound), names(.wb_op_engine_input_specs())))]
+    params <- inputs[setdiff(names(inputs), c(declared_inputs, names(.wb_op_engine_input_specs())))]
     params <- .wb_operation_pack_v2_bind_parameters(bundle, op, params, bound, effective_cells)
     for (key in names(params)) if (identical(op$params_schema$properties[[key]]$type, "array"))
       params[[key]] <- unname(as.list(params[[key]]))
