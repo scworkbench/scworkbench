@@ -77,7 +77,7 @@
       declarations[[name]]$kind)), names(inputs)) else NULL
   preflight <- .wb_operation_pack_v2_preflight(operation, inputs, params,
     registration = registration, transport_inputs = transport_inputs)
-  if (abi_v3) preflight <- .wb_operation_pack_v3_genomic_provider_preflight(
+  if (abi_v3 || current) preflight <- .wb_operation_pack_v3_genomic_provider_preflight(
     bundle, operation, inputs, preflight)
   .wb_operation_pack_v2_fault("preflighted", transition_id = transition_id)
   source_refs <- attr(inputs, "operation_pack_v3_source_refs") %||% list()
@@ -131,7 +131,7 @@
     state = "staged", transition_id = transition_id), file.path(stage, "state.json"))
   .wb_operation_pack_v2_fault("staged", transition_id = transition_id)
   .wb_operation_pack_v2_dynamic_reread(operation, inputs, preflight)
-  if (abi_v3) .wb_operation_pack_v3_genomic_provider_assert_current(bundle,
+  if (abi_v3 || current) .wb_operation_pack_v3_genomic_provider_assert_current(bundle,
     operation, inputs, preflight)
   if (abi_v3) .wb_operation_pack_v3_registry_reads_assert_current(bundle,
     operation, inputs, params, request, effective_cells, session_id, run_id,
@@ -423,7 +423,7 @@
       "PYBENCH_OUT_OF_SCOPE_MUTATION", "Private stage contains undeclared files.", "audit",
       unexpected = setdiff(observed_fixed, expected_inventory))
   }
-  if (abi_v3) .wb_operation_pack_v3_genomic_provider_assert_current(bundle,
+  if (abi_v3 || current) .wb_operation_pack_v3_genomic_provider_assert_current(bundle,
     operation, inputs, preflight)
   if (abi_v3) .wb_operation_pack_v3_registry_reads_assert_current(bundle,
     operation, inputs, params, request, effective_cells, session_id, run_id,

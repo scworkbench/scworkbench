@@ -988,7 +988,8 @@
     sparse <- attr(request, "sparse_axes")[[name]]
     if (isTRUE(request$current) && !is.null(sparse))
       .wb_operation_pack_v3_sparse_ledger(value, sparse)
-    if (isTRUE(request$current) && !computed && is.null(sparse) && declaration$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) {
+    if (isTRUE(request$current) && !computed && is.null(sparse) &&
+        !name %in% vapply(.wb_operation_pack_v3_rfk_policies(operation), `[[`, character(1), "output") && declaration$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) {
       source <- inputs[[declaration$axis_source]] %||% attr(request, "registry_values")[[declaration$axis_source]]
       axis <- source$cell_id
       grouped_keys <- NULL

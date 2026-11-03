@@ -303,3 +303,50 @@
   }
   invisible(TRUE)
 }
+
+# Current invocations retain actual ordered output axes in their native payloads.
+# Reuse the same bounded key/tuple validators without requests, receipts or seals
+# in the retained ledger.
+.wb_pack_runtime_family_adapter <- function(base, request, operation) {
+  policies <- .wb_operation_pack_v3_rfk_policies(operation)
+  if (!length(policies)) return(base)
+  state <- base$state
+  source <- attr(request, "registry_values")[[policies[[1L]]$source_read]]
+  cells <- as.character(unlist(source$cell_id, use.names = FALSE))
+  limits <- list(maximum_keys = policies[[1L]]$maximum_keys,
+    maximum_rows = policies[[1L]]$maximum_rows, cell_count = length(cells),
+    cell_order_identity = .wb_operation_pack_v2_identity_plain(
+      "scworkbench.cell_order.v1", unname(as.list(cells))),
+    row_order = policies[[1L]]$row_order)
+  state$runtime_family_key_attempted <- FALSE
+  state$runtime_family_key_seal <- NULL
+  base$writers$declare_runtime_cell_family_keys <- function(ordered_keys) {
+    .wb_operation_pack_assert(!isTRUE(state$used) &&
+      !isTRUE(state$runtime_family_key_attempted) && !length(state$writes),
+      "PRIMITIVE_OUTPUT_AXIS_INVALID", "Runtime keys must be declared once before all writes.")
+    state$runtime_family_key_attempted <- TRUE
+    state$runtime_family_key_seal <- .wb_operation_pack_v3_rfk_seal(limits, cells, ordered_keys)
+    invisible(NULL)
+  }
+  original <- base$writers$write_terminal_primitive
+  base$writers$write_terminal_primitive <- function(name, value, semantic_metadata = list()) {
+    .wb_operation_pack_assert(!is.null(state$runtime_family_key_seal),
+      "PRIMITIVE_OUTPUT_AXIS_INVALID", "Runtime keys must be declared before all writes.")
+    if (name %in% vapply(policies, `[[`, character(1), "output"))
+      .wb_operation_pack_v3_rfk_assert_value(value, state$runtime_family_key_seal, cells)
+    original(name, value, semantic_metadata)
+  }
+  base
+}
+
+.wb_pack_runtime_family_complete <- function(request, operation, writes, state) {
+  policies <- .wb_operation_pack_v3_rfk_policies(operation)
+  if (!length(policies)) return(invisible(TRUE))
+  .wb_operation_pack_assert(!is.null(state$runtime_family_key_seal),
+    "PRIMITIVE_OUTPUT_AXIS_INVALID", "The required runtime family key declaration is absent.")
+  source <- attr(request, "registry_values")[[policies[[1L]]$source_read]]
+  cells <- as.character(unlist(source$cell_id, use.names = FALSE))
+  for (policy in policies) .wb_operation_pack_v3_rfk_assert_value(
+    writes[[policy$output]]$value, state$runtime_family_key_seal, cells)
+  invisible(TRUE)
+}

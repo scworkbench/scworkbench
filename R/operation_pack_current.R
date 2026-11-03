@@ -13,6 +13,13 @@
 .wb_pack_registry_values <- function(bundle, operation, inputs, cells, params = list(), input_records = list()) {
   declarations <- operation$registry_reads %||% list()
   stats::setNames(lapply(declarations, function(read) {
+    if (read$kind %in% c("genomic_matrix_source", "motif_library", "motif_match_set")) {
+      value <- .wb_operation_pack_v3_genomic_registry_snapshot(bundle, read, inputs,
+        input_records, params, cells)
+      value[c("input_descriptor_identity", "input_content_identity", "consumed_matrix_identity",
+        "feature_order_identity", "cell_order_identity")] <- NULL
+      return(value)
+    }
     if (read$kind == "artifact_ancestry") {
       ref <- bundle$pybench_session_binding$input_refs[[read$input]]
       if (!identical(ref$ref_type, "artifact")) return(NULL)
@@ -42,6 +49,14 @@
 .wb_pack_dependency_facts <- function(operation, values) {
   lapply(Filter(function(read) !is.null(values[[read$name]]), operation$registry_reads %||% list()), function(read) {
     value <- values[[read$name]]
+    if (read$kind %in% c("genomic_matrix_source", "motif_library", "motif_match_set")) return(list(
+      name = read$name, kind = read$kind,
+      reference = if (read$kind == "genomic_matrix_source") paste0("matrix:", value$matrix_id, "/genome") else
+        if (read$kind == "motif_library") paste0("motif_library:", value$motif_library) else
+          paste0("motif_match_set:", value$selection %||% "computed"),
+      count = if (read$kind == "genomic_matrix_source") length(value$peaks) else
+        if (read$kind == "motif_library") length(value$motifs) else length(value$membership),
+      content_identity = .wb_operation_pack_v2_identity_plain("scworkbench.registry.selection", value)))
     list(name = read$name, kind = read$kind, reference = if (read$kind == "session_cell_axis")
       "session:selected_cells" else if (read$kind == "artifact_ancestry") paste0("artifact:", value$artifact_id) else
         paste0("matrix:", value$matrix_id, "/", if (read$kind == "matrix_feature_annotations") "feature_annotations" else if (read$kind == "ordered_cell_metadata") "cell_metadata" else "feature_sets"),
@@ -133,7 +148,7 @@
     .wb_operation_pack_assert(length(ins) > 0L || length(op$artifact_collection_reads %||% list()) > 0L ||
       any(vapply(registry, function(x) x$kind == "session_cell_axis", logical(1))), "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID",
       "An operation without primitive inputs requires an explicit artifact collection or selected session-cell dependency.")
-    for (read in registry) if (read$kind %in% c("matrix_feature_annotations", "feature_set_registry", "ordered_cell_metadata"))
+    for (read in registry) if (read$kind %in% c("matrix_feature_annotations", "feature_set_registry", "ordered_cell_metadata", "genomic_matrix_source"))
       .wb_operation_pack_assert(read$matrix_input %in% ins &&
         op$inputs[[match(read$matrix_input, ins)]]$kind == "matrix",
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Matrix registry reads require a declared matrix input.")
@@ -165,6 +180,14 @@
       parameters <- unlist(read[c("namespace_parameter", "namespaces_parameter", "feature_sets_parameter")], use.names = FALSE)
       .wb_operation_pack_assert(all(parameters %in% names(op$params_schema$properties)),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Registry selectors require declared parameters.")
+    }
+    .wb_operation_pack_v3_rfk_semantic_validate(op,
+      stats::setNames(lapply(op$outputs, function(x) { x$required <- TRUE; x }), outs),
+      stats::setNames(registry, registry_names), manifest$backend)
+    for (read in registry) {
+      selectors <- unlist(read[c("library_parameter", "match_set_parameter")], use.names = FALSE)
+      .wb_operation_pack_assert(all(selectors %in% names(op$params_schema$properties)),
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Genomic registry selectors require declared parameters.")
     }
     readers <- c(vapply(op$inputs, function(x) x$reader_name %||% x$name, character(1)), registry_names)
     readers <- c(readers, vapply(op$space_reads %||% list(), `[[`, character(1), "name"),
@@ -277,7 +300,7 @@
       all(vapply(op$outputs, function(x) x$kind %in% c("graph", "obs_table"), logical(1))),
       "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Graph operations require existing graph source and terminal owners.")
     for (output in op$outputs) if (output$kind %in% c("cell_vector", "cell_vector_family", "relation_family", "path_2d_family", "space_path_family")) {
-      if (output$name %in% .wb_pack_computed_outputs(op)) next
+      if (output$name %in% c(.wb_pack_computed_outputs(op), vapply(.wb_operation_pack_v3_rfk_policies(op), `[[`, character(1), "output"))) next
       registry_axis <- output$kind == "cell_vector" && output$axis_source %in% registry_names &&
         registry[[match(output$axis_source, registry_names)]]$kind == "session_cell_axis"
       groups <- output$key_groups
@@ -596,6 +619,9 @@
     effective_cells = NULL, source_refs = list()) {
   request <- list(current = TRUE, params = params, transition = list(transition_id = transition_id,
     session_id = session_id, run_id = run_id))
+  attr(request, "resolved_dependencies") <- lapply(preflight$dispositions, function(x)
+    list(name = x$name %||% x$resolved_package$name, version = x$version %||% x$resolved_package$version,
+      requirement_id = x$requirement_id, status = x$status))
   request$inputs <- lapply(operation$inputs, function(input) {
     if (input$kind == "matrix") return(.wb_operation_pack_v5_matrix_input_descriptor(
       bundle, input$name, inputs[[input$name]], input, stage_root))
@@ -801,6 +827,7 @@
       .wb_operation_pack_v2_deep_copy(value)
     }
   })
+  base <- .wb_pack_runtime_family_adapter(base, request, operation)
   base$state$current_axis_declarations <- list()
   base$writers$declare_cell_output_axis <- function(name, cells, member_selections = NULL) {
     grants <- request$derived_cell_output_axis_grants %||% list()
@@ -855,6 +882,7 @@
   expected <- vapply(operation$outputs, `[[`, character(1), "name")
   .wb_operation_pack_assert(setequal(names(writes), expected),
     "PRIMITIVE_OUTPUT_INCOMPLETE", "Required output closure is incomplete.")
+  .wb_pack_runtime_family_complete(request, operation, writes, adapter$state)
   reads <- unname(lapply(adapter$state$native_readers, function(reader) reader$completion()))
   for (input in operation$inputs) if (input$kind == "matrix" && identical(input$read_mode, "metadata_only")) {
     calls <- Filter(function(x) identical(x$input, input$name), adapter$state$reader_calls)
@@ -959,6 +987,7 @@
           Filter(function(x) identical(x$output_name, name), request$graph_write_grants)[[1L]] else NULL)
     }), dependencies = c(.wb_pack_dependency_facts(operation, attr(request, "registry_values")),
       attr(request, "scientific_dependency_facts") %||% list()),
+    resolved_dependencies = attr(request, "resolved_dependencies"),
     reads = reads, completion = "published")
   list(outputs = Filter(function(x) x$descriptor$kind != "cell_set_family_admission", outputs),
     registry_requests = Filter(function(x) x$descriptor$kind == "cell_set_family_admission", outputs), ledger = ledger)
