@@ -534,19 +534,20 @@
     actual <- resolved[[input$name]]
     fact <- inputs$primitive_source_occurrences[[input$name]]
     symbolic <- inputs$user_inputs[[input$name]]
+    symbolic_type <- if (is.list(symbolic)) symbolic$ref_type else NULL
     if (actual$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph")) {
       expected <- list(name = input$name, kind = actual$kind, matrix_id = NULL,
         source = list(reference = fact$entity_id, content_identity = fact$content_identity,
           producer_occurrence = fact$producer_occurrence %||% NULL))
       if (is.null(fact$content_identity) || !same(input, expected)) return(FALSE)
-      if (identical(symbolic$ref_type, "run")) {
+      if (identical(symbolic_type, "run")) {
         if (actual$kind %in% c("relation_family", "path_2d_family", "space_path_family", "model_ref", "graph") && is.null(fact$producer_occurrence)) {
           if (!identical(fact$status, "unknown") || !identical(fact$entity_id,
               paste0("run:", symbolic$run_id, "/", symbolic$output))) return(FALSE)
         } else if (!same(fact$producer_occurrence,
             list(run_id = symbolic$run_id, output = symbolic$output))) return(FALSE)
       }
-      if (identical(symbolic$ref_type, "artifact") &&
+      if (identical(symbolic_type, "artifact") &&
           (!identical(fact$entity_id, paste0("artifact:", symbolic$artifact_id)) ||
            !identical(fact$producer_occurrence$output, symbolic$output))) return(FALSE)
       next
@@ -555,7 +556,7 @@
     # snapshot. Retained direct references record their association in fact;
     # their invocation source has no staged occurrence. Never resolve today's
     # logical name or infer an occurrence from equal content.
-    occurrence <- if (identical(symbolic$ref_type, "run"))
+    occurrence <- if (identical(symbolic_type, "run"))
       list(run_id = symbolic$run_id, output = symbolic$output) else
       if (actual$kind %in% c("space", "space_2d")) fact$producer_occurrence else
       if (is.null(fact$producer_occurrence$snapshot_id)) fact$producer_occurrence else NULL
