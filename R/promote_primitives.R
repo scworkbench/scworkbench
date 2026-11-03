@@ -379,6 +379,12 @@ wb_promote_analysis <- function(bundle,
     if (is.null(selected_by_run)) selected_by_run <- stats::setNames(
       rep(list(selected_outputs), length(heads)), heads)
     selected <- as.character(selected_by_run[[rid]] %||% character())
+    if (length(.wb_operation_pack_v3_rfk_policies(declaration))) {
+      required <- vapply(declaration$outputs, `[[`, character(1), "name")
+      .wb_assert(setequal(selected, required) && !anyDuplicated(selected), paste0(
+        "Runtime ordered cell-family promotion requires the complete terminal closure: ",
+        paste(required, collapse = ", "), "."))
+    }
     closure <- unique(as.character(unlist(declaration$promotion_closure[selected], use.names = FALSE)))
     terminals <- intersect(closure, .wb_get_op(runs[[rid]]$op_name)$promotable)
     .wb_assert(all(terminals %in% names(runs[[rid]]$outputs)), "ABI4 promotion closure is incomplete.")
