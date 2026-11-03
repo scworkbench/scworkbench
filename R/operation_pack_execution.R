@@ -478,6 +478,8 @@
   if (!isTRUE(reopen$ok)) .wb_operation_pack_v2_error("PYBENCH_REOPEN_VALIDATION_FAILED",
     paste0("Fresh transition reopen failed: ", reopen$code,
       if (!is.null(reopen$output)) paste0(" (", reopen$output, ")") else ""), "reopen")
+  if (current) graph_return_stages <- lapply(Filter(function(x) x$kind == "graph",
+    reopen$retained_payloads), function(x) attr(x, "graph_stage", exact = TRUE))
   if (!is.null(reopen$graph_handoff))
     graph_return_stages[[1L]] <- reopen$graph_handoff$stage
   .wb_operation_pack_v2_fault("before_reopened", transition_id = transition_id)

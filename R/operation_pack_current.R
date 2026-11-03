@@ -120,6 +120,11 @@
       op$promotion_closure <- stats::setNames(rep(list(as.list(terminals)), length(terminals)), terminals)
       for (i in seq_along(op$outputs)) op$outputs[[i]]$promotion_group <- "managed_model"
     }
+    if (length(op$outputs) > 1L && any(vapply(op$outputs, function(x) x$kind == "graph", logical(1)))) {
+      terminals <- vapply(op$outputs, `[[`, character(1), "name")
+      op$promotion_closure <- stats::setNames(rep(list(as.list(terminals)), length(terminals)), terminals)
+      for (i in seq_along(op$outputs)) op$outputs[[i]]$promotion_group <- "graph"
+    }
     op$replay_equivalence <- stats::setNames(lapply(op$outputs, function(x) if (x$kind == "model_ref") "loadable_reference" else if (x$kind == "graph") "exact_graph_descriptor" else "exact_canonical_value"), vapply(op$outputs, `[[`, character(1), "name"))
     attr(op, "current_contract") <- TRUE
     definition <- .wb_operation_pack_v2_catalog_definition(op)

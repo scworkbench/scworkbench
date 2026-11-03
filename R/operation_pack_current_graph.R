@@ -10,11 +10,14 @@
     identical(ledger$completion, "complete") && identical(ledger$operation, issued$operation) &&
     length(outputs) == 1L && identical(outputs[[1L]]$kind, "graph"),
     "GRAPH_SOURCE_AUTHORITY_INVALID", "Graph source differs from its exact completed producer.")
+  actual <- issued$stage$seal
+  actual$component_counts <- c(list(header = "1"), stats::setNames(lapply(.wb_graph_components(),
+    function(component) .wb_graph_count(issued$stage$con, "staged", component)), .wb_graph_components()))
   for (field in c("content_identity", "binding_identity", "descriptor_identity", "component_counts"))
     .wb_graph_require(identical(.wb_operation_pack_canonical_json(grant[[field]]),
       .wb_operation_pack_canonical_json(outputs[[1L]]$graph[[field]])) &&
       identical(.wb_operation_pack_canonical_json(grant[[field]]),
-        .wb_operation_pack_canonical_json(issued$stage$seal[[field]])),
+        .wb_operation_pack_canonical_json(actual[[field]])),
       "GRAPH_SOURCE_AUTHORITY_INVALID", "Graph source differs from the actual producer output.")
   .wb_graph_sources_assert(bundle, issued$stage$con, "staged", issued$stage$budgets, grant$selected_binding_ids)
   invisible(TRUE)
@@ -22,6 +25,7 @@
 
 .wb_pack_graph_prepare <- function(bundle, request, operation, inputs, params, stage_root, source_refs) {
   sources <- list(); reads <- list()
+  source_refs <- bundle$pybench_session_binding$input_refs %||% source_refs
   for (input in operation$inputs) if (input$kind == "graph") {
     name <- input$name; value <- inputs[[name]]
     selected <- .wb_operation_pack_v4_graph_selection(operation, name, params)
@@ -36,8 +40,10 @@
         is.environment(stage) && identical(stage, binding$graph_stage),
         "GRAPH_SOURCE_AUTHORITY_REQUIRED", "Graph input requires its actual selected completed occurrence.")
       guard <- .wb_operation_pack_v8_stage_readonly(stage)
-      grant <- c(list(input_name = name, staged_source = list(run_id = binding$run_id, output = binding$output)),
-        stage$seal[c("content_identity", "binding_identity", "descriptor_identity", "component_counts")],
+      counts <- c(list(header = "1"), stats::setNames(lapply(.wb_graph_components(),
+        function(component) .wb_graph_count(stage$con, "staged", component)), .wb_graph_components()))
+      grant <- c(list(component_counts = counts, input_name = name, staged_source = list(run_id = binding$run_id, output = binding$output)),
+        stage$seal[c("content_identity", "binding_identity", "descriptor_identity")],
         list(partition_limits = list(max_rows = as.character(stage$budgets$partition_rows),
           max_decoded_bytes = as.character(stage$budgets$partition_bytes)), selected_binding_ids = selected))
       grant$grant_identity <- .wb_operation_pack_v2_identity_plain("scworkbench.graph.read_grant.current", grant)
