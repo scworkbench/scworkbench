@@ -786,7 +786,7 @@
           "name": "summary",
           "kind": "obs_table",
           "table_type": "graph_summary",
-          "entity_kind": "cell"
+          "entity_kind": "generic"
         }
       ],
       "params_schema": {
@@ -849,7 +849,7 @@
           "name": "summary",
           "kind": "obs_table",
           "table_type": "graph_summary",
-          "entity_kind": "cell"
+          "entity_kind": "generic"
         }
       ],
       "params_schema": {
@@ -878,7 +878,7 @@
           "name": "summary",
           "kind": "obs_table",
           "table_type": "graph_summary",
-          "entity_kind": "cell"
+          "entity_kind": "generic"
         }
       ],
       "params_schema": {
@@ -907,7 +907,7 @@
           "name": "summary",
           "kind": "obs_table",
           "table_type": "graph_summary",
-          "entity_kind": "cell"
+          "entity_kind": "generic"
         }
       ],
       "params_schema": {
