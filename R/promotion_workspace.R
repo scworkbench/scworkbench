@@ -56,6 +56,37 @@
     .wb_promotion_transaction_fault("after_retire_payload", workspace = workspace, path = path)
     if (exists("call", inherits = FALSE) && file.exists(file.path(call, "invocation.json"))) {
       checked <- .wb_operation_pack_record_validate(call, bundle = workspace$bundle)
+      # A matrix may keep its sole primary fragments in the invocation. That
+      # does not make an authenticated duplicate input-model tree primary.
+      reads <- file.path(call, "model_payload_reads")
+      if (isTRUE(checked$ok) && dir.exists(reads) &&
+          isTRUE(.wb_pack_published_primitive(workspace$bundle, checked$ledger$run_id)$committed)) {
+        model_inputs <- Filter(function(input) identical(input$kind, "model_ref") &&
+          startsWith(input$source$reference %||% "", "artifact:"), checked$ledger$inputs)
+        authorities <- lapply(model_inputs, function(input) {
+          model <- wb_art_load(workspace$bundle, sub("^artifact:", "", input$source$reference), expected_kind = "model_ref")
+          primary <- normalizePath(model$model_tree_root %||% model$model_path, winslash = "/", mustWork = TRUE)
+          .wb_operation_pack_assert(!.wb_path_inside(primary, reads), "PRIMITIVE_OUTPUT_INVALID",
+            "Input-model read tree is still an authoritative primary and is preserved.")
+          source <- .wb_operation_pack_v3_model_tree_source(workspace$bundle, model, model$engine, model$model_type)
+          manifest <- source$manifest
+          if (isTRUE(source$temporary)) unlink(source$root, recursive = TRUE, force = TRUE)
+          manifest
+        })
+        copies <- file.path(list.dirs(reads, recursive = FALSE, full.names = TRUE), "tree")
+        for (copy in copies) {
+          matches <- vapply(authorities, function(manifest) isTRUE(tryCatch(
+            identical(.wb_operation_pack_v3_model_tree_manifest(copy, manifest$engine,
+              manifest$model_type, manifest$primary_path), manifest), error = function(e) FALSE)), logical(1))
+          .wb_operation_pack_assert(any(matches), "PRIMITIVE_OUTPUT_INVALID",
+            "Input-model read tree has no equal authenticated retained primary and is preserved.")
+        }
+        for (copy in copies) {
+          unlink(copy, recursive = TRUE, force = TRUE)
+          if (!length(list.files(dirname(copy), all.files = TRUE, no.. = TRUE))) unlink(dirname(copy), recursive = TRUE)
+        }
+        if (!length(list.files(reads, all.files = TRUE, no.. = TRUE))) unlink(reads, recursive = TRUE)
+      }
       if (isTRUE(checked$ok) && all(vapply(checked$ledger$outputs, `[[`, character(1), "name") %in% checked$published_outputs)) {
         for (output in checked$ledger$outputs) if (output$kind == "graph") {
           unlink(file.path(call, "outputs", output$name, "graph.parts.ndjson"), force = TRUE)
