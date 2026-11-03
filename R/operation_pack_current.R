@@ -323,7 +323,7 @@
       attr(grant, "current_axes") <- list(cells = source$cell_id, components = labels)
       return(grant)
     }
-    list(name = output$name, descriptor = list(kind = output$kind, writer = if (output$kind == "path_2d_family") "write_path_2d_family" else if (output$kind == "space_path_family") "write_space_path_family" else "write_terminal_primitive"))
+    list(name = output$name, descriptor = list(kind = output$kind, writer = if (output$kind == "graph") "write_graph" else if (output$kind == "path_2d_family") "write_path_2d_family" else if (output$kind == "space_path_family") "write_space_path_family" else "write_terminal_primitive"))
   })
   request$input_contracts <- lapply(operation$inputs, function(input) list(name = input$name,
     kind = input$kind, cell_count = length(inputs[[input$name]]$cell_id),
