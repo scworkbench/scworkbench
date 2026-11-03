@@ -127,9 +127,9 @@
     registry_names <- vapply(registry, `[[`, character(1), "name")
     .wb_operation_pack_assert(!anyDuplicated(c(ins, registry_names)),
       "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Registry and primitive inputs require distinct names.")
-    .wb_operation_pack_assert(length(ins) > 0L || any(vapply(registry, function(x)
-      x$kind == "session_cell_axis", logical(1))), "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID",
-      "An operation without primitive inputs requires its explicit selected session-cell dependency.")
+    .wb_operation_pack_assert(length(ins) > 0L || length(op$artifact_collection_reads %||% list()) > 0L ||
+      any(vapply(registry, function(x) x$kind == "session_cell_axis", logical(1))), "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID",
+      "An operation without primitive inputs requires an explicit artifact collection or selected session-cell dependency.")
     for (read in registry) if (read$kind %in% c("matrix_feature_annotations", "feature_set_registry"))
       .wb_operation_pack_assert(read$matrix_input %in% ins &&
         op$inputs[[match(read$matrix_input, ins)]]$kind == "matrix",
