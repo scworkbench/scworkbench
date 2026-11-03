@@ -29,29 +29,30 @@ wb_operation_pack_capabilities()
 
 Core alone exposes five operations: `feature_set_import`,
 `feature_set_namespace_transfer`, `cell_set_derive`, `metadata_cell_vector`,
-and `slingshot_adopt`. The optional standard profile adds 57 operations from
-seven pinned packs, for 62 total after explicit process-local activation.
+and `slingshot_adopt`. The seven accepted development pack declarations contain
+65 methods, for 70 with core after explicit process-local activation. The
+separate GraphPilot integration fixture contributes 20 test operations. These
+counts do not qualify the source-pinned standard profile: its historical
+57-method tuple has not been qualified against this breaking candidate.
 
-| Pack | Method area | Operations | ABI |
+| Pack | Method area | Current methods | Contract |
 | --- | --- | --- | --- |
-| scwbStatistics | Statistical association | 6 | v2 |
-| scwbGenePrograms | Gene programs and signatures | 10 | v3 |
-| scwbRNA | RNA preprocessing | 4 | v3 |
-| scwbRepresentation | Representations and neighbours | 6 | v3 |
-| scwbTrajectory | Trajectory analysis | 26 | v3 |
-| scwbLatent | Model-bound latent spaces | 4 | v3 |
-| scwbATAC | Motif activity | 1 | v3 |
+| scwbStatistics | Statistical association | 8 | current |
+| scwbGenePrograms | Gene programs and signatures | 12 | current |
+| scwbRNA | RNA preprocessing | 5 | current |
+| scwbRepresentation | Representations and neighbours | 7 | current |
+| scwbTrajectory | Trajectory analysis | 26 | current |
+| scwbLatent | Model-bound latent spaces | 6 | current |
+| scwbATAC | Motif activity | 1 | current |
 
-Install the profile using its source-verifying installer and keep its instance
-receipt. Follow the profile README for activation in each new R process. For a
-single independently installed R pack, the explicit trust boundary is:
+For an explicitly installed compatible current R pack, activation is:
 
 ```r
 wb_operation_pack_validate("myMatrixPack")
 wb_operation_pack_load("myMatrixPack")
 wb_operation_packs()
 wb_list_ops()
-wb_op_interface("mymatrix::matrix_cell_sum")
+wb_op_interface("mymatrix::scale_matrix")
 ```
 
 The example names above belong to a new SDK scaffold, not an official pack.
@@ -99,16 +100,13 @@ and must be described and tested as such.
 
 ## Backend and Trust Boundaries
 
-New R packs start with the ABI-v3 SDK scaffold. Existing ABI-v1/v2 contracts
-remain distinct supported contracts, not automatically rewritten manifests.
-Pack ABI versions and Python execution protocol versions are separate: a v3
-Python pack uses `pybench-op-v4`.
-
-Shared schemas and matching identity vectors do not establish Python runtime
-support. Check the SDK capability catalog's backend statuses before choosing a
-grant. Advanced R capabilities may lack Python callbacks or fail Python
-admission. R-backed packs using private Python computation still have an R
-authority boundary; they are not Python-backed packs.
+New R packs use the single current SDK scaffold and
+`scworkbench.operation_pack.current`. Historical operation ABI routing and
+native Python pack distribution activation are retired. The independent
+Python bridge keeps its existing wire contract; it is separate from pack
+registration. R-owned scientific methods may use their own declared Python
+dependencies through the existing scientific boundary. Inspect the current
+capability inventory for supported primitive roles and constraints.
 
 Pack code, installers, tests, and model deserialization are trusted executable
 code. Checksums authenticate content; they are not host-code isolation or proof

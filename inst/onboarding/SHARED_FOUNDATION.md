@@ -19,17 +19,14 @@ then executes through the same engine-owned session, staging, promotion, and
 provenance path. Installation alone is inert and no installed-package scan is
 performed. Pack code is trusted executable code, not a host sandbox; passing
 conformance establishes engine compatibility, not scientific validity.
-Protocol support does not imply that a backend runtime is installed or that
-every accepted schema branch has runtime callbacks. ABI v1/v2/v3 admit R and
-Python declarations. New authoring starts with the ABI-v3 SDK; consult its
-capability catalog for the actual backend-supported policies. R activation authenticates an installed R package;
-Python activation uses the explicitly configured PyBench interpreter to
-discover the exact distribution and fixed-group entry point. A valid Python
-manifest remains structurally conformant when that interpreter or distribution
-is absent, while activation reports runtime unavailable rather than unsupported
-backend. Python execution still enters the ordinary engine session path: R
-creates and audits the private transition and publishes it only after receipt,
-runtime, and mutation verification.
+The sole executable pack declaration is `scworkbench.operation_pack.current`
+with R entry points. New authoring uses the single current SDK scaffold and
+its canonical schema inventory. Core authenticates the explicitly named
+installed package. Historical operation ABI projection and native Python pack
+distribution discovery are retired. R-owned methods can still invoke their
+declared Python scientific dependencies, and the independent Python bridge
+keeps its existing wire contract and authority checks. These paths do not
+supply a second pack registration backend.
 
 Use a terminal capsule only for the irreducibly dataset/question-specific end of
 an analysis. Use the adoption boundary for externally computed state that must
