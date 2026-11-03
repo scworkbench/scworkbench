@@ -125,30 +125,48 @@
     adapter$state$native_readers[[name]] <- local({
       value <- value; plan <- plan; name <- name; declaration <- declaration
       cells <- value$cell_id; features <- value$feature_id; cursor <- 1L; calls <- 0L
+      mode <- if (isTRUE(request$current)) declaration$read_mode %||% "ordered_cells" else "ordered_cells"
+      observations <- list()
       width <- if (isTRUE(request$current) && is.null(declaration$block_size_parameter)) length(cells) else
         as.integer(request$params[[declaration$block_size_parameter]])
       read <- function(features_requested=NULL,cells_requested=NULL) {
-        if (isTRUE(adapter$state$used) || cursor>length(cells))
+        axis <- if (mode == "ordered_features") features else cells
+        if (isTRUE(adapter$state$used) || cursor>length(axis))
           .wb_operation_pack_v3_error("PRIMITIVE_READER_CLOSED","Native reader is complete or closed.","execution")
-        f <- features_requested %||% features
-        selected <- cells_requested %||% cells[seq.int(cursor,min(length(cells),cursor+width-1L))]
-        end <- cursor+length(selected)-1L
-        if (!identical(as.character(f),features) || !length(selected) || length(selected)>width ||
-            end>length(cells) || !identical(as.character(selected),cells[seq.int(cursor,end)]))
+        f <- as.character(features_requested %||% if (mode == "ordered_features")
+          features[seq.int(cursor,min(length(features),cursor+width-1L))] else features)
+        selected <- as.character(cells_requested %||% if (mode == "ordered_cells")
+          cells[seq.int(cursor,min(length(cells),cursor+width-1L))] else cells)
+        end <- cursor + if (mode == "ordered_features") length(f)-1L else length(selected)-1L
+        valid <- length(f) > 0L && length(selected) > 0L && !anyNA(f) && !anyNA(selected) &&
+          !anyDuplicated(f) && !anyDuplicated(selected) && all(f %in% features) && all(selected %in% cells)
+        valid <- valid && if (mode == "indexed_selection") calls == 0L && length(selected) <= width else
+          if (mode == "ordered_features") identical(selected,cells) && length(f) <= width &&
+            end <= length(features) && identical(f,features[seq.int(cursor,end)]) else
+          identical(f,features) && length(selected) <= width && end <= length(cells) &&
+            identical(selected,cells[seq.int(cursor,end)])
+        if (!valid)
           .wb_operation_pack_v3_error("PRIMITIVE_SELECTION_INVALID",
-            "Native read requires full feature order and next bounded ordered cells.","execution")
-        values <- if (is.null(plan)) value$values[,seq.int(cursor,end),drop=FALSE] else plan$read(features,selected)
-        cursor <<- end+1L;calls <<- calls+1L
-        structure(list(kind="matrix",values=values,feature_id=features,cell_id=selected,
+            "Native read differs from its declared bounded selection discipline.","execution")
+        values <- if (is.null(plan)) value$values[match(f,features),match(selected,cells),drop=FALSE] else plan$read(f,selected)
+        cursor <<- if (mode == "indexed_selection") length(cells)+1L else end+1L
+        calls <<- calls+1L
+        observations[[calls]] <<- list(feature_count=length(f),cell_count=length(selected))
+        result <- structure(list(kind="matrix",values=values,feature_id=f,cell_id=selected,
           dimensions=as.integer(dim(values)),storage_profile="matrix_ordinary_v1",meta=list()),class="wb_primitive")
+        if (isTRUE(request$current)) result$matrix_id <- value$matrix_id
+        result
       }
       list(read=read,completion=function() {
-        if (cursor!=length(cells)+1L) .wb_operation_pack_v3_error("PRIMITIVE_READER_INCOMPLETE",
+        if (cursor!=(if (mode == "ordered_features") length(features) else length(cells))+1L) .wb_operation_pack_v3_error("PRIMITIVE_READER_INCOMPLETE",
           "Native input selection was not completely consumed.","execution")
-        list(name=name,call_count=calls,cell_count=length(cells),completion="complete")
+        list(name=name,call_count=calls,cell_count=length(cells),completion="complete",
+          selection_mode=mode,calls=observations)
       })
     })
-    adapter$readers[[name]] <- local({owned <- adapter$state$native_readers[[name]]$read
+    reader_name <- if (isTRUE(request$current)) declaration$reader_name %||% name else name
+    adapter$readers[[name]] <- NULL
+    adapter$readers[[reader_name]] <- local({owned <- adapter$state$native_readers[[name]]$read
       function(features=NULL,cells=NULL) owned(features,cells)})
   }
   .wb_operation_pack_v5_matrix_writers(adapter,request,operation,stage_root)

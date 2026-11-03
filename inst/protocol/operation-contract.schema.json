@@ -78,6 +78,16 @@
             },
             "feature_selection_parameter": {
               "type": "string"
+            },
+            "read_mode": {
+              "enum": [
+                "ordered_cells",
+                "indexed_selection",
+                "ordered_features"
+              ]
+            },
+            "reader_name": {
+              "type": "string"
             }
           }
         },
@@ -101,6 +111,9 @@
             },
             "participation": {
               "const": "reference"
+            },
+            "feature_associations": {
+              "$ref": "#/$defs/feature_associations"
             }
           }
         },
@@ -229,9 +242,7 @@
           "additionalProperties": false,
           "required": [
             "name",
-            "kind",
-            "table_type",
-            "entity_kind"
+            "kind"
           ],
           "properties": {
             "name": {
@@ -245,8 +256,61 @@
             },
             "entity_kind": {
               "type": "string"
+            },
+            "table_semantics": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "table_type",
+                  "entity_kind"
+                ],
+                "properties": {
+                  "table_type": {
+                    "type": "string"
+                  },
+                  "entity_kind": {
+                    "type": "string"
+                  }
+                }
+              }
             }
-          }
+          },
+          "oneOf": [
+            {
+              "required": [
+                "table_type",
+                "entity_kind"
+              ],
+              "not": {
+                "required": [
+                  "table_semantics"
+                ]
+              }
+            },
+            {
+              "required": [
+                "table_semantics"
+              ],
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "table_type"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "entity_kind"
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
         },
         {
           "type": "object",
@@ -254,8 +318,7 @@
           "required": [
             "name",
             "kind",
-            "table_type",
-            "axis_source"
+            "table_type"
           ],
           "properties": {
             "name": {
@@ -269,6 +332,9 @@
             },
             "axis_source": {
               "type": "string"
+            },
+            "feature_associations": {
+              "$ref": "#/$defs/feature_associations"
             }
           }
         },
@@ -497,16 +563,14 @@
           "minItems": 1,
           "items": {
             "$ref": "#/$defs/input"
-          },
-          "maxItems": 2
+          }
         },
         "outputs": {
           "type": "array",
           "minItems": 1,
           "items": {
             "$ref": "#/$defs/output"
-          },
-          "maxItems": 2
+          }
         },
         "params_schema": {
           "type": "object"
@@ -571,6 +635,33 @@
               "call_discipline": {
                 "const": "exactly_once"
               }
+            }
+          }
+        },
+        "public_interface": {
+          "$ref": "#/$defs/public_interface"
+        },
+        "parameter_bindings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/parameter_binding"
+          }
+        },
+        "dependencies": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/dependency"
+          }
+        },
+        "promotion_closure": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
             }
           }
         }
@@ -771,10 +862,197 @@
         }
       }
     },
-    "graph_binding_id": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 256
+    "public_interface": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "intent",
+        "inputs",
+        "parameters",
+        "outputs"
+      ],
+      "properties": {
+        "intent": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "inputs": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "label",
+              "help"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "help": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "parameters": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "type",
+              "help"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "type": {
+                "enum": [
+                  "bool",
+                  "int",
+                  "dbl",
+                  "string",
+                  "choice",
+                  "string_vec",
+                  "cell_set",
+                  "cell_ids_or_set",
+                  "list"
+                ]
+              },
+              "help": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "outputs": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "description"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "parameter_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "parameter",
+        "policy",
+        "input"
+      ],
+      "properties": {
+        "parameter": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "policy": {
+          "enum": [
+            "cell_ids_or_set_v1",
+            "feature_ids_or_all_v1"
+          ]
+        },
+        "input": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        }
+      }
+    },
+    "feature_associations": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "policy"
+      ],
+      "properties": {
+        "policy": {
+          "const": "supplied"
+        },
+        "registry_source": {
+          "type": "string"
+        }
+      }
+    },
+    "dependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requirement_id",
+        "kind",
+        "name",
+        "version",
+        "disposition",
+        "import_probe"
+      ],
+      "properties": {
+        "requirement_id": {
+          "type": "string"
+        },
+        "kind": {
+          "const": "r_package"
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "scheme",
+            "specifier"
+          ],
+          "properties": {
+            "scheme": {
+              "const": "r_package_version_constraint_v1"
+            },
+            "specifier": {
+              "type": "string"
+            }
+          }
+        },
+        "disposition": {
+          "const": "required"
+        },
+        "import_probe": {
+          "type": "string"
+        }
+      }
     }
   }
 }

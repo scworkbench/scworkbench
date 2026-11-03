@@ -955,7 +955,11 @@
     }
     value <- .wb_operation_pack_v2_writer_value(declaration, value,
       bundle = bundle)
-    if (isTRUE(request$current) && identical(declaration$kind, "feature_table")) {
+    if (isTRUE(request$current) && identical(declaration$kind, "feature_table") &&
+        !is.null(declaration$feature_associations))
+      .wb_pack_feature_associations(value, declaration, inputs, bundle)
+    if (isTRUE(request$current) && identical(declaration$kind, "feature_table") &&
+        is.null(declaration$feature_associations)) {
       source <- inputs[[declaration$axis_source]]
       axis <- source$table$feature_id
       if (!"feature_id" %in% names(value$table)) {

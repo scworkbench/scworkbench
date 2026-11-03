@@ -2,6 +2,24 @@
 # admits matrix and owned primitives, never routed by ABI.
 .wb_pack_current <- function(x) identical(x$schema_version, "scworkbench.operation_pack.current")
 
+# Supplied feature IDs are row associations, not a unique matrix axis. The
+# existing table owner preserves them by row_idx, including empty/repeated rows.
+.wb_pack_feature_associations <- function(value, declaration, inputs, bundle) {
+  ids <- value$table$feature_id
+  .wb_operation_pack_assert(is.character(ids) && !anyNA(ids) && all(nzchar(ids)),
+    "PRIMITIVE_FEATURE_KEY_INVALID", "Supplied feature rows require nonmissing character feature IDs.")
+  source_name <- declaration$feature_associations$registry_source
+  if (!is.null(source_name)) {
+    source <- inputs[[source_name]]
+    matrix_id <- if (source$kind == "matrix") source$matrix_id else source$meta$matrix_id
+    registry <- if (!is.null(matrix_id)) wb_feature_ids(bundle, matrix_id) else source$table$feature_id
+    .wb_operation_pack_assert(all(ids %in% registry) &&
+      (is.null(value$meta$matrix_id) || identical(value$meta$matrix_id, matrix_id)),
+      "PRIMITIVE_FEATURE_KEY_INVALID", "Feature rows contradict their declared registry source.")
+  }
+  invisible(TRUE)
+}
+
 .wb_pack_normalize <- function(manifest, package = NULL, package_description = NULL) {
   check <- .wb_json_schema_validate_2020(manifest, .wb_operation_pack_v2_read_schema(
     system.file("protocol", "operation-contract.schema.json", package = "scworkbench")))
@@ -27,9 +45,26 @@
       keys <- c(input$block_size_parameter, input$feature_selection_parameter %||% character())
       .wb_operation_pack_assert(all(keys %in% names(op$params_schema$properties)),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Axis/block parameter is undeclared.")
+      .wb_operation_pack_assert(is.null(input$feature_associations) || input$kind == "feature_table",
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Only feature tables declare feature associations.")
+      if (!is.null(input$read_mode) && input$read_mode == "ordered_features")
+        .wb_operation_pack_assert(!is.null(input$block_size_parameter),
+          "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Ordered feature reads require a declared block parameter.")
+    }
+    readers <- vapply(op$inputs, function(x) x$reader_name %||% x$name, character(1))
+    .wb_operation_pack_assert(!anyDuplicated(readers), "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Duplicate reader name.")
+    for (binding in op$parameter_bindings %||% list())
+      .wb_operation_pack_assert(binding$parameter %in% names(op$params_schema$properties) &&
+        binding$input %in% ins && op$inputs[[match(binding$input, ins)]]$kind == "matrix",
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Parameter binding requires a declared parameter and matrix input.")
+    if (!is.null(op$promotion_closure)) {
+      closure <- lapply(op$promotion_closure, unlist, use.names = FALSE)
+      .wb_operation_pack_assert(setequal(names(closure), outs) && all(vapply(outs, function(name)
+        name %in% closure[[name]] && all(closure[[name]] %in% outs) &&
+          all(unlist(closure[closure[[name]]], use.names = FALSE) %in% closure[[name]]), logical(1))),
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Output closure must contain each member and its transitive requirements.")
     }
     graph_route <- any(vapply(c(op$inputs, op$outputs), function(x) x$kind == "graph", logical(1)))
-    owned_only <- all(vapply(c(op$inputs, op$outputs), function(x) x$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table"), logical(1)))
     managed_model <- any(vapply(op$inputs, function(x) x$kind == "model_ref", logical(1))) ||
       any(vapply(op$outputs, function(x) x$kind == "model_ref", logical(1)))
     if (managed_model) {
@@ -50,11 +85,6 @@
           function(x) identical(x$input, input$name), logical(1))) == 1L,
           "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Each model input requires one scoped managed payload reader.")
     }
-    .wb_operation_pack_assert(graph_route || managed_model || owned_only || (length(op$inputs) == 1L && length(op$outputs) == 1L),
-      "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "The matrix route admits one input/output.")
-    .wb_operation_pack_assert(graph_route || managed_model || owned_only || all(vapply(c(op$inputs, op$outputs),
-      function(x) x$kind == op$inputs[[1L]]$kind && x$kind %in% c("matrix", "space", "space_2d", "relation_family", "path_2d_family", "space_path_family"), logical(1))), "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID",
-      "Current operations use matrix IO or owned primitives.")
     if (graph_route) .wb_operation_pack_assert(
       sum(vapply(op$inputs, function(x) x$kind == "graph", logical(1))) <= 1L &&
       sum(vapply(op$outputs, function(x) x$kind == "graph", logical(1))) <= 1L &&
@@ -75,10 +105,20 @@
       .wb_operation_pack_assert(output$axis_source %in% ins &&
         output$matrix_id_parameter %in% names(op$params_schema$properties),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Output source/target is undeclared.")
-    for (output in op$outputs) if (output$kind == "feature_table")
-      .wb_operation_pack_assert(output$axis_source %in% ins &&
-        identical(op$inputs[[match(output$axis_source, ins)]]$kind, "feature_table"),
-        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Feature output requires its declared inherited feature-table axis.")
+    for (output in op$outputs) if (output$kind == "feature_table") {
+      if (is.null(output$feature_associations))
+        .wb_operation_pack_assert(output$axis_source %in% ins &&
+          identical(op$inputs[[match(output$axis_source, ins)]]$kind, "feature_table"),
+          "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Feature output requires its declared inherited feature-table axis.")
+      else .wb_operation_pack_assert(is.null(output$axis_source),
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Supplied associations cannot also inherit a complete axis.")
+    }
+    for (port in c(op$inputs, op$outputs)) {
+      source <- port$feature_associations$registry_source
+      if (!is.null(source)) .wb_operation_pack_assert(source %in% ins &&
+        source != port$name && op$inputs[[match(source, ins)]]$kind %in% c("matrix", "feature_table"),
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Feature registry source must be an explicit matrix or feature-table input.")
+    }
   }
   manifest
 }
@@ -115,7 +155,7 @@
       x$promotion_group <- x$name
       x$allocated_id_key <- x$matrix_id_parameter %||% x$space_id_parameter; x
     })
-    op$promotion_closure <- stats::setNames(lapply(op$outputs, function(x) list(x$name)),
+    op$promotion_closure <- op$promotion_closure %||% stats::setNames(lapply(op$outputs, function(x) list(x$name)),
       vapply(op$outputs, `[[`, character(1), "name"))
     if (any(vapply(op$outputs, function(x) x$kind == "model_ref", logical(1)))) {
       terminals <- vapply(op$outputs, `[[`, character(1), "name")
@@ -229,9 +269,10 @@
           "PRIMITIVE_INPUT_INVALID", "Current tables require scalar integer, double, logical or character columns.")
         if (input$kind == "feature_table") {
           ids <- value$table$feature_id
-          .wb_operation_pack_assert(is.character(ids) && !anyNA(ids) && !anyDuplicated(ids) &&
+          .wb_operation_pack_assert(is.character(ids) && !anyNA(ids) &&
+            (!is.null(input$feature_associations) || !anyDuplicated(ids)) &&
             all(nzchar(ids)), "PRIMITIVE_FEATURE_KEY_INVALID", "Feature tables require unique nonmissing character feature IDs.")
-          if (!is.null(value$meta$matrix_id)) .wb_operation_pack_assert(
+          if (is.null(input$feature_associations) && !is.null(value$meta$matrix_id)) .wb_operation_pack_assert(
             all(ids %in% wb_feature_ids(bundle, value$meta$matrix_id)),
             "PRIMITIVE_FEATURE_KEY_INVALID", "Feature IDs are outside their explicitly linked matrix registry.")
         }
@@ -247,10 +288,13 @@
       } else effective_cells
       .wb_operation_pack_v5_bind_matrix(bundle, value, selection, features)
     }), vapply(op$inputs, `[[`, character(1), "name"))
+    for (input in op$inputs) if (!is.null(input$feature_associations))
+      .wb_pack_feature_associations(bound[[input$name]], input, bound, bundle)
     attr(bound, "current_sources") <- stats::setNames(lapply(op$inputs, function(input)
       if (input$kind %in% c("matrix", "space", "space_2d")) NULL else .wb_pack_primitive_source(bundle, input$name, resolved[[input$name]])),
       vapply(op$inputs, `[[`, character(1), "name"))
     params <- inputs[setdiff(names(inputs), c(names(bound), names(.wb_op_engine_input_specs())))]
+    params <- .wb_operation_pack_v2_bind_parameters(bundle, op, params, bound, effective_cells)
     for (key in names(params)) if (identical(op$params_schema$properties[[key]]$type, "array"))
       params[[key]] <- unname(as.list(params[[key]]))
     context <- .wb_current_mutation_context(bundle$con, bundle$dir)
@@ -378,9 +422,13 @@
     inputs = stats::setNames(lapply(names(inputs), function(name) {
     value <- inputs[[name]]
     contract <- Filter(function(x) identical(x$name, name), request$input_contracts)[[1L]]
+    declaration <- Filter(function(x) identical(x$name, name), attr(request, "current_operation")$inputs)[[1L]]
     list(kind = value$kind, features = if (value$kind %in% c("matrix", "feature_table"))
       .wb_operation_pack_v2_primitive_features(value) else NULL, cells = value$cell_id,
-      max_block_cells = contract$max_block_cells)
+      max_block_cells = contract$max_block_cells,
+      chunk_axis = if (identical(declaration$read_mode, "ordered_features")) "features" else NULL,
+      requested_chunk_size = if (identical(declaration$read_mode, "ordered_features")) as.integer(request$params[[declaration$block_size_parameter]]) else NULL,
+      call_discipline = if (identical(declaration$read_mode, "ordered_features")) "ordered_partition_exactly_once" else NULL)
   }), names(inputs)))
 }
 
@@ -421,8 +469,11 @@
       storage <- .wb_table_storage(value)
       .wb_operation_pack_assert(!is.null(storage) && !any(storage$types == "legacy"),
         "PRIMITIVE_OUTPUT_INVALID", "Current output tables require supported scalar columns.")
-      .wb_operation_pack_assert(identical(value$table_type, declaration$table_type) &&
-        identical(value$entity_kind, declaration$entity_kind), "PRIMITIVE_OUTPUT_INVALID", "Table semantics differ from the declaration.")
+      semantics <- declaration$table_semantics %||% list(list(table_type = declaration$table_type,
+        entity_kind = declaration$entity_kind))
+      .wb_operation_pack_assert(any(vapply(semantics, function(pair)
+        identical(value$table_type, pair$table_type) && identical(value$entity_kind, pair$entity_kind), logical(1))),
+        "PRIMITIVE_OUTPUT_INVALID", "Table semantics differ from the declared pairs.")
     }
     list(name = name, allocated_id = value$matrix_id,
       descriptor = c(list(kind = value$kind, matrix_fragment_manifest = value$fragment_manifest),
