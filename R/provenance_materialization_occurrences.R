@@ -104,8 +104,11 @@
     # Keep that uncertainty even if the replacement's JSON header is absent.
     current_call<-if(nrow(current)==1L)read_call(call_rows[
       call_rows$run_id==as.character(current$run_id),,drop=FALSE])else NULL
-    unrecorded_source<-is.null(fact)&&!is.null(current_call$primitive_source_occurrences)
-    explicit_unknown<-(!is.null(fact)&&!identical(fact$status,'recorded'))||unrecorded_source
+    # Preserve the existing immutable uncertainty metadata. This does not
+    # authenticate an old runtime or read request/receipt transport files.
+    legacy_unknown<-is.null(fact)&&is.null(recorded_inputs$operation_pack_transition)&&
+      !is.null(current_call$operation_pack_transition)
+    explicit_unknown<-(!is.null(fact)&&!identical(fact$status,'recorded'))||legacy_unknown
     if(!reused&&!changed&&!explicit_unknown)next
     # A retained producer with matching content does not establish which
     # occurrence an older call consumed. In particular, a later equal-content
