@@ -415,6 +415,9 @@
           .wb_promotion_workspace_retire_after_commit(workspace,
             file.path(relative, "outputs", name, "payload.rds"))
       }
+      for (admission in runs[[rid]]$operation_pack_registry_requests %||% list())
+        .wb_promotion_workspace_retire_after_commit(workspace,
+          file.path(relative, "outputs", admission$output_name, "payload.rds"))
       next
     }
     transition <- runs[[rid]]$operation_pack_transition %||% NULL
@@ -538,7 +541,7 @@ wb_operation_pack_registry_receipts <- function(bundle, transition_id = NULL) {
       mode = as.character(value$family$mode)[1],
       n_sets = as.integer(length(value$family$sets %||% list())),
       family_sha256 = as.character(value$family_identity$sha256)[1],
-      receipt_sha256 = as.character(value$receipt_identity$sha256)[1],
+      receipt_sha256 = as.character(value$receipt_identity$sha256 %||% NA_character_)[1],
       commit_id = as.character(rows$commit_id[[i]]),
       stringsAsFactors = FALSE
     )
@@ -580,7 +583,15 @@ wb_operation_pack_registry_receipts <- function(bundle, transition_id = NULL) {
       .wb_operation_pack_v2_safe_component(payload$transition_id,
         "transition_id"))
     record <- .wb_operation_pack_record_validate(transition,
-      load_payloads = TRUE, graph_connections = .wb_graph_bundle_connections(bundle))
+      load_payloads = TRUE, graph_connections = .wb_graph_bundle_connections(bundle), bundle = bundle)
+    if (!is.null(record$ledger)) {
+      output <- Filter(function(x) identical(x$name, payload$output_name) &&
+        identical(x$kind, "cell_set_family_admission"), record$ledger$outputs)
+      .wb_operation_pack_assert(isTRUE(record$ok) && length(output) == 1L &&
+        identical(record$ledger$run_id, as.character(rows$run_id[[i]])) &&
+        identical(output[[1L]]$family_identity$sha256, payload$family_identity$sha256),
+        "PRIMITIVE_OUTPUT_INVALID", "Committed registry admission differs from its actual invocation.")
+    } else {
     request_names <- vapply(record$receipt$registry_requests %||% list(),
       `[[`, character(1), "name")
     index <- match(as.character(payload$output_name)[1], request_names)
@@ -592,6 +603,7 @@ wb_operation_pack_registry_receipts <- function(bundle, transition_id = NULL) {
       "Committed registry receipt is not bound to its transition receipt.",
       phase = "recipient", class = "wb_operation_pack_v2_error"
     )
+    }
     for (set in family$sets) {
       observed <- as.character(wb_cells(bundle, cell_set = set$name))
       valid_membership <- if (identical(family$mode, "replace")) {

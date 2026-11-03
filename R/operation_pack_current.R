@@ -146,6 +146,14 @@
         .wb_operation_pack_assert(!is.null(input$block_size_parameter),
           "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Ordered feature reads require a declared block parameter.")
     }
+    for (read in registry) {
+      if (read$kind == "artifact_ancestry") .wb_operation_pack_assert(read$input %in% ins &&
+        all(unlist(read$parameter_assertions, use.names = FALSE) %in% names(op$params_schema$properties)),
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Ancestry requires its explicit input and parameter assertions.")
+      parameters <- unlist(read[c("namespace_parameter", "namespaces_parameter", "feature_sets_parameter")], use.names = FALSE)
+      .wb_operation_pack_assert(all(parameters %in% names(op$params_schema$properties)),
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Registry selectors require declared parameters.")
+    }
     readers <- c(vapply(op$inputs, function(x) x$reader_name %||% x$name, character(1)), registry_names)
     .wb_operation_pack_assert(!anyDuplicated(readers), "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Duplicate reader name.")
     for (binding in op$parameter_bindings %||% list())
@@ -203,6 +211,14 @@
       if (runtime_axis) .wb_operation_pack_assert(output$axis_source %in% ins &&
         op$inputs[[match(output$axis_source, ins)]]$kind %in% c("matrix", "cell_vector_family"),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Runtime axes require their explicit matrix or family source.")
+      if (!is.null(output$key_axis)) .wb_operation_pack_assert(output$kind == "cell_vector_family" &&
+        all(unlist(output$key_axis[c("parameter", "name_parameter", "selector_parameter")], use.names = FALSE) %in%
+          names(op$params_schema$properties)) &&
+        identical(output$key_axis$source == "feature_groups", op$inputs[[match(output$axis_source, ins)]]$kind == "matrix"),
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Runtime keys require their declared kind and scientific parameters.")
+      if (!is.null(output$key_selector_parameter)) .wb_operation_pack_assert(
+        output$key_selector_parameter %in% names(op$params_schema$properties),
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Cell-axis key selector is undeclared.")
       if (!is.null(groups)) {
         keys <- c(unlist(groups$required_keys, use.names = FALSE),
           unlist(lapply(groups$optional_groups, `[[`, "keys"), use.names = FALSE))
@@ -652,6 +668,7 @@
     outputs = lapply(expected, function(name) {
       value <- writes[[name]]$value
       list(name = name, kind = value$kind, matrix_id = value$matrix_id, space_id = value$space_id,
+        family_identity = if (value$kind == "cell_set_family_admission") attr(value, "family_identity") else NULL,
         path = file.path("outputs", name, "payload.rds"),
         payload_sha256 = .wb_operation_pack_v2_file_sha256(writes[[name]]$payload),
         graph = writes[[name]]$graph_observation, graph_policy = if (value$kind == "graph")

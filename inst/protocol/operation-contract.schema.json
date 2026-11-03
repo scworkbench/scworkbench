@@ -84,7 +84,8 @@
                 "ordered_cells",
                 "indexed_selection",
                 "ordered_features",
-                "metadata_only"
+                "metadata_only",
+                "indexed_multipass"
               ]
             },
             "reader_name": {

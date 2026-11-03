@@ -142,7 +142,7 @@
         as.integer(request$params[[declaration$block_size_parameter]])
       read <- function(features_requested=NULL,cells_requested=NULL) {
         axis <- if (mode == "ordered_features") features else cells
-        if (isTRUE(adapter$state$used) || (mode != "indexed_selection" && cursor>length(axis)))
+        if (isTRUE(adapter$state$used) || (!mode %in% c("indexed_selection", "indexed_multipass") && cursor>length(axis)))
           .wb_operation_pack_v3_error("PRIMITIVE_READER_CLOSED","Native reader is complete or closed.","execution")
         f <- as.character(features_requested %||% if (mode == "ordered_features")
           features[seq.int(cursor,min(length(features),cursor+width-1L))] else features)
@@ -151,7 +151,8 @@
         end <- cursor + if (mode == "ordered_features") length(f)-1L else length(selected)-1L
         valid <- length(f) > 0L && length(selected) > 0L && !anyNA(f) && !anyNA(selected) &&
           !anyDuplicated(f) && !anyDuplicated(selected) && all(f %in% features) && all(selected %in% cells)
-        valid <- valid && if (mode == "indexed_selection") calls == 0L && length(selected) <= width else
+        valid <- valid && if (mode %in% c("indexed_selection", "indexed_multipass"))
+          (mode == "indexed_multipass" || calls == 0L) && length(selected) <= width else
           if (mode == "ordered_features") identical(selected,cells) && length(f) <= width &&
             end <= length(features) && identical(f,features[seq.int(cursor,end)]) else
           identical(f,features) && length(selected) <= width && end <= length(cells) &&
@@ -160,7 +161,7 @@
           .wb_operation_pack_v3_error("PRIMITIVE_SELECTION_INVALID",
             "Native read differs from its declared bounded selection discipline.","execution")
         values <- if (is.null(plan)) value$values[match(f,features),match(selected,cells),drop=FALSE] else plan$read(f,selected)
-        cursor <<- if (mode == "indexed_selection") length(cells)+1L else end+1L
+        cursor <<- if (mode %in% c("indexed_selection", "indexed_multipass")) length(cells)+1L else end+1L
         calls <<- calls+1L
         observations[[calls]] <<- list(feature_count=length(f),cell_count=length(selected))
         result <- structure(list(kind="matrix",values=values,feature_id=f,cell_id=selected,

@@ -1301,6 +1301,22 @@
   }, add = TRUE)
   for (output in ledger$outputs) {
     if (!grepl("^[A-Za-z][A-Za-z0-9_]*$", output$name)) return(fail("invalid_output_reference"))
+    if (!is.null(bundle) && output$kind == "cell_set_family_admission") {
+      events <- DBI::dbGetQuery(bundle$con, paste0(
+        "SELECT m.payload_json FROM prov_registry_mutations m JOIN prov_commits c ON c.commit_id=m.commit_id ",
+        "WHERE m.run_id=? AND m.registry_type='operation_pack_cell_set_family' AND c.state='complete';"),
+        params = list(ledger$run_id))
+      families <- lapply(events$payload_json, function(x) jsonlite::fromJSON(x, simplifyVector = FALSE))
+      families <- Filter(function(x) identical(x$output_name, output$name), families)
+      if (length(families) != 1L || !identical(families[[1L]]$family_identity$sha256, output$family_identity$sha256))
+        return(fail("invocation_registry_output_mismatch"))
+      value <- tryCatch(.wb_operation_pack_cell_set_family_normalize(bundle, families[[1L]]$family), error = identity)
+      if (inherits(value, "error") || !identical(attr(value, "family_identity")$sha256, output$family_identity$sha256))
+        return(fail("invalid_cell_set_family"))
+      if (load_payloads) values[[output$name]] <- value
+      published_outputs <- c(published_outputs, output$name)
+      next
+    }
     if (!is.null(bundle) && output$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph")) {
       published <- tryCatch(.wb_pack_published_primitive(bundle, ledger$run_id, output$name), error = identity)
       if (inherits(published, "error")) return(fail("committed_table_invalid"))
