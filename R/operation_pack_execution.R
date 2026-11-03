@@ -188,7 +188,8 @@
     if (abi_v7) adapter <- .wb_operation_pack_v7_adapter(adapter,request,operation,inputs,bundle)
     if (abi_v4) adapter <- if (abi_v8) .wb_operation_pack_v8_adapter(adapter, request, bundle, stage) else
       .wb_operation_pack_v4_graph_adapter(adapter, request, bundle, stage)
-    if (abi_v4) on.exit(adapter$consume(), add = TRUE, after = FALSE)
+    if (abi_v4 || (current && length(c(request$graph_read_grants, request$graph_write_grants))))
+      on.exit(adapter$consume(), add = TRUE, after = FALSE)
     runner <- registration$runners[[op_name]]
     result <- tryCatch(runner(readers = adapter$readers, writers = adapter$writers,
       params = .wb_operation_pack_v2_deep_copy(params),

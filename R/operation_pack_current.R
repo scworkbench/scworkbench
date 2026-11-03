@@ -373,8 +373,7 @@
 }
 
 .wb_pack_context <- function(request, inputs) {
-  list(graph_source_axes = stats::setNames(lapply(request$graph_write_grants %||% list(), `[[`, "authorized_source_axes"),
-    vapply(request$graph_write_grants %||% list(), `[[`, character(1), "output_name")),
+  list(graph_source_axes = .wb_operation_pack_v4_graph_source_context(request),
     run_id = request$transition$run_id, input_ids = lapply(inputs, function(x) x$space_id %||% x$model_space_id),
     inputs = stats::setNames(lapply(names(inputs), function(name) {
     value <- inputs[[name]]
