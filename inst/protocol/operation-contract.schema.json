@@ -1014,13 +1014,10 @@
             "required": [
               "name",
               "input",
-              "reader",
               "engine",
               "model_type",
               "source_space_input",
-              "dimensions_parameter",
-              "access",
-              "call_discipline"
+              "dimensions_parameter"
             ],
             "properties": {
               "name": {
@@ -1030,9 +1027,6 @@
               "input": {
                 "type": "string",
                 "pattern": "^[a-z][a-z0-9_]*$"
-              },
-              "reader": {
-                "const": "read_contained_model_payload"
               },
               "engine": {
                 "type": "string",
@@ -1049,12 +1043,6 @@
               "dimensions_parameter": {
                 "type": "string",
                 "pattern": "^[a-z][a-z0-9_]*$"
-              },
-              "access": {
-                "const": "verified_private_copy_read_only_v1"
-              },
-              "call_discipline": {
-                "const": "exactly_once"
               }
             }
           },
@@ -1072,8 +1060,7 @@
                   "policy",
                   "target_kind",
                   "target_id_parameter",
-                  "overwrite_parameter",
-                  "transaction_scope"
+                  "overwrite_parameter"
                 ],
                 "properties": {
                   "output": {
@@ -1096,9 +1083,6 @@
                   "overwrite_parameter": {
                     "type": "string",
                     "pattern": "^[a-z][a-z0-9_]*$"
-                  },
-                  "transaction_scope": {
-                    "const": "promotion_group_v1"
                   }
                 }
               },
@@ -1112,8 +1096,7 @@
                   "target_id_parameter",
                   "mode",
                   "cell_axis_input",
-                  "model_binding",
-                  "transaction_scope"
+                  "model_binding"
                 ],
                 "properties": {
                   "output": {
@@ -1186,9 +1169,6 @@
                         "pattern": "^[a-z][a-z0-9_]*$"
                       }
                     }
-                  },
-                  "transaction_scope": {
-                    "const": "promotion_group_v1"
                   }
                 }
               }
@@ -1204,12 +1184,9 @@
             "required": [
               "name",
               "input",
-              "reader",
-              "kind",
               "role",
               "selection",
-              "chunk_size_parameter",
-              "call_discipline"
+              "chunk_size_parameter"
             ],
             "properties": {
               "name": {
@@ -1219,12 +1196,6 @@
               "input": {
                 "type": "string",
                 "pattern": "^[a-z][a-z0-9_]*$"
-              },
-              "reader": {
-                "const": "read_typed_space"
-              },
-              "kind": {
-                "const": "space"
               },
               "role": {
                 "enum": [
@@ -1268,9 +1239,6 @@
               "chunk_size_parameter": {
                 "type": "string",
                 "pattern": "^[a-z][a-z0-9_]*$"
-              },
-              "call_discipline": {
-                "const": "ordered_partition_exactly_once"
               }
             }
           },

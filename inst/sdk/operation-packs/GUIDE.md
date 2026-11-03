@@ -434,3 +434,33 @@ staging journal, atomic promotion and recipient owners. Declare its required
 closure with the scientific manifest table. The canonical invocation records its
 output identity; committed membership resides in the existing registry journal
 and cell-set owner. Transient admission payloads retire after successful promotion.
+
+Current operations can declare `space_reads` with a name, space input, scientific
+role, cell-selection parameter and chunk-size parameter. The issued named readers
+consume each selected ordered cell axis exactly once in bounded blocks; logical
+plans are available in `context$space_reads`. Query and candidate selectors use
+the existing selector owner, including the declared include-query control.
+A matrix may name its independent `cell_selection_parameter` for a reference view.
+
+`parameter_axes` declare integer counts, fitted rank bounds and ordered labels.
+`dimension_policies` connect those axes to coordinates, loading rows, component
+summaries and singleton counts. They also connect sparse membership siblings and
+pseudobulk rows to their actual query/candidate/matrix axes. Existing validators
+check the scientific outputs; these declarations create no extra persisted proof
+or axis store. A PCA fit remains a space plus its loading/variance/summary tables.
+
+A table input can require `reference_policy: current_provenance_bound_v1`.
+Its logical `context$inputs[[name]]$reference` contains actual retained producer,
+invocation-scope and source-association facts from the existing lifecycle owner.
+Owned or merely staged inputs cannot claim that retained status. Currentness is
+checked again before publication; no ancestry snapshot tree is retained.
+
+`contained_model_policy` pairs a managed model tree with its scientific coordinate
+output. `contained_model_reads` names the existing scoped, read-only, single-use
+payload reader and its actual query-space/dimension binding. An omitted optional
+query space resolves from the model's fitted source through normal input and DAG
+resolution. Required siblings publish together. Declared `publication_policies`
+use existing exact-preimage transactions for add, replacement or selected-cell
+merge. New computed axes retain their declared order, and a selected merge keeps
+the existing stored axis followed by newly selected cells. Space callbacks use
+issued readers and logical axes; display getters may request a different view.

@@ -159,6 +159,8 @@
     preimage$cell_order_identity <- .wb_operation_pack_v2_identity_plain(
       "scworkbench.cell_order.v1", unname(as.list(old_cells)))
     preimage$coordinate_dimensions <- 2L
+    if (isTRUE(attr(operation, "current_contract")))
+      old_cells <- .wb_space_payload_native_plan(bundle, target_id)$meta$cell_ids
   }
   mode_policy <- as.character(policy$mode$policy)[1]
   overwrite <- if (identical(mode_policy, "add_only_v1")) FALSE else
@@ -917,6 +919,9 @@
     .wb_operation_pack_v3_error("PYBENCH_PUBLICATION_FAILED",
       "space_2d publication preimage changed before locked publication.",
       "publication")
+  if (isTRUE(result$request$current) && !is.null(old))
+    old <- .wb_space_payload_read(bundle, target,
+      cells = .wb_space_payload_native_plan(bundle, target)$meta$cell_ids)
   final <- if (is.null(old)) candidate else {
     dimnames(candidate)[[2L]] <- colnames(old)
     by_cell <- rbind(old[!rownames(old) %in% rownames(candidate), ,
