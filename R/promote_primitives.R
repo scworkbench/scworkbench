@@ -1429,6 +1429,23 @@ wb_promote_analysis <- function(bundle,
     stringsAsFactors = FALSE
   ), chunk_size = 1000L)
 
+  # The native model is now the sole primary tree. Keep the existing fitted
+  # space registry on that same primary before the invocation copy retires.
+  # Match the actual producer occurrence rather than a model/space name alone.
+  if (.wb_pack_current(run$operation_pack) && !is.null(tree_manifest) &&
+      .wb_table_exists(con, "space_models")) {
+    rows <- DBI::dbGetQuery(con,
+      "SELECT provenance_json FROM space_models WHERE space_id=?;", params = list(space_id))
+    if (nrow(rows) == 1L) {
+      source <- tryCatch(jsonlite::fromJSON(rows$provenance_json[[1L]], simplifyVector = FALSE),
+        error = function(e) NULL)
+      if (is.list(source) && identical(source$producer_run_id, run$run_id) &&
+          identical(source$producer_output_name, out_name))
+        DBI::dbExecute(con, "UPDATE space_models SET model_path=? WHERE space_id=?;",
+          params = list(file.path(stored_model_path, primary_path), space_id))
+    }
+  }
+
   artifact_id
 }
 
