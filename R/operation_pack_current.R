@@ -490,12 +490,14 @@
   # Canonical run params include engine controls as well as scientific params.
   # Compare the entire scientific closure, including applied defaults.
   scientific <- params[setdiff(names(params), names(.wb_op_engine_input_specs()))]
+  empty_parameters <- identical(class(ledger$parameters), "list") &&
+    identical(class(scientific), "list") && !length(ledger$parameters) && !length(scientific)
   if (!(is.list(source) && !is.null(source$distribution_identity) &&
     !is.null(source$operation_definition_identities[[operation]]) &&
     identical(ledger$operation, operation) &&
     !anyDuplicated(names(ledger$parameters)) &&
     setequal(names(ledger$parameters), names(scientific)) &&
-    same(ledger$parameters, scientific) &&
+    (empty_parameters || same(ledger$parameters, scientific)) &&
     same(ledger$source$distribution, source$distribution_identity) &&
     same(ledger$source$definition, source$operation_definition_identities[[operation]]))) return(FALSE)
   resolved <- inputs$execution_inputs$resolved
