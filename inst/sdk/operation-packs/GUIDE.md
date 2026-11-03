@@ -476,3 +476,35 @@ The historical invocation then reports that old space output as unavailable,
 without reading replacement coordinates as the old result. Other surviving
 outputs, including its native model, retain their own exact producer authority.
 Missing or incorrect replacement bindings remain invalid.
+
+Current R declarations also carry the existing scientific roles for retained
+artifact collections, named checkpoint axes, optional display/endpoints,
+source-relative fitted subsets, sparse families and sealed relation rows.
+Declare only the roles the callback consumes. The shared semantic validators,
+native source owners and existing writers enforce their limits; these fields
+require no author-generated declaration hashes or persisted read witnesses.
+An operation whose sources are explicit retained artifact collections needs no
+redundant primitive input. A source-free operation remains invalid.
+
+For a selected `matrix`, logical `context$inputs[[name]]$features` is the issued
+complete feature axis. `read_mode="ordered_features"` and its block-size
+parameter require a complete ordered partition; scientific feature filtering
+can remain inside the callback. A model input with `read_mode="metadata_only"`
+returns logical model metadata through its ordinary reader and issues no model
+payload/path authority. A scientific model consumer declares its scoped
+contained-model read instead.
+
+`writers$declare_cell_output_axis(name, cells, member_selections=NULL)` submits
+ordered derived segment cells against the source-bound axis role issued by
+core. It carries no author hash or receipt. Existing fit, sparse-family and
+relation writer declarations retain their original schedules, including fitting
+before writing cell-indexed siblings. Fit, display and query spaces keep their
+own axes. Current optional display context exposes only the logical group name,
+key, scope, display cells and endpoint roles required by its readers.
+
+Collection, named-axis and display readers keep invocation-local values and
+actual native source facts. They do not persist input payload copies or per-read
+numerical proof trees. Their completion facts and actual retained producer refs
+join the ordinary invocation ledger and provenance DAG. Validation uses the
+session's bound snapshot; it does not continuously cancel work when a separate
+live bundle changes during or after the callback.
