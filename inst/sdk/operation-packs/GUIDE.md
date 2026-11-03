@@ -383,3 +383,22 @@ Optional `reader_name` renames the granted reader without retaining an ordinary
 alias. All modes use the same getter and source guards. Returned matrix primitives
 carry the logical matrix ID, and invocation facts record actual call dimensions and
 completion. These modes do not promise bounded total algorithm memory.
+
+Current declarations can name single-use logical `registry_reads` for the selected
+`session_cell_axis` or a declared matrix's `matrix_feature_annotations` (explicit
+`feature_type` field). An operation with zero primitive inputs requires the selected
+session axis dependency. These readers use the existing registry getters and
+source checks; they create no retained registry payload/request/receipt tree.
+Actual dependency references, content identities, counts and completion are invocation
+facts. A vector may inherit that declared session axis. A family over matrix cells
+may declare bounded `key_groups` (required keys and whole optional groups); the
+writer enforces declared key-major/cell order and complete participation. Ordinary
+inherited family axes retain their existing exact tuple contract.
+
+A current matrix output may declare `overwrite_parameter` to authorize exact-preimage
+replacement through the existing publication/promotion transaction. Absence retains
+add-only behavior. `layer` remains a fixed string or explicitly names a parameter
+and optional prefix; core resolves it and validates the writer metadata. Logical
+matrix callbacks use `open_matrix` / `write_block` over ordered admitted cells,
+independent of physical source fragment boundaries. Block counters in scientific
+summaries count authored blocks; native physical consolidation remains core-owned.

@@ -134,7 +134,7 @@
     operation, inputs, preflight)
   if (abi_v3) .wb_operation_pack_v3_registry_reads_assert_current(bundle,
     operation, inputs, params, request, effective_cells, session_id, run_id,
-    generation) else .wb_operation_pack_v2_registry_reads_assert_current(
+    generation) else if (!current) .wb_operation_pack_v2_registry_reads_assert_current(
       bundle, operation, inputs, params, request$registry_reads %||% list())
   if (abi_v3) .wb_operation_pack_v3_provenance_reads_assert_current(bundle,
     operation, inputs, source_refs, request, params)
