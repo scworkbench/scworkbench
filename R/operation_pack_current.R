@@ -541,9 +541,10 @@
       }
       return(list(name = input$name, descriptor = list(kind = input$kind, source_reference = source)))
     }
+    source <- attr(inputs, "current_sources")[[input$name]] %||%
+      .wb_pack_primitive_source(bundle, input$name, value)
     list(name = input$name, descriptor = list(kind = input$kind,
-      source_reference = attr(inputs, "current_sources")[[input$name]] %||%
-        .wb_pack_primitive_source(bundle, input$name, value),
+      content_identity = source$content_identity, source_reference = source,
       dimensions = as.list(if (input$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) length(value$cell_id) else if (input$kind == "path_2d_family") length(value$key) else if (input$kind == "space_path_family") length(value$path_id) else dim(value$table))))
   })
   request$execution_capability <- list(source_state_identity =
