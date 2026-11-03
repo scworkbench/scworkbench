@@ -41,7 +41,7 @@ and test limitations are documented in the system overview and SDK catalog.
 - **Source declarations:** [source_ingestion.md](source_ingestion.md).
 - **Python bridge:** [python_bridge.md](python_bridge.md) and the installed protocol schema at `system.file("protocol/pybench-op-v2.schema.json", package = "scworkbench")`.
 - **Extension engineering:** [extension_engineering.md](extension_engineering.md).
-- **Operation packs:** [activation and compatibility](operation_packs.md), [SDK tutorial and checks](operation_pack_sdk.md), [ABI v2](operation_pack_v2_protocol.md), and [ABI v3](operation_pack_v3_protocol.md).
+- **Operation packs:** [activation and compatibility](operation_packs.md), [SDK tutorial and checks](operation_pack_sdk.md), [ABI v2](operation_packs.md), and [ABI v3](operation_packs.md).
 - **Contributing and support:** [CONTRIBUTING.md](CONTRIBUTING.md) and [SUPPORT.md](SUPPORT.md).
 - **Composite releases:** [release_process.md](release_process.md) and the package [changelog](../NEWS.md).
 - **Durable bundle contracts:** [bundle_state_contract.md](bundle_state_contract.md), [bundle_integrity_validation.md](bundle_integrity_validation.md), [bundle_path_containment_and_trust.md](bundle_path_containment_and_trust.md), and [bundle_writer_lock.md](bundle_writer_lock.md).

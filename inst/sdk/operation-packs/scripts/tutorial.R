@@ -1,5 +1,5 @@
-# Run from any directory: Rscript --vanilla tutorial.R /new/project/root
-# Requires an installed scworkbench and its runtime dependencies; no downloads.
+# Rscript --vanilla tutorial.R <new-output-root>
+# Requires installed scworkbench and its existing dependencies; no downloads.
 args <- commandArgs(TRUE)
 library(scworkbench)
 root <- if (length(args)) args[[1L]] else tempfile("sdk-tutorial-")
@@ -18,27 +18,32 @@ stopifnot(identical(before, wb_list_ops()))
 wb_operation_pack_validate(project$package)
 stopifnot(identical(before, wb_list_ops()))
 wb_operation_pack_load(project$package)
-operation <- "sdktutorial::matrix_cell_sum"
+operation <- "sdktutorial::scale_matrix"
 print(wb_op_interface(operation))
-fixture <- wb_operation_pack_sdk_fixture(file.path(root, "source.bundle"))
-result <- wb_operation_pack_sdk_run(fixture$bundle, operation,
-  list(matrix = "counts", cell_set = "set:sdk_subset", min_cells = 1L, chunk_size = 2L))
-wb_operation_pack_sdk_assert(result, outputs = list(sums = list(
-  cell_id = fixture$selected, value = as.character(fixture$sums), value_type = "continuous")))
-print(result$result$run$outputs); print(result$result$run$params)
-promotion <- wb_session_promote_current(fixture$bundle, result$result$session, outputs = c("sums", "summary"))
-stopifnot(all(c("sums", "summary") %in% promotion$promoted$output))
-audit <- wb_operation_pack_sdk_recipient(fixture$bundle,
+f <- wb_operation_pack_sdk_matrix_fixture(file.path(root, "source.bundle"), "fragmented")
+features <- f$features[c(3L, 1L)]
+expected <- f$values[features, f$selected, drop = FALSE] * 2 + 1
+for (mode in c("owned", "stream")) {
+  target <- paste0("scaled_", mode)
+  result <- wb_operation_pack_sdk_run(f$bundle, operation, list(matrix = f$source,
+    features = features, cell_set = f$cell_set, min_cells = 1L,
+    output_matrix_id = target, output_mode = mode, chunk_size = 2L))
+  if (inherits(result$result, "error")) stop(result$result)
+  stopifnot(identical(as.matrix(wb_slice(result$result$session$staging_bundle,
+    target, features = features, cells = f$selected)), expected))
+  promotion <- wb_session_promote_current(f$bundle, result$result$session, outputs = "matrix")
+  stopifnot(all(promotion$promoted$status == "ok"))
+  wb_session_discard(result$result$session)
+}
+fresh <- wb_operation_pack_sdk_run(f$bundle, operation, list(matrix = "scaled_stream",
+  features = features, cell_set = f$cell_set, min_cells = 1L,
+  output_matrix_id = "scaled_fresh", factor = 1, offset = 0, chunk_size = 2L))
+if (inherits(fresh$result, "error")) stop(fresh$result)
+stopifnot(identical(as.matrix(wb_slice(fresh$result$session$staging_bundle,
+  "scaled_fresh", features = features, cells = f$selected)), expected))
+wb_session_promote_current(f$bundle, fresh$result$session, outputs = "matrix")
+wb_session_discard(fresh$result$session)
+audit <- wb_operation_pack_sdk_recipient(f$bundle,
   file.path(root, "relocated.bundle"), operation)
 print(audit$evidence)
-wb_session_discard(result$result$session)
-# Identity-bound replay: with the exact installed pack activated, the same source
-# axis and effective parameters reproduce the canonical sums, not run IDs.
-bundle <- wb_open_bundle(audit$path)
-replay <- wb_operation_pack_sdk_run(bundle, operation,
-  list(matrix = "counts", cell_set = "set:sdk_subset", min_cells = 1L, chunk_size = 2L))
-wb_operation_pack_sdk_assert(replay, outputs = list(sums = list(
-  cell_id = fixture$selected, value = as.character(fixture$sums), value_type = "continuous")))
-wb_session_discard(replay$result$session)
-wb_close_bundle(bundle)
-cat("SDK_INSTALLED_TUTORIAL_OK\n")
+cat("SDK_CURRENT_INSTALLED_TUTORIAL_OK\n")

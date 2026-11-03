@@ -1693,10 +1693,10 @@ wb_bundle_validation_report <- function(bundle_dir,
       TRUE
     }, error = identity)
     if (inherits(v2_result, "error")) add(
-      "OPERATION_PACK_V2_RECIPIENT_INVALID", check_class = "recipient",
-      entity_kind = "operation_pack_transition", entity_id = "v2",
+      "OPERATION_PACK_RECIPIENT_INVALID", check_class = "recipient",
+      entity_kind = "operation_invocation", entity_id = "current",
       path = "operation_calls", observed = conditionMessage(v2_result),
-      message = "A finalized ABI v2 transition failed pack-free recipient validation."
+      message = "A finalized current invocation failed pack-free recipient validation."
     )
   }) else skip("recipient", "recipient", "finalized transfer invariants require level='recipient'")
 

@@ -4,24 +4,15 @@
 \alias{wb_operation_pack_manifest_validate}
 \title{Structurally Validate an Operation-Pack Manifest}
 \usage{
-wb_operation_pack_manifest_validate(manifest, runtime_identity = NULL)
+wb_operation_pack_manifest_validate(manifest)
 }
 \arguments{
-\item{manifest}{Parsed manifest list or path to an operation-pack JSON file.}
-
-\item{runtime_identity}{Optional backend runtime/distribution metadata. The
-v1 R checkpoint accepts this only for structurally checking Python
-distribution and entry-point identity; it does not activate Python.}
+\item{manifest}{Parsed current manifest list or JSON path.}
 }
 \value{
-A machine-readable structural conformance report with canonical
-manifest, operation definitions, and pack identity.
+Non-activating structural report with the normalized manifest.
 }
 \description{
-This backend-neutral, non-activating boundary validates a parsed manifest or
-JSON file without loading package code, discovering installed distributions,
-or mutating a bundle. For Python, optional runtime metadata must already have
-been obtained for the explicitly named distribution; this function never
-scans the environment or imports the entry-point target. Structural and
-runtime conformance are not scientific validation or host sandboxing.
+Validate the current R declaration without loading package code or activating
+operations. Installed identity authentication occurs at explicit load.
 }

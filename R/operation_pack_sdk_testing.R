@@ -81,13 +81,8 @@ wb_operation_pack_sdk_run <- function(bundle, operation, inputs, fault = NULL, s
     pack$registration$runners[[operation]] <- function(readers, writers, params, context) {
       if (fault %in% c("skip_partition", "repeat_partition", "reversed_partition",
           "oversized_partition", "foreign_partition")) {
-        if (length(context$inputs %||% list())) {
-          name <- names(context$inputs)[[1L]]; grant <- context$inputs[[name]]
-          grant$requested_chunk_size <- grant$max_block_cells
-        } else {
-          name <- names(context$typed_slice_reads)[[1L]]
-          grant <- context$typed_slice_reads[[name]]
-        }
+        name <- names(context$inputs)[[1L]]; grant <- context$inputs[[name]]
+        grant$requested_chunk_size <- grant$max_block_cells
         cells <- as.character(grant$cells); features <- as.character(grant$features)
         chunks <- wb_partition_axis(cells, grant$requested_chunk_size)
         selected <- switch(fault, skip_partition = chunks[[2L]],
@@ -168,21 +163,11 @@ wb_operation_pack_sdk_run <- function(bundle, operation, inputs, fault = NULL, s
   observations <- graph_observations <- graph_seals <- NULL
   if (!inherits(value, "error")) {
     cleanup_session <- value$session
-    if (.wb_pack_current(value$run$operation_pack)) {
-      output <- names(value$run$outputs)[[1L]]
-      relative <- .wb_pack_assert_retention(value$session$staging_bundle, value$run,
-        output, value$run$outputs[[output]])
-      record <- .wb_operation_pack_record_validate(file.path(value$session$staging_bundle$dir, relative))
-      observations <- record$ledger$reads
-    } else {
-      id <- value$run$operation_pack_transition$transition_id
-      record <- .wb_operation_pack_record_validate(file.path(
-        .wb_operation_pack_v2_store(value$session$staging_bundle), id), load_payloads = FALSE)
-      if (!isTRUE(record$ok)) stop("SDK cannot inspect the audited transition.")
-      observations <- record$receipt$typed_slice_usage
-      graph_observations <- record$receipt$graph_read_usage
-      graph_seals <- record$receipt$graph_write_observations
-    }
+    .wb_operation_pack_assert(.wb_pack_current(value$run$operation_pack), "OPERATION_PACK_INCOMPATIBLE", "The SDK inspects current registered pack invocations.")
+    output <- names(value$run$outputs)[[1L]]
+    relative <- .wb_pack_assert_retention(value$session$staging_bundle, value$run, output, value$run$outputs[[output]])
+    record <- .wb_operation_pack_record_validate(file.path(value$session$staging_bundle$dir, relative))
+    observations <- record$ledger$reads
   }
   invocation_completed <- !inherits(value, "error")
   list(ok = !inherits(value, "error"), result = if (!inherits(value, "error")) value else NULL,

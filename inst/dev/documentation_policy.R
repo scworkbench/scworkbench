@@ -31,8 +31,7 @@ scwb_documentation_policy <- function(root = ".") {
     "docs/extension_engineering.md", "docs/operation_packs.md",
     "docs/operation_pack_sdk.md",
     "docs/trust-and-validation.md",
-    "docs/operation_pack_v2_protocol.md", "docs/operation_pack_v3_protocol.md",
-    "docs/operation_pack_v4_protocol.md", "docs/graph_primitive.md",
+    "docs/graph_primitive.md",
     "docs/phase6_matrix_trained_model_boundary.md",
     "docs/source_ownership.md",
     "docs/source_ingestion.md", "docs/engine_extension_patterns.md",
@@ -42,57 +41,21 @@ scwb_documentation_policy <- function(root = ".") {
     "inst/standard_profile/README.md",
     "docs/CONTRIBUTING.md", "docs/SUPPORT.md", "docs/release_process.md",
     "docs/bundle_integrity_validation.md", "docs/bundle_path_containment_and_trust.md", "docs/bundle_state_contract.md", "docs/bundle_writer_lock.md", "docs/entity_lifecycle.md", "docs/durable_resumable_sessions.md", "docs/metadata_field_identity.md", "docs/metadata_cell_vector_diagnostics.md", "docs/pybench_integration_contract.md", "docs/pybench_op_protocol_v2.md", "docs/scvi_train.md", "docs/peakvi_fit.md", "docs/rna_map_ops.md", "docs/tabular_primitives.md", "docs/trajectory_fit_family_contract.md", "docs/trajectory_segment_contract.md", "docs/trajectory_segment_join_contract.md",
-    "inst/protocol/operation-pack-v1.schema.json",
+    "inst/protocol/operation-contract.schema.json",
     "inst/protocol/operation-pack-canonical-json-v1.md",
-    "inst/protocol/operation-pack-v2.schema.json",
-    "inst/protocol/operation-pack-transition-request-v2.schema.json",
-    "inst/protocol/operation-pack-transition-receipt-v2.schema.json",
-    "inst/protocol/operation-pack-v3.schema.json",
-    "inst/protocol/graph-v1.schema.json",
-    "inst/protocol/operation-pack-v5.schema.json",
-    "inst/protocol/operation-pack-v6.schema.json",
-    "inst/protocol/operation-pack-transition-request-v5.schema.json",
-    "inst/protocol/operation-pack-transition-receipt-v5.schema.json",
-    "inst/protocol/operation-pack-v4.schema.json",
-    "inst/protocol/operation-pack-transition-request-v4.schema.json",
-    "inst/protocol/operation-pack-transition-receipt-v4.schema.json",
-    "inst/protocol/pybench-op-v5-python-runtime.schema.json",
-    "inst/protocol/operation-pack-transition-request-v3.schema.json",
-    "inst/protocol/operation-pack-transition-receipt-v3.schema.json",
-    "inst/protocol/pybench-op-v3-python-runtime.schema.json",
-    "inst/protocol/pybench-op-v2.schema.json"
+    "inst/protocol/graph-v1.schema.json"
   )
   sdk_files <- sort(list.files(file.path(root, "inst", "sdk", "operation-packs"),
     recursive = TRUE, full.names = FALSE))
-  sdk_generated <- sdk_files[grepl("^(capabilities(-v[456])?[.]json$|CAPABILITIES(_V4)?[.]md$|RECIPES[.]md$|recipes/)", sdk_files)]
+  sdk_generated <- intersect(sdk_files, c("capabilities-current.json", "CAPABILITIES.md",
+    "callbacks.json", "interface.json", "python_support.json"))
   canonical <- c(canonical, file.path("inst/sdk/operation-packs", setdiff(sdk_files, sdk_generated)))
-  operation_pack_fixtures <- sort(list.files(
-    file.path(root, "inst", "protocol", "fixtures", "operation-pack-v1"),
-    pattern = "[.]json$", recursive = TRUE, full.names = FALSE
-  ))
-  canonical <- c(canonical, file.path(
-    "inst/protocol/fixtures/operation-pack-v1", operation_pack_fixtures
-  ))
   canonical_json_fixtures <- sort(list.files(
     file.path(root, "inst", "protocol", "fixtures", "operation-pack-canonical-json-v1"),
     pattern = "[.]json$", recursive = TRUE, full.names = FALSE
   ))
   canonical <- c(canonical, file.path(
     "inst/protocol/fixtures/operation-pack-canonical-json-v1", canonical_json_fixtures
-  ))
-  operation_pack_v2_fixtures <- sort(list.files(
-    file.path(root, "inst", "protocol", "fixtures", "operation-pack-v2"),
-    pattern = "[.](json|csv)$", recursive = TRUE, full.names = FALSE
-  ))
-  canonical <- c(canonical, file.path(
-    "inst/protocol/fixtures/operation-pack-v2", operation_pack_v2_fixtures
-  ))
-  operation_pack_v3_fixtures <- sort(list.files(
-    file.path(root, "inst", "protocol", "fixtures", "operation-pack-v3"),
-    pattern = "[.](json|csv)$", recursive = TRUE, full.names = FALSE
-  ))
-  canonical <- c(canonical, file.path(
-    "inst/protocol/fixtures/operation-pack-v3", operation_pack_v3_fixtures
   ))
   graph_fixtures <- sort(list.files(
     file.path(root, "inst", "protocol", "fixtures", "graph-v1"),
@@ -130,7 +93,7 @@ scwb_documentation_policy <- function(root = ".") {
       "generated_public_reference",
       "public",
       "generated",
-      if (grepl("^inst/sdk/", path)) "SDK frozen interface, recipes and accepted ABI" else if (grepl("^man/", path)) "R/ roxygen comments" else if (identical(path, "docs/schema_catalog_reference.md")) "R/ schema declarations" else "R/ catalog writers",
+      if (grepl("^inst/sdk/", path)) "canonical current operation schema and existing callback owners" else if (grepl("^man/", path)) "R/ roxygen comments" else if (identical(path, "docs/schema_catalog_reference.md")) "R/ schema declarations" else "R/ catalog writers",
       generator = if (grepl("^inst/sdk/", path)) "inst/dev/generate_operation_pack_sdk_catalog.R" else if (grepl("^man/", path)) "devtools::document()" else if (identical(path, "docs/schema_catalog_reference.md")) "inst/dev/generate_schema_catalog.R" else "inst/dev/regenerate_public_docs.R",
       installed_package = identical(path, "inst/documentation_manifest.json") || grepl("^inst/sdk/", path)
     ))

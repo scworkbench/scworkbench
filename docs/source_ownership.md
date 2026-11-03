@@ -46,8 +46,8 @@ their R semantics.
 backend adapters own the closed successor ABIs. ABI v3's four shared files are
 the manifest, request, receipt, and identity corpus under `inst/protocol/`;
 PyBench mirrors those exact bytes and independently owns its v4 runtime
-sidecar. `docs/operation_pack_v2_protocol.md` and
-`docs/operation_pack_v3_protocol.md` are the corresponding public semantic
+sidecar. `docs/operation_packs.md` and
+`docs/operation_packs.md` are the corresponding public semantic
 maps. Earlier protocol identities remain immutable. `R/operation_packs_v5.R` and
 `R/operation_pack_v5_transition.R` own the native non-cell table declaration
 projection into those same executor, validator, ancestry and retention owners.

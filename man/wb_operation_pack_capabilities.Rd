@@ -4,21 +4,15 @@
 \alias{wb_operation_pack_capabilities}
 \title{Inspect Installed Operation Pack SDK Capabilities}
 \usage{
-wb_operation_pack_capabilities(
-  backend = NULL,
-  kind = NULL,
-  pack_abi_version = c("current", "3", "4")
-)
+wb_operation_pack_capabilities(backend = NULL, kind = NULL)
 }
 \arguments{
 \item{backend}{Optional \code{"R"} or \code{"Python"} backend filter.}
 
 \item{kind}{Optional primitive kind filter.}
-
-\item{pack_abi_version}{Inventory version, \code{"3"} (default), \code{"4"}, \code{"5"}, \code{"6"}, \code{"7"}, \code{"8"}, or \code{"current"}.}
 }
 \value{
-Versioned catalog with distinct manifest, request and runtime support.
+Current catalog derived from the canonical declaration schema.
 Inspection supplies no grants. Unsupported policy combinations are explicit.
 }
 \description{

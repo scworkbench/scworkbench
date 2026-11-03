@@ -2,89 +2,6 @@
 
 .wb_operation_pack_protocol_version <- function() "1"
 
-.wb_operation_pack_supported_backends <- function() c("R", "Python")
-
-.wb_operation_pack_python_entry_point_group <- function() {
-  "scworkbench.operation_packs.v1"
-}
-
-.wb_operation_pack_python_normalize_name <- function(name) {
-  name <- .wb_operation_pack_scalar(name, "Python distribution name")
-  tolower(gsub("[-_.]+", "-", name, perl = TRUE))
-}
-
-.wb_operation_pack_python_version_pattern <- function() {
-  paste0(
-    "^[vV]?(?:[0-9]+!)?[0-9]+(?:[.][0-9]+)*",
-    "(?:[-_.]?(?:alpha|a|beta|b|preview|pre|c|rc)[-_.]?[0-9]*)?",
-    "(?:(?:-[0-9]+)|(?:[-_.]?(?:post|rev|r)[-_.]?[0-9]*))?",
-    "(?:[-_.]?dev[-_.]?[0-9]*)?",
-    "(?:[+][A-Za-z0-9]+(?:[-_.][A-Za-z0-9]+)*)?\\z"
-  )
-}
-
-.wb_operation_pack_integer_token <- function(x) {
-  out <- sub("^0+", "", as.character(x), perl = TRUE)
-  if (nzchar(out)) out else "0"
-}
-
-.wb_operation_pack_python_version_key <- function(version) {
-  version <- .wb_operation_pack_scalar(version, "Python distribution version")
-  .wb_operation_pack_assert(
-    grepl(.wb_operation_pack_python_version_pattern(), version, perl = TRUE, ignore.case = TRUE),
-    "OPERATION_PACK_MANIFEST_INVALID",
-    paste0("Python distribution version is not valid PEP 440 syntax: ", version, "."),
-    version = version
-  )
-  value <- tolower(sub("^[vV]", "", version, perl = TRUE))
-  local <- ""
-  if (grepl("[+]", value, perl = TRUE)) {
-    parts <- strsplit(value, "+", fixed = TRUE)[[1]]
-    value <- parts[[1]]
-    local_parts <- strsplit(gsub("[-_]", ".", parts[[2]], perl = TRUE), ".", fixed = TRUE)[[1]]
-    local <- paste(vapply(local_parts, function(x) {
-      if (grepl("^[0-9]+$", x, perl = TRUE)) .wb_operation_pack_integer_token(x) else x
-    }, character(1)), collapse = ".")
-  }
-  epoch <- "0"
-  if (grepl("!", value, fixed = TRUE)) {
-    parts <- strsplit(value, "!", fixed = TRUE)[[1]]
-    epoch <- .wb_operation_pack_integer_token(parts[[1]])
-    value <- parts[[2]]
-  }
-  dev <- ""
-  dev_hit <- regexec("[-_.]?dev[-_.]?([0-9]*)$", value, perl = TRUE)
-  dev_match <- regmatches(value, dev_hit)[[1]]
-  if (length(dev_match)) {
-    dev <- if (nzchar(dev_match[[2]])) .wb_operation_pack_integer_token(dev_match[[2]]) else "0"
-    value <- substr(value, 1L, nchar(value) - nchar(dev_match[[1]]))
-  }
-  post <- ""
-  post_hit <- regexec("(?:-([0-9]+)|[-_.]?(?:post|rev|r)[-_.]?([0-9]*))$", value, perl = TRUE)
-  post_match <- regmatches(value, post_hit)[[1]]
-  if (length(post_match)) {
-    number <- post_match[[2]]
-    if (!nzchar(number) && length(post_match) >= 3L) number <- post_match[[3]]
-    post <- if (nzchar(number)) .wb_operation_pack_integer_token(number) else "0"
-    value <- substr(value, 1L, nchar(value) - nchar(post_match[[1]]))
-  }
-  pre <- ""
-  pre_hit <- regexec("[-_.]?(alpha|a|beta|b|preview|pre|c|rc)[-_.]?([0-9]*)$", value, perl = TRUE)
-  pre_match <- regmatches(value, pre_hit)[[1]]
-  if (length(pre_match)) {
-    label <- switch(pre_match[[2]], alpha = "a", a = "a", beta = "b", b = "b",
-                    preview = "rc", pre = "rc", c = "rc", rc = "rc")
-    number <- if (nzchar(pre_match[[3]])) .wb_operation_pack_integer_token(pre_match[[3]]) else "0"
-    pre <- paste0(label, number)
-    value <- substr(value, 1L, nchar(value) - nchar(pre_match[[1]]))
-  }
-  release <- strsplit(value, ".", fixed = TRUE)[[1]]
-  release <- vapply(release, .wb_operation_pack_integer_token, character(1))
-  while (length(release) > 1L && identical(unname(release[[length(release)]]), "0")) {
-    release <- release[-length(release)]
-  }
-  paste(epoch, paste(release, collapse = "."), pre, post, dev, local, sep = "|")
-}
 
 .wb_operation_pack_registry <- local({
   e <- new.env(parent = emptyenv())
@@ -122,24 +39,6 @@
   as.character(x)[1]
 }
 
-.wb_operation_pack_named_object <- function(x, label, allow_empty = TRUE) {
-  .wb_operation_pack_assert(is.list(x), "OPERATION_PACK_MANIFEST_INVALID",
-                            paste0(label, " must be a JSON object."), field = label)
-  if (length(x)) {
-    .wb_operation_pack_assert(!is.null(names(x)) && !anyNA(names(x)) &&
-      all(nzchar(names(x))) && !anyDuplicated(names(x)),
-      "OPERATION_PACK_MANIFEST_INVALID", paste0(label, " must have unique non-empty keys."), field = label)
-  } else if (!isTRUE(allow_empty)) {
-    .wb_operation_pack_abort("OPERATION_PACK_MANIFEST_INVALID",
-      paste0(label, " must not be empty."), field = label,
-      class = "wb_operation_pack_validation_error")
-  }
-  x
-}
-
-.wb_operation_pack_identity_scheme <- function() {
-  "scworkbench.operation_pack.canonical_json.v1"
-}
 
 .wb_operation_pack_canonical_number <- function(token) {
   token <- as.character(token)[1]
@@ -620,26 +519,6 @@
     parsed, .wb_operation_pack_json_number_tokens(text))
 }
 
-.wb_operation_pack_read_manifest <- function(path) {
-  .wb_require_pkg("jsonlite", "operation-pack manifest")
-  path <- .wb_operation_pack_scalar(path, "manifest")
-  .wb_operation_pack_assert(file.exists(path), "OPERATION_PACK_MANIFEST_NOT_FOUND",
-                            paste0("Operation-pack manifest does not exist: ", path), manifest = path)
-  size <- file.info(path)$size
-  text <- readChar(path, nchars = size, useBytes = TRUE)
-  manifest <- .wb_operation_pack_parse_canonical_json(text)
-  .wb_operation_pack_assert(is.list(manifest),
-    "OPERATION_PACK_MANIFEST_INVALID",
-    paste0("Operation-pack manifest is not a JSON object: ", path),
-    manifest = path)
-  manifest
-}
-
-.wb_operation_pack_allowed_primitives <- function() {
-  c("matrix", "space", "space_2d", "cell_vector", "cell_vector_family",
-    "relation_family", "feature_table", "obs_table", "model_ref",
-    "path_2d_family", "space_path_family")
-}
 
 .wb_operation_pack_reserved_namespaces <- function() {
   c("scworkbench", "core", "wb", "internal", "base", "stats", "utils",
@@ -662,810 +541,40 @@
   }, logical(1)))
 }
 
-.wb_operation_pack_validate_param <- function(param, op_name) {
-  .wb_operation_pack_named_object(param, paste0(op_name, "$params[]"), allow_empty = FALSE)
-  allowed <- c("name", "type", "default", "required", "nullable", "allow_non_finite",
-               "allow_empty", "min", "max", "choices", "help")
-  extra <- setdiff(names(param), allowed)
-  .wb_operation_pack_assert(!length(extra), "OPERATION_PACK_PARAMETER_INVALID",
-    paste0("Operation '", op_name, "' parameter contains unsupported fields: ", paste(extra, collapse = ", "), "."),
-    operation = op_name)
-  name <- .wb_operation_pack_scalar(param$name, paste0(op_name, "$params$name"), "^[a-z][a-z0-9_]*$")
-  type <- .wb_operation_pack_scalar(param$type, paste0(op_name, "$params$", name, "$type"))
-  supported <- c("int", "int_range", "int_vec", "dbl", "number", "bool", "logical",
-                 "string", "path", "cell_set", "choice", "string_vec", "string_array",
-                 "cell_ids", "metadata_field", "metadata_field_array", "string_vec_or_list",
-                 "cell_ids_or_set", "list_or_cell_set", "list")
-  .wb_operation_pack_assert(type %in% supported, "OPERATION_PACK_PARAMETER_INVALID",
-    paste0("Operation '", op_name, "' parameter '", name, "' has unsupported type '", type, "'."),
-    operation = op_name, parameter = name)
-  if ("allow_empty" %in% names(param)) {
-    .wb_operation_pack_assert(is.logical(param$allow_empty) &&
-      length(param$allow_empty) == 1L && !is.na(param$allow_empty) &&
-      type %in% c("string_vec", "string_array", "cell_ids"),
-      "OPERATION_PACK_PARAMETER_INVALID",
-      paste0("Operation '", op_name, "' parameter '", name,
-        "' has an invalid allow_empty declaration."),
-      operation = op_name, parameter = name)
-  }
-  if (identical(type, "choice")) {
-    choices <- unlist(param$choices %||% list(), use.names = FALSE)
-    .wb_operation_pack_assert(is.character(choices) && length(choices) && !anyNA(choices) &&
-      all(nzchar(choices)) && !anyDuplicated(choices), "OPERATION_PACK_PARAMETER_INVALID",
-      paste0("Operation '", op_name, "' choice parameter '", name, "' requires unique non-empty choices."),
-      operation = op_name, parameter = name)
-    param$choices <- choices
-  }
-  if ("default" %in% names(param)) {
-    tryCatch(.wb_validate_param_value(param$default, param, op_name), error = function(e) {
-      .wb_operation_pack_abort("OPERATION_PACK_PARAMETER_INVALID",
-        paste0("Operation '", op_name, "' parameter '", name, "' has an invalid default: ", conditionMessage(e)),
-        operation = op_name, parameter = name, class = "wb_operation_pack_validation_error")
-    })
-  }
-  param$name <- name
-  param$type <- type
-  param
-}
-
-.wb_operation_pack_validate_definition <- function(definition, namespace) {
-  .wb_operation_pack_named_object(definition, "manifest$operations[]", allow_empty = FALSE)
-  allowed <- c("name", "title", "description", "intent", "requires", "optional_requires",
-               "inputs", "params", "produces", "promotable", "replay_equivalence", "coverage",
-               "interface_produces", "chunking", "determinism", "resources", "software")
-  extra <- setdiff(names(definition), allowed)
-  .wb_operation_pack_assert(!length(extra), "OPERATION_PACK_DEFINITION_INVALID",
-    paste0("Operation definition contains forbidden or unknown fields: ", paste(extra, collapse = ", "), "."))
-  required_fields <- c("name", "title", "description", "intent", "requires", "inputs", "params",
-                       "produces", "promotable", "replay_equivalence", "determinism", "resources", "software")
-  missing <- setdiff(required_fields, names(definition))
-  .wb_operation_pack_assert(!length(missing), "OPERATION_PACK_DEFINITION_INVALID",
-    paste0("Operation definition is missing required fields: ", paste(missing, collapse = ", "), "."))
-
-  name <- .wb_operation_pack_scalar(definition$name, "operation$name",
-                                    "^[a-z][a-z0-9._-]*::[a-z][a-z0-9_]*$")
-  expected_prefix <- paste0(namespace, "::")
-  .wb_operation_pack_assert(startsWith(name, expected_prefix), "OPERATION_PACK_NAMESPACE_MISMATCH",
-    paste0("Operation '", name, "' must use namespace '", namespace, "'."), operation = name)
-  .wb_operation_pack_scalar(definition$title, paste0(name, "$title"))
-  .wb_operation_pack_scalar(definition$description, paste0(name, "$description"))
-  intent <- unlist(definition$intent, use.names = FALSE)
-  .wb_operation_pack_assert(is.character(intent) && length(intent) && !anyNA(intent) && all(nzchar(intent)),
-    "OPERATION_PACK_DEFINITION_INVALID", paste0("Operation '", name, "' intent must be non-empty."), operation = name)
-
-  requires <- .wb_operation_pack_named_object(definition$requires, paste0(name, "$requires"))
-  optional <- .wb_operation_pack_named_object(definition$optional_requires %||% list(), paste0(name, "$optional_requires"))
-  typed <- c(requires, optional)
-  .wb_operation_pack_assert(!anyDuplicated(names(typed)), "OPERATION_PACK_DEFINITION_INVALID",
-    paste0("Operation '", name, "' duplicates a required/optional input."), operation = name)
-  kinds <- unlist(typed, use.names = FALSE)
-  .wb_operation_pack_assert(is.character(kinds) && all(kinds %in% .wb_operation_pack_allowed_primitives()),
-    "OPERATION_PACK_PRIMITIVE_UNSUPPORTED",
-    paste0("Operation '", name, "' declares an unknown input primitive: ",
-           paste(setdiff(kinds, .wb_operation_pack_allowed_primitives()), collapse = ", "), "."), operation = name)
-  inputs <- .wb_operation_pack_named_object(definition$inputs, paste0(name, "$inputs"))
-  .wb_operation_pack_assert(setequal(names(inputs), names(typed)), "OPERATION_PACK_DEFINITION_INVALID",
-    paste0("Operation '", name, "' inputs must exactly describe requires and optional_requires."), operation = name)
-  for (input_name in names(typed)) {
-    item <- .wb_operation_pack_named_object(inputs[[input_name]], paste0(name, "$inputs$", input_name), allow_empty = FALSE)
-    item_kind <- as.character(item$kind %||% "")[1]
-    .wb_operation_pack_assert(identical(item_kind, as.character(typed[[input_name]])[1]),
-      "OPERATION_PACK_DEFINITION_INVALID", paste0("Operation '", name, "' input '", input_name,
-      "' kind must match its typed requirement."), operation = name, input = input_name)
-    required_flag <- item$required
-    .wb_operation_pack_assert(is.logical(required_flag) && length(required_flag) == 1L && !is.na(required_flag) &&
-      identical(isTRUE(required_flag), input_name %in% names(requires)),
-      "OPERATION_PACK_DEFINITION_INVALID", paste0("Operation '", name, "' input '", input_name,
-      "' required flag disagrees with requires/optional_requires."), operation = name, input = input_name)
-  }
-
-  produces <- .wb_operation_pack_named_object(definition$produces, paste0(name, "$produces"), allow_empty = FALSE)
-  output_kinds <- unlist(produces, use.names = FALSE)
-  .wb_operation_pack_assert(all(grepl("^[a-z][a-z0-9_]*$", names(produces), perl = TRUE)),
-    "OPERATION_PACK_OUTPUT_INVALID", paste0("Operation '", name, "' output names are malformed."), operation = name)
-  .wb_operation_pack_assert(is.character(output_kinds) && all(output_kinds %in% .wb_operation_pack_allowed_primitives()),
-    "OPERATION_PACK_PRIMITIVE_UNSUPPORTED",
-    paste0("Operation '", name, "' declares an unknown output primitive: ",
-           paste(setdiff(output_kinds, .wb_operation_pack_allowed_primitives()), collapse = ", "), "."), operation = name)
-  interface_produces <- .wb_operation_pack_named_object(
-    definition$interface_produces %||% lapply(produces, function(kind) list(kind = kind)),
-    paste0(name, "$interface_produces"), allow_empty = FALSE)
-  .wb_operation_pack_assert(setequal(names(interface_produces), names(produces)),
-    "OPERATION_PACK_OUTPUT_INVALID",
-    paste0("Operation '", name, "' interface_produces must exactly describe declared outputs."), operation = name)
-  for (output_name in names(produces)) {
-    item <- .wb_operation_pack_named_object(interface_produces[[output_name]],
-      paste0(name, "$interface_produces$", output_name), allow_empty = FALSE)
-    actual <- as.character(item$kind %||% "")[1]
-    .wb_operation_pack_assert(identical(actual, as.character(produces[[output_name]])[1]),
-      "OPERATION_PACK_OUTPUT_INVALID", paste0("Operation '", name, "' output '", output_name,
-      "' interface kind disagrees with produces."), operation = name, output = output_name)
-  }
-  promotable <- unlist(definition$promotable, use.names = FALSE)
-  .wb_operation_pack_assert(is.character(promotable) && length(promotable) && !anyNA(promotable) &&
-    all(nzchar(promotable)) && !anyDuplicated(promotable) && all(promotable %in% names(produces)),
-    "OPERATION_PACK_PROMOTABLE_INVALID",
-    paste0("Operation '", name, "' must declare unique promotable terminal outputs drawn from produces."), operation = name)
-  replay <- .wb_operation_pack_named_object(definition$replay_equivalence,
-                                             paste0(name, "$replay_equivalence"), allow_empty = FALSE)
-  .wb_operation_pack_assert(setequal(names(replay), names(produces)), "OPERATION_PACK_OUTPUT_INVALID",
-    paste0("Operation '", name, "' replay_equivalence must cover every output exactly."), operation = name)
-  policies <- unlist(replay, use.names = FALSE)
-  .wb_operation_pack_assert(all(policies %in% .wb_replay_equivalence_policies()),
-    "OPERATION_PACK_OUTPUT_INVALID", paste0("Operation '", name, "' has an unsupported replay-equivalence policy."), operation = name)
-  .wb_operation_pack_assert(!any(unlist(replay[promotable], use.names = FALSE) == "not_comparable"),
-    "OPERATION_PACK_PROMOTABLE_INVALID", paste0("Operation '", name,
-    "' promotable terminals must declare an executable replay-equivalence policy."), operation = name)
-
-  coverage <- .wb_operation_pack_named_object(definition$coverage %||% list(), paste0(name, "$coverage"))
-  .wb_operation_pack_assert(all(names(coverage) %in% names(typed)) &&
-    all(unlist(coverage, use.names = FALSE) %in% c("cell_indexed", "reference_only", "model_associated_unless_query_space")),
-    "OPERATION_PACK_DEFINITION_INVALID", paste0("Operation '", name, "' coverage contains an unknown input or mode."), operation = name)
-  .wb_operation_pack_named_object(definition$determinism, paste0(name, "$determinism"), allow_empty = FALSE)
-  .wb_operation_pack_named_object(definition$resources, paste0(name, "$resources"), allow_empty = FALSE)
-  .wb_operation_pack_named_object(definition$software, paste0(name, "$software"), allow_empty = FALSE)
-
-  params <- definition$params %||% list()
-  .wb_operation_pack_assert(is.list(params), "OPERATION_PACK_PARAMETER_INVALID",
-                            paste0("Operation '", name, "' params must be an array."), operation = name)
-  params <- lapply(params, .wb_operation_pack_validate_param, op_name = name)
-  param_names <- vapply(params, function(p) p$name, character(1))
-  .wb_operation_pack_assert(!anyDuplicated(param_names), "OPERATION_PACK_PARAMETER_INVALID",
-                            paste0("Operation '", name, "' duplicates parameter names."), operation = name)
-  reserved_inputs <- unique(c(names(typed), names(.wb_op_engine_input_specs())))
-  .wb_operation_pack_assert(!length(intersect(param_names, reserved_inputs)), "OPERATION_PACK_PARAMETER_INVALID",
-    paste0("Operation '", name, "' parameters collide with typed or engine inputs: ",
-           paste(intersect(param_names, reserved_inputs), collapse = ", "), "."), operation = name)
-
-  definition$name <- name
-  definition$op_name <- name
-  definition$intent <- intent
-  definition$requires <- requires
-  definition$optional_requires <- optional
-  definition$inputs <- inputs
-  definition$params <- params
-  definition$produces <- produces
-  definition$interface_produces <- interface_produces
-  definition$promotable <- promotable
-  definition$replay_equivalence <- replay
-  definition$coverage <- coverage
-  definition$definition_sha256 <- .wb_operation_pack_sha256(definition[setdiff(names(definition), c("op_name", "definition_sha256"))])
-  definition
-}
-
-.wb_operation_pack_validate_manifest <- function(manifest, package = NULL, package_description = NULL,
-                                                 expected_backend = NULL) {
-  .wb_operation_pack_named_object(manifest, "manifest", allow_empty = FALSE)
-  allowed <- c("schema_version", "protocol_version", "identity_scheme", "namespace", "package", "backend",
-               "compatibility", "entry_point", "operations")
-  extra <- setdiff(names(manifest), allowed)
-  missing <- setdiff(setdiff(allowed, "identity_scheme"), names(manifest))
-  .wb_operation_pack_assert(!length(extra) && !length(missing), "OPERATION_PACK_MANIFEST_INVALID",
-    paste0("Manifest fields disagree with v1 schema; missing=[", paste(missing, collapse = ", "),
-           "], unknown=[", paste(extra, collapse = ", "), "]."))
-  schema_version <- .wb_operation_pack_scalar(manifest$schema_version, "schema_version")
-  protocol_version <- .wb_operation_pack_scalar(manifest$protocol_version, "protocol_version")
-  identity_scheme <- if ("identity_scheme" %in% names(manifest)) {
-    .wb_operation_pack_scalar(manifest$identity_scheme, "identity_scheme")
-  } else .wb_operation_pack_identity_scheme()
-  .wb_operation_pack_assert(identical(identity_scheme, .wb_operation_pack_identity_scheme()),
-    "OPERATION_PACK_IDENTITY_SCHEME_MISMATCH",
-    paste0("Operation-pack manifest claims unsupported identity scheme '", identity_scheme,
-           "'; required '", .wb_operation_pack_identity_scheme(), "'."),
-    expected_identity_scheme = .wb_operation_pack_identity_scheme(),
-    observed_identity_scheme = identity_scheme,
-    class = "wb_operation_pack_identity_error")
-  .wb_operation_pack_assert(identical(schema_version, "scworkbench.operation_pack.v1"),
-    "OPERATION_PACK_SCHEMA_INCOMPATIBLE", paste0("Unsupported operation-pack schema: ", schema_version, "."))
-  .wb_operation_pack_assert(identical(protocol_version, .wb_operation_pack_protocol_version()),
-    "OPERATION_PACK_PROTOCOL_INCOMPATIBLE",
-    paste0("Operation-pack protocol '", protocol_version, "' is incompatible with protocol '",
-           .wb_operation_pack_protocol_version(), "'."), protocol_version = protocol_version)
-  namespace <- .wb_operation_pack_scalar(manifest$namespace, "namespace", "^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$")
-  .wb_operation_pack_assert(!namespace %in% .wb_operation_pack_reserved_namespaces(),
-    "OPERATION_PACK_NAMESPACE_RESERVED", paste0("Operation-pack namespace '", namespace, "' is reserved."), namespace = namespace)
-  backend <- .wb_operation_pack_scalar(manifest$backend, "backend")
-  .wb_operation_pack_assert(backend %in% .wb_operation_pack_supported_backends(),
-    "OPERATION_PACK_BACKEND_UNSUPPORTED",
-    paste0("Unsupported operation-pack backend '", backend,
-           "'; protocol v1 supports exactly 'R' and 'Python'."), backend = backend)
-  if (!is.null(expected_backend) && !identical(backend, as.character(expected_backend)[1])) {
-    if (identical(backend, "Python") && identical(as.character(expected_backend)[1], "R")) {
-      .wb_operation_pack_abort(
-        "OPERATION_PACK_RUNTIME_UNAVAILABLE",
-        paste0("Python operation pack '", namespace,
-               "' is structurally supported, but Python runtime activation is unavailable in this checkpoint."),
-        backend = backend, namespace = namespace,
-        class = "wb_operation_pack_runtime_unavailable"
-      )
-    }
-    .wb_operation_pack_abort(
-      "OPERATION_PACK_BACKEND_MISMATCH",
-      paste0("Operation-pack backend '", backend, "' cannot be admitted by runtime '",
-             as.character(expected_backend)[1], "'."),
-      backend = backend, expected_backend = as.character(expected_backend)[1],
-      class = "wb_operation_pack_validation_error"
-    )
-  }
-  package_rec <- .wb_operation_pack_named_object(manifest$package, "package", allow_empty = FALSE)
-  .wb_operation_pack_assert(setequal(names(package_rec), c("name", "version")), "OPERATION_PACK_MANIFEST_INVALID",
-                            "Manifest package must contain exactly name and version.")
-  if (identical(backend, "R")) {
-    package_name <- .wb_operation_pack_scalar(package_rec$name, "package$name", "^[A-Za-z][A-Za-z0-9.]*$")
-    package_version <- .wb_operation_pack_scalar(package_rec$version, "package$version", "^[0-9]+(?:[.-][0-9A-Za-z]+)*$")
-  } else {
-    package_name <- .wb_operation_pack_scalar(
-      package_rec$name, "package$name",
-      "^(?:[A-Za-z0-9]|[A-Za-z0-9][A-Za-z0-9._-]*[A-Za-z0-9])\\z"
-    )
-    package_version <- .wb_operation_pack_scalar(package_rec$version, "package$version")
-    .wb_operation_pack_python_version_key(package_version)
-  }
-  if (!is.null(package)) {
-    .wb_operation_pack_assert(identical(backend, "R"), "OPERATION_PACK_BACKEND_MISMATCH",
-      "Installed-R-package identity may be supplied only for backend 'R'.",
-      backend = backend, class = "wb_operation_pack_validation_error")
-    .wb_operation_pack_assert(identical(package_name, as.character(package)[1]),
-      "OPERATION_PACK_PACKAGE_IDENTITY_MISMATCH", paste0("Manifest package '", package_name,
-        "' does not match installed package '", package, "'."), package = package)
-  }
-  if (!is.null(package_description)) {
-    .wb_operation_pack_assert(identical(backend, "R"), "OPERATION_PACK_BACKEND_MISMATCH",
-      "R package metadata may be supplied only for backend 'R'.",
-      backend = backend, class = "wb_operation_pack_validation_error")
-    installed_version <- as.character(package_description$Version %||% "")[1]
-    .wb_operation_pack_assert(identical(package_version, installed_version),
-      "OPERATION_PACK_PACKAGE_IDENTITY_MISMATCH", paste0("Manifest version '", package_version,
-      "' does not match installed package version '", installed_version, "'."), package = package_name)
-  }
-  compatibility <- .wb_operation_pack_named_object(manifest$compatibility, "compatibility", allow_empty = FALSE)
-  .wb_operation_pack_assert(setequal(names(compatibility), c("scworkbench", "protocol")),
-                            "OPERATION_PACK_MANIFEST_INVALID",
-                            "Manifest compatibility must contain exactly scworkbench and protocol.")
-  requirement <- .wb_operation_pack_scalar(compatibility$scworkbench, "compatibility$scworkbench")
-  required_protocol <- .wb_operation_pack_scalar(compatibility$protocol, "compatibility$protocol")
-  current_version <- tryCatch(as.character(utils::packageVersion("scworkbench")), error = function(e) "0.1.0")
-  .wb_operation_pack_assert(.wb_operation_pack_version_satisfies(current_version, requirement),
-    "OPERATION_PACK_SCWORKBENCH_INCOMPATIBLE", paste0("Pack requires scworkbench '", requirement,
-    "'; current version is '", current_version, "'."), requirement = requirement, current_version = current_version)
-  .wb_operation_pack_assert(identical(required_protocol, .wb_operation_pack_protocol_version()),
-    "OPERATION_PACK_PROTOCOL_INCOMPATIBLE", paste0("Pack compatibility requires protocol '",
-    required_protocol, "'; current protocol is '", .wb_operation_pack_protocol_version(), "'."))
-  entry_point_pattern <- if (identical(backend, "R")) {
-    "^[A-Za-z][A-Za-z0-9._]*$"
-  } else {
-    "^[A-Za-z0-9][A-Za-z0-9._-]*$"
-  }
-  entry_point <- .wb_operation_pack_scalar(manifest$entry_point, "entry_point", entry_point_pattern)
-  operations <- manifest$operations
-  .wb_operation_pack_assert(is.list(operations) && length(operations), "OPERATION_PACK_DEFINITION_INVALID",
-                            "Manifest operations must be a non-empty array.")
-  operations <- lapply(operations, .wb_operation_pack_validate_definition, namespace = namespace)
-  op_names <- vapply(operations, function(x) x$name, character(1))
-  .wb_operation_pack_assert(!anyDuplicated(op_names), "OPERATION_PACK_OPERATION_DUPLICATE",
-                            "Manifest contains duplicate operation names.", namespace = namespace)
-  names(operations) <- op_names
-  manifest$operations <- unname(operations)
-  manifest$schema_version <- schema_version
-  manifest$protocol_version <- protocol_version
-  manifest$identity_scheme <- identity_scheme
-  manifest$namespace <- namespace
-  manifest$package <- list(name = package_name, version = package_version)
-  manifest$backend <- backend
-  manifest$compatibility <- list(scworkbench = requirement, protocol = required_protocol)
-  manifest$entry_point <- entry_point
-  manifest
-}
-
-.wb_operation_pack_identity <- function(manifest) {
-  operation_names <- vapply(manifest$operations, function(x) x$name, character(1))
-  definition_hashes <- stats::setNames(
-    vapply(manifest$operations, function(x) x$definition_sha256, character(1)), operation_names)
-  manifest_identity_input <- manifest
-  manifest_identity_input$operations <- lapply(manifest_identity_input$operations, function(x) x[setdiff(names(x), c("op_name", "definition_sha256"))])
-  manifest_sha256 <- .wb_operation_pack_sha256(manifest_identity_input)
-  pack_identity <- list(
-    identity_scheme = .wb_operation_pack_identity_scheme(),
-    schema_version = manifest$schema_version,
-    protocol_version = manifest$protocol_version,
-    manifest_sha256 = manifest_sha256,
-    namespace = manifest$namespace,
-    package = manifest$package,
-    backend = manifest$backend,
-    compatibility = manifest$compatibility,
-    entry_point = manifest$entry_point,
-    operation_definition_sha256 = as.list(definition_hashes)
-  )
-  if (identical(manifest$backend, "Python")) {
-    pack_identity$distribution <- list(
-      declared_name = manifest$package$name,
-      normalized_name = .wb_operation_pack_python_normalize_name(manifest$package$name),
-      version = manifest$package$version
-    )
-    pack_identity$entry_point_group <- .wb_operation_pack_python_entry_point_group()
-  }
-  pack_identity$pack_sha256 <- .wb_operation_pack_sha256(pack_identity)
-  pack_identity
-}
-
-.wb_operation_pack_registration <- function(manifest, runners, package_description = NULL,
-                                            installed_path = NULL) {
-  operation_names <- vapply(manifest$operations, function(x) x$name, character(1))
-  .wb_operation_pack_assert(identical(manifest$backend, "R"),
-    "OPERATION_PACK_RUNTIME_UNAVAILABLE",
-    paste0("Backend '", manifest$backend,
-           "' cannot register R runner functions in this runtime checkpoint."),
-    backend = manifest$backend, namespace = manifest$namespace,
-    class = "wb_operation_pack_runtime_unavailable")
-  .wb_operation_pack_named_object(runners, "operations", allow_empty = FALSE)
-  .wb_operation_pack_assert(setequal(names(runners), operation_names), "OPERATION_PACK_ENTRY_POINT_INVALID",
-    paste0("Entry point runners must exactly match manifest operations; expected [",
-           paste(operation_names, collapse = ", "), "]."), namespace = manifest$namespace)
-  for (name in names(runners)) {
-    runner <- runners[[name]]
-    .wb_operation_pack_assert(is.function(runner), "OPERATION_PACK_ENTRY_POINT_INVALID",
-                              paste0("Entry point for operation '", name, "' is not a function."), operation = name)
-    expected <- c("bundle", "resolved", "effective_cells", "inputs", "...")
-    .wb_operation_pack_assert(identical(names(formals(runner)), expected), "OPERATION_PACK_ENTRY_POINT_INVALID",
-      paste0("Runner '", name, "' must have formals: ", paste(expected, collapse = ", "), "."), operation = name)
-  }
-  pack_identity <- .wb_operation_pack_identity(manifest)
-  attestation <- list(
-    package = manifest$package,
-    built = as.character(package_description$Built %||% NA_character_)[1],
-    remote_sha = as.character(package_description$RemoteSha %||% NA_character_)[1]
-  )
-  structure(list(manifest = manifest, runners = runners, identity = pack_identity,
-                 runtime_attestation = attestation),
-            class = c("wb_operation_pack_registration", "list"))
-}
-
-.wb_operation_pack_manifest_input <- function(manifest) {
-  if (is.character(manifest) && length(manifest) == 1L && !is.na(manifest)) {
-    return(.wb_operation_pack_read_manifest(manifest))
-  }
-  .wb_operation_pack_assert(is.list(manifest), "OPERATION_PACK_MANIFEST_INVALID",
-                            "manifest must be a parsed JSON object or a path to one.")
-  manifest
-}
-
-.wb_operation_pack_python_runtime_identity_validate <- function(manifest, runtime_identity) {
-  .wb_operation_pack_named_object(runtime_identity, "runtime_identity", allow_empty = FALSE)
-  .wb_operation_pack_assert(identical(as.character(runtime_identity$backend %||% "")[1], "Python"),
-    "OPERATION_PACK_BACKEND_MISMATCH",
-    "Python runtime identity must declare backend 'Python'.",
-    backend = runtime_identity$backend %||% NULL,
-    class = "wb_operation_pack_validation_error")
-  distribution <- runtime_identity$distribution %||% NULL
-  .wb_operation_pack_assert(is.list(distribution), "OPERATION_PACK_DISTRIBUTION_UNAVAILABLE",
-    paste0("Python distribution '", manifest$package$name, "' is not installed or could not be resolved."),
-    distribution = manifest$package$name,
-    class = "wb_operation_pack_runtime_unavailable")
-  observed_name <- .wb_operation_pack_scalar(distribution$name, "runtime_identity$distribution$name")
-  observed_version <- .wb_operation_pack_scalar(distribution$version, "runtime_identity$distribution$version")
-  expected_normalized <- .wb_operation_pack_python_normalize_name(manifest$package$name)
-  observed_normalized <- .wb_operation_pack_python_normalize_name(observed_name)
-  .wb_operation_pack_assert(identical(expected_normalized, observed_normalized),
-    "OPERATION_PACK_DISTRIBUTION_IDENTITY_MISMATCH",
-    paste0("Manifest distribution '", manifest$package$name, "' normalizes to '", expected_normalized,
-           "', but installed metadata name '", observed_name, "' normalizes to '", observed_normalized, "'."),
-    expected_distribution = manifest$package$name, observed_distribution = observed_name,
-    class = "wb_operation_pack_validation_error")
-  .wb_operation_pack_assert(
-    identical(.wb_operation_pack_python_version_key(manifest$package$version),
-              .wb_operation_pack_python_version_key(observed_version)),
-    "OPERATION_PACK_DISTRIBUTION_IDENTITY_MISMATCH",
-    paste0("Manifest distribution version '", manifest$package$version,
-           "' is not PEP 440-equivalent to installed version '", observed_version, "'."),
-    expected_version = manifest$package$version, observed_version = observed_version,
-    class = "wb_operation_pack_validation_error"
-  )
-  entry_points <- runtime_identity$entry_points %||% list()
-  .wb_operation_pack_assert(is.list(entry_points), "OPERATION_PACK_ENTRY_POINT_INVALID",
-                            "Python runtime entry_points must be an array.")
-  group <- .wb_operation_pack_python_entry_point_group()
-  candidates <- Filter(function(x) {
-    is.list(x) && identical(as.character(x$group %||% "")[1], group) &&
-      identical(as.character(x$name %||% "")[1], manifest$entry_point)
-  }, entry_points)
-  matches <- Filter(function(x) {
-    owner <- x$distribution %||% distribution
-    if (!is.list(owner)) return(FALSE)
-    owner_name <- as.character(owner$name %||% "")[1]
-    owner_version <- as.character(owner$version %||% "")[1]
-    if (!nzchar(owner_name) || !nzchar(owner_version)) return(FALSE)
-    identical(.wb_operation_pack_python_normalize_name(owner_name), expected_normalized) &&
-      identical(.wb_operation_pack_python_version_key(owner_version),
-                .wb_operation_pack_python_version_key(manifest$package$version))
-  }, candidates)
-  if (!length(matches)) {
-    .wb_operation_pack_abort(
-      "OPERATION_PACK_ENTRY_POINT_UNAVAILABLE",
-      paste0("Distribution '", manifest$package$name, "' does not provide entry point '",
-             manifest$entry_point, "' in group '", group, "'."),
-      distribution = manifest$package$name, entry_point_group = group,
-      entry_point = manifest$entry_point,
-      class = "wb_operation_pack_runtime_unavailable"
-    )
-  }
-  if (length(matches) != 1L) {
-    .wb_operation_pack_abort(
-      "OPERATION_PACK_ENTRY_POINT_AMBIGUOUS",
-      paste0("Distribution '", manifest$package$name, "' provides ", length(matches),
-             " matching entry points named '", manifest$entry_point, "' in group '", group, "'."),
-      distribution = manifest$package$name, entry_point_group = group,
-      entry_point = manifest$entry_point, matches = length(matches),
-      class = "wb_operation_pack_validation_error"
-    )
-  }
-  match <- matches[[1]]
-  value <- .wb_operation_pack_scalar(match$value, "runtime_identity$entry_points$value",
-    "^[A-Za-z_][A-Za-z0-9_]*(?:[.][A-Za-z_][A-Za-z0-9_]*)*(?::[A-Za-z_][A-Za-z0-9_]*(?:[.][A-Za-z_][A-Za-z0-9_]*)*)?$")
-  match_distribution <- match$distribution %||% distribution
-  match_name <- .wb_operation_pack_scalar(match_distribution$name, "entry point distribution name")
-  match_version <- .wb_operation_pack_scalar(match_distribution$version, "entry point distribution version")
-  .wb_operation_pack_assert(
-    identical(.wb_operation_pack_python_normalize_name(match_name), expected_normalized) &&
-      identical(.wb_operation_pack_python_version_key(match_version),
-                .wb_operation_pack_python_version_key(manifest$package$version)),
-    "OPERATION_PACK_DISTRIBUTION_IDENTITY_MISMATCH",
-    "Resolved Python entry point belongs to a different distribution identity.",
-    expected_distribution = manifest$package, observed_distribution = match_distribution,
-    class = "wb_operation_pack_validation_error"
-  )
-  list(
-    backend = "Python",
-    distribution = list(
-      declared_name = manifest$package$name,
-      normalized_name = expected_normalized,
-      version = manifest$package$version,
-      metadata_name = observed_name,
-      metadata_normalized_name = observed_normalized,
-      metadata_version = observed_version
-    ),
-    entry_point = list(group = group, name = manifest$entry_point, value = value)
-  )
-}
-
-.wb_operation_pack_require_runtime <- function(manifest, runtime_identity = NULL) {
-  if (identical(manifest$backend, "R")) return(invisible(TRUE))
-  if (!is.null(runtime_identity)) {
-    .wb_operation_pack_python_runtime_identity_validate(manifest, runtime_identity)
-  }
-  .wb_operation_pack_abort(
-    "OPERATION_PACK_RUNTIME_UNAVAILABLE",
-    paste0("Python operation pack '", manifest$namespace,
-           "' is structurally supported, but Python runtime activation is unavailable in this checkpoint."),
-    backend = "Python", namespace = manifest$namespace,
-    distribution = manifest$package, entry_point_group = .wb_operation_pack_python_entry_point_group(),
-    entry_point = manifest$entry_point,
-    class = "wb_operation_pack_runtime_unavailable"
-  )
-}
 
 .wb_operation_pack_distribution_key <- function(identity) {
-  backend <- as.character(identity$backend %||% "")[1]
-  name <- as.character(identity$package$name %||% "")[1]
-  if (identical(backend, "Python")) {
-    name <- .wb_operation_pack_python_normalize_name(name)
-  }
-  paste(backend, name, sep = ":")
+  paste(as.character(identity$backend %||% "")[[1L]], as.character(identity$package$name %||% "")[[1L]], sep = ":")
 }
 
 #' Structurally Validate an Operation-Pack Manifest
 #'
-#' This backend-neutral, non-activating boundary validates a parsed manifest or
-#' JSON file without loading package code, discovering installed distributions,
-#' or mutating a bundle. For Python, optional runtime metadata must already have
-#' been obtained for the explicitly named distribution; this function never
-#' scans the environment or imports the entry-point target. Structural and
-#' runtime conformance are not scientific validation or host sandboxing.
-#'
-#' @param manifest Parsed manifest list or path to an operation-pack JSON file.
-#' @param runtime_identity Optional backend runtime/distribution metadata. The
-#'   v1 R checkpoint accepts this only for structurally checking Python
-#'   distribution and entry-point identity; it does not activate Python.
-#' @return A machine-readable structural conformance report with canonical
-#'   manifest, operation definitions, and pack identity.
+#' Validate the current R declaration without loading package code or activating
+#' operations. Installed identity authentication occurs at explicit load.
+#' @param manifest Parsed current manifest list or JSON path.
+#' @return Non-activating structural report with the normalized manifest.
 #' @export
-wb_operation_pack_manifest_validate <- function(manifest, runtime_identity = NULL) {
+wb_operation_pack_manifest_validate <- function(manifest) {
   input <- .wb_operation_pack_manifest_input_any(manifest)
-  if (.wb_pack_current(input)) {
-    value <- .wb_pack_normalize(input)
-    return(list(ok = TRUE, activated = FALSE, manifest = value))
-  }
-  if (identical(input$schema_version, "scworkbench.operation_pack.v8")) {
-    .wb_operation_pack_assert(is.null(runtime_identity), "OPERATION_PACK_RUNTIME_IDENTITY_UNTRUSTED",
-      "ABI8 structural validation accepts no caller runtime claims.")
-    normalized <- .wb_operation_pack_v8_normalize(input)
-    source_sha <- attr(input, "operation_pack_v3_source_sha256", exact = TRUE) %||%
-      .wb_operation_pack_sha256(normalized)
-    content <- .wb_operation_pack_v2_id("scworkbench.operation_pack.content.v1",
-      list(structural_manifest_only = TRUE, manifest_source_sha256 = source_sha))
-    return(structure(list(schema_version = "scworkbench.operation_pack.manifest_conformance.v8",
-      ok = TRUE, activated = FALSE, structural_only = TRUE, backend = normalized$backend,
-      identity = .wb_operation_pack_v8_identity(normalized, source_sha, content), manifest = normalized,
-      claims = list(structurally_validated = TRUE, runtime_activated = FALSE,
-        scientifically_validated = FALSE, host_sandboxed = FALSE, bundle_mutated = FALSE)),
-      class = c("wb_operation_pack_manifest_conformance_v8", "wb_operation_pack_manifest_conformance", "list")))
-  }
-  if (identical(input$schema_version, "scworkbench.operation_pack.v7")) {
-    .wb_operation_pack_assert(is.null(runtime_identity), "OPERATION_PACK_RUNTIME_IDENTITY_UNTRUSTED",
-      "ABI7 structural validation accepts no caller runtime claims.")
-    normalized <- .wb_operation_pack_v7_normalize(input)
-    source_sha <- attr(input, "operation_pack_v3_source_sha256", exact = TRUE) %||%
-      .wb_operation_pack_sha256(normalized)
-    content <- .wb_operation_pack_v2_id("scworkbench.operation_pack.content.v1",
-      list(structural_manifest_only = TRUE, manifest_source_sha256 = source_sha))
-    return(structure(list(schema_version = "scworkbench.operation_pack.manifest_conformance.v7",
-      ok = TRUE, activated = FALSE, structural_only = TRUE, backend = normalized$backend,
-      identity = .wb_operation_pack_v7_identity(normalized, source_sha, content), manifest = normalized,
-      claims = list(structurally_validated = TRUE, runtime_activated = FALSE,
-        scientifically_validated = FALSE, host_sandboxed = FALSE, bundle_mutated = FALSE)),
-      class = c("wb_operation_pack_manifest_conformance_v7", "wb_operation_pack_manifest_conformance", "list")))
-  }
-  if (identical(input$schema_version, "scworkbench.operation_pack.v6")) {
-    .wb_operation_pack_assert(is.null(runtime_identity), "OPERATION_PACK_RUNTIME_IDENTITY_UNTRUSTED",
-      "ABI6 structural validation accepts no caller runtime claims.")
-    normalized <- .wb_operation_pack_v6_normalize(input)
-    source_sha <- attr(input, "operation_pack_v3_source_sha256", exact = TRUE) %||%
-      .wb_operation_pack_sha256(normalized)
-    content <- .wb_operation_pack_v2_id("scworkbench.operation_pack.content.v1",
-      list(structural_manifest_only = TRUE, manifest_source_sha256 = source_sha))
-    return(structure(list(schema_version = "scworkbench.operation_pack.manifest_conformance.v6",
-      ok = TRUE, activated = FALSE, structural_only = TRUE, backend = normalized$backend,
-      identity = .wb_operation_pack_v6_identity(normalized, source_sha, content), manifest = normalized,
-      claims = list(structurally_validated = TRUE, runtime_activated = FALSE,
-        scientifically_validated = FALSE, host_sandboxed = FALSE, bundle_mutated = FALSE)),
-      class = c("wb_operation_pack_manifest_conformance_v6", "wb_operation_pack_manifest_conformance", "list")))
-  }
-  if (identical(input$schema_version, "scworkbench.operation_pack.v5")) {
-    .wb_operation_pack_assert(is.null(runtime_identity), "OPERATION_PACK_RUNTIME_IDENTITY_UNTRUSTED",
-      "ABI5 structural validation accepts no caller runtime claims.")
-    normalized <- .wb_operation_pack_v5_normalize(input)
-    source_sha <- attr(input, "operation_pack_v3_source_sha256", exact = TRUE) %||%
-      .wb_operation_pack_sha256(normalized)
-    content <- .wb_operation_pack_v2_id("scworkbench.operation_pack.content.v1",
-      list(structural_manifest_only = TRUE, manifest_source_sha256 = source_sha))
-    return(structure(list(schema_version = "scworkbench.operation_pack.manifest_conformance.v5",
-      ok = TRUE, activated = FALSE, structural_only = TRUE, backend = normalized$backend,
-      identity = .wb_operation_pack_v5_identity(normalized, source_sha, content), manifest = normalized,
-      claims = list(structurally_validated = TRUE, runtime_activated = FALSE,
-        scientifically_validated = FALSE, host_sandboxed = FALSE, bundle_mutated = FALSE)),
-      class = c("wb_operation_pack_manifest_conformance_v5", "wb_operation_pack_manifest_conformance", "list")))
-  }
-  if (identical(input$schema_version, "scworkbench.operation_pack.v4")) {
-    .wb_operation_pack_assert(is.null(runtime_identity), "OPERATION_PACK_RUNTIME_IDENTITY_UNTRUSTED",
-      "ABI4 structural validation accepts no caller runtime claims.")
-    normalized <- .wb_operation_pack_v4_normalize(input)
-    source_sha <- attr(input, "operation_pack_v4_source_sha256", exact = TRUE) %||%
-      .wb_operation_pack_sha256(normalized)
-    content <- .wb_operation_pack_v2_id("scworkbench.operation_pack.content.v1",
-      list(structural_manifest_only = TRUE, manifest_source_sha256 = source_sha))
-    return(structure(list(schema_version = "scworkbench.operation_pack.manifest_conformance.v4",
-      ok = TRUE, activated = FALSE, structural_only = TRUE, backend = normalized$backend,
-      identity = .wb_operation_pack_v4_identity(normalized, source_sha, content), manifest = normalized,
-      claims = list(structurally_validated = TRUE, runtime_activated = FALSE,
-        scientifically_validated = FALSE, host_sandboxed = FALSE, bundle_mutated = FALSE)),
-      class = c("wb_operation_pack_manifest_conformance_v4", "wb_operation_pack_manifest_conformance", "list")))
-  }
-  if (identical(as.character(input$schema_version %||% "")[1], "scworkbench.operation_pack.v3")) {
-    .wb_operation_pack_assert(is.null(runtime_identity), "OPERATION_PACK_RUNTIME_IDENTITY_UNTRUSTED",
-      "ABI v3 structural validation derives authentication at activation; caller runtime claims are not accepted.",
-      class = "wb_operation_pack_v3_error")
-    normalized <- .wb_operation_pack_v3_normalize(input)
-    source_sha <- attr(input, "operation_pack_v3_source_sha256", exact = TRUE) %||%
-      .wb_operation_pack_sha256(normalized)
-    content <- .wb_operation_pack_v3_id("scworkbench.operation_pack.content.v1",
-      list(structural_manifest_only = TRUE, manifest_source_sha256 = source_sha))
-    identity <- .wb_operation_pack_v3_identity(normalized, source_sha, content)
-    return(structure(list(
-      schema_version = "scworkbench.operation_pack.manifest_conformance.v3",
-      ok = TRUE, activated = FALSE, structural_only = TRUE,
-      backend = normalized$backend, identity = identity, manifest = normalized,
-      claims = list(structurally_validated = TRUE, runtime_activated = FALSE,
-        scientifically_validated = FALSE, host_sandboxed = FALSE,
-        bundle_mutated = FALSE)),
-      class = c("wb_operation_pack_manifest_conformance_v3",
-        "wb_operation_pack_manifest_conformance", "list")))
-  }
-  if (identical(as.character(input$schema_version %||% "")[1], "scworkbench.operation_pack.v2")) {
-    .wb_operation_pack_assert(is.null(runtime_identity), "OPERATION_PACK_RUNTIME_IDENTITY_UNTRUSTED",
-      "ABI v2 structural validation derives authentication at activation; caller runtime claims are not accepted.",
-      class = "wb_operation_pack_v2_error")
-    return(.wb_operation_pack_v2_manifest_conformance(input))
-  }
-  validated <- .wb_operation_pack_validate_manifest(input)
-  observed_runtime <- NULL
-  if (!is.null(runtime_identity)) {
-    .wb_operation_pack_assert(identical(validated$backend, "Python"),
-      "OPERATION_PACK_BACKEND_MISMATCH",
-      "runtime_identity is accepted only for a Python manifest at this checkpoint.",
-      backend = validated$backend, class = "wb_operation_pack_validation_error")
-    observed_runtime <- .wb_operation_pack_python_runtime_identity_validate(validated, runtime_identity)
-  }
-  identity <- .wb_operation_pack_identity(validated)
-  structure(list(
-    schema_version = "scworkbench.operation_pack.manifest_conformance.v1",
-    ok = TRUE,
-    activated = FALSE,
-    structural_only = is.null(observed_runtime),
-    backend = validated$backend,
-    identity = identity,
-    manifest = validated,
-    runtime_identity = observed_runtime,
-    entry_point_contract = if (identical(validated$backend, "Python")) list(
-      group = .wb_operation_pack_python_entry_point_group(),
-      name = validated$entry_point,
-      target_source = "installed_distribution_metadata"
-    ) else list(name = validated$entry_point, target_source = "R_namespace_export"),
-    claims = list(structurally_validated = TRUE, runtime_activated = FALSE,
-                  scientifically_validated = FALSE, host_sandboxed = FALSE,
-                  bundle_mutated = FALSE)
-  ), class = c("wb_operation_pack_manifest_conformance", "list"))
+  value <- .wb_pack_normalize(input)
+  list(ok = TRUE, activated = FALSE, manifest = value)
 }
 
 #' Explicitly Activate an Operation Pack From Its Manifest
 #'
-#' This is the backend-neutral activation dispatcher. For an R manifest it
-#' authenticates the supplied definition against the installed R package and
-#' delegates to [wb_operation_pack_load()]. For a Python manifest it asks the
-#' explicitly configured PyBench interpreter to discover the exact declared
-#' distribution and standard entry point, independently audits all identities,
-#' and activates an audited subprocess adapter. It never scans unrelated
-#' distributions or executes an arbitrary import string.
-#'
-#' @param manifest Parsed manifest list or path to an operation-pack JSON file.
-#'   Python activation requires the original installed-distribution manifest
-#'   path; a parsed list cannot authenticate installed package identity.
-#' @param runtime_identity Reserved for backend-neutral structural conformance.
-#'   Activation does not accept caller-supplied runtime claims; pass such claims
-#'   to [wb_operation_pack_manifest_validate()] instead.
-#' @param lib.loc Optional R library location used only for backend `R`.
-#' @param python Exact PyBench Python interpreter used only for backend
-#'   `Python`. When omitted, the normal PyBench interpreter configuration is
-#'   used (`SCWORKBENCH_PYBENCH_PYTHON`, then the R option).
-#' @param timeout_seconds Positive discovery/execution subprocess timeout used
-#'   only for backend `Python`.
+#' Authenticate the current declaration against its explicitly named installed R
+#' package and activate its operations through [wb_operation_pack_load()].
+#' @param manifest Parsed current manifest list or JSON path.
+#' @param lib.loc Optional R library location.
 #' @return The activated pack inspection record invisibly.
 #' @export
-wb_operation_pack_activate <- function(manifest, runtime_identity = NULL, lib.loc = NULL,
-                                       python = NULL,
-                                       timeout_seconds = getOption(
-                                         "scworkbench.operation_pack_python_timeout_seconds", 300)) {
-  supplied_manifest_path <- if (is.character(manifest) && length(manifest) == 1L &&
-      !is.na(manifest) && file.exists(manifest)) {
-    normalizePath(manifest, winslash = "/", mustWork = TRUE)
-  } else NULL
+wb_operation_pack_activate <- function(manifest, lib.loc = NULL) {
   input <- .wb_operation_pack_manifest_input_any(manifest)
-  if (.wb_pack_current(input)) {
-    .wb_operation_pack_assert(is.null(runtime_identity), "OPERATION_PACK_RUNTIME_IDENTITY_UNTRUSTED", "Runtime identity is core-derived.")
-    registration <- .wb_pack_invoke(input$package$name, lib.loc)
-    .wb_operation_pack_assert(identical(.wb_operation_pack_canonical_json(input),
-      .wb_operation_pack_canonical_json(registration$manifest)),
-      "OPERATION_PACK_MANIFEST_IDENTITY_MISMATCH", "Activation differs from the installed declaration.")
-    return(.wb_operation_pack_publish(registration))
-  }
-  if (as.character(input$schema_version %||% "")[1] %in%
-      c("scworkbench.operation_pack.v3", "scworkbench.operation_pack.v4", "scworkbench.operation_pack.v5", "scworkbench.operation_pack.v6", "scworkbench.operation_pack.v7", "scworkbench.operation_pack.v8")) {
-    abi <- sub("scworkbench.operation_pack.v", "", input$schema_version, fixed = TRUE)
-    .wb_operation_pack_assert(is.null(runtime_identity),
-      "OPERATION_PACK_RUNTIME_IDENTITY_UNTRUSTED",
-      "ABI v3 activation derives runtime identity and does not accept caller claims.",
-      class = "wb_operation_pack_v3_error")
-    .wb_operation_pack_assert(!is.null(supplied_manifest_path),
-      "OPERATION_PACK_MANIFEST_SOURCE_REQUIRED",
-      "ABI v3 activation requires original installed manifest bytes.",
-      class = "wb_operation_pack_identity_error")
-    validated_v3 <- (if (abi == "8") .wb_operation_pack_v8_normalize else if (abi == "7") .wb_operation_pack_v7_normalize else if (abi == "6") .wb_operation_pack_v6_normalize else if (abi == "5") .wb_operation_pack_v5_normalize else if (abi == "4") .wb_operation_pack_v4_normalize else .wb_operation_pack_v3_normalize)(input)
-    backend <- as.character(validated_v3$backend)[1]
-    if (identical(backend, "R")) {
-      .wb_operation_pack_assert(is.null(python), "OPERATION_PACK_BACKEND_MISMATCH",
-        "python applies only to backend 'Python'.",
-        class = "wb_operation_pack_v3_error")
-      package <- as.character(validated_v3$package$name)[1]
-      installed_manifest <- .wb_operation_pack_v3_manifest_path(package, lib.loc)
-      .wb_operation_pack_assert(identical(normalizePath(supplied_manifest_path,
-        winslash = "/", mustWork = TRUE), installed_manifest),
-        "OPERATION_PACK_MANIFEST_SOURCE_REQUIRED",
-        "ABI v3 activation must authenticate the original installed manifest path.",
-        class = "wb_operation_pack_identity_error")
-      registration <- .wb_operation_pack_v3_invoke(package, lib.loc, abi = abi)
-    } else if (identical(backend, "Python")) {
-      .wb_operation_pack_assert(is.null(lib.loc), "OPERATION_PACK_BACKEND_MISMATCH",
-        "lib.loc applies only to backend 'R'.",
-        class = "wb_operation_pack_v3_error")
-      python <- .wb_operation_pack_python_binary(python)
-      discovery <- .wb_operation_pack_v3_python_discover(supplied_manifest_path,
-        validated_v3, python, timeout_seconds, activate = TRUE, abi = abi)
-      registration <- .wb_operation_pack_v3_python_registration(validated_v3,
-        discovery, supplied_manifest_path, python, timeout_seconds, abi = abi)
-    } else .wb_operation_pack_v3_error("OPERATION_PACK_BACKEND_MISMATCH",
-      paste0("Unsupported ABI v3 backend: ", backend), "authentication")
-    return(.wb_operation_pack_publish(registration))
-  }
-  if (identical(as.character(input$schema_version %||% "")[1], "scworkbench.operation_pack.v2")) {
-    .wb_operation_pack_assert(is.null(runtime_identity),
-      "OPERATION_PACK_RUNTIME_IDENTITY_UNTRUSTED",
-      "ABI v2 activation derives runtime identity and does not accept caller claims.",
-      class = "wb_operation_pack_v2_error")
-    .wb_operation_pack_assert(!is.null(supplied_manifest_path), "OPERATION_PACK_MANIFEST_SOURCE_REQUIRED",
-      "ABI v2 activation requires original installed manifest bytes.",
-      class = "wb_operation_pack_identity_error")
-    validated_v2 <- .wb_operation_pack_v2_normalize(input)
-    backend <- as.character(validated_v2$backend)[1]
-    if (identical(backend, "R")) {
-      .wb_operation_pack_assert(is.null(python), "OPERATION_PACK_BACKEND_MISMATCH",
-        "python applies only to backend 'Python'.", class = "wb_operation_pack_v2_error")
-      package <- as.character(validated_v2$package$name)[1]
-      installed_manifest <- .wb_operation_pack_v2_manifest_path(package, lib.loc)
-      .wb_operation_pack_assert(identical(normalizePath(supplied_manifest_path, winslash = "/", mustWork = TRUE),
-        installed_manifest), "OPERATION_PACK_MANIFEST_SOURCE_REQUIRED",
-        "ABI v2 activation must authenticate the original installed manifest path.",
-        class = "wb_operation_pack_identity_error")
-      registration <- .wb_operation_pack_v2_invoke(package, lib.loc)
-    } else if (identical(backend, "Python")) {
-      .wb_operation_pack_assert(is.null(lib.loc), "OPERATION_PACK_BACKEND_MISMATCH",
-        "lib.loc applies only to backend 'R'.", class = "wb_operation_pack_v2_error")
-      python <- .wb_operation_pack_python_binary(python)
-      discovery <- .wb_operation_pack_v2_python_discover(supplied_manifest_path,
-        validated_v2, python, timeout_seconds, activate = TRUE)
-      registration <- .wb_operation_pack_v2_python_registration(validated_v2,
-        discovery, supplied_manifest_path, python, timeout_seconds)
-    } else {
-      .wb_operation_pack_v2_error("OPERATION_PACK_BACKEND_MISMATCH",
-        paste0("Unsupported ABI v2 backend: ", backend), "authentication")
-    }
-    return(.wb_operation_pack_publish(registration))
-  }
-  validated <- .wb_operation_pack_validate_manifest(input)
-  if (identical(validated$backend, "Python")) {
-    .wb_operation_pack_assert(is.null(runtime_identity), "OPERATION_PACK_RUNTIME_IDENTITY_UNTRUSTED",
-      paste0("Python activation discovers runtime identity from the explicitly configured ",
-             "interpreter; caller-supplied runtime_identity is accepted only by ",
-             "wb_operation_pack_manifest_validate()."),
-      backend = "Python", class = "wb_operation_pack_validation_error")
-    .wb_operation_pack_assert(is.null(lib.loc), "OPERATION_PACK_BACKEND_MISMATCH",
-      "lib.loc applies only to installed R operation packs.", backend = "Python",
-      class = "wb_operation_pack_validation_error")
-    .wb_operation_pack_assert(!is.null(supplied_manifest_path),
-      "OPERATION_PACK_MANIFEST_SOURCE_REQUIRED",
-      paste0("Python activation requires the original installed-distribution manifest path; ",
-             "a parsed or reserialized manifest cannot authenticate package identity."),
-      backend = "Python", class = "wb_operation_pack_identity_error")
-    python <- .wb_operation_pack_python_binary(python)
-    identity <- .wb_operation_pack_identity(validated)
-    discovery <- .wb_operation_pack_python_discover(
-      supplied_manifest_path, validated, identity, python, timeout_seconds)
-    registration <- .wb_operation_pack_python_registration(
-      validated, identity, discovery, supplied_manifest_path, python, timeout_seconds)
-    result <- .wb_operation_pack_publish(registration)
-    return(result)
-  }
-  .wb_operation_pack_assert(is.null(runtime_identity), "OPERATION_PACK_BACKEND_MISMATCH",
-    "runtime_identity must not be supplied when activating an installed R package.",
-    backend = "R", class = "wb_operation_pack_validation_error")
-  .wb_operation_pack_assert(is.null(python), "OPERATION_PACK_BACKEND_MISMATCH",
-    "python applies only to backend 'Python'.", backend = "R",
-    class = "wb_operation_pack_validation_error")
-  package <- validated$package$name
-  installed_path <- .wb_operation_pack_manifest_path(package, lib.loc = lib.loc)
-  description <- utils::packageDescription(package, lib.loc = lib.loc)
-  installed <- .wb_operation_pack_validate_manifest(
-    .wb_operation_pack_read_manifest(installed_path), package = package,
-    package_description = description, expected_backend = "R"
-  )
-  expected_identity <- .wb_operation_pack_identity(validated)
-  installed_identity <- .wb_operation_pack_identity(installed)
-  .wb_operation_pack_assert(
-    identical(expected_identity$pack_sha256, installed_identity$pack_sha256),
-    "OPERATION_PACK_MANIFEST_IDENTITY_MISMATCH",
-    paste0("Supplied R manifest identity does not match installed package '", package, "'."),
-    expected_pack_sha256 = expected_identity$pack_sha256,
-    installed_pack_sha256 = installed_identity$pack_sha256,
-    class = "wb_operation_pack_validation_error"
-  )
-  wb_operation_pack_load(package, lib.loc = lib.loc)
+  .wb_pack_normalize(input)
+  registration <- .wb_pack_invoke(input$package$name, lib.loc)
+  .wb_operation_pack_assert(identical(.wb_operation_pack_canonical_json(input),
+    .wb_operation_pack_canonical_json(registration$manifest)),
+    "OPERATION_PACK_MANIFEST_IDENTITY_MISMATCH", "Activation differs from the installed declaration.")
+  .wb_operation_pack_publish(registration)
 }
 
 #' Register an R Operation-Pack Definition
@@ -1479,136 +588,26 @@ wb_operation_pack_activate <- function(manifest, runtime_identity = NULL, lib.lo
 #' @param manifest Path to the installed canonical `operation-pack.json`.
 #' @param operations Named list of runner functions. Names must exactly match
 #'   the fully qualified operation names declared by the manifest. Every runner
-#'   has formals `bundle, resolved, effective_cells, inputs, ...`, consumes only
-#'   sanctioned arguments, and returns `list(outputs = ..., params = ...)`.
+#'   has formals `readers, writers, params, context`, consumes issued readers,
+#'   and publishes every declared output through issued writers.
 #' @return A validated `wb_operation_pack_registration` object.
 #' @export
 wb_operation_pack_register <- function(manifest, operations) {
   context <- .wb_operation_pack_registry$registration_context
-  .wb_operation_pack_assert(is.environment(context), "OPERATION_PACK_REGISTRATION_CONTEXT_REQUIRED",
-    "wb_operation_pack_register() may only be called by an entry point invoked through wb_operation_pack_validate() or wb_operation_pack_load().")
+  .wb_operation_pack_assert(is.environment(context) && isTRUE(context$current),
+    "OPERATION_PACK_REGISTRATION_CONTEXT_REQUIRED",
+    "Register through the installed current entry point using wb_operation_pack_validate() or wb_operation_pack_load().")
   path <- normalizePath(.wb_operation_pack_scalar(manifest, "manifest"), winslash = "/", mustWork = TRUE)
   .wb_operation_pack_assert(identical(path, context$manifest_path), "OPERATION_PACK_MANIFEST_IDENTITY_MISMATCH",
-                            "Entry point attempted to register a manifest other than the installed manifest.")
-  if (isTRUE(context$current)) {
-    validated <- .wb_pack_normalize(.wb_operation_pack_v3_read_manifest(path),
-      context$package, context$package_description)
-    registration <- .wb_pack_registration(validated, operations, context)
-  } else if (identical(as.character(context$abi %||% "1")[1], "8")) {
-    validated <- .wb_operation_pack_v8_normalize(.wb_operation_pack_v3_read_manifest(path),
-      package = context$package, package_description = context$package_description)
-    registration <- .wb_operation_pack_v3_registration(validated, operations,
-      package_description = context$package_description, installed_path = context$installed_path,
-      manifest_path = path, abi = "8")
-  } else if (identical(as.character(context$abi %||% "1")[1], "7")) {
-    validated <- .wb_operation_pack_v7_normalize(.wb_operation_pack_v3_read_manifest(path),
-      package = context$package, package_description = context$package_description)
-    registration <- .wb_operation_pack_v3_registration(validated, operations,
-      package_description = context$package_description, installed_path = context$installed_path,
-      manifest_path = path, abi = "7")
-
-  } else if (identical(as.character(context$abi %||% "1")[1], "6")) {
-    validated <- .wb_operation_pack_v6_normalize(.wb_operation_pack_v3_read_manifest(path),
-      package = context$package, package_description = context$package_description)
-    registration <- .wb_operation_pack_v3_registration(validated, operations,
-      package_description = context$package_description, installed_path = context$installed_path,
-      manifest_path = path, abi = "6")
-  } else if (identical(as.character(context$abi %||% "1")[1], "5")) {
-    validated <- .wb_operation_pack_v5_normalize(.wb_operation_pack_v3_read_manifest(path),
-      package = context$package, package_description = context$package_description)
-    registration <- .wb_operation_pack_v3_registration(validated, operations,
-      package_description = context$package_description, installed_path = context$installed_path,
-      manifest_path = path, abi = "5")
-  } else if (identical(as.character(context$abi %||% "1")[1], "4")) {
-    validated <- .wb_operation_pack_v4_normalize(.wb_operation_pack_v4_read_manifest(path),
-      package = context$package, package_description = context$package_description)
-    registration <- .wb_operation_pack_v3_registration(validated, operations,
-      package_description = context$package_description, installed_path = context$installed_path,
-      manifest_path = path, abi = "4")
-  } else if (identical(as.character(context$abi %||% "1")[1], "3")) {
-    validated <- .wb_operation_pack_v3_normalize(.wb_operation_pack_v3_read_manifest(path),
-      package = context$package, package_description = context$package_description)
-    registration <- .wb_operation_pack_v3_registration(validated, operations,
-      package_description = context$package_description,
-      installed_path = context$installed_path, manifest_path = path)
-  } else if (identical(as.character(context$abi %||% "1")[1], "2")) {
-    validated <- .wb_operation_pack_v2_normalize(.wb_operation_pack_v2_read_manifest(path),
-      package = context$package, package_description = context$package_description)
-    registration <- .wb_operation_pack_v2_registration(validated, operations,
-      package_description = context$package_description, installed_path = context$installed_path,
-      manifest_path = path)
-  } else {
-    validated <- .wb_operation_pack_validate_manifest(.wb_operation_pack_read_manifest(path),
-      package = context$package, package_description = context$package_description,
-      expected_backend = "R")
-    registration <- .wb_operation_pack_registration(validated, operations,
-      package_description = context$package_description, installed_path = context$installed_path)
-  }
+    "Entry point attempted to register a manifest other than the installed manifest.")
+  validated <- .wb_pack_normalize(.wb_operation_pack_v3_read_manifest(path), context$package, context$package_description)
+  registration <- .wb_pack_registration(validated, operations, context)
   .wb_operation_pack_assert(is.null(context$result), "OPERATION_PACK_ENTRY_POINT_INVALID",
-                            "Operation-pack entry point called wb_operation_pack_register() more than once.")
+    "Operation-pack entry point called wb_operation_pack_register() more than once.")
   context$result <- registration
   registration
 }
 
-.wb_operation_pack_invoke <- function(package, lib.loc = NULL) {
-  package <- .wb_operation_pack_scalar(package, "package", "^[A-Za-z][A-Za-z0-9.]*$")
-  manifest_path <- .wb_operation_pack_manifest_path(package, lib.loc = lib.loc)
-  probe <- jsonlite::read_json(manifest_path, simplifyVector = FALSE)
-  if (.wb_pack_current(probe)) return(.wb_pack_invoke(package, lib.loc))
-  if (identical(probe$schema_version, "scworkbench.operation_pack.v8"))
-    return(.wb_operation_pack_v3_invoke(package, lib.loc, abi = "8"))
-  if (identical(probe$schema_version, "scworkbench.operation_pack.v7"))
-    return(.wb_operation_pack_v3_invoke(package, lib.loc, abi = "7"))
-  if (identical(probe$schema_version, "scworkbench.operation_pack.v6"))
-    return(.wb_operation_pack_v3_invoke(package, lib.loc, abi = "6"))
-  if (identical(probe$schema_version, "scworkbench.operation_pack.v5"))
-    return(.wb_operation_pack_v3_invoke(package, lib.loc, abi = "5"))
-  if (identical(probe$schema_version, "scworkbench.operation_pack.v4"))
-    return(.wb_operation_pack_v3_invoke(package, lib.loc, abi = "4"))
-  if (identical(as.character(probe$schema_version %||% "")[1], "scworkbench.operation_pack.v3")) {
-    return(.wb_operation_pack_v3_invoke(package, lib.loc = lib.loc))
-  }
-  if (identical(as.character(probe$schema_version %||% "")[1], "scworkbench.operation_pack.v2")) {
-    return(.wb_operation_pack_v2_invoke(package, lib.loc = lib.loc))
-  }
-  description <- utils::packageDescription(package, lib.loc = lib.loc)
-  manifest <- .wb_operation_pack_validate_manifest(.wb_operation_pack_read_manifest(manifest_path),
-    package = package, package_description = description, expected_backend = "R")
-  .wb_operation_pack_assert(requireNamespace(package, quietly = TRUE, lib.loc = lib.loc),
-                            "OPERATION_PACK_PACKAGE_UNAVAILABLE",
-                            paste0("Installed package '", package, "' could not be loaded."), package = package)
-  exports <- getNamespaceExports(package)
-  .wb_operation_pack_assert(manifest$entry_point %in% exports, "OPERATION_PACK_ENTRY_POINT_INVALID",
-    paste0("Manifest entry point '", manifest$entry_point, "' is not exported by package '", package, "'."),
-    package = package, entry_point = manifest$entry_point)
-  entry <- getExportedValue(package, manifest$entry_point)
-  .wb_operation_pack_assert(is.function(entry), "OPERATION_PACK_ENTRY_POINT_INVALID",
-                            paste0("Exported entry point '", manifest$entry_point, "' is not a function."),
-                            package = package, entry_point = manifest$entry_point)
-  .wb_operation_pack_assert(length(formals(entry)) == 0L, "OPERATION_PACK_ENTRY_POINT_INVALID",
-                            paste0("Exported entry point '", manifest$entry_point, "' must have no formal arguments."),
-                            package = package, entry_point = manifest$entry_point)
-  context <- new.env(parent = emptyenv())
-  context$package <- package
-  context$manifest_path <- manifest_path
-  context$package_description <- description
-  context$installed_path <- dirname(dirname(manifest_path))
-  context$result <- NULL
-  .wb_operation_pack_registry$registration_context <- context
-  on.exit({ .wb_operation_pack_registry$registration_context <- NULL }, add = TRUE)
-  returned <- tryCatch(entry(), error = function(e) {
-    if (inherits(e, "wb_operation_pack_error")) stop(e)
-    .wb_operation_pack_abort("OPERATION_PACK_ENTRY_POINT_FAILED",
-      paste0("Operation-pack entry point failed: ", conditionMessage(e)), package = package,
-      entry_point = manifest$entry_point, class = "wb_operation_pack_entry_point_error")
-  })
-  .wb_operation_pack_assert(inherits(returned, "wb_operation_pack_registration") &&
-    inherits(context$result, "wb_operation_pack_registration") && identical(returned, context$result),
-    "OPERATION_PACK_ENTRY_POINT_INVALID",
-    "Operation-pack entry point must return the object from exactly one wb_operation_pack_register() call.",
-    package = package, entry_point = manifest$entry_point)
-  returned
-}
 
 #' Validate an Installed R Operation Pack Without Activating It
 #'
@@ -1623,50 +622,9 @@ wb_operation_pack_register <- function(manifest, operations) {
 #'   manifest, and operation-definition identities.
 #' @export
 wb_operation_pack_validate <- function(package, lib.loc = NULL) {
-  registration <- .wb_operation_pack_invoke(package, lib.loc = lib.loc)
-  if (inherits(registration, "wb_operation_pack_registration_current"))
-    return(structure(list(ok = TRUE, activated = FALSE, identity = registration$identity,
-      operations = names(registration$definitions)), class = c("wb_operation_pack_conformance", "list")))
-  if (inherits(registration, "wb_operation_pack_registration_v3")) {
-    abi <- registration$protocol_version
-    return(structure(list(
-      schema_version = paste0("scworkbench.operation_pack.conformance.v", abi), ok = TRUE,
-      activated = FALSE, identity = registration$identity,
-      operations = lapply(registration$manifest$operations, function(x) list(
-        op_name = x$qualified_name,
-        definition_sha256 = registration$identity$operation_definition_sha256[[x$qualified_name]],
-        consumes = x$inputs, produces = x$outputs,
-        promotable = names(x$promotion_closure))),
-      claims = list(engine_compatible = TRUE, scientifically_validated = FALSE,
-        host_sandboxed = FALSE, bundle_mutated = FALSE)),
-      class = c(paste0("wb_operation_pack_conformance_v", abi),
-        "wb_operation_pack_conformance", "list")))
-  }
-  if (inherits(registration, "wb_operation_pack_registration_v2")) {
-    return(structure(list(
-      schema_version = "scworkbench.operation_pack.conformance.v2", ok = TRUE,
-      activated = FALSE, identity = registration$identity,
-      operations = lapply(registration$manifest$operations, function(x) list(
-        op_name = x$qualified_name,
-        definition_sha256 = registration$identity$operation_definition_sha256[[x$qualified_name]],
-        consumes = x$inputs, produces = x$outputs,
-        promotable = names(x$promotion_closure))),
-      claims = list(engine_compatible = TRUE, scientifically_validated = FALSE,
-        host_sandboxed = FALSE, bundle_mutated = FALSE)
-    ), class = c("wb_operation_pack_conformance_v2", "wb_operation_pack_conformance", "list")))
-  }
-  structure(list(
-    schema_version = "scworkbench.operation_pack.conformance.v1",
-    ok = TRUE,
-    activated = FALSE,
-    identity = registration$identity,
-    operations = lapply(registration$manifest$operations, function(x) list(
-      op_name = x$name, definition_sha256 = x$definition_sha256,
-      consumes = x$requires, produces = x$produces, promotable = x$promotable
-    )),
-    claims = list(engine_compatible = TRUE, scientifically_validated = FALSE,
-                  host_sandboxed = FALSE, bundle_mutated = FALSE)
-  ), class = c("wb_operation_pack_conformance", "list"))
+  registration <- .wb_pack_invoke(package, lib.loc)
+  structure(list(ok = TRUE, activated = FALSE, identity = registration$identity,
+    operations = names(registration$definitions)), class = c("wb_operation_pack_conformance", "list"))
 }
 
 .wb_operation_pack_runner <- function(op_name, runner) {
@@ -1696,85 +654,60 @@ wb_operation_pack_validate <- function(package, lib.loc = NULL) {
 }
 
 .wb_operation_pack_publish <- function(registration) {
-  identity <- registration$identity
-  namespace <- identity$namespace
-  op_names <- names(identity$operation_definition_sha256)
-  core_names <- names(.wb_op_catalog())
-  existing <- .wb_operation_pack_registry$packs[[namespace]]
-  if (!is.null(existing) && identical(
-      as.character(existing$identity$pack_identity$sha256 %||% existing$identity$pack_sha256)[1],
-      as.character(identity$pack_identity$sha256 %||% identity$pack_sha256)[1])) {
-    return(invisible(wb_operation_pack_inspect(namespace)))
-  }
-  .wb_operation_pack_assert(!namespace %in% names(.wb_operation_pack_registry$packs),
-    "OPERATION_PACK_NAMESPACE_DUPLICATE", paste0("Operation-pack namespace '", namespace, "' is already loaded."),
-    namespace = namespace)
-  loaded_packages <- vapply(.wb_operation_pack_registry$packs,
-    function(x) .wb_operation_pack_distribution_key(x$identity), character(1))
-  .wb_operation_pack_assert(!.wb_operation_pack_distribution_key(identity) %in% loaded_packages,
-    "OPERATION_PACK_PACKAGE_DUPLICATE", paste0("Operation-pack package '", identity$package$name, "' is already loaded."),
-    package = identity$package$name)
-  .wb_operation_pack_assert(!length(intersect(op_names, core_names)), "OPERATION_PACK_CORE_SHADOW",
-                            "Operation pack attempts to shadow a core operation.")
-  .wb_operation_pack_assert(!length(intersect(op_names, names(.wb_operation_pack_registry$operations))),
-    "OPERATION_PACK_OPERATION_DUPLICATE", "Operation pack duplicates an already loaded operation.")
-
-  operations <- list()
-  definitions <- if (inherits(registration, "wb_operation_pack_registration_current") ||
-      inherits(registration, "wb_operation_pack_registration_v2")) {
-    registration$definitions
-  } else stats::setNames(registration$manifest$operations, op_names)
-  for (op_name in sort(op_names, method = "radix")) {
-    definition <- definitions[[op_name]]
-    raw_runner <- registration$runners[[op_name]]
-    definition$runner <- if (inherits(registration, "wb_operation_pack_registration_current")) {
-      .wb_operation_pack_runner(op_name, .wb_pack_runner(op_name))
-    } else if (inherits(registration, "wb_operation_pack_registration_v3")) {
-      .wb_operation_pack_runner(op_name, .wb_operation_pack_v3_runner(op_name,
-        abi = if (inherits(registration, "wb_operation_pack_registration_v6") ||
-          inherits(registration, "wb_operation_pack_registration_v7") ||
-          inherits(registration, "wb_operation_pack_registration_v8")) registration$manifest$operation_abis[[op_name]] else registration$protocol_version))
-    } else if (inherits(registration, "wb_operation_pack_registration_v2")) {
-      .wb_operation_pack_runner(op_name, .wb_operation_pack_v2_runner(op_name))
-    } else .wb_operation_pack_runner(op_name, raw_runner)
-    definition$source_pack <- identity
-    operations[[op_name]] <- list(namespace = namespace, definition = definition,
-                                  execution_depth = 0L, used = FALSE)
-  }
-  pack <- list(identity = identity, manifest = registration$manifest,
-               runtime_attestation = registration$runtime_attestation,
-               runtime_config = registration$runtime_config %||% NULL,
-               protocol_version = registration$protocol_version %||% "1",
-               registration = if (inherits(registration, "wb_operation_pack_registration_current") ||
-                 inherits(registration, "wb_operation_pack_registration_v2")) registration else NULL,
-               operation_names = sort(op_names, method = "radix"), used = FALSE)
-  preimage_packs <- .wb_operation_pack_registry$packs
-  preimage_operations <- .wb_operation_pack_registry$operations
-  published <- FALSE
-  on.exit(if (!published) {
-    .wb_operation_pack_registry$packs <- preimage_packs
-    .wb_operation_pack_registry$operations <- preimage_operations
-  }, add = TRUE)
-  tryCatch({
-    .wb_operation_pack_v2_fault("catalog_before_pack", namespace = namespace)
-    .wb_operation_pack_registry$packs[[namespace]] <- pack
-    .wb_operation_pack_v2_fault("catalog_pack_installed", namespace = namespace)
-    for (op_name in names(operations)) {
-      .wb_operation_pack_registry$operations[[op_name]] <- operations[[op_name]]
-      .wb_operation_pack_v2_fault("catalog_operation_installed", namespace = namespace,
-        operation = op_name)
+    identity <- registration$identity
+    namespace <- identity$namespace
+    op_names <- names(identity$operation_definition_sha256)
+    core_names <- names(.wb_op_catalog())
+    existing <- .wb_operation_pack_registry$packs[[namespace]]
+    if (!is.null(existing) && identical(as.character(existing$identity$pack_identity$sha256 %||% existing$identity$pack_sha256)[1],
+        as.character(identity$pack_identity$sha256 %||% identity$pack_sha256)[1])) {
+        return(invisible(wb_operation_pack_inspect(namespace)))
     }
-    .wb_operation_pack_v2_fault("catalog_before_commit", namespace = namespace)
-  }, error = function(error) {
-    .wb_operation_pack_registry$packs <- preimage_packs
-    .wb_operation_pack_registry$operations <- preimage_operations
-    if (inherits(error, "wb_operation_pack_error")) stop(error)
-    .wb_operation_pack_v2_error("OPERATION_PACK_CATALOG_PUBLICATION_FAILED",
-      paste0("Atomic operation-pack catalog publication failed: ", conditionMessage(error)),
-      "catalog_publication")
-  })
-  published <- TRUE
-  invisible(wb_operation_pack_inspect(namespace))
+    .wb_operation_pack_assert(!namespace %in% names(.wb_operation_pack_registry$packs), "OPERATION_PACK_NAMESPACE_DUPLICATE",
+        paste0("Operation-pack namespace '", namespace, "' is already loaded."), namespace = namespace)
+    loaded_packages <- vapply(.wb_operation_pack_registry$packs, function(x) .wb_operation_pack_distribution_key(x$identity),
+        character(1))
+    .wb_operation_pack_assert(!.wb_operation_pack_distribution_key(identity) %in% loaded_packages, "OPERATION_PACK_PACKAGE_DUPLICATE",
+        paste0("Operation-pack package '", identity$package$name, "' is already loaded."), package = identity$package$name)
+    .wb_operation_pack_assert(!length(intersect(op_names, core_names)), "OPERATION_PACK_CORE_SHADOW", "Operation pack attempts to shadow a core operation.")
+    .wb_operation_pack_assert(!length(intersect(op_names, names(.wb_operation_pack_registry$operations))), "OPERATION_PACK_OPERATION_DUPLICATE",
+        "Operation pack duplicates an already loaded operation.")
+    operations <- list()
+    definitions <- registration$definitions
+    for (op_name in sort(op_names, method = "radix")) {
+        definition <- definitions[[op_name]]
+        definition$runner <- .wb_operation_pack_runner(op_name, .wb_pack_runner(op_name))
+        definition$source_pack <- identity
+        operations[[op_name]] <- list(namespace = namespace, definition = definition, execution_depth = 0L, used = FALSE)
+    }
+    pack <- list(identity = identity, manifest = registration$manifest, runtime_attestation = registration$runtime_attestation,
+        registration = registration, operation_names = sort(op_names, method = "radix"), used = FALSE)
+    preimage_packs <- .wb_operation_pack_registry$packs
+    preimage_operations <- .wb_operation_pack_registry$operations
+    published <- FALSE
+    on.exit(if (!published) {
+        .wb_operation_pack_registry$packs <- preimage_packs
+        .wb_operation_pack_registry$operations <- preimage_operations
+    }, add = TRUE)
+    tryCatch({
+        .wb_operation_pack_v2_fault("catalog_before_pack", namespace = namespace)
+        .wb_operation_pack_registry$packs[[namespace]] <- pack
+        .wb_operation_pack_v2_fault("catalog_pack_installed", namespace = namespace)
+        for (op_name in names(operations)) {
+            .wb_operation_pack_registry$operations[[op_name]] <- operations[[op_name]]
+            .wb_operation_pack_v2_fault("catalog_operation_installed", namespace = namespace, operation = op_name)
+        }
+        .wb_operation_pack_v2_fault("catalog_before_commit", namespace = namespace)
+    }, error = function(error) {
+        .wb_operation_pack_registry$packs <- preimage_packs
+        .wb_operation_pack_registry$operations <- preimage_operations
+        if (inherits(error, "wb_operation_pack_error"))
+            stop(error)
+        .wb_operation_pack_v2_error("OPERATION_PACK_CATALOG_PUBLICATION_FAILED", paste0("Atomic operation-pack catalog publication failed: ",
+            conditionMessage(error)), "catalog_publication")
+    })
+    published <- TRUE
+    invisible(wb_operation_pack_inspect(namespace))
 }
 
 #' Explicitly Load and Activate an Installed R Operation Pack
@@ -1787,7 +720,7 @@ wb_operation_pack_validate <- function(package, lib.loc = NULL) {
 #' @return The inspected activated pack record, invisibly.
 #' @export
 wb_operation_pack_load <- function(package, lib.loc = NULL) {
-  registration <- .wb_operation_pack_invoke(package, lib.loc = lib.loc)
+  registration <- .wb_pack_invoke(package, lib.loc = lib.loc)
   .wb_operation_pack_publish(registration)
 }
 
@@ -1830,8 +763,7 @@ wb_operation_pack_inspect <- function(pack) {
   }
   x <- packs[[key]]
   definitions <- stats::setNames(x$manifest$operations, vapply(x$manifest$operations, function(z) z$name, character(1)))
-  abi <- as.character(x$identity$pack_abi_version %||% "1")[1]
-  structure(list(schema_version = paste0("scworkbench.operation_pack.inspection.v", abi),
+  structure(list(contract = x$manifest$schema_version,
     identity = x$identity, manifest = x$manifest, operations = definitions,
     runtime_attestation = x$runtime_attestation, used = isTRUE(x$used)),
     class = c("wb_operation_pack", "list"))

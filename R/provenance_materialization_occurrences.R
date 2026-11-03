@@ -25,7 +25,7 @@
   all_bindings <- DBI::dbGetQuery(con,"SELECT * FROM prov_run_entity_bindings WHERE direction='output' AND entity_kind IN ('matrix','space');")
   lifecycle <- if(.wb_table_exists(con,'entity_lifecycle'))DBI::dbGetQuery(con,"SELECT entity_kind,entity_id,identity_hash,identity_scheme FROM entity_lifecycle WHERE entity_kind IN ('matrix','space');") else
     data.frame(entity_kind=character(),entity_id=character(),identity_hash=character(),identity_scheme=character())
-  requests <- list(); producers <- list(); replacement_targets <- character()
+  producers <- list(); replacement_targets <- character()
   root <- .wb_operation_pack_v2_store(bundle)
   paths <- if(dir.exists(root))list.dirs(root,recursive=FALSE,full.names=TRUE)else character()
   for(path in paths){
@@ -54,57 +54,6 @@
       }
       next
     }
-    # Only complete record directories are historical occurrences. A current
-    # invocation may have a private pending directory while its callback runs.
-    if (!all(file.exists(file.path(path, c("request.json", "receipt.json", "state.json"))))) next
-    # Only contained, self-consistent JSON invocation records; never load RDS.
-    header <- tryCatch({
-      relative <- substring(path,nchar(bundle$dir)+2L)
-      path <- .wb_bundle_path_require(bundle,relative,expected_type='directory',purpose='provenance transition metadata')
-      request <- jsonlite::read_json(file.path(path,'request.json'),simplifyVector=FALSE)
-      receipt <- jsonlite::read_json(file.path(path,'receipt.json'),simplifyVector=FALSE)
-      state <- jsonlite::read_json(file.path(path,'state.json'),simplifyVector=FALSE)
-      .wb_operation_pack_v3_assert_self_identity(request,'request_identity','PROVENANCE_REQUEST_INVALID','inspection')
-      .wb_operation_pack_v3_assert_self_identity(receipt,'receipt_identity','PROVENANCE_RECEIPT_INVALID','inspection')
-      if(!identical(state$state,'reopened') || !identical(receipt$request_identity,request$request_identity) ||
-          !identical(state$receipt_identity,receipt$receipt_identity))stop('Incomplete transition metadata.')
-      rid <- scalar(request$transition$run_id)
-      recorded <- call_rows[call_rows$run_id==rid,,drop=FALSE]
-      inputs <- read_call(recorded)
-      if(is.null(inputs))stop('Unknown or mismatched immutable call owner.')
-      owner <- inputs$operation_pack_transition
-      operation <- request$operation %||% request$operation_authentication
-      if(!identical(owner$transition_id,basename(path)) ||
-          !identical(owner$transition_id,request$transition$transition_id) ||
-          !identical(owner$receipt_identity,receipt$receipt_identity) ||
-          !all(as.character(recorded$op_name)==operation$name))stop('Transition differs from its immutable call/receipt owner.')
-      params <- jsonlite::fromJSON(recorded$params_json[[1L]],simplifyVector=FALSE)
-      if(!all(names(request$params)%in%names(params)) ||
-          !identical(.wb_operation_pack_canonical_json(request$params),
-            .wb_operation_pack_canonical_json(params[names(request$params)])))stop('Transition parameters differ from their immutable call.')
-      list(request=request,receipt=receipt)
-    },error=function(e)NULL)
-    if(is.null(header))next
-    request <- header$request; rid <- scalar(request$transition$run_id)
-    if(is.null(rid))next
-    requests[[length(requests)+1L]] <- request
-    for(o in request$outputs){
-      kind <- normalize_kind(scalar(o$descriptor$kind));id<-scalar(o$allocated_id);name<-scalar(o$name)
-      if(is.null(kind)||!kind%in%c('matrix','space')||is.null(id)||is.null(name))next
-      grant <- o$descriptor$publication_grant
-      target <- paste(kind,id,sep=':')
-      if(identical(grant$mode,'replace'))replacement_targets<-c(replacement_targets,target)
-      receipt_output <- Filter(function(z)identical(z$name,name)&&identical(z$allocated_id,id),header$receipt$outputs)
-      if(length(receipt_output)!=1L)next
-      hits <- outputs[outputs$run_id==rid & outputs$output_name==name &
-        vapply(as.character(outputs$primitive_kind),normalize_kind,character(1))==kind,,drop=FALSE]
-      if(!nrow(hits))next
-      keys <- unique(paste(hits$content_identity_scheme,hits$content_sha256,sep=':'))
-      if(length(keys)!=1L)next
-      producers[[length(producers)+1L]] <- list(kind=kind,id=id,run_id=rid,output=name,
-        snapshots=sort(unique(as.character(hits$snapshot_id))),
-        identity=list(sha256=scalar(hits$content_sha256),scheme=scalar(hits$content_identity_scheme)))
-    }
   }
   # An old corroborated output plus a different current binding also establishes
   # name reuse if a newer transition header is unavailable.
@@ -115,7 +64,7 @@
   for(i in selected){
     b<-bindings[i,,drop=FALSE];kind<-as.character(b$entity_kind);id<-as.character(b$entity_id)
     source_identity<-list(sha256=scalar(b$content_hash),scheme=scalar(b$content_identity_scheme))
-    # ABI5 already records this input source in immutable invocation metadata.
+    # Native inputs record their source in immutable invocation metadata.
     # It is distinct evidence from a NULL binding hash; never rewrite that row.
     recorded<-call_rows[call_rows$run_id==as.character(b$run_id),,drop=FALSE]
     recorded_inputs<-read_call(recorded) %||% list()
@@ -139,19 +88,6 @@
         identical(r$source$reference,paste(kind,id,sep=':')),inputs$primitive_input_references %||% list())
       if(length(refs)==1L)source_identity<-identity(refs[[1L]]$source$content_identity)
     }
-    calls<-Filter(function(r)identical(r$transition$run_id,as.character(b$run_id)),requests)
-    # Do not pick one of several contradictory retained calls by directory order.
-    call_keys<-unique(vapply(calls,function(r)r$request_identity$sha256,character(1)))
-    if(length(call_keys)==1L){
-      records<-Filter(function(r){name<-scalar(r$name);reference<-scalar(r$reference)
-        !is.null(name)&& (identical(as.character(b$binding_name),name)||endsWith(as.character(b$binding_name),paste0('.',name))) &&
-          identical(reference,paste(kind,id,sep=':'))},calls[[1L]]$inputs)
-      if(length(records)==1L){
-        original<-identity(records[[1L]]$descriptor$source_reference$content_identity %||% records[[1L]]$descriptor$content_identity)
-        if(!known(source_identity))source_identity<-original else if(known(original)&&!same(source_identity,original))
-          source_identity<-list(sha256=NULL,scheme=NULL)
-      }
-    }
     life<-lifecycle[lifecycle$entity_kind==kind & lifecycle$entity_id==id,,drop=FALSE]
     current_identity<-if(nrow(life)==1L)list(sha256=scalar(life$identity_hash),scheme=scalar(life$identity_scheme))else list(sha256=NULL,scheme=NULL)
     reused<-paste(kind,id,sep=':')%in%replacement_targets
@@ -168,9 +104,8 @@
     # Keep that uncertainty even if the replacement's JSON header is absent.
     current_call<-if(nrow(current)==1L)read_call(call_rows[
       call_rows$run_id==as.character(current$run_id),,drop=FALSE])else NULL
-    legacy_unknown<-is.null(fact)&&is.null(recorded_inputs$operation_pack_transition)&&
-      !is.null(current_call$operation_pack_transition)
-    explicit_unknown<-(!is.null(fact)&&!identical(fact$status,'recorded'))||legacy_unknown
+    unrecorded_source<-is.null(fact)&&!is.null(current_call$primitive_source_occurrences)
+    explicit_unknown<-(!is.null(fact)&&!identical(fact$status,'recorded'))||unrecorded_source
     if(!reused&&!changed&&!explicit_unknown)next
     # A retained producer with matching content does not establish which
     # occurrence an older call consumed. In particular, a later equal-content

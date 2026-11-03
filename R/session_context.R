@@ -258,12 +258,7 @@ wb_session_add_run <- function(session, run) {
     if (!is.list(ref) || is.null(ref$ref_type)) {
       val <- ref
     } else {
-      if (identical(ref$ref_type,"native_intake")) {
-        .wb_assert(identical(expected_kind,"matrix"),"Native intake kind does not match this input.")
-        val <- .wb_operation_pack_v5_resolve_intake(bundle,ref)
-        if (ref$run_id %in% names(session$runs)) parents <- unique(c(parents,ref$run_id))
-        prov_refs[[name]] <- ref
-      } else if (identical(ref$ref_type, "run")) {
+      if (identical(ref$ref_type, "run")) {
         run <- .wb_get_run(session, ref$run_id)
         .wb_assert(ref$output %in% names(run$outputs),
                    paste0("Run ", ref$run_id, " has no output '", ref$output, "'."))
@@ -425,7 +420,7 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
   validated <- .wb_validate_op_inputs_contract(op_name = op_name, inputs = inputs, session = session)
   inputs <- validated$inputs
   graph_definition <- (.wb_operation_pack_registry$operations[[op_name]] %||% list())$definition
-  graph_operation <- graph_definition$current_definition %||% graph_definition$v4_definition
+  graph_operation <- graph_definition$current_definition
   if(!is.null(graph_operation)) {
     graph_outputs <- Filter(function(output)identical(output$kind,"graph"),graph_operation$outputs)
     if(length(graph_outputs)) {
@@ -554,14 +549,13 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
       stage_root = normalizePath(work_bundle$dir, winslash = "/", mustWork = TRUE)
     ))
   )
-  if (!is.null(.wb_operation_pack_registry$operations[[op_name]]$definition$current_definition) ||
-      (.wb_operation_pack_registry$operations[[op_name]]$definition$pack_abi_version %||% "") %in% c("7", "8")) {
+  if (!is.null(.wb_operation_pack_registry$operations[[op_name]]$definition$current_definition)) {
     work_bundle$pybench_session_binding$source_runs <- lapply(dependency_bindings, function(binding) {
       if (!length(binding)) return(NULL)
       run <- .wb_get_run(session, binding$run_id)
       list(session_id = session$session_id, run_id = run$run_id,
         operation = run$op_name, source_schema = run$operation_pack$schema_version,
-        output = binding$output, transition = run$operation_pack_transition %||% NULL,
+        output = binding$output,
         graph_stage = if (identical(run$outputs[[binding$output]]$kind, "graph"))
           attr(run$outputs[[binding$output]], "graph_stage", exact = TRUE) else NULL)
     })
@@ -646,12 +640,6 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
     )[1]
     if (!is.null(res$operation_pack_runtime)) {
       run$operation_pack_runtime <- res$operation_pack_runtime
-    }
-    if (!is.null(res$operation_pack_transition)) {
-      run$operation_pack_transition <- res$operation_pack_transition
-      # Preserve the executor's once-per-invocation receipt owner in the
-      # immutable call hash, including after the public output name is reused.
-      run$inputs$operation_pack_transition <- res$operation_pack_transition
     }
     if (!is.null(res$operation_pack_registry_requests)) {
       run$operation_pack_registry_requests <-

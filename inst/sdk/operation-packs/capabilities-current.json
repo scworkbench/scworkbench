@@ -2,21 +2,37 @@
   "contract": "scworkbench.operation_pack.current",
   "capabilities": [
     {
-      "id": "matrix_io",
+      "id": "cell_vector",
       "backends": [
         "R"
       ],
       "kinds": [
-        "matrix"
+        "cell_vector"
       ],
       "declaration": "operation-contract.schema.json",
-      "access": "getter-backed ordered cell blocks, one indexed selection, or ordered feature partitions, explicitly declared",
-      "outputs": "owned or streamed matrix",
-      "runtime": "R native getter with exact declared named IO and required output closure",
-      "observations": "actual call dimensions and schedule completion; no numerical read proofs"
+      "callback": "function(readers, writers, params, context)",
+      "access": "Only named declared readers/writers and explicitly admitted source, selection and budget policies.",
+      "runtime": "Current R invocation; native retention uses existing kind getters/materializers and provenance owners.",
+      "limits": "Exact declared axes, role-specific bounds and required output closure; inventory grants no authority.",
+      "evidence": "Current scientific pack and generic primitive qualification; no historical ABI or native Python parity claim."
     },
     {
-      "id": "supplied_feature_associations",
+      "id": "cell_vector_family",
+      "backends": [
+        "R"
+      ],
+      "kinds": [
+        "cell_vector_family"
+      ],
+      "declaration": "operation-contract.schema.json",
+      "callback": "function(readers, writers, params, context)",
+      "access": "Only named declared readers/writers and explicitly admitted source, selection and budget policies.",
+      "runtime": "Current R invocation; native retention uses existing kind getters/materializers and provenance owners.",
+      "limits": "Exact declared axes, role-specific bounds and required output closure; inventory grants no authority.",
+      "evidence": "Current scientific pack and generic primitive qualification; no historical ABI or native Python parity claim."
+    },
+    {
+      "id": "feature_table",
       "backends": [
         "R"
       ],
@@ -24,8 +40,175 @@
         "feature_table"
       ],
       "declaration": "operation-contract.schema.json",
-      "access": "typed native rows in supplied order, including subsets, repeats and empty tables; optional explicit registry source",
-      "runtime": "same native row_idx table store; inherited axes remain strict"
+      "callback": "function(readers, writers, params, context)",
+      "access": "Only named declared readers/writers and explicitly admitted source, selection and budget policies.",
+      "runtime": "Current R invocation; native retention uses existing kind getters/materializers and provenance owners.",
+      "limits": "Exact declared axes, role-specific bounds and required output closure; inventory grants no authority.",
+      "evidence": "Current scientific pack and generic primitive qualification; no historical ABI or native Python parity claim."
+    },
+    {
+      "id": "graph",
+      "backends": [
+        "R"
+      ],
+      "kinds": [
+        "graph"
+      ],
+      "declaration": "operation-contract.schema.json",
+      "callback": "function(readers, writers, params, context)",
+      "access": "Only named declared readers/writers and explicitly admitted source, selection and budget policies.",
+      "runtime": "Current R invocation; native retention uses existing kind getters/materializers and provenance owners.",
+      "limits": "Exact declared axes, role-specific bounds and required output closure; inventory grants no authority.",
+      "evidence": "Current scientific pack and generic primitive qualification; no historical ABI or native Python parity claim."
+    },
+    {
+      "id": "matrix",
+      "backends": [
+        "R"
+      ],
+      "kinds": [
+        "matrix"
+      ],
+      "declaration": "operation-contract.schema.json",
+      "callback": "function(readers, writers, params, context)",
+      "access": "Only named declared readers/writers and explicitly admitted source, selection and budget policies.",
+      "runtime": "Current R invocation; native retention uses existing kind getters/materializers and provenance owners.",
+      "limits": "Exact declared axes, role-specific bounds and required output closure; inventory grants no authority.",
+      "evidence": "Current scientific pack and generic primitive qualification; no historical ABI or native Python parity claim."
+    },
+    {
+      "id": "model_ref",
+      "backends": [
+        "R"
+      ],
+      "kinds": [
+        "model_ref"
+      ],
+      "declaration": "operation-contract.schema.json",
+      "callback": "function(readers, writers, params, context)",
+      "access": "Only named declared readers/writers and explicitly admitted source, selection and budget policies.",
+      "runtime": "Current R invocation; native retention uses existing kind getters/materializers and provenance owners.",
+      "limits": "Exact declared axes, role-specific bounds and required output closure; inventory grants no authority.",
+      "evidence": "Current scientific pack and generic primitive qualification; no historical ABI or native Python parity claim."
+    },
+    {
+      "id": "obs_table",
+      "backends": [
+        "R"
+      ],
+      "kinds": [
+        "obs_table"
+      ],
+      "declaration": "operation-contract.schema.json",
+      "callback": "function(readers, writers, params, context)",
+      "access": "Only named declared readers/writers and explicitly admitted source, selection and budget policies.",
+      "runtime": "Current R invocation; native retention uses existing kind getters/materializers and provenance owners.",
+      "limits": "Exact declared axes, role-specific bounds and required output closure; inventory grants no authority.",
+      "evidence": "Current scientific pack and generic primitive qualification; no historical ABI or native Python parity claim."
+    },
+    {
+      "id": "path_2d_family",
+      "backends": [
+        "R"
+      ],
+      "kinds": [
+        "path_2d_family"
+      ],
+      "declaration": "operation-contract.schema.json",
+      "callback": "function(readers, writers, params, context)",
+      "access": "Only named declared readers/writers and explicitly admitted source, selection and budget policies.",
+      "runtime": "Current R invocation; native retention uses existing kind getters/materializers and provenance owners.",
+      "limits": "Exact declared axes, role-specific bounds and required output closure; inventory grants no authority.",
+      "evidence": "Current scientific pack and generic primitive qualification; no historical ABI or native Python parity claim."
+    },
+    {
+      "id": "relation_family",
+      "backends": [
+        "R"
+      ],
+      "kinds": [
+        "relation_family"
+      ],
+      "declaration": "operation-contract.schema.json",
+      "callback": "function(readers, writers, params, context)",
+      "access": "Only named declared readers/writers and explicitly admitted source, selection and budget policies.",
+      "runtime": "Current R invocation; native retention uses existing kind getters/materializers and provenance owners.",
+      "limits": "Exact declared axes, role-specific bounds and required output closure; inventory grants no authority.",
+      "evidence": "Current scientific pack and generic primitive qualification; no historical ABI or native Python parity claim."
+    },
+    {
+      "id": "space",
+      "backends": [
+        "R"
+      ],
+      "kinds": [
+        "space"
+      ],
+      "declaration": "operation-contract.schema.json",
+      "callback": "function(readers, writers, params, context)",
+      "access": "Only named declared readers/writers and explicitly admitted source, selection and budget policies.",
+      "runtime": "Current R invocation; native retention uses existing kind getters/materializers and provenance owners.",
+      "limits": "Exact declared axes, role-specific bounds and required output closure; inventory grants no authority.",
+      "evidence": "Current scientific pack and generic primitive qualification; no historical ABI or native Python parity claim."
+    },
+    {
+      "id": "space_2d",
+      "backends": [
+        "R"
+      ],
+      "kinds": [
+        "space_2d"
+      ],
+      "declaration": "operation-contract.schema.json",
+      "callback": "function(readers, writers, params, context)",
+      "access": "Only named declared readers/writers and explicitly admitted source, selection and budget policies.",
+      "runtime": "Current R invocation; native retention uses existing kind getters/materializers and provenance owners.",
+      "limits": "Exact declared axes, role-specific bounds and required output closure; inventory grants no authority.",
+      "evidence": "Current scientific pack and generic primitive qualification; no historical ABI or native Python parity claim."
+    },
+    {
+      "id": "space_path_family",
+      "backends": [
+        "R"
+      ],
+      "kinds": [
+        "space_path_family"
+      ],
+      "declaration": "operation-contract.schema.json",
+      "callback": "function(readers, writers, params, context)",
+      "access": "Only named declared readers/writers and explicitly admitted source, selection and budget policies.",
+      "runtime": "Current R invocation; native retention uses existing kind getters/materializers and provenance owners.",
+      "limits": "Exact declared axes, role-specific bounds and required output closure; inventory grants no authority.",
+      "evidence": "Current scientific pack and generic primitive qualification; no historical ABI or native Python parity claim."
     }
-  ]
+  ],
+  "declaration_fields": [
+    "name",
+    "qualified_name",
+    "runner",
+    "title",
+    "description",
+    "inputs",
+    "outputs",
+    "params_schema",
+    "self_linked_contained_model_reads",
+    "public_interface",
+    "parameter_bindings",
+    "dependencies",
+    "promotion_closure",
+    "registry_reads",
+    "parameter_axes",
+    "cell_selector_axes",
+    "contained_model_reads",
+    "publication_policies",
+    "space_reads",
+    "dimension_policies",
+    "artifact_collection_reads",
+    "named_cell_axis_collections",
+    "optional_display_axis_groups",
+    "derived_cell_output_axes",
+    "producer_lineage_reads",
+    "retained_parameters"
+  ],
+  "registry_admission": "cell_set_family_admission is an authenticated capability, not a scientific primitive kind."
 }

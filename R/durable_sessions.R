@@ -531,13 +531,18 @@ wb_session_open <- function(workspace) {
       original <- run$outputs[[name]]
       if (!.wb_is_primitive(original) || !identical(original$kind, "graph") ||
           is.null(attr(original, "graph_stage", exact = TRUE))) next
-      transition <- run$operation_pack_transition$transition_id %||% ""
-      receipt <- run$operation_pack_transition$receipt_identity
-      .wb_assert(nzchar(transition) && !is.null(receipt),
-        "DURABLE_SESSION_PAYLOAD_CORRUPT: graph has no retained transition/receipt.")
-      value <- .wb_operation_pack_v4_graph_transition_load(session$staging_bundle,
-        transition, name, connections = lapply(owned, function(stage) stage$con),
-        .expected_receipt = receipt)
+      .wb_assert(.wb_pack_current(run$operation_pack),
+        "DURABLE_SESSION_PAYLOAD_CORRUPT: graph lacks its current producer.")
+      checked <- .wb_operation_pack_record_validate(
+        .wb_pack_call_path(session$staging_bundle, run_id), load_payloads = TRUE)
+      .wb_assert(isTRUE(checked$ok) && identical(checked$ledger$completion, "complete") &&
+        identical(checked$ledger$run_id, run_id) && identical(checked$ledger$operation, run$op_name),
+        "DURABLE_SESSION_PAYLOAD_CORRUPT: graph producer is incomplete or differs.")
+      value <- checked$retained_payloads[[name]]
+      for (other in setdiff(names(checked$retained_payloads), name)) {
+        other_stage <- attr(checked$retained_payloads[[other]], "graph_stage", exact = TRUE)
+        if (is.environment(other_stage)) .wb_graph_stage_discard(other_stage)
+      }
       stage <- attr(value, "graph_stage", exact = TRUE)
       .wb_assert(is.environment(stage),
         "DURABLE_SESSION_PAYLOAD_CORRUPT: graph import returned no owned stage.")

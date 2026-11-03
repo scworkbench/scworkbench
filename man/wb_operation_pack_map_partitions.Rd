@@ -9,7 +9,7 @@ wb_operation_pack_map_partitions(reader, grant, FUN)
 \arguments{
 \item{reader}{Invocation-scoped reader supplied by core.}
 
-\item{grant}{Entry from \code{context$typed_slice_reads}.}
+\item{grant}{Ordered logical input plan from \code{context$inputs}.}
 
 \item{FUN}{Function of the returned primitive and one-based partition index.}
 }

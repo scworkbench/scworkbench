@@ -374,7 +374,7 @@ wb_promote_analysis <- function(bundle,
   # Existing ABI1/2/3 selection semantics remain unchanged.
   for (rid in heads) {
     definition <- .wb_operation_pack_registry$operations[[runs[[rid]]$op_name]]$definition
-    declaration <- definition$current_definition %||% definition$v4_definition %||% NULL
+    declaration <- definition$current_definition %||% NULL
     if (is.null(declaration)) next
     if (is.null(selected_by_run)) selected_by_run <- stats::setNames(
       rep(list(selected_outputs), length(heads)), heads)
@@ -391,22 +391,6 @@ wb_promote_analysis <- function(bundle,
     selected_by_run[[rid]] <- unique(c(selected, terminals))
     selected_outputs <- unique(c(selected_outputs, terminals))
   }
-  for (rid in heads) {
-    definition <- .wb_operation_pack_registry$operations[[
-      runs[[rid]]$op_name]]$definition %||% NULL
-    declaration <- definition$v4_definition %||% definition$v3_definition %||%
-      definition$v2_definition %||% NULL
-    if (is.null(declaration) ||
-        !length(.wb_operation_pack_v3_rfk_policies(declaration))) next
-    selected <- as.character(selected_by_run[[rid]] %||% selected_outputs)
-    required <- as.character(vapply(declaration$outputs, function(x)
-      x$name, character(1)))
-    .wb_assert(setequal(selected, required) &&
-      !anyDuplicated(selected), paste0(
-        "Runtime ordered cell-family promotion requires the complete terminal closure: ",
-        paste(required, collapse = ", "), "."))
-  }
-
   # A retry of an already durable current-table closure reuses its exact
   # original occurrence; another artifact/snapshot would make it ambiguous.
   reused <- list(); reuse_paths <- character(); reuse_pool <- list()
@@ -572,9 +556,7 @@ wb_promote_analysis <- function(bundle,
             "Direct retention requires its declared staged output.")
           if (!is.null(definition$current_definition)) {
             .wb_pack_assert_retention(staging_bundle, run, out_name, prim)
-          } else .wb_assert(
-            nzchar(as.character(run$operation_pack_transition$transition_id %||% "")),
-            "Historical native retention requires its declared transition.")
+          }
           retained_materializations <- c(retained_materializations,out_name)
           next
         }
@@ -600,12 +582,6 @@ wb_promote_analysis <- function(bundle,
           parent_artifacts = parent_artifacts,
           workspace = workspace
         )
-        if (identical(as.character(prim$kind)[1L], "relation_family")) {
-          promoter_args$sealed_content_identity <-
-            !is.null(staging_bundle) &&
-            .wb_operation_pack_v3_rf_promotion_sealed(staging_bundle,
-              run, out_name)
-        }
         artifact_id <- do.call(promoter, promoter_args)
         if (!length(promoted_ids)) .wb_promotion_transaction_fault(
           "after_first_private_terminal_write", commit_id = commit_id,
@@ -615,8 +591,6 @@ wb_promote_analysis <- function(bundle,
             !is.null(staging_bundle)) {
           .wb_operation_pack_v2_fault("relation_family_promoted",
             output = out_name, artifact_id = artifact_id)
-          .wb_operation_pack_v3_rf_promoted_assert(bundle, staging_bundle,
-            run, out_name, artifact_id)
         }
 
         promoted_ids[[out_name]] <- artifact_id

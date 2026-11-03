@@ -1,4 +1,4 @@
-# Core-owned lifecycle for ABI v2 registry requests.
+# Core-owned lifecycle for current native registry publication.
 
 .wb_operation_pack_registry_fault <- function(event, ...) {
   hook <- getOption("scworkbench.operation_pack_registry_test_hook", NULL)
@@ -198,110 +198,37 @@
   out
 }
 
-.wb_operation_pack_single_admission_family <- function(bundle, value) {
-  cells <- as.character(value$cells %||% character())
-  .wb_operation_pack_cell_set_family_normalize(bundle, list(
-    kind = "cell_set_family_admission",
-    sets = list(list(
-      name = .wb_operation_pack_cell_set_name(value$name), cells = cells,
-      description = "ABI v2 single-set admission",
-      selection_rule = "cell_id in authenticated admission membership"
-    )),
-    mode = "add",
-    source = list(
-      label = "operation_pack_v2_cell_set_admission",
-      created_by = NULL, input_artifact_id = NULL,
-      input_run_id = NULL, input_snapshot_id = NULL
-    )
-  ))
-}
 
 .wb_operation_pack_v2_registry_request_value <- function(result, item) {
   name <- as.character(item$name)[1]
-  python <- identical(as.character(
-    result$receipt$runtime_attestation$backend %||% "R")[1], "Python")
-  root <- if (python) "registry_requests" else "outputs"
-  path <- file.path(result$path, root, name,
-    if (python) "payload.json" else "payload.rds")
+  path <- file.path(result$path, "outputs", name, "payload.rds")
   .wb_operation_pack_assert(file.exists(path), "PYBENCH_REOPEN_VALIDATION_FAILED",
     paste0("Registry-request payload is absent: ", name),
     phase = "reopen", class = "wb_operation_pack_v2_error")
-  if (python) jsonlite::read_json(path, simplifyVector = FALSE) else readRDS(path)
+  readRDS(path)
 }
 
 .wb_operation_pack_v2_stage_registry_requests <- function(bundle, result) {
-  records <- result$receipt$registry_requests %||% list()
-  if (!length(records)) return(list())
-  prepared <- lapply(records, function(item) {
-    value <- .wb_operation_pack_v2_registry_request_value(result, item)
-    kind <- as.character(item$descriptor$kind)[1]
-    if (isTRUE(result$request$current)) {
-      family <- .wb_operation_pack_cell_set_family_normalize(bundle, value)
-      return(list(transition_id = result$transition_id, output_name = item$name,
-        request_kind = kind, family_identity = attr(family, "family_identity"), family = family))
-    }
-    family <- if (identical(kind, "cell_set_admission")) {
-      .wb_operation_pack_single_admission_family(bundle, value)
-    } else if (identical(kind, "cell_set_family_admission")) {
-      .wb_operation_pack_cell_set_family_normalize(bundle, value)
-    } else {
-      .wb_operation_pack_v2_error("PYBENCH_OUTPUT_INVALID",
-        paste0("Unsupported registry-request kind: ", kind), "audit")
-    }
-    family_identity <- attr(family, "family_identity")
-    if (identical(kind, "cell_set_family_admission")) {
-      expected_dimensions <- as.integer(c(
-        length(family$sets),
-        sum(vapply(family$sets, function(set) length(set$cells), integer(1)))
-      ))
-      .wb_operation_pack_assert(
-        identical(family_identity$sha256,
-          as.character(item$descriptor$family_identity$sha256 %||% "")[1]) &&
-        identical(as.integer(unlist(item$descriptor$dimensions,
-          use.names = FALSE)), expected_dimensions) &&
-        identical(.wb_operation_pack_canonical_json(
-          item$descriptor$member_identities),
-          .wb_operation_pack_canonical_json(
-            attr(family, "member_identities"))) &&
-        identical(.wb_operation_pack_canonical_json(
-          item$descriptor$source_identity),
-          .wb_operation_pack_canonical_json(
-            attr(family, "source_identity"))),
-        "PYBENCH_RECEIPT_MISMATCH",
-        paste0("Cell-set-family descriptor differs from its normalized payload: ",
-          item$name), phase = "receipt",
-        class = "wb_operation_pack_v2_error"
-      )
-    }
-    list(
-      transition_id = as.character(result$transition_id)[1],
-      output_name = as.character(item$name)[1],
-      request_kind = kind,
-      request_identity = result$request$request_identity,
-      receipt_identity = result$receipt$receipt_identity,
-      observed_descriptor_identity = item$descriptor$observed_descriptor_identity,
-      family_identity = family_identity,
-      family = family
-    )
-  })
-  names(prepared) <- vapply(prepared, `[[`, character(1), "output_name")
-  .wb_operation_pack_assert(!anyDuplicated(names(prepared)),
-    "PYBENCH_RECEIPT_MISMATCH", "Registry-request names are duplicated.",
-    phase = "receipt", class = "wb_operation_pack_v2_error")
-
-  DBI::dbWithTransaction(bundle$con, {
-    for (item in prepared) {
-      .wb_journal_registry_mutation(
-        bundle, "operation_pack_cell_set_family", "admit",
-        key = list(
-          transition_id = item$transition_id,
-          output_name = item$output_name
-        ),
-        payload = item
-      )
-    }
-  })
-  prepared
+    records <- result$receipt$registry_requests %||% list()
+    if (!length(records))
+        return(list())
+    prepared <- lapply(records, function(item) {
+        value <- .wb_operation_pack_v2_registry_request_value(result, item)
+        kind <- as.character(item$descriptor$kind)[1]
+        family <- .wb_operation_pack_cell_set_family_normalize(bundle, value)
+        return(list(transition_id = result$transition_id, output_name = item$name, request_kind = kind, family_identity = attr(family,
+            "family_identity"), family = family))
+    })
+    names(prepared) <- vapply(prepared, `[[`, character(1), "output_name")
+    .wb_operation_pack_assert(!anyDuplicated(names(prepared)), "PYBENCH_RECEIPT_MISMATCH", "Registry-request names are duplicated.",
+        phase = "receipt", class = "wb_operation_pack_v2_error")
+    DBI::dbWithTransaction(bundle$con, {
+        for (item in prepared) {
+            .wb_journal_registry_mutation(bundle, "operation_pack_cell_set_family", "admit", key = list(transition_id = item$transition_id,
+                output_name = item$output_name), payload = item)
+        }
+    })
+    prepared
 }
 
 .wb_operation_pack_registry_event_payload <- function(row) {
@@ -399,55 +326,25 @@
   attr(family, "family_identity")$sha256
 }
 
-.wb_operation_pack_v2_prepare_transition_payloads <- function(
-    staging_bundle, bundle, workspace, runs, topo, graph_connections = list()) {
+.wb_operation_pack_v2_prepare_transition_payloads <- function(staging_bundle, bundle, workspace, runs, topo, graph_connections = list()) {
   if (is.null(staging_bundle)) return(invisible(workspace))
   for (rid in topo) {
     if (.wb_run_is_committed(bundle, rid)) next
-    if (.wb_pack_current(runs[[rid]]$operation_pack)) {
-      # Reuse the same publication workspace for the actual completed output
-      # record. No synthetic receipt or new per-run witness pointer is needed.
-      for (name in names(runs[[rid]]$outputs)) {
-        primitive <- runs[[rid]]$outputs[[name]]
-        relative <- .wb_pack_assert_retention(staging_bundle, runs[[rid]], name, primitive)
-        .wb_prepare_staged_payload(staging_bundle, workspace, relative)
-        if (primitive$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph"))
-          .wb_promotion_workspace_retire_after_commit(workspace,
-            file.path(relative, "outputs", name, "payload.rds"))
-      }
-      for (admission in runs[[rid]]$operation_pack_registry_requests %||% list())
-        .wb_promotion_workspace_retire_after_commit(workspace,
-          file.path(relative, "outputs", admission$output_name, "payload.rds"))
+    source <- runs[[rid]]$operation_pack
+    if (!.wb_pack_current(source)) {
+      .wb_operation_pack_assert(is.null(source), "OPERATION_PACK_INCOMPATIBLE",
+        "Only current pack invocations can be promoted; unclaimed core/manual runs keep their native primitive path.")
       next
     }
-    transition <- runs[[rid]]$operation_pack_transition %||% NULL
-    if (is.null(transition)) next
-    transition_id <- .wb_operation_pack_v2_safe_component(
-      transition$transition_id, "transition_id")
-    source <- file.path(.wb_operation_pack_v2_store(staging_bundle),
-      transition_id)
-    record <- .wb_operation_pack_record_validate(source,
-      load_payloads = TRUE, graph_connections = graph_connections)
-    .wb_operation_pack_assert(
-      isTRUE(record$ok) && identical(record$state$state, "reopened") &&
-        identical(as.character(record$receipt$run_id)[1],
-          as.character(rid)[1]) &&
-        identical(as.character(record$receipt_identity$sha256)[1],
-          as.character(transition$receipt_identity$sha256)[1]),
-      "PYBENCH_REOPEN_VALIDATION_FAILED",
-      paste0("Staged ABI v2 transition is absent or unauthenticated: ",
-        transition_id), phase = "promotion",
-      class = "wb_operation_pack_v2_error"
-    )
-    if (as.character(record$request$schema %||% "")[1] %in%
-        c("scworkbench.operation_pack.transition_request.v3", "scworkbench.operation_pack.transition_request.v5")) {
-      .wb_operation_pack_v3_retained_provenance_assert_current(bundle,
-        record$request, source)
-      .wb_operation_pack_v3_genomic_retained_assert_current(bundle,
-        record$request, source)
+    for (name in names(runs[[rid]]$outputs)) {
+      primitive <- runs[[rid]]$outputs[[name]]
+      relative <- .wb_pack_assert_retention(staging_bundle, runs[[rid]], name, primitive)
+      .wb_prepare_staged_payload(staging_bundle, workspace, relative)
+      if (primitive$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph"))
+        .wb_promotion_workspace_retire_after_commit(workspace, file.path(relative, "outputs", name, "payload.rds"))
     }
-    rel <- file.path("operation_calls", transition_id)
-    .wb_prepare_staged_payload(staging_bundle, workspace, rel)
+    for (admission in runs[[rid]]$operation_pack_registry_requests %||% list())
+      .wb_promotion_workspace_retire_after_commit(workspace, file.path(relative, "outputs", admission$output_name, "payload.rds"))
   }
   invisible(workspace)
 }
@@ -497,14 +394,14 @@
   invisible(TRUE)
 }
 
-#' Inspect Applied ABI v2 Registry Requests
+#' Inspect Applied Native Registry Requests
 #'
 #' Reads core-owned promotion receipts without loading the producing operation
 #' pack. One row is returned for each atomically admitted family request,
 #' including valid empty families.
 #'
 #' @param bundle Open scworkbench bundle, including a read-only recipient.
-#' @param transition_id Optional ABI v2 transition identifier.
+#' @param transition_id Optional native invocation directory identifier.
 #' @return A data frame of committed registry-admission receipts.
 #' @export
 wb_operation_pack_registry_receipts <- function(bundle, transition_id = NULL) {
@@ -583,27 +480,13 @@ wb_operation_pack_registry_receipts <- function(bundle, transition_id = NULL) {
       .wb_operation_pack_v2_safe_component(payload$transition_id,
         "transition_id"))
     record <- .wb_operation_pack_record_validate(transition,
-      load_payloads = TRUE, graph_connections = .wb_graph_bundle_connections(bundle), bundle = bundle)
-    if (!is.null(record$ledger)) {
-      output <- Filter(function(x) identical(x$name, payload$output_name) &&
-        identical(x$kind, "cell_set_family_admission"), record$ledger$outputs)
-      .wb_operation_pack_assert(isTRUE(record$ok) && length(output) == 1L &&
-        identical(record$ledger$run_id, as.character(rows$run_id[[i]])) &&
-        identical(output[[1L]]$family_identity$sha256, payload$family_identity$sha256),
-        "PRIMITIVE_OUTPUT_INVALID", "Committed registry admission differs from its actual invocation.")
-    } else {
-    request_names <- vapply(record$receipt$registry_requests %||% list(),
-      `[[`, character(1), "name")
-    index <- match(as.character(payload$output_name)[1], request_names)
-    .wb_operation_pack_assert(
-      isTRUE(record$ok) && !is.na(index) &&
-        identical(as.character(record$receipt_identity$sha256)[1],
-          as.character(payload$receipt_identity$sha256)[1]),
-      "PYBENCH_REOPEN_VALIDATION_FAILED",
-      "Committed registry receipt is not bound to its transition receipt.",
-      phase = "recipient", class = "wb_operation_pack_v2_error"
-    )
-    }
+      load_payloads = TRUE, bundle = bundle)
+    output <- Filter(function(x) identical(x$name, payload$output_name) &&
+      identical(x$kind, "cell_set_family_admission"), record$ledger$outputs)
+    .wb_operation_pack_assert(isTRUE(record$ok) && length(output) == 1L &&
+      identical(record$ledger$run_id, as.character(rows$run_id[[i]])) &&
+      identical(output[[1L]]$family_identity$sha256, payload$family_identity$sha256),
+      "PRIMITIVE_OUTPUT_INVALID", "Committed registry admission differs from its actual invocation.")
     for (set in family$sets) {
       observed <- as.character(wb_cells(bundle, cell_set = set$name))
       valid_membership <- if (identical(family$mode, "replace")) {

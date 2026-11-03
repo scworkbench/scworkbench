@@ -11,8 +11,8 @@ wb_operation_pack_register(manifest, operations)
 
 \item{operations}{Named list of runner functions. Names must exactly match
 the fully qualified operation names declared by the manifest. Every runner
-has formals \verb{bundle, resolved, effective_cells, inputs, ...}, consumes only
-sanctioned arguments, and returns \code{list(outputs = ..., params = ...)}.}
+has formals \verb{readers, writers, params, context}, consumes issued readers,
+and publishes every declared output through issued writers.}
 }
 \value{
 A validated \code{wb_operation_pack_registration} object.

@@ -11,8 +11,7 @@ wb_operation_pack_scaffold(
   author,
   email,
   license = "MIT",
-  backend = "R",
-  template = c("current", "matrix_cell_sum", "graph")
+  backend = "R"
 )
 }
 \arguments{
@@ -29,15 +28,12 @@ wb_operation_pack_scaffold(
 \item{license}{Supported template license, currently \code{"MIT"}.}
 
 \item{backend}{Supported installed template backend, currently \code{"R"}.}
-
-\item{template}{\code{"matrix_cell_sum"} (ABI3), \code{"graph"} (ABI4), or
-\code{"primitives"} (ABI5 tables), or \code{"native_matrix"} (ABI5 logical matrix IO), or \code{"coexistence"} (ABI3/5 in one ABI6 pack), or \code{"native_space"} (ABI7 spaces/staged tables), or \code{"current"} (current logical matrix IO).}
 }
 \value{
 Descriptor with SDK version, project, package, namespace and manifest.
 }
 \description{
-Generate an ABI3 matrix, ABI4 graph, ABI5 native primitive, or ABI6 mixed R project without installation,
+Generate the current matrix example package without installation,
 activation, network access or Git mutation. The destination must not exist
 and its parent must exist. Generation is published by one directory rename.
 Publication uses Linux \code{renameat2(RENAME_NOREPLACE)} and atomically refuses

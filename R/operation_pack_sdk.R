@@ -13,8 +13,7 @@
 
 #' Scaffold an Explicit Operation Pack
 #'
-#' Generate the current matrix pilot project, or an explicitly selected unmigrated
-#' template, without installation,
+#' Generate the current matrix example package without installation,
 #' activation, network access or Git mutation. The destination must not exist
 #' and its parent must exist. Generation is published by one directory rename.
 #' Publication uses Linux `renameat2(RENAME_NOREPLACE)` and atomically refuses
@@ -28,15 +27,9 @@
 #' @param email Maintainer email address.
 #' @param license Supported template license, currently `"MIT"`.
 #' @param backend Supported installed template backend, currently `"R"`.
-#' @param template `"matrix_cell_sum"` (ABI3), `"graph"` (ABI4), or
-#'   `"primitives"` (ABI5 tables), or `"native_matrix"` (ABI5 logical matrix IO), or `"coexistence"` (ABI3/5 in one ABI6 pack), or `"native_space"` (ABI7 spaces/staged tables), or `"current"` (current logical matrix IO).
 #' @return Descriptor with SDK version, project, package, namespace and manifest.
 #' @export
-wb_operation_pack_scaffold <- function(path, package, namespace, author, email,
-                                       license = "MIT", backend = "R",
-                                       template = c("current", "matrix_cell_sum", "graph")) {
-  template <- if (missing(template)) "current" else
-    match.arg(template, c("matrix_cell_sum", "graph", "primitives", "native_matrix", "coexistence", "native_space", "current"))
+wb_operation_pack_scaffold <- function(path, package, namespace, author, email, license = "MIT", backend = "R") {
   path <- .wb_sdk_text(path, "path")
   package <- .wb_sdk_text(package, "package")
   namespace <- .wb_sdk_text(namespace, "namespace")
@@ -49,7 +42,7 @@ wb_operation_pack_scaffold <- function(path, package, namespace, author, email,
   if (!grepl("^[^[:space:]@]+@[^[:space:]@]+[.][^[:space:]@]+$", email))
     stop("A maintainer email is required.", call. = FALSE)
   if (!identical(license, "MIT") || !identical(backend, "R"))
-    stop("The installed R SDK supports the MIT/R template; Python has its PyBench companion.", call. = FALSE)
+    stop("The current installed SDK supports its single MIT/R template.", call. = FALSE)
   parts <- strsplit(gsub("\\\\", "/", path), "/", fixed = TRUE)[[1L]]
   if (any(parts %in% c(".", "..")) || !nzchar(basename(path)))
     stop("Destination traversal is forbidden.", call. = FALSE)
@@ -61,7 +54,7 @@ wb_operation_pack_scaffold <- function(path, package, namespace, author, email,
   stage <- tempfile(".scwb-sdk-", tmpdir = parent)
   if (!dir.create(stage)) stop("Cannot create scaffold staging directory.", call. = FALSE)
   on.exit(if (dir.exists(stage)) unlink(stage, recursive = TRUE, force = TRUE), add = TRUE)
-  template_root <- .wb_sdk_asset("templates", if (template == "current") "current-R" else if (template == "native_space") "native-space-R" else if (template == "coexistence") "coexistence-R" else if (template == "native_matrix") "native-matrix-R" else if (template == "primitives") "primitives-R" else if (template == "graph") "graph-R" else "R")
+  template_root <- .wb_sdk_asset("templates", "current-R")
   paths <- sort(list.files(template_root, recursive = TRUE, all.files = TRUE,
     no.. = TRUE, include.dirs = FALSE))
   replacements <- c("@PACKAGE@" = package, "@NAMESPACE@" = namespace,
@@ -85,45 +78,29 @@ wb_operation_pack_scaffold <- function(path, package, namespace, author, email,
   publish_hook <- getOption("scworkbench.sdk_scaffold_publication_test_hook", NULL)
   if (is.function(publish_hook)) publish_hook(stage, destination)
   .Call(C_scwb_sdk_publish_noreplace, stage, destination)
-  list(sdk_version = if (template %in% c("current", "primitives")) "1.6.0" else if (template == "native_space") "1.4.0" else if (template == "coexistence") "1.3.0" else if (template == "native_matrix") "1.2.0" else if (template == "graph") "1.1.0" else "1.0.0",
-    pack_abi_version = if (template %in% c("current", "primitives")) "current" else if (template == "native_space") "7" else if (template == "coexistence") "6" else if (template == "native_matrix") "5" else if (template == "graph") "4" else "3",
-    path = destination, package = package,
-    namespace = namespace, manifest = file.path(destination, "inst",
-      "scworkbench", "operation-pack.json"))
+  list(sdk_version = "1.6.0", contract = "scworkbench.operation_pack.current", path = destination,
+    package = package, namespace = namespace, manifest = file.path(destination, "inst", "scworkbench", "operation-pack.json"))
 }
 
 #' Inspect Installed Operation Pack SDK Capabilities
 #' @param backend Optional `"R"` or `"Python"` backend filter.
 #' @param kind Optional primitive kind filter.
-#' @param pack_abi_version Inventory version, `"3"` (default), `"4"`, `"5"`, `"6"`, `"7"`, `"8"`, or `"current"`.
-#' @return Versioned catalog with distinct manifest, request and runtime support.
+#' @return Current catalog derived from the canonical declaration schema.
 #'   Inspection supplies no grants. Unsupported policy combinations are explicit.
 #' @export
-wb_operation_pack_capabilities <- function(backend = NULL, kind = NULL,
-                                           pack_abi_version = c("current", "3", "4")) {
-  pack_abi_version <- if (missing(pack_abi_version)) "current" else
-    match.arg(pack_abi_version, c("3", "4", "5", "6", "7", "8", "current"))
-  catalog <- jsonlite::read_json(.wb_sdk_asset(if (pack_abi_version == "current")
-    "capabilities-current.json" else if (pack_abi_version == "8")
-    "capabilities-v8.json" else if (pack_abi_version == "7")
-    "capabilities-v7.json" else if (pack_abi_version == "6")
-    "capabilities-v6.json" else if (pack_abi_version == "5")
-    "capabilities-v5.json" else if (pack_abi_version == "4")
-    "capabilities-v4.json" else "capabilities.json"), simplifyVector = FALSE)
+wb_operation_pack_capabilities <- function(backend = NULL, kind = NULL) {
+  catalog <- jsonlite::read_json(.wb_sdk_asset("capabilities-current.json"), simplifyVector = FALSE)
   if (!is.null(backend)) {
-    if (length(backend) != 1L || is.na(backend) || !backend %in% c("R", "Python"))
-      stop("backend must be R or Python.", call. = FALSE)
+    if (length(backend) != 1L || is.na(backend) || !backend %in% c("R", "Python")) stop("backend must be R or Python.", call. = FALSE)
     catalog$capabilities <- Filter(function(x) backend %in% unlist(x$backends), catalog$capabilities)
   }
-  if (!is.null(kind)) catalog$capabilities <- Filter(function(x)
-    kind %in% unlist(x$kinds), catalog$capabilities)
+  if (!is.null(kind)) catalog$capabilities <- Filter(function(x) kind %in% unlist(x$kinds), catalog$capabilities)
   catalog
 }
 
 #' Map an Already Granted Ordered Partition Reader
 #' @param reader Invocation-scoped reader supplied by core.
-#' @param grant Ordered logical input plan from `context$inputs`, or an issued
-#'   historical `context$typed_slice_reads` entry.
+#' @param grant Ordered logical input plan from `context$inputs`.
 #' @param FUN Function of the returned primitive and one-based partition index.
 #' @return Ordered list of callback results. This wraps [wb_partition_axis()]
 #'   and the granted reader; it never accepts a bundle or slices storage itself.

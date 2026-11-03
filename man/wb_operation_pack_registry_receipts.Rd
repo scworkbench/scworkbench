@@ -2,14 +2,14 @@
 % Please edit documentation in R/operation_pack_registry_requests.R
 \name{wb_operation_pack_registry_receipts}
 \alias{wb_operation_pack_registry_receipts}
-\title{Inspect Applied ABI v2 Registry Requests}
+\title{Inspect Applied Native Registry Requests}
 \usage{
 wb_operation_pack_registry_receipts(bundle, transition_id = NULL)
 }
 \arguments{
 \item{bundle}{Open scworkbench bundle, including a read-only recipient.}
 
-\item{transition_id}{Optional ABI v2 transition identifier.}
+\item{transition_id}{Optional native invocation directory identifier.}
 }
 \value{
 A data frame of committed registry-admission receipts.

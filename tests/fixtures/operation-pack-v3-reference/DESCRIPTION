@@ -1,9 +1,0 @@
-Package: scwbV3Reference
-Type: Package
-Title: scworkbench ABI V3 Reference Fixture
-Version: 0.1.0
-Authors@R: person("Test", "Fixture", email = "fixture@example.invalid", role = c("aut", "cre"))
-Description: Synthetic reference implementation for operation-pack ABI v3 tests.
-License: MIT
-Encoding: UTF-8
-Imports: scworkbench

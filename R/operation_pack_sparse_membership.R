@@ -1,0 +1,274 @@
+# Current typed-space and sparse-membership contracts.
+
+.wb_operation_pack_v3_space_matrix <- function(value) {
+  if (is.matrix(value)) return(value)
+  if (is.data.frame(value)) return(.wb_as_coord_matrix(value))
+  .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
+    "Typed-space source is not a supported logical space view.",
+    "resolution")
+}
+
+.wb_operation_pack_v3_selector_values <- function(bundle, value, parameter,
+                                                     default_all = FALSE) {
+  universe <- as.character(wb_cells(bundle, cell_set = "all"))
+  if (is.null(value)) {
+    if (!isTRUE(default_all)) .wb_operation_pack_v3_error(
+      "PYBENCH_INPUT_IDENTITY_MISMATCH",
+      paste0("Cell selector parameter '", parameter, "' is required."),
+      "resolution")
+    return(universe)
+  }
+  raw <- if (is.list(value) && !is.null(value$cell_set)) value$cell_set else
+    value
+  if (is.list(raw) && is.null(raw$cell_set)) raw <- as.character(unlist(raw,
+    use.names = FALSE))
+  if (is.character(raw) && length(raw) > 1L && anyDuplicated(raw))
+    .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
+      paste0("Cell selector parameter '", parameter,
+        "' contains duplicate identifiers."), "resolution")
+  known <- tryCatch(as.character(wb_cell_sets(bundle)), error = function(e)
+    character())
+  symbolic <- is.character(raw) && length(raw) == 1L &&
+    (startsWith(raw, "set:") || raw %in% c("core", "all", known))
+  if (is.character(raw) && !symbolic && length(setdiff(raw, universe)))
+    .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
+      paste0("Cell selector parameter '", parameter,
+        "' contains cells outside the declared bundle universe."),
+      "resolution")
+  selected <- tryCatch(.wb_resolve_group_cells(bundle, raw, universe),
+    error = function(error) .wb_operation_pack_v3_error(
+      "PYBENCH_INPUT_IDENTITY_MISMATCH",
+      paste0("Cell selector parameter '", parameter, "' is invalid: ",
+        conditionMessage(error)), "resolution"))
+  selected <- as.character(selected)
+  if (!length(selected) || anyNA(selected) || any(!nzchar(selected)) ||
+      anyDuplicated(selected) || length(setdiff(selected, universe)))
+    .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
+      paste0("Cell selector parameter '", parameter,
+        "' did not resolve to a nonempty unique bundle-cell axis."),
+      "resolution")
+  selected
+}
+
+.wb_operation_pack_v3_bind_cell_selectors <- function(bundle, operation,
+                                                        params) {
+  declarations <- operation$cell_selector_axes %||% list()
+  if (!length(declarations)) return(params)
+  resolved <- list()
+  for (declaration in declarations) {
+    parameter <- as.character(declaration$parameter)[1]
+    resolved[[parameter]] <- .wb_operation_pack_v3_selector_values(bundle,
+      params[[parameter]], parameter,
+      default_all = isTRUE(declaration$default_all_cells))
+  }
+  include_parameter <- unique(vapply(declarations, function(x)
+    as.character(x$include_query_parameter %||% "")[1], character(1)))
+  include_parameter <- include_parameter[nzchar(include_parameter)]
+  candidate <- Filter(function(x) identical(as.character(x$role)[1],
+    "candidate"), declarations)
+  query <- Filter(function(x) identical(as.character(x$role)[1],
+    "query"), declarations)
+  if (length(candidate) == 1L && length(query) == 1L &&
+      length(include_parameter) == 1L &&
+      !isTRUE(params[[include_parameter]])) {
+    candidate_parameter <- as.character(candidate[[1]]$parameter)[1]
+    query_parameter <- as.character(query[[1]]$parameter)[1]
+    resolved[[candidate_parameter]] <- resolved[[candidate_parameter]][
+      !resolved[[candidate_parameter]] %in% resolved[[query_parameter]]]
+    if (!length(resolved[[candidate_parameter]]))
+      .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
+        "Candidate axis is empty after applying include_query = false.",
+        "resolution")
+  }
+  for (name in names(resolved)) params[[name]] <- unname(as.list(
+    resolved[[name]]))
+  params
+}
+
+.wb_operation_pack_v3_space_content <- function(values, cells) {
+  values <- .wb_operation_pack_v3_space_matrix(values)
+  # Values are already a bounded reader block. Reuse the existing row-major
+  # numeric encoder, not one R list per row/scalar. This emits the SAME sorted
+  # canonical preimage; unsupported carriers/options keep the entire old path.
+  # Keep all failed candidate temporaries local and released before fallback.
+  bytes <- (function() {
+    if (is.object(values) || !typeof(values) %in% c("integer", "double") ||
+        length(values) > 131072L || !is.character(cells) ||
+        !is.null(attributes(cells)) ||
+        !exists("C_scwb_canonical_numeric_array", inherits = TRUE) ||
+        !identical(getOption("OutDec", "."), ".") ||
+        !identical(Sys.localeconv()[["decimal_point"]], ".")) return(NULL)
+    limit <- getOption("scworkbench.max_dense_materialize_mb", 256)
+    if (!is.null(attributes(limit)) || !is.numeric(limit) || length(limit) != 1L ||
+        !is.finite(limit) || limit <= 0) return(NULL)
+    available <- min(32 * 1024^2, limit * 1024^2 / 4)
+    base <- 65536 + 256 * as.double(length(values)) + 64 * as.double(length(cells))
+    if (!is.finite(base) || base > available) return(NULL)
+    reservation <- base + 8 * .wb_operation_pack_space_json_bound(cells)
+    if (!is.finite(reservation) || reservation > available) return(NULL)
+    rows <- .Call(C_scwb_canonical_numeric_array, values, TRUE)
+    if (is.null(rows)) return(NULL)
+    encode <- .wb_operation_pack_canonical_json
+    paste0('{"cell_id":', encode(unname(as.list(cells))),
+      ',"dimensions":', encode(unname(as.list(as.integer(dim(values))))),
+      ',"schema":', encode("scworkbench.operation_pack.space_slice.content.v1"),
+      ',"values":', rows, '}')
+  })()
+  if (!is.null(bytes)) return(list(
+    scheme = "scworkbench.operation_pack.space_slice.content.v1",
+    sha256 = digest::digest(enc2utf8(bytes), algo = "sha256", serialize = FALSE)))
+  .wb_operation_pack_v2_identity_plain(
+    "scworkbench.operation_pack.space_slice.content.v1", list(
+      schema = "scworkbench.operation_pack.space_slice.content.v1",
+      dimensions = unname(as.list(as.integer(dim(values)))),
+      cell_id = unname(as.list(as.character(cells))),
+      values = lapply(seq_len(nrow(values)), function(i)
+        unname(as.list(as.numeric(values[i, ]))))))
+}
+
+.wb_operation_pack_v3_space_source_content <- function(bundle, space_id, cells) {
+  if (identical(.Platform$OS.type, "unix") && .wb_space_payload_exists(bundle,space_id)) {
+    plan <- .wb_space_payload_reader(bundle, space_id)
+    on.exit(plan$close(), add = TRUE)
+    return(.wb_operation_pack_space_semantic_identity(cells,
+      plan$dimensions[[2L]], plan$read, plan))
+  }
+  .wb_operation_pack_v3_space_content(wb_space(bundle, space_id, cells = cells), cells)
+}
+
+.wb_operation_pack_v3_full_space_assert_current <- function(bundle, space_id,
+    expected_semantic_identity = NULL, cells = NULL,
+    expected_provenance_identity = NULL, phase = "resolution") {
+  observed <- tryCatch({
+    plan <- if (.wb_space_payload_exists(bundle,space_id)) .wb_space_payload_reader(bundle,space_id) else NULL
+    if (!is.null(plan)) on.exit(plan$close(),add=TRUE)
+    provenance <- .wb_prov_payload_identity(bundle, wb_prim_space(space_id))
+    semantic <- if (is.null(cells)) NULL else if (!is.null(plan))
+      .wb_operation_pack_space_semantic_identity(cells,plan$dimensions[[2L]],plan$read,plan) else
+      .wb_operation_pack_v3_space_source_content(bundle,space_id,cells)
+    if (!is.null(plan)) plan$guard()
+    list(provenance = provenance, semantic = semantic)
+  }, error = identity)
+  if (inherits(observed, "error") ||
+      (!is.null(expected_semantic_identity) && !identical(
+        observed$semantic, expected_semantic_identity)) ||
+      (!is.null(expected_provenance_identity) && !identical(
+        list(scheme = as.character(observed$provenance$
+          content_identity_scheme)[1], sha256 = as.character(
+            observed$provenance$content_sha256)[1]),
+        expected_provenance_identity)))
+    .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
+      paste0("Full typed-space source '", space_id,
+        "' differs from its authenticated content identity."), phase)
+  invisible(TRUE)
+}
+
+
+# Invocation-private issued plans alone permit byte-authority consolidation.
+# Recovered/deserialized requests have no closures and use the old semantic
+# checks. Full authentication is the default, including publication. Only the
+# executor's freshly issued native-R predispatch call selects the light guard.
+
+
+.wb_operation_pack_v3_sparse_ledger <- function(value, grant) {
+  representation <- as.character(grant$representation)[1]
+  if (identical(representation, "obs_table")) {
+    table <- value$table
+    required <- c("query_cell_id", "neighbor_rank", "cell_id", "distance")
+    if (!is.data.frame(table) || !all(required %in% names(table)))
+      .wb_operation_pack_v3_error("PYBENCH_OUTPUT_INVALID",
+        "Sparse neighbor table lacks its required edge columns.", "audit")
+    query <- as.character(table$query_cell_id)
+    rank <- as.integer(table$neighbor_rank)
+    cell <- as.character(table$cell_id)
+    distance <- as.numeric(table$distance)
+  } else {
+    query <- as.character(value$key %||% character())
+    cell <- as.character(value$cell_id %||% character())
+    distance <- as.numeric(value$value %||% numeric())
+    rank <- ave(seq_along(query), query, FUN = seq_along)
+    rank <- as.integer(rank)
+  }
+  queries <- attr(grant, "operation_pack_v3_query_cells")
+  candidates <- attr(grant, "operation_pack_v3_candidate_cells")
+  if (length(query) != length(cell) || length(query) != length(distance) ||
+      length(query) != length(rank) || anyNA(query) || anyNA(cell) ||
+      anyNA(rank) || any(!is.finite(distance)) || any(distance < 0) ||
+      length(setdiff(query, queries)) || length(setdiff(cell, candidates)) ||
+      anyDuplicated(paste(query, cell, sep = "\034")))
+    .wb_operation_pack_v3_error("PYBENCH_OUTPUT_INVALID",
+      "Sparse membership has invalid, duplicate, or unauthorized edges.",
+      "audit")
+  expected_query <- rep(queries, times = tabulate(match(query, queries),
+    nbins = length(queries)))
+  if (!identical(query, expected_query)) .wb_operation_pack_v3_error(
+    "PYBENCH_OUTPUT_INVALID",
+    "Sparse membership rows are not grouped in authenticated query order.",
+    "audit")
+  for (q in queries) {
+    index <- which(query == q)
+    if (length(index) > min(as.integer(grant$maximum_per_query),
+        length(candidates)) ||
+        (length(index) && !identical(rank[index], seq_along(index))))
+      .wb_operation_pack_v3_error("PYBENCH_OUTPUT_INVALID",
+        "Sparse membership exceeds its bound or has invalid ranks.", "audit")
+  }
+  ledger <- unname(Map(function(q, r, c, d) list(query_cell_id = q,
+    neighbor_rank = as.integer(r), cell_id = c, distance = unname(d)),
+    query, rank, cell, distance))
+  out <- list(schema = "scworkbench.operation_pack.sparse_membership_observation.v1",
+    grant_identity = .wb_operation_pack_v3_unscoped_identity(
+      grant$grant_identity), edge_count = as.integer(length(ledger)),
+    edge_ledger = ledger,
+    edge_ledger_identity = .wb_operation_pack_v2_identity_plain(
+      "scworkbench.operation_pack.sparse_edge_ledger.v1", ledger),
+    status = "validated")
+  out$observation_identity <- .wb_operation_pack_v2_identity_scoped(
+    "scworkbench.operation_pack.sparse_membership_observation.v1",
+    "observation excluding observation_identity", out)
+  out
+}
+
+.wb_operation_pack_v3_pseudobulk_observe <- function(value, grant,
+                                                       sparse_observation) {
+  table <- value$table
+  required <- c("feature_id", "query_cell_id", "n_neighbors", "aggregate",
+    "value")
+  if (!is.data.frame(table) || !all(required %in% names(table)))
+    .wb_operation_pack_v3_error("PYBENCH_OUTPUT_INVALID",
+      "Pseudobulk table lacks its required columns.", "audit")
+  query <- as.character(unlist(grant$query_cells, use.names = FALSE))
+  features <- as.character(unlist(grant$features, use.names = FALSE))
+  expected_query <- rep(query, each = length(features))
+  expected_features <- rep(features, times = length(query))
+  ledger <- sparse_observation$edge_ledger
+  counts <- tabulate(match(vapply(ledger, `[[`, character(1),
+    "query_cell_id"), query), nbins = length(query))
+  zero_neighbor_policy <- as.character(grant$zero_neighbor_policy)[1]
+  if (!identical(zero_neighbor_policy, "zero_rows_forbidden_v1"))
+    .wb_operation_pack_v3_error("PYBENCH_OUTPUT_INVALID",
+      "Pseudobulk grant has an unknown zero-neighbor policy.", "audit")
+  if (any(counts == 0L))
+    .wb_operation_pack_v3_error("PYBENCH_OUTPUT_INVALID",
+      paste0("Pseudobulk membership leaves authenticated queries without ",
+        "neighbors under zero_rows_forbidden_v1."), "audit")
+  if (!identical(as.character(table$query_cell_id), expected_query) ||
+      !identical(as.character(table$feature_id), expected_features) ||
+      !identical(as.integer(table$n_neighbors), rep(as.integer(counts),
+        each = length(features))) ||
+      any(as.character(table$aggregate) != as.character(grant$aggregate)) ||
+      any(!is.finite(as.numeric(table$value))))
+    .wb_operation_pack_v3_error("PYBENCH_OUTPUT_INVALID",
+      "Pseudobulk rows differ from the authenticated membership and axes.",
+      "audit")
+  out <- list(schema = "scworkbench.operation_pack.pseudobulk_observation.v1",
+    grant_identity = .wb_operation_pack_v3_unscoped_identity(
+      grant$grant_identity),
+    edge_ledger_identity = sparse_observation$edge_ledger_identity,
+    row_count = as.integer(nrow(table)), aggregate = grant$aggregate,
+    status = "validated")
+  out$observation_identity <- .wb_operation_pack_v2_identity_scoped(
+    "scworkbench.operation_pack.pseudobulk_observation.v1",
+    "observation excluding observation_identity", out)
+  out
+}

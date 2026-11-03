@@ -455,7 +455,6 @@
     op$replay_equivalence <- stats::setNames(lapply(op$outputs, function(x) if (x$kind == "model_ref") "loadable_reference" else if (x$kind == "graph") "exact_graph_descriptor" else "exact_canonical_value"), vapply(op$outputs, `[[`, character(1), "name"))
     attr(op, "current_contract") <- TRUE
     definition <- .wb_operation_pack_v2_catalog_definition(op)
-    definition$pack_abi_version <- definition$v2_definition <- NULL
     definition$current_definition <- op
     definition$replay_equivalence <- op$replay_equivalence
     definition$cell_axis_policy <- if (!any(vapply(op$registry_reads %||% list(), function(x) x$kind == "session_cell_axis", logical(1))) &&
@@ -466,7 +465,7 @@
     definition
   })
   structure(list(manifest = manifest, runners = runners, identity = identity,
-    definitions = stats::setNames(operations, expected), protocol_version = "current",
+    definitions = stats::setNames(operations, expected),
     runtime_attestation = list(backend = "R", package = manifest$package, distribution_identity = content)),
     class = c("wb_operation_pack_registration_current", "wb_operation_pack_registration", "list"))
 }

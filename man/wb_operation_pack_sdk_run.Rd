@@ -4,7 +4,13 @@
 \alias{wb_operation_pack_sdk_run}
 \title{Run a Registered Pack Through Public Dispatch in an SDK Test}
 \usage{
-wb_operation_pack_sdk_run(bundle, operation, inputs, fault = NULL, session = NULL)
+wb_operation_pack_sdk_run(
+  bundle,
+  operation,
+  inputs,
+  fault = NULL,
+  session = NULL
+)
 }
 \arguments{
 \item{bundle}{Open isolated test bundle.}
@@ -13,12 +19,14 @@ wb_operation_pack_sdk_run(bundle, operation, inputs, fault = NULL, session = NUL
 
 \item{inputs}{Normal public dispatcher inputs.}
 
-\item{session}{Optional existing session for staged-input checks. Failures preserve pre-existing/durable workspaces; newly allocated transient workspaces are discarded without discarding borrowed graph stages.}
-
 \item{fault}{Optional \code{"after_first_terminal"}, \code{"before_publication"}, or
 \code{"published"} failure point; invalid schedules \code{"skip_partition"},
 \code{"repeat_partition"}, \code{"reversed_partition"}, \code{"oversized_partition"},
 \code{"foreign_partition"}; or \code{"missing_terminal"}, \code{"reordered_output"}.}
+
+\item{session}{Optional existing session for staged-input qualification. Failed
+calls preserve pre-existing/durable workspaces. Newly allocated transient
+workspaces are discarded; graph stages borrowed from existing runs survive.}
 }
 \value{
 Captured result/error, before/after source state, actual audited
