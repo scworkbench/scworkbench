@@ -591,7 +591,7 @@
       max_block_cells = contract$max_block_cells,
       chunk_axis = if (value$kind == "matrix") if (identical(declaration$read_mode, "ordered_features")) "features" else "cells" else NULL,
       requested_chunk_size = if (value$kind == "matrix") if (is.null(declaration$block_size_parameter)) length(value$cell_id) else as.integer(request$params[[declaration$block_size_parameter]]) else NULL,
-      call_discipline = if (value$kind == "matrix") if (declaration$read_mode %in% c("indexed_selection", "indexed_multipass", "metadata_only"))
+      call_discipline = if (value$kind == "matrix") if (isTRUE(declaration$read_mode %in% c("indexed_selection", "indexed_multipass", "metadata_only")))
         declaration$read_mode else "ordered_partition_exactly_once" else NULL)
   }), names(inputs)))
 }

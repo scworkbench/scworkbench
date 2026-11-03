@@ -741,6 +741,9 @@
         as.numeric(item$minItems %||% 0) == 0) out$allow_empty <- TRUE
     if ("default" %in% names(item)) out["default"] <- list(if (type %in% c("int", "dbl"))
       as.numeric(item$default) else item$default)
+    if (!is.null(out$default) && type %in% c("string_vec", "int_range"))
+      out$default <- if (type == "string_vec") as.character(unlist(out$default, use.names = FALSE)) else
+        as.integer(unlist(out$default, use.names = FALSE))
     if (!is.null(item$minimum)) out$min <- as.numeric(item$minimum)
     if (!is.null(item$maximum)) out$max <- as.numeric(item$maximum)
     if (!is.null(item$enum)) out$choices <- as.character(unlist(item$enum, use.names = FALSE))
