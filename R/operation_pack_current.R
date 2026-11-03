@@ -324,7 +324,7 @@
 
 .wb_pack_sources_current <- function(bundle, request) {
   for (guard in attr(request, "source_guards")) guard()
-  for (grant in request$self_linked_contained_model_read_grants %||% list())
+  for (grant in request$self_linked_model_payload_grants %||% list())
     .wb_operation_pack_v3_validate_model_read(attr(request, "current_stage_root"), grant)
   for (record in request$inputs) {
     if (record$descriptor$kind %in% c("space", "space_2d")) {
@@ -374,7 +374,7 @@
   reads <- unname(lapply(adapter$state$native_readers, function(reader) reader$completion()))
   for (input in operation$inputs) if (input$kind != "matrix") {
     if (input$kind == "model_ref") {
-      grant <- Filter(function(x) x$input_name == input$name, request$self_linked_contained_model_read_grants)[[1L]]
+      grant <- Filter(function(x) x$input_name == input$name, request$self_linked_model_payload_grants)[[1L]]
       .wb_operation_pack_assert(identical(adapter$state$model_payload_calls[[grant$name]], 1L),
         "PRIMITIVE_READER_INCOMPLETE", "The scoped managed model reader must be consumed exactly once.")
       reads[[length(reads) + 1L]] <- list(name = input$name, call_count = 1L, completion = "complete")
@@ -722,7 +722,7 @@
   request$outputs <- unname(output_records)
   prepared <- .wb_operation_pack_v3_prepare_self_linked_model_reads(bundle, operation,
     inputs, records, stage_root, params)
-  request$self_linked_contained_model_read_grants <- prepared$grants
+  request$self_linked_model_payload_grants <- prepared$grants
   attr(request, "operation_pack_v3_self_linked_model_read_values") <- prepared$values
   attr(request, "current_final_root") <- file.path(substring(
     .wb_operation_pack_v2_store(bundle), nchar(bundle$dir) + 2L), basename(stage_root))
