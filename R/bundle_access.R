@@ -94,7 +94,9 @@ wb_open_bundle <- function(bundle_dir, validate = FALSE, read_only = FALSE) {
   }
 
   if (!isTRUE(read_only)) {
-    wb_migrate_bundle(bundle)
+    # Opening a verified-current bundle is observation, not a forced migration
+    # publication. Actual upgrades and real residue recovery retain their owners.
+    if (!identical(schema_status$status, "current")) wb_migrate_bundle(bundle)
     .wb_capsule_recover_residue(bundle)
     .wb_operation_pack_v2_recover(bundle)
   } else {
