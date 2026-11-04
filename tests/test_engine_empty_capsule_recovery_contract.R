@@ -110,10 +110,10 @@ test_engine_empty_capsule_no_work_and_public_open_contract <- function() {
   }
   stopifnot(wb_finalize_recipient_bundle(b)$ready)
   wb_close_bundle(b); f$bundle <- NULL
-  spy$reset()
+  spy$reset(); before <- .ecr_inventory(f$root)
   f$bundle <- wb_open_bundle(f$root, read_only = FALSE, validate = FALSE)
-  stopifnot(spy$counts$builders == 1L, spy$counts$publishers == 1L,
-    identical(spy$counts$force, TRUE), all(spy$counts$held))
+  stopifnot(spy$counts$builders == 0L, spy$counts$publishers == 0L,
+    spy$counts$checkpoints == 0L, identical(before, .ecr_inventory(f$root)))
   TRUE
 }
 
