@@ -66,13 +66,25 @@
   if (!identical(lock$schema_version, "scworkbench.standard_profile.v1") ||
       !is.list(lock$packs) || length(lock$packs) != 7L ||
       !is.list(lock$core_operations) || length(lock$core_operations) != 5L ||
-      !identical(as.integer(lock$packed_operation_count), 57L) ||
+      (!is.numeric(lock$packed_operation_count) || length(lock$packed_operation_count) != 1L ||
+       !is.finite(lock$packed_operation_count) || lock$packed_operation_count < 1L ||
+       lock$packed_operation_count > .Machine$integer.max ||
+       lock$packed_operation_count != floor(lock$packed_operation_count)) ||
       !identical(lock$core_start_commit,
-        "0aaa68893e595993c2664e104f7e0dc20702f960") ||
+        "e5622ddb4983e61ca0c9470dd1ea352a67f77cd3") ||
       !identical(lock$pybench_source_commit,
         "608066e77583a37d9187a7bb5c8a5c49c082b17d")) {
     .scwb_profile_fail("LOCK_INVALID", "profile shape or declared operation totals differ")
   }
+  counts <- vapply(lock$packs, function(entry) {
+    count <- entry$operation_count
+    if (!is.numeric(count) || length(count) != 1L || !is.finite(count) ||
+        count < 1L || count > .Machine$integer.max || count != floor(count))
+      .scwb_profile_fail("LOCK_INVALID", "pack operation_count must be a positive integer")
+    as.integer(count)
+  }, integer(1))
+  if (sum(counts) != as.integer(lock$packed_operation_count))
+    .scwb_profile_fail("LOCK_INVALID", "declared packed total differs from the pack inventory")
   lock_path <- system.file("standard_profile", "profile.json",
     package = "scworkbench", mustWork = TRUE)
   profile_sha <- digest::digest(lock_path, algo = "sha256", file = TRUE)
@@ -155,8 +167,8 @@
   })
   all_packed <- unlist(lapply(validated, function(x)
     names(x$identity$operation_definition_sha256)), use.names = FALSE)
-  if (length(all_packed) != 57L || anyDuplicated(all_packed)) {
-    .scwb_profile_fail("OPERATION_COLLISION", "the seven packs do not define 57 distinct operations")
+  if (length(all_packed) != as.integer(lock$packed_operation_count) || anyDuplicated(all_packed)) {
+    .scwb_profile_fail("OPERATION_COLLISION", "the seven packs differ from the locked distinct operation inventory")
   }
   if (nrow(active)) {
     for (index in seq_len(nrow(active))) {
@@ -203,9 +215,9 @@
   operations <- scworkbench::wb_list_ops()
   if (!identical(sort(observed$namespace, method = "radix"),
                  sort(vapply(preflight$pinned, `[[`, character(1), "namespace"), method = "radix")) ||
-      length(operations) != 62L ||
+      length(operations) != length(preflight$core) + length(preflight$packed) ||
       !setequal(operations, c(preflight$core, preflight$packed))) {
-    .scwb_profile_fail("PUBLICATION_INCOMPLETE", "activated catalog differs from the locked 62 operations")
+    .scwb_profile_fail("PUBLICATION_INCOMPLETE", "activated catalog differs from the locked operation inventory")
   }
   committed <- TRUE
   invisible(list(schema_version = "scworkbench.standard_profile.activation.v1",
@@ -221,7 +233,7 @@
 #'
 #' Source this file into the calling R process after installing scworkbench and
 #' the seven pack packages. Activation is never triggered by installation or
-#' library(scworkbench). SCWB_LATENT_PYTHON must name the intended CPU Python
+#' library(scworkbench). SCWB_LATENT_PYTHON must name the intended Python
 #' runtime before scwbLatent can pass its own activation preflight.
 #'
 #' @param receipt_path Receipt written by the official source-verifying

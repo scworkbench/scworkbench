@@ -6,7 +6,7 @@ ruptures and the latent Python dependencies. This rebuild replaces core,
 PyBench and the seven pinned packs; it does not reinstall the scientific stack.
 The same helper supports native AMD64. Cross-architecture building is not provided.
 
-For GPU scVI, the base must already contain CUDA-enabled PyTorch compatible with
+For explicit GPU scVI or PeakVI fit/project, the base must already contain CUDA-enabled PyTorch compatible with
 the allocated node. The helper deliberately does not replace Torch. `--nv` exposes
 NVIDIA drivers/devices but cannot turn CPU-only Torch into a CUDA build. A build
 and activation smoke on CPU are not GPU qualification.
@@ -60,7 +60,7 @@ Activate explicitly in each analysis R process:
 library(scworkbench)
 source(system.file("standard_profile", "activate.R", package = "scworkbench"))
 scwb_standard_profile_activate("/opt/standard_profile_installation_receipt.json")
-stopifnot(nrow(wb_operation_packs()) == 7L, length(wb_list_ops()) == 62L)
+stopifnot(nrow(wb_operation_packs()) == 7L, length(wb_list_ops()) == 70L)
 ```
 
 Before launching Honeybee, run the retained synthetic GPU gate inside the new
@@ -75,3 +75,17 @@ apptainer exec --nv --cleanenv /path/to/new-standard-profile-arm64.sif \
 Use the site's actual container executable and scheduler-provided device setup.
 Do not seize a GPU from the Council model server. The script must end with
 `SCVI_GPU_SMOKE_PASS`; CPU fallback or an unavailable-GPU stop is not a pass.
+
+The current source profile selects the accepted six-operation scwbLatent 0.1.4
+GPU correction and 65 packed operations plus five core operations. The engine
+ancestry anchor is e5622ddb4983e61ca0c9470dd1ea352a67f77cd3; packaging descendants
+retain identical R/src runtime sources. The accepted local corrective commit must
+be available in the pack repository before cloning; it need not be published.
+The October29 AMD64 dependency base is unchanged. A private source overlay GPU
+pass does not qualify a newly built image. Record the actual new image checksum,
+source/receipt identities and allocated-device witnesses separately.
+
+For packaging-only checks, run `tests/profile/run_standard_profile_matrix.R` with
+`SCWB_PROFILE_CATALOG_ONLY=1`. This retains installer/identity/activation/negative/
+rollback/idempotence checks while skipping scientific dispatch and lifecycle runs.
+The default matrix still selects its scientific lifecycle checks.

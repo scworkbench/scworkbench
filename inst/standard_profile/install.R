@@ -50,7 +50,7 @@ ancestor <- suppressWarnings(system2("git", c("-C", shQuote(core_source),
   "merge-base", "--is-ancestor", lock$core_start_commit, core_commit),
   stdout = FALSE, stderr = FALSE))
 if (!identical(as.integer(ancestor), 0L)) stop(
-  "The core source is not descended from the accepted Phase 7 starting commit.",
+  "The core source is not descended from the accepted engine starting commit.",
   call. = FALSE)
 verify_source(pybench_source, lock$pybench_source_commit)
 for (entry in lock$packs) {

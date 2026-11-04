@@ -55,11 +55,29 @@ if (identical(mode, "core_only")) {
     lib.loc = absent_library), "MISSING_PACK")
   stopifnot(nrow(wb_operation_packs()) == 0L)
   cat("PASS missing_pack: activation rejected before catalog registration\n")
-} else if (identical(mode, "profile")) {
+} else if (mode %in% c("profile", "profile_catalog")) {
   lock <- .scwb_profile_read_lock()
   receipt <- .scwb_profile_read_receipt(receipt_path)
   change_digest <- function(value) paste0(
     if (startsWith(value, "0")) "1" else "0", substring(value, 2L))
+  for (bad_count in list(0, 1.5, NA_real_, Inf, TRUE, "65")) {
+    bad_lock <- lock; bad_lock$packed_operation_count <- bad_count
+    expect_error_code(.scwb_standard_profile_activate_locked(bad_lock, receipt,
+      lib.loc = library), "LOCK_INVALID")
+    bad_lock <- lock; bad_lock$packs[[1L]]$operation_count <- bad_count
+    expect_error_code(.scwb_standard_profile_activate_locked(bad_lock, receipt,
+      lib.loc = library), "LOCK_INVALID")
+  }
+  wrong_total <- lock; wrong_total$packed_operation_count <- lock$packed_operation_count + 1L
+  expect_error_code(.scwb_standard_profile_activate_locked(wrong_total, receipt,
+    lib.loc = library), "LOCK_INVALID")
+  expect_error_code(scwb_standard_profile_activate(tempfile(),lib.loc=library), "RECEIPT_REQUIRED")
+  wrong_tree <- receipt; wrong_tree$core_installed_tree_sha256 <- strrep("0",64L)
+  expect_error_code(.scwb_standard_profile_activate_locked(lock,wrong_tree,lib.loc=library),"RECEIPT_MISMATCH")
+  wrong_python <- receipt; wrong_python$latent_python_entry <- paste0(receipt$latent_python_entry,"-wrong")
+  expect_error_code(.scwb_standard_profile_activate_locked(lock,wrong_python,lib.loc=library),"RECEIPT_MISMATCH")
+  wrong_source <- receipt; wrong_source$packs[[1L]]$source_commit <- strrep("0",40L)
+  expect_error_code(.scwb_standard_profile_activate_locked(lock,wrong_source,lib.loc=library),"RECEIPT_MISMATCH")
   wrong_pybench <- lock
   wrong_pybench$pybench_source_commit <- strrep("0", 40L)
   expect_error_code(.scwb_standard_profile_activate_locked(wrong_pybench, receipt,
@@ -98,8 +116,8 @@ if (identical(mode, "core_only")) {
   stopifnot(nrow(wb_operation_packs()) == 0L, setequal(wb_list_ops(), core))
 
   result <- scwb_standard_profile_activate(receipt_path, lib.loc = library)
-  stopifnot(nrow(result$packs) == 7L, length(result$operations) == 62L,
-    sum(result$packs$operation_count) == 57L,
+  stopifnot(nrow(result$packs) == 7L, length(result$operations) == length(lock$core_operations) + lock$packed_operation_count,
+    sum(result$packs$operation_count) == lock$packed_operation_count,
     "scwbtrajectory::trajectory_single_changepoint_regions" %in% result$operations,
     all(!result$packs$used),
     setequal(names(table(result$packs$namespace)),
@@ -116,6 +134,7 @@ if (identical(mode, "core_only")) {
   repeated <- scwb_standard_profile_activate(receipt_path, lib.loc = library)
   stopifnot(identical(result$packs$pack_sha256, repeated$packs$pack_sha256),
     identical(result$profile_sha256, repeated$profile_sha256))
+  if (identical(mode,"profile")) {
   bundle_dir <- tempfile("standard-profile-run-")
   bundle <- wb_init_bundle(bundle_dir)
   wb_define_cells(bundle, c("cell_1-A", "cell_2-B"))
@@ -126,13 +145,15 @@ if (identical(mode, "core_only")) {
     receipt$packs)[[1L]]
   stopifnot(identical(executed$run$operation_pack$pack_sha256,
     rna_receipt$pack_sha256),
-    identical(executed$run$operation_pack$package$version, "0.1.0"))
+    identical(executed$run$operation_pack$package$version, rna_receipt$version))
   wb_session_discard(executed$session)
   wb_close_bundle(bundle)
   unlink(bundle_dir, recursive = TRUE)
-  cat("PASS profile: wrong pin, lock collision, publication rollback, 62 ops, exact run provenance, idempotence\n")
+  }
+  cat("PASS profile: wrong pin, receipt/tree/Python/count guards, lock collision, publication rollback,",
+      length(result$operations), "ops, idempotence; scientific_dispatch=",identical(mode,"profile"),"\n")
 } else if (identical(mode, "active_collision")) {
-  fixture <- "scwbV2Reference"
+  fixture <- "scwbProfileCollision"
   manifest <- system.file("scworkbench", "operation-pack.json", package = fixture,
     lib.loc = library, mustWork = TRUE)
   wb_operation_pack_activate(manifest, lib.loc = library)

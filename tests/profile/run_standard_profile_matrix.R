@@ -30,14 +30,10 @@ if (length(args) == 6L) {
   pack_root <- source_links
 }
 
-expected <- c(
-  scwbStatistics = "00d1ba6a63d853b146916243bb8035d32528d575",
-  scwbGenePrograms = "1bc3ad43c920622ab1e45df4bd8bd968335e912b",
-  scwbRNA = "151dd29211b219343dce6247c5e48fc932b4c83d",
-  scwbRepresentation = "fa577d916c4c13dbf2283c48d5c602aa4888620c",
-  scwbTrajectory = "de6e0810578e918cf9425858eddd0549e41195be",
-  scwbLatent = "003dcd3530e0b5e5aec631eda99071ca0e3876d4",
-  scwbATAC = "0d0b2c0728e0db543442c1783fdc9398ee309eb5")
+profile_lock <- jsonlite::read_json(file.path(core_source,"inst/standard_profile/profile.json"))
+expected <- setNames(vapply(profile_lock$packs, `[[`, character(1), "source_commit"),
+  vapply(profile_lock$packs, `[[`, character(1), "package"))
+catalog_only <- identical(Sys.getenv("SCWB_PROFILE_CATALOG_ONLY"),"1")
 for (package in names(expected)) {
   path <- file.path(pack_root, package)
   head <- system2("git", c("-C", shQuote(path), "rev-parse", "HEAD"),
@@ -84,7 +80,7 @@ install <- function(label, source, library, r_libs = library) {
     paste0("R_LIBS=", shQuote(r_libs)))
 }
 process <- function(label, mode, library) {
-  installed_core <- if (mode %in% c("missing_pack", "profile", "active_collision"))
+  installed_core <- if (mode %in% c("missing_pack", "profile", "profile_catalog", "active_collision"))
     library else core_library
   run_gate(label, rscript_binary, c("--vanilla", shQuote(process_script),
     shQuote(mode), shQuote(library), shQuote(installed_core), shQuote(profile_source),
@@ -108,11 +104,11 @@ run_gate("standard_installer", rscript_binary, c("--vanilla",
   shQuote(core_source), shQuote(pybench_source), shQuote(pack_root),
   shQuote(latent_python), shQuote(full_library), shQuote(receipt_path)))
 process("missing_pack", "missing_pack", full_library)
-process("standard_profile", "profile", full_library)
+process("standard_profile", if(catalog_only)"profile_catalog"else"profile", full_library)
 lifecycle_script <- file.path(core_source, "tests", "profile",
   "profile_lifecycle_process.R")
 lifecycle_root <- file.path(evidence, "lifecycle_fixture")
-for (mode in c("create_exact_replay", "pack_free_inspect_missing_replay",
+if (!catalog_only) for (mode in c("create_exact_replay", "pack_free_inspect_missing_replay",
                "archived_v9_disposable_upgrade")) {
   label <- if (identical(mode, "create_exact_replay"))
     "profile_exact_replay" else if (identical(mode,
@@ -124,9 +120,15 @@ for (mode in c("create_exact_replay", "pack_free_inspect_missing_replay",
     c(paste0("R_LIBS=", shQuote(full_library)),
       paste0("SCWB_LATENT_PYTHON=", shQuote(latent_python))))
 }
-install("install_collision_fixture", file.path(core_source, "tests", "fixtures",
-  "operation-pack-v2-reference"), full_library, core_library)
+fixture_source <- file.path(evidence,"current_collision_fixture")
+run_gate("generate_current_collision_fixture",rscript_binary,c("--vanilla","-e",shQuote(paste0(
+  ".libPaths(c(",deparse(core_library),",.libPaths()));library(scworkbench);",
+  "wb_operation_pack_scaffold(",deparse(fixture_source),",package='scwbProfileCollision',namespace='scwbprofilecollision',author='Profile tests',email='tests@example.invalid')"))),
+  paste0("R_LIBS=",shQuote(core_library)))
+install("install_collision_fixture",fixture_source, full_library, core_library)
 process("active_collision", "active_collision", full_library)
-cat("STANDARD_PROFILE_MATRIX_PASS packs=7 operations=62 individual_activations=7",
-    " negatives=missing,wrong_pin,lock_collision,publication_rollback,active_collision",
-    " lifecycle=exact_replay,pack_free_inspection,missing_pack_replay,disposable_v9_upgrade\n")
+cat("STANDARD_PROFILE_MATRIX_PASS packs=",length(profile_lock$packs),
+    " operations=",length(profile_lock$core_operations)+profile_lock$packed_operation_count,
+    " individual_activations=",length(expected),
+    " negatives=missing,wrong_pin,receipt,tree,Python,count,lock_collision,publication_rollback,active_collision",
+    " scientific_lifecycle_executed=",!catalog_only,"\n",sep="")

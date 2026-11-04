@@ -8,34 +8,27 @@ or ambient discovery mechanism.
 The profile lock names the exact source commits, package versions, original
 manifest bytes and canonical manifest identities for scwbStatistics,
 scwbGenePrograms, scwbRNA, scwbRepresentation, scwbTrajectory, scwbLatent and
-scwbATAC. Those packs contribute 57 normal scientific operations; core
+scwbATAC. Those packs contribute 65 normal scientific operations; core
 contributes five. Protocol/conformance fixtures are not part of the profile.
 
-The graph/changepoint release integration advances PyBench and scwbTrajectory.
-Trajectory 0.1.2 adds the single-changepoint operation; the other six pack pins
-are unchanged. This integration does not edit any operation manifest or
-operation definition. `profile.json` is authoritative for the full revisions;
-release metadata binds its exact file SHA-256. A newly synchronized checkout
-must match these pins, not an earlier profile's revisions. Rebuild the instance
-receipt through the installer; receipts from the earlier profile are invalid
-for this lock even when operation definitions are unchanged.
+This current-contract profile selects the accepted core engine ancestry
+`e5622ddb4983e61ca0c9470dd1ea352a67f77cd3` and exact seven-pack revisions in
+`profile.json`, including scwbLatent 0.1.4 at
+`cbe83f08775ee31c821ebe1f1cb8f7f3df3e3f11`. PyBench remains at the locked 608066e
+revision. The release profile is a packaging descendant; R/src runtime code is
+unchanged from the engine anchor. Generate a fresh installer receipt for this
+lock; earlier receipts are invalid even when some operation definitions match.
 
-The engine-simplification integration advances PyBench to the delivered protocol
-peer without changing any pack pin, manifest, operation identity or operation
-count. Use a fresh installation receipt for this profile revision. The optional
-trusted-R reader observation redesign is deferred and is not part of this build.
-For a native ARM64 or AMD64 rebuild over an existing dependency-complete SIF,
-see `containers/apptainer/STANDARD_PROFILE.md` in the source repository.
-
-The scVI GPU-restoration integration selects scwbLatent 0.1.2. CPU remains the
-default; explicit `use_gpu = TRUE` requests one CUDA device and must fail rather
-than fall back to CPU. Source/CPU checks passed; real allocated-GPU qualification
-is still pending. Neither profile activation nor this source pin proves a GPU
-fit. The other six pack pins and all operation counts are unchanged. Core ordered
-metadata and the pack's shared sparse-matrix loader no longer impose an arbitrary
-100,000-cell ceiling. The loader also removes fixed total feature, chunk-count and
-nonzero-count caps; its declared per-chunk size bound remains. The complete Python
-training matrix still needs sufficient RAM; this is not out-of-core training.
+The Latent pin retains all six current operations, scVI/G1 controls and frozen
+query/decode contracts, and restores explicit PeakVI fit/project GPU selection.
+CPU remains the default. An explicit GPU request must fail if CUDA is unavailable
+or unusable, with no CPU fallback. A tiny source-overlay fit/project/union in the
+unchanged October29 AMD64 SIF recorded actual cuda:0 training, load and inference.
+That proof is separate from new-image GPU qualification and is not a numerical
+CPU/GPU parity, training-scale or biological claim. No dependencies were upgraded.
+For native AMD64 or ARM64 preparation over an existing dependency-complete SIF,
+see `containers/apptainer/STANDARD_PROFILE.md`. Only the explicitly qualified
+architecture/runtime has its corresponding execution evidence.
 
 From clean source worktrees at the pinned commits, prepare a clean library and
 instance receipt explicitly:
@@ -54,7 +47,7 @@ installed pack, and atomically writes a receipt outside the R library.
 `SCWB_LATENT_PYTHON` is set to the supplied interpreter for scwbLatent's CPU
 dependency probe and its venv entry is bound into the installation receipt.
 The interpreter must provide scvi-tools, anndata, scipy and Torch with CPU
-execution support. GPU scVI additionally requires CUDA-enabled Torch and an
+execution support. GPU scVI or PeakVI fit/project additionally requires CUDA-enabled Torch and an
 allocated visible device. This step does not run any scientific operation.
 
 In every R process that needs the full profile, opt in explicitly:
@@ -67,7 +60,7 @@ Sys.setenv(SCWB_LATENT_PYTHON = "/path/to/cpu-python")
 profile <- scwb_standard_profile_activate(
   "/path/to/standard-profile-receipt.json",
   lib.loc = "/path/to/clean-r-library")
-stopifnot(nrow(wb_operation_packs()) == 7L, length(wb_list_ops()) == 62L)
+stopifnot(nrow(wb_operation_packs()) == 7L, length(wb_list_ops()) == 70L)
 ```
 
 Before registration, activation checks the installed core instance, all seven
@@ -86,3 +79,10 @@ and manifest identities, while the installer receipt binds the exact installed
 trees. A caller-authored receipt is not a source-authenticity claim; use the
 source-verifying installer rather than constructing one by hand. No signing or
 host isolation is claimed.
+
+The finite packaging matrix accepts `SCWB_PROFILE_CATALOG_ONLY=1` to skip
+scientific dispatch/lifecycle fixtures while retaining source verification,
+individual activation, missing/wrong pin and receipt guards, collision checks,
+publication rollback and idempotence. It generates its collision fixture through
+the current SDK scaffold. Omitting the switch retains the lifecycle selection;
+a catalog-only pass does not claim those scientific fixtures were executed.
