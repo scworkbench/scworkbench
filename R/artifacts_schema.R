@@ -83,7 +83,7 @@
     CREATE TABLE IF NOT EXISTS artifact_labels (
       artifact_id TEXT NOT NULL,
       cell_id TEXT NOT NULL,
-      label TEXT NOT NULL,
+      label TEXT,
       PRIMARY KEY (artifact_id, cell_id)
     );
   ")

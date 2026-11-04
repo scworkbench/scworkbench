@@ -161,8 +161,11 @@
           "GRAPH_SOURCE_PAYLOAD_INVALID", "Source string carriers have unsupported storage types.")
         if (kind == "cell_vector") .wb_graph_require(all(rows$value_type == value_type),
           "GRAPH_SOURCE_PAYLOAD_INVALID", "Source scientific value types disagree.")
-        .wb_graph_require(!anyNA(rows[string_fields]), "GRAPH_RESOURCE_EXCEEDED", "Oversized scalar token.")
-        for (field in string_fields) .wb_operation_pack_assert(!anyNA(iconv(rows[[field]],
+        required_fields <- if (kind == "cell_vector") c("cell_id", "value_type") else string_fields
+        .wb_graph_require(!anyNA(rows[required_fields]), "GRAPH_RESOURCE_EXCEEDED", "Oversized scalar token.")
+        # A nullable label is a scientific missing value, not an invalid token.
+        # Required identity strings and every present label remain checked.
+        for (field in string_fields) .wb_operation_pack_assert(!anyNA(iconv(rows[[field]][!is.na(rows[[field]])],
           from = "", to = "UTF-8", sub = NA_character_)), "OPERATION_PACK_CANONICAL_STRING_INVALID",
           "Canonical identity strings must be valid UTF-8.", class = "wb_operation_pack_identity_error")
         values <- vapply(wb_graph_encode_finite_f64(rows[[numeric_column]]),
@@ -184,7 +187,7 @@
       .wb_graph_require(identical(as.character(rows$payload_ordinal[[1]]), next_row),
         "GRAPH_SOURCE_PAYLOAD_INVALID", "Source payload order is not dense.")
       row <- if (kind == "cell_vector") list(ordinal = next_row,
-        cell_id = rows$cell_id[[1]], label = rows$label[[1]],
+        cell_id = rows$cell_id[[1]], label = if (is.na(rows$label[[1]])) NULL else rows$label[[1]],
         value_type = rows$value_type[[1]],
         value_num = wb_graph_encode_finite_f64(rows$value_num[[1]])[[1]]) else
         list(ordinal = next_row, cell_id = rows$cell_id[[1]], key = rows$lineage_id[[1]],

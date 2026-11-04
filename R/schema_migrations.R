@@ -2,7 +2,7 @@
 # Component schema helpers remain compatibility shims for callers inside the
 # package, but only this file orchestrates schema creation and upgrades.
 
-.wb_bundle_schema_version <- function() 11L
+.wb_bundle_schema_version <- function() 12L
 
 .wb_bundle_schema_migrations <- function() {
   list(
@@ -16,13 +16,54 @@
     list(version = 8L, id = "008_metadata_field_content_identity", apply = .wb_schema_migration_008),
     list(version = 9L, id = "009_typed_cell_set_consumption", apply = .wb_schema_migration_009),
     list(version = 10L, id = "010_nullable_cell_vector_family", apply = .wb_schema_migration_010),
-    list(version = 11L, id = "011_graph_sqlite_v1", apply = .wb_schema_migration_011)
+    list(version = 11L, id = "011_graph_sqlite_v1", apply = .wb_schema_migration_011),
+    list(version = 12L, id = "012_nullable_cell_vector", apply = .wb_schema_migration_012)
   )
 }
 
 .wb_schema_migration_011 <- function(con, bundle_dir = NULL) {
   .wb_graph_create_schema(con, retained = TRUE)
   .wb_graph_object_schema(con)
+  invisible(TRUE)
+}
+
+.wb_schema_migration_012 <- function(con, bundle_dir = NULL) {
+  columns <- DBI::dbGetQuery(con, "PRAGMA table_info(artifact_labels);")
+  .wb_assert(identical(as.character(columns$name), c("artifact_id", "cell_id",
+    "label", "value_type", "value_num", "payload_ordinal")),
+    "Nullable-scalar migration requires the exact historical artifact_labels columns.")
+  .wb_assert(isTRUE(.wb_schema_table_foreign_key_status(con, "artifact_labels")$ok),
+    "Nullable-scalar migration requires the historical artifact_labels foreign keys.")
+  if (as.integer(columns$notnull[columns$name == "label"][[1L]]) == 0L)
+    return(invisible(TRUE))
+  schema <- DBI::dbGetQuery(con,
+    "SELECT sql FROM main.sqlite_schema WHERE type='table' AND name='artifact_labels';")$sql[[1L]]
+  clause <- "\\blabel[[:space:]]+TEXT[[:space:]]+NOT[[:space:]]+NULL\\b"
+  matches <- gregexpr(clause, schema, ignore.case = TRUE, perl = TRUE)[[1L]]
+  .wb_assert(length(matches) == 1L && matches[[1L]] > 0L,
+    "Nullable-scalar migration could not identify the sole label nullability clause.")
+  objects <- DBI::dbGetQuery(con, paste0(
+    "SELECT type,name,sql FROM main.sqlite_schema WHERE tbl_name='artifact_labels' ",
+    "AND type IN ('index','trigger') AND sql IS NOT NULL ORDER BY type,name;"))
+  temporary <- "__wb_nullable_artifact_labels"
+  .wb_assert(!temporary %in% DBI::dbListTables(con),
+    "Nullable-scalar migration workspace already exists.")
+  create <- sub(clause, "label TEXT", schema, ignore.case = TRUE, perl = TRUE)
+  create <- sub("^CREATE[[:space:]]+TABLE[[:space:]]+[^[:space:]\\(]+",
+    paste("CREATE TABLE", temporary), create, ignore.case = TRUE, perl = TRUE)
+  DBI::dbExecute(con, "PRAGMA defer_foreign_keys=ON;")
+  DBI::dbExecute(con, create)
+  fields <- paste(c("rowid", as.character(DBI::dbQuoteIdentifier(con, columns$name))), collapse = ",")
+  DBI::dbExecute(con, paste0("INSERT INTO ", temporary, " (", fields,
+    ") SELECT ", fields, " FROM artifact_labels ORDER BY rowid;"))
+  for (pair in list(c("artifact_labels", temporary), c(temporary, "artifact_labels"))) {
+    difference <- DBI::dbGetQuery(con, paste0("SELECT ", fields, " FROM ", pair[[1L]],
+      " EXCEPT SELECT ", fields, " FROM ", pair[[2L]], " LIMIT 1;"))
+    .wb_assert(!nrow(difference), "Nullable-scalar migration changed historical payload rows or rowids.")
+  }
+  DBI::dbExecute(con, "DROP TABLE artifact_labels;")
+  DBI::dbExecute(con, paste0("ALTER TABLE ", temporary, " RENAME TO artifact_labels;"))
+  for (sql in objects$sql) DBI::dbExecute(con, sql)
   invisible(TRUE)
 }
 
@@ -182,6 +223,12 @@
   if (nrow(value_column) != 1L || as.integer(value_column$notnull[[1L]]) != 0L) {
     return(list(current = current, observed = observed, status = "invalid_schema",
                 message = "Bundle migration ledger is current but cell-vector-family values are not nullable."))
+  }
+  scalar_columns <- DBI::dbGetQuery(con, "PRAGMA table_info(artifact_labels);")
+  label_column <- scalar_columns[scalar_columns$name == "label", , drop = FALSE]
+  if (nrow(label_column) != 1L || as.integer(label_column$notnull[[1L]]) != 0L) {
+    return(list(current = current, observed = observed, status = "invalid_schema",
+                message = "Bundle migration ledger is current but cell-vector labels are not nullable."))
   }
   if (reusable && !is.null(structure_key))
     con@ref$wb_schema_structure_observation <- list(key = structure_key, ok = TRUE)

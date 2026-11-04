@@ -65,10 +65,13 @@ test_graph_object_source_batch_identity_admission_restoration_contract <- functi
       }
     }
   }
-  # Preserve the original missing-string rejection while numeric SQL NULL remains valid.
+  # SQL NULL labels are missing scalar values; required identity strings stay strict.
   DBI::dbExecute(con,"UPDATE artifact_labels SET label=NULL WHERE payload_ordinal=0;")
+  stopifnot(identical(run(original,"cell_vector"),run(observed,"cell_vector")))
+  DBI::dbExecute(con,"UPDATE artifact_labels SET cell_id=NULL WHERE payload_ordinal=0;")
   error <- tryCatch({run(observed,"cell_vector");NULL},error=base::identity)
   stopifnot(inherits(error,"error"),grepl("Oversized scalar token",conditionMessage(error),fixed=TRUE))
+  DBI::dbExecute(con,"UPDATE artifact_labels SET cell_id=? WHERE payload_ordinal=0;",params=list(cells[[1L]]))
   DBI::dbExecute(con,"UPDATE artifact_labels SET label='null_word' WHERE payload_ordinal=0;")
   DBI::dbExecute(con,"UPDATE artifact_labels SET label=CAST(X'c3' AS TEXT) WHERE payload_ordinal=0;")
   error <- tryCatch({run(observed,"cell_vector");NULL},error=base::identity)
