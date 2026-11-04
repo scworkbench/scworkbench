@@ -1,6 +1,6 @@
 # Public lifecycle regression using the existing, separately installed current
 # scwbGraphPilot SDK fixture. No scientific callback is defined by this test.
-test_current_model_selected_staged_lifecycle_contract <- function() {
+test_current_model_selected_staged_lifecycle_contract <- function(public_ancestor = TRUE) {
   registry <- getFromNamespace(".wb_operation_pack_registry", "scworkbench")
   original_registry <- list(packs = registry$packs, operations = registry$operations)
   on.exit({registry$packs <- original_registry$packs; registry$operations <- original_registry$operations}, add = TRUE)
@@ -64,18 +64,40 @@ test_current_model_selected_staged_lifecycle_contract <- function() {
       if (event == "after_payload_move_before_database_commit") stop("MODEL_WORKFLOW_ROLLBACK")
     })
     on.exit(options(saved), add = TRUE)
-    selectors <- list(reference, wb_ref_run(transformed$run$run_id, "model"))
+    selectors <- list(wb_ref_run(transformed$run$run_id, "model"))
+    if (public_ancestor) selectors <- c(list(reference), selectors)
     failure <- tryCatch(wb_session_promote_current(b, transformed$session,
       outputs = selectors), error = identity)
     options(saved)
     stopifnot(inherits(failure, "error"), grepl("MODEL_WORKFLOW_ROLLBACK", conditionMessage(failure)),
       identical(staged, wb_operation_pack_sdk_state(b)))
     promoted <- wb_session_promote_current(b, transformed$session, outputs = selectors)
-    stopifnot(nrow(promoted$promoted) == 4L, all(promoted$promoted$status == "ok"))
+    public <- promoted$promoted[!is.na(promoted$promoted$artifact_id), , drop = FALSE]
+    stopifnot(nrow(public) == (if (public_ancestor) 4L else 2L),
+      all(public$status == "ok"))
     id <- promoted$promoted$artifact_id[promoted$promoted$run_id == transformed$run$run_id &
       promoted$promoted$output == "model"]
     stopifnot(length(id) == 1L)
     wb_session_discard(transformed$session); sessions <- list()
+    if (!public_ancestor) {
+      # Internal ancestry has committed output associations but no public
+      # artifact. Its exact invocation-owned primary must survive retirement
+      # of the descendant's duplicate input read and a subsequent reopen.
+      internal <- DBI::dbGetQuery(b$con, paste0(
+        "SELECT output_name,artifact_id FROM prov_run_outputs ",
+        "WHERE run_id=? ORDER BY output_name;"), params = list(fit$run$run_id))
+      stopifnot(nrow(internal) == 2L, all(is.na(internal$artifact_id)),
+        setequal(internal$output_name, c("model", "embedding")))
+      call <- getFromNamespace(".wb_pack_call_path", "scworkbench")(b, fit$run$run_id)
+      primary <- file.path(call, "outputs", "model", "model_tree", "model.bin")
+      fit_bytes <- writeBin(as.double(c(1.5, colMeans(source) / 8)),
+        raw(), size = 8L, endian = "little")
+      stopifnot(identical(readBin(primary, "raw", length(fit_bytes)), fit_bytes))
+      wb_close_bundle(b); b <- wb_open_bundle(file.path(root, "bundle"))
+      stopifnot(identical(readBin(primary, "raw", length(fit_bytes)), fit_bytes))
+      reads <- list.dirs(file.path(b$dir, "operation_calls"), recursive = TRUE)
+      stopifnot(!any(grepl("/model_payload_reads/[^/]+/tree$", reads)))
+    }
     inspected <- wb_session_run_op(wb_session_new(), b, "graphpilot::inspect_numeric_model",
       inputs = c(list(coordinates = wb_prim_space("seed"), model = wb_ref_artifact(id, "model")), controls))
     sessions[[1L]] <- inspected$session
@@ -98,8 +120,12 @@ test_current_model_selected_staged_lifecycle_contract <- function() {
       predictions_exact = TRUE, rollback = TRUE, closure = TRUE, fresh_read = TRUE,
       finalized_readonly = TRUE, rejected = rejected)
   }
-  result <- lapply(c(FALSE, TRUE), run_case)
+  result <- lapply(if (public_ancestor) c(FALSE, TRUE) else TRUE, run_case)
   destination <- getOption("scworkbench.current_model_evidence", NULL)
   if (!is.null(destination)) saveRDS(result, destination, version = 3L)
   TRUE
+}
+
+test_current_model_internal_ancestor_retirement_contract <- function() {
+  test_current_model_selected_staged_lifecycle_contract(public_ancestor = FALSE)
 }
