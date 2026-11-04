@@ -72,9 +72,15 @@ test_current_model_selected_staged_lifecycle_contract <- function(public_ancesto
     stopifnot(inherits(failure, "error"), grepl("MODEL_WORKFLOW_ROLLBACK", conditionMessage(failure)),
       identical(staged, wb_operation_pack_sdk_state(b)))
     promoted <- wb_session_promote_current(b, transformed$session, outputs = selectors)
-    public <- promoted$promoted[!is.na(promoted$promoted$artifact_id), , drop = FALSE]
-    stopifnot(nrow(public) == (if (public_ancestor) 4L else 2L),
-      all(public$status == "ok"))
+    if (public_ancestor) {
+      stopifnot(nrow(promoted$promoted) == 4L, all(promoted$promoted$status == "ok"))
+    } else {
+      public <- promoted$promoted[!is.na(promoted$promoted$artifact_id), , drop = FALSE]
+      internal_status <- promoted$promoted[promoted$promoted$run_id == fit$run$run_id, , drop = FALSE]
+      stopifnot(nrow(promoted$promoted) == 3L, nrow(public) == 2L,
+        all(public$status == "ok"), nrow(internal_status) == 1L,
+        identical(internal_status$status, "skipped"), all(is.na(internal_status$artifact_id)))
+    }
     id <- promoted$promoted$artifact_id[promoted$promoted$run_id == transformed$run$run_id &
       promoted$promoted$output == "model"]
     stopifnot(length(id) == 1L)
