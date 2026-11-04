@@ -6,7 +6,7 @@ contracts and links only to maintained material.
 ## Start by Role
 
 - **Analyst or operator:** read the installed [system overview](../inst/onboarding/SYSTEM_OVERVIEW.md), then the [operator guide](../inst/onboarding/AGENT_OPERATOR_GUIDE.md). Import or open a bundle, activate the packs you need, inspect interfaces, run in a session, promote, and audit.
-- **Pack author:** start with the [Operation Pack SDK](operation_pack_sdk.md). Scaffold a minimal ABI-v3 pack, declare primitive exchange, implement the calculation, and test the installed lifecycle. Do not copy engine internals from an official pack.
+- **Pack author:** start with the [Operation Pack SDK](operation_pack_sdk.md). Scaffold a current R pack, declare primitive exchange, implement the calculation, and test the installed lifecycle. Do not copy engine internals from an official pack.
 - **Engine developer:** read [extension engineering](extension_engineering.md) and [source ownership](source_ownership.md). Add core authority only when an existing primitive/capability cannot express the exchange.
 - **Recipient:** use [recipient audit](recipient_audit.md). Inspection is pack-free; running or replaying a method is not.
 
@@ -41,7 +41,7 @@ and test limitations are documented in the system overview and SDK catalog.
 - **Source declarations:** [source_ingestion.md](source_ingestion.md).
 - **Python bridge:** [python_bridge.md](python_bridge.md) and the installed protocol schema at `system.file("protocol/pybench-op-v2.schema.json", package = "scworkbench")`.
 - **Extension engineering:** [extension_engineering.md](extension_engineering.md).
-- **Operation packs:** [activation and compatibility](operation_packs.md), [SDK tutorial and checks](operation_pack_sdk.md), [ABI v2](operation_packs.md), and [ABI v3](operation_packs.md).
+- **Operation packs:** [activation and current contract](operation_packs.md) and [SDK tutorial and checks](operation_pack_sdk.md).
 - **Contributing and support:** [CONTRIBUTING.md](CONTRIBUTING.md) and [SUPPORT.md](SUPPORT.md).
 - **Composite releases:** [release_process.md](release_process.md) and the package [changelog](../NEWS.md).
 - **Durable bundle contracts:** [bundle_state_contract.md](bundle_state_contract.md), [bundle_integrity_validation.md](bundle_integrity_validation.md), [bundle_path_containment_and_trust.md](bundle_path_containment_and_trust.md), and [bundle_writer_lock.md](bundle_writer_lock.md).

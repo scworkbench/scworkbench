@@ -5,7 +5,7 @@ test_operation_pack_canonical_json_v1_contract <- function() {
   fixture <- jsonlite::read_json(fixture_path, simplifyVector = FALSE)
   parse <- getFromNamespace(".wb_operation_pack_parse_canonical_json", "scworkbench")
   canonical <- getFromNamespace(".wb_operation_pack_canonical_json", "scworkbench")
-  scheme <- getFromNamespace(".wb_operation_pack_identity_scheme", "scworkbench")()
+  scheme <- "scworkbench.operation_pack.canonical_json.v1"
   stopifnot(identical(fixture$identity_scheme, scheme))
 
   for (case in fixture$valid) {

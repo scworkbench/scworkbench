@@ -32,37 +32,12 @@ owned. Documentation changes must not silently repin the standard profile or
 change an official pack. Source locks and installed instance receipts represent
 different identities.
 
-`docs/operation_packs.md` and `R/operation_packs.R` own the public operation-pack
-v1 ABI. The authoritative installed schema is
-`inst/protocol/operation-pack-v1.schema.json`; external packages extend the
-runtime overlay and never patch the core `.wb_op_catalog()` owner.
-The schema and canonical fixtures under
-`inst/protocol/fixtures/operation-pack-v1/` own the cross-language backend,
-Python distribution normalization, entry-point group/name, and runtime
-attestation checkpoint. PyBench mirrors them byte-for-byte; it does not redefine
-their R semantics.
-
-`R/operation_packs_v2.R`, `R/operation_packs_v3.R`, and their transition and
-backend adapters own the closed successor ABIs. ABI v3's four shared files are
-the manifest, request, receipt, and identity corpus under `inst/protocol/`;
-PyBench mirrors those exact bytes and independently owns its v4 runtime
-sidecar. `docs/operation_packs.md` and
-`docs/operation_packs.md` are the corresponding public semantic
-maps. Earlier protocol identities remain immutable. `R/operation_packs_v5.R` and
-`R/operation_pack_v5_transition.R` own the native non-cell table declaration
-projection into those same executor, validator, ancestry and retention owners.
-The three ABI 5 schemas bind explicit participation, bounded reference facts
-and the new trust policy; they currently reject matrix/space/model/Python IO.
+`docs/operation_packs.md` and `R/operation_packs.R` own current R pack registration and explicit activation. The sole executable declaration schema is `inst/protocol/operation-contract.schema.json`. External packs extend the runtime overlay without changing the core catalog. `R/operation_pack_current.R` owns current declaration normalization and actual invocation facts; `R/operation_pack_execution.R` owns execution, and `R/operation_pack_records.R` owns current record validation and recovery. Existing native getters, materializers, model codecs and provenance owners retain their scientific formats and identity preimages. A version label in an intrinsic native format does not select an operation ABI.
 
 `R/cell_set_consumption.R` owns catalog-driven durable named-cell-set
 resolution, membership identity, and replay preflight for both core and pack
 operations. Individual runners do not own cell-set provenance bindings.
-`R/operation_pack_python.R` owns the R-side Python adapter: explicit discovery,
-identity/runtime audit, capability construction, transition preparation, and
-typed failure mapping. `R/pybench_transition.R` remains the sole isolation,
-mutation-audit, and atomic-publication owner. PyBench owns distribution entry
-point activation and capability-bound payload writes; neither side creates a
-parallel catalog or committed-bundle writer.
+The independent Python bridge is separate from native pack registration. `R/python_protocol.R` and `R/op_python_bridge.R` retain its `inst/protocol/pybench-op-v2.schema.json` wire contract; `R/pybench_transition.R` retains bridge transition authority. Native Python operation-pack distribution activation is retired. R-owned scientific methods may still use their separately declared and qualified Python dependencies. Neither clients nor packs become committed-bundle writers.
 
 ## Generated public reference
 
@@ -96,8 +71,11 @@ processes produce byte-identical output.
 
 The source-tarball policy is also executable: it keeps code, metadata, MIT
 license files, the package-native `inst/CITATION`, public docs, installed
-onboarding, and the operation-pack v1/v2/v3 and PyBench protocol schemas and
-canonical fixture corpora.
+onboarding, the current `inst/protocol/operation-contract.schema.json`
+declaration schema, intrinsic `inst/protocol/graph-v1.schema.json`, independent
+bridge `inst/protocol/pybench-op-v2.schema.json`, and their retained canonical
+fixture corpora. Versioned native and bridge formats do not select retired
+operation-pack ABIs.
 Repository-level `CITATION.cff` remains
 the canonical software citation for hosting services but is excluded from the
 R source tarball because R treats that top-level filename as non-standard. The

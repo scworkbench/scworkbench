@@ -48,7 +48,7 @@ bounded. Storage/publication/WAL/spill budgets are distinct from a lower
 materialization cap and are resource policy, not graph-size validity limits.
 
 See the installed [graph authoring guide](../inst/sdk/operation-packs/GRAPH_GUIDE.md)
-and [ABI4 protocol](operation_packs.md). The optional igraph adapter
+and [current operation-pack contract](operation_packs.md). The optional igraph adapter
 preserves ordinary graphs with homogeneous actual direction and rejects actual
 mixed-direction/hypergraph/unsupported or stale carrier conversions. No silent
 simplification, projection or attribute loss is permitted.
