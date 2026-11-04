@@ -73,11 +73,42 @@
             .wb_operation_pack_assert(startsWith(reference, "run:") && length(parts) == 2L &&
               all(nzchar(parts)), "PRIMITIVE_OUTPUT_INVALID", "Input-model source reference is unavailable.")
             retained <- .wb_pack_published_primitive(workspace$bundle, parts[[1L]], parts[[2L]])
-            .wb_operation_pack_assert(isTRUE(retained$published) && identical(retained$value$kind, "model_ref"),
+            if (isTRUE(retained$published)) model <- retained$value else {
+              # An unselected ancestor is a committed invocation output, not a
+              # public artifact. Resolve that exact occurrence before using its
+              # primary tree as authority for retiring a duplicate read tree.
+              producer <- .wb_pack_call_path(workspace$bundle, parts[[1L]])
+              checked_source <- .wb_operation_pack_record_validate(producer,
+                load_payloads = TRUE, bundle = workspace$bundle)
+              verification_stages <- Filter(is.environment, lapply(
+                checked_source$retained_payloads, function(value) attr(value, "graph_stage", exact = TRUE)))
+              on.exit(for (stage in verification_stages) .wb_graph_stage_discard(stage), add = TRUE)
+              model <- checked_source$retained_payloads[[parts[[2L]]]]
+              occurrence <- input$source$producer_occurrence
+              .wb_operation_pack_assert(isTRUE(retained$committed) && isTRUE(checked_source$ok) &&
+                identical(checked_source$ledger$completion, "complete") &&
+                identical(checked_source$ledger$run_id, parts[[1L]]) &&
+                identical(model$kind, "model_ref") &&
+                identical(occurrence$run_id, parts[[1L]]) && identical(occurrence$output, parts[[2L]]),
+                "PRIMITIVE_OUTPUT_INVALID", "Internal input-model source differs from its exact committed invocation output.")
+              rows <- DBI::dbGetQuery(workspace$bundle$con, paste0(
+                "SELECT o.primitive_kind,o.content_sha256,o.content_identity_scheme FROM prov_run_outputs o ",
+                "JOIN prov_heads h ON h.snapshot_id=o.snapshot_id JOIN prov_commits c ON c.commit_id=h.commit_id ",
+                "WHERE o.run_id=? AND o.output_name=? AND c.state='complete';"), params = as.list(parts))
+              identity <- .wb_prov_payload_identity(workspace$bundle, model)
+              .wb_operation_pack_assert(nrow(rows) > 0L && all(rows$primitive_kind == "model_ref") &&
+                all(rows$content_sha256 == identity$content_sha256) &&
+                all(rows$content_identity_scheme == identity$content_identity_scheme) &&
+                identical(input$source$content_identity$sha256, identity$content_sha256) &&
+                identical(input$source$content_identity$scheme, identity$content_identity_scheme),
+                "PRIMITIVE_OUTPUT_INVALID", "Internal input-model identity differs from its committed output or consumer occurrence.")
+            }
+            .wb_operation_pack_assert(identical(model$kind, "model_ref"),
               "PRIMITIVE_OUTPUT_INVALID", "Input-model source has no authenticated retained output.")
-            model <- retained$value
           }
-          primary <- normalizePath(model$model_tree_root %||% model$model_path, winslash = "/", mustWork = TRUE)
+          primary <- model$model_tree_root %||% model$model_path
+          if (!.wb_path_is_absolute(primary)) primary <- file.path(workspace$bundle$dir, primary)
+          primary <- normalizePath(primary, winslash = "/", mustWork = TRUE)
           .wb_operation_pack_assert(!.wb_path_inside(primary, reads), "PRIMITIVE_OUTPUT_INVALID",
             "Input-model read tree is still an authoritative primary and is preserved.")
           source <- .wb_operation_pack_v3_model_tree_source(workspace$bundle, model, model$engine, model$model_type)
