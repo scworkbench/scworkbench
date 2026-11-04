@@ -464,7 +464,7 @@
 }
 
 .wb_operation_pack_v3_model_fitted_cell_identity <- function(linkage,
-    canonical_cells, operation, inputs, input_records, params) {
+    canonical_cells, operation, inputs, input_records, params, space_metadata = list()) {
   observed <- .wb_operation_pack_v2_identity_plain(
     "scworkbench.cell_order.v1", unname(as.list(canonical_cells)))
   if (identical(observed, linkage$fitted_cell_order_identity)) return(observed)
@@ -500,7 +500,7 @@
     matches <- vapply(policies, function(policy) {
       dimensions <- .wb_operation_pack_v3_selected_dimensions(source, params,
         policy$dimensions_parameter %||% "", .metadata =
-          .wb_operation_pack_v3_space_metadata(source,
+          space_metadata[[name]] %||% .wb_operation_pack_v3_space_metadata(source,
             (attr(inputs, "operation_pack_v3_space_plans") %||% list())[[name]]))
       identical(as.integer(dimensions$count),
         as.integer(linkage$selected_dimension_count)) &&

@@ -891,8 +891,12 @@
             cell_id = rownames(values), storage_profile = "space_dense_v1", meta = structure(list(), names = character())),
             class = "wb_primitive")
         durable_content <- .wb_operation_pack_v3_phase5_primitive_identity(bundle, primitive)
-        cells <- .wb_operation_pack_v3_model_fitted_cell_identity(linkage, rownames(values), operation, inputs, stats::setNames(lapply(request$inputs,
-            `[[`, "descriptor"), vapply(request$inputs, `[[`, character(1), "name")), params)
+        # Reuse the exact fitted-view descriptors authenticated at resolution;
+        # current request descriptors contain only native source references.
+        records <- attr(request, "current_lineage_input_records") %||% stats::setNames(lapply(request$inputs,
+            `[[`, "descriptor"), vapply(request$inputs, `[[`, character(1), "name"))
+        cells <- .wb_operation_pack_v3_model_fitted_cell_identity(linkage, rownames(values), operation, inputs,
+            records, params, attr(request, "current_model_space_metadata") %||% list())
         if (!identical(as.character(linkage$source_space_content_identity$scheme)[1], "scworkbench.space.content.v1") ||
             !identical(cells, linkage$fitted_cell_order_identity) || !identical(as.character(durable_content$sha256)[1],
             as.character(linkage$source_snapshot_id)[1]))

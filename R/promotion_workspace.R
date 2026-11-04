@@ -61,10 +61,22 @@
       reads <- file.path(call, "model_payload_reads")
       if (isTRUE(checked$ok) && dir.exists(reads) &&
           isTRUE(.wb_pack_published_primitive(workspace$bundle, checked$ledger$run_id)$committed)) {
-        model_inputs <- Filter(function(input) identical(input$kind, "model_ref") &&
-          startsWith(input$source$reference %||% "", "artifact:"), checked$ledger$inputs)
+        model_inputs <- Filter(function(input) identical(input$kind, "model_ref"), checked$ledger$inputs)
         authorities <- lapply(model_inputs, function(input) {
-          model <- wb_art_load(workspace$bundle, sub("^artifact:", "", input$source$reference), expected_kind = "model_ref")
+          reference <- input$source$reference %||% ""
+          if (startsWith(reference, "artifact:")) {
+            model <- wb_art_load(workspace$bundle, sub("^artifact:", "", reference), expected_kind = "model_ref")
+          } else {
+            # Staged ancestry remains the exact recorded run/output occurrence.
+            # Authenticate its committed output; equal bytes are not authority.
+            parts <- strsplit(sub("^run:", "", reference), "/", fixed = TRUE)[[1L]]
+            .wb_operation_pack_assert(startsWith(reference, "run:") && length(parts) == 2L &&
+              all(nzchar(parts)), "PRIMITIVE_OUTPUT_INVALID", "Input-model source reference is unavailable.")
+            retained <- .wb_pack_published_primitive(workspace$bundle, parts[[1L]], parts[[2L]])
+            .wb_operation_pack_assert(isTRUE(retained$published) && identical(retained$value$kind, "model_ref"),
+              "PRIMITIVE_OUTPUT_INVALID", "Input-model source has no authenticated retained output.")
+            model <- retained$value
+          }
           primary <- normalizePath(model$model_tree_root %||% model$model_path, winslash = "/", mustWork = TRUE)
           .wb_operation_pack_assert(!.wb_path_inside(primary, reads), "PRIMITIVE_OUTPUT_INVALID",
             "Input-model read tree is still an authoritative primary and is preserved.")

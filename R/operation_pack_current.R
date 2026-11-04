@@ -1331,6 +1331,9 @@
       list(kind = "space", alignment = "cell_ordered"), space_plan = plan)$descriptor
   }
   attr(inputs, "operation_pack_v3_space_plans") <- plans
+  # Keep the authenticated fitted-view metadata for the publication recheck.
+  attr(request, "current_model_space_metadata") <- lapply(plans, function(plan)
+    list(cells = plan$cells, dimensions = plan$dimensions, labels = plan$labels))
   output_records <- stats::setNames(request$outputs, vapply(request$outputs, `[[`, character(1), "name"))
   for (name in names(output_records)) {
     output_records[[name]]$allocated_id <- output_records[[name]]$allocated_id %||% name
