@@ -498,8 +498,27 @@ wb_session_open <- function(workspace) {
   s$durable$checkpoint_generation <- binding$generation
   s$durable$checkpoint_metadata_sha256 <- as.character(binding$pointer$metadata_sha256)[1]
   s$durable$checkpoint_state_sha <- as.character(meta$checkpoint_state_sha256)[1]
+  # A resume must authenticate the real source before any overlay recovery or
+  # graph import. Inspection has no live source handle and makes no currentness
+  # assertion; retain only the path authenticated by the checkpoint bytes.
+  if (!is.null(source_bundle)) {
+    .wb_assert(identical(as.character(s$durable$state), "active"),
+      paste0("DURABLE_SESSION_", toupper(as.character(s$durable$state)),
+        ": terminal sessions are inspectable but cannot resume execution. Start a new session with wb_session_create(bundle), or wb_session_new() for bounded work, and reference retained outputs."))
+    .wb_session_validate_source(s, source_bundle)
+  }
+  stage_dir <- as.character(s$staging_dir %||% "")[1L]
+  .wb_assert(!is.na(stage_dir) && nzchar(stage_dir), "DURABLE_SESSION_STAGE_UNAVAILABLE: recorded stage path is absent.")
+  .wb_session_contained_path(workspace, stage_dir, "opened stage")
+  .wb_assert(file.exists(file.path(stage_dir, "manifest.json")),
+    "DURABLE_SESSION_STAGE_UNAVAILABLE: recorded stage bundle is missing; it cannot be recreated from the source.")
+  source_dir <- as.character(s$staging_source_dir %||% "")[1L]
+  .wb_assert(!is.na(source_dir) && nzchar(source_dir) &&
+    identical(source_dir, as.character(s$durable$source_identity$bundle_dir)[1L]),
+    "DURABLE_SESSION_SOURCE_UNAVAILABLE: recorded source association is absent or inconsistent.")
+  .wb_assert(dir.exists(source_dir), "DURABLE_SESSION_SOURCE_UNAVAILABLE: recorded source directory is missing.")
   s$staging_bundle <- NULL
-  staged <- .wb_session_stage_bundle(structure(list(), class="scworkbench_bundle"), s)
+  staged <- .wb_session_stage_bundle(source_bundle, s)
   restored <- FALSE
   on.exit(if (!restored) try(wb_close_bundle(staged$bundle), silent = TRUE), add = TRUE)
   s <- staged$session

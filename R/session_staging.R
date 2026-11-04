@@ -133,8 +133,9 @@
   bytes
 }
 
-.wb_session_stage_open <- function(bundle,stage_dir,copy_bytes=NULL) {
-  if(is.null(bundle$con)) return(.wb_open_bundle(stage_dir,validate=FALSE,staging_source_bundle=bundle))
+.wb_session_stage_open <- function(bundle,stage_dir,copy_bytes=NULL,source_dir=NULL) {
+  if(is.null(bundle$con)) return(.wb_open_bundle(stage_dir,validate=FALSE,staging_source_bundle=bundle,
+    staging_source_dir=source_dir))
   policy <- bundle$con@ref$wb_graph_policy
   if(is.null(policy)) return(.wb_open_bundle(stage_dir,validate=FALSE,staging_source_bundle=bundle))
   if(is.null(copy_bytes)) {
@@ -161,7 +162,7 @@
   }
   persisted_stage <- as.character(session$staging_dir %||% "")[1]
   if (nzchar(persisted_stage) && file.exists(file.path(persisted_stage, "manifest.json"))) {
-    stage_bundle <- .wb_session_stage_open(bundle,persisted_stage)
+    stage_bundle <- .wb_session_stage_open(bundle,persisted_stage,source_dir=session$staging_source_dir)
     if(!is.null(bundle$con) && !is.null(bundle$con@ref$wb_graph_policy)) stage_bundle$con@ref$wb_graph_session_copy_bytes <-
       .wb_session_graph_copy_bytes(stage_bundle,bundle$con@ref$wb_graph_policy)
     stage_bundle$staging_source_dir <- as.character(session$staging_source_dir %||% "")[1]
