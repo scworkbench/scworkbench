@@ -7,7 +7,7 @@ PyBenchRepository: git@gitlab.liu.se:hende58/pybench.git
 ProtocolVersion: 2
 ProtocolSHA256: d5e80b58e4f18b37d0e906e7dac127fd17fbb88ea56dd83926406691303b655b
 StandardProfileSchemaVersion: scworkbench.standard_profile.v1
-StandardProfileSHA256: 08d29173c7efff10c892aa214482bdbc9131dadeeaba68f9c752950162c4b894
+StandardProfileSHA256: a5e846b52f9c55fdef4f866fe87469dac2064e1468390d42dffd0f1575704d30
 StandardProfilePackCount: 7
 StandardProfilePackedOperationCount: 65
 StandardProfileTotalOperationCount: 70

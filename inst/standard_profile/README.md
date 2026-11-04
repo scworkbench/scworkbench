@@ -13,22 +13,31 @@ contributes five. Protocol/conformance fixtures are not part of the profile.
 
 This current-contract profile selects the accepted core engine ancestry
 `e5622ddb4983e61ca0c9470dd1ea352a67f77cd3` and exact seven-pack revisions in
-`profile.json`, including scwbLatent 0.1.4 at
-`cbe83f08775ee31c821ebe1f1cb8f7f3df3e3f11`. PyBench remains at the locked 608066e
+`profile.json`, including scwbLatent 0.1.5 at
+`9e98f1fdfbe1f08292828bc656f2fb8aa5094abb`. PyBench remains at the locked 608066e
 revision. The release profile is a packaging descendant; R/src runtime code is
 unchanged from the engine anchor. Generate a fresh installer receipt for this
 lock; earlier receipts are invalid even when some operation definitions match.
 
-The Latent pin retains all six current operations, scVI/G1 controls and frozen
-query/decode contracts, and restores explicit PeakVI fit/project GPU selection.
-CPU remains the default. An explicit GPU request must fail if CUDA is unavailable
-or unusable, with no CPU fallback. A tiny source-overlay fit/project/union in the
-unchanged October29 AMD64 SIF recorded actual cuda:0 training, load and inference.
-That proof is separate from new-image GPU qualification and is not a numerical
-CPU/GPU parity, training-scale or biological claim. No dependencies were upgraded.
-For native AMD64 or ARM64 preparation over an existing dependency-complete SIF,
-see `containers/apptainer/STANDARD_PROFILE.md`. Only the explicitly qualified
-architecture/runtime has its corresponding execution evidence.
+The Latent pin retains all six current operations, scVI/G1 controls, restored
+PeakVI GPU fit/project and model-bound union. Both frozen scVI query operations
+now support explicit GPU model loading, encoding and decoding. CPU remains the
+default; unavailable/unusable requested GPU fails without CPU fallback. Frozen
+inference, supported conditioning restrictions, feature order, batching, seed,
+sequential posterior-mean policy and complete fitted-gene denominator are unchanged.
+Actual CPU/GPU source qualification reused a genuine retained model without new
+scVI training and used device-matched direct API oracles. This is not CPU/GPU
+numerical parity, training-scale or biological qualification.
+
+The prior November4 AMD64 image (SHA256
+`27d4823ced4562e2ce12e9d47ed3d30e49f4d8fb21db52a4d0a5fe7dd0413e51`)
+is the unchanged dependency base for the next refresh. It still ships CPU-only
+frozen query. A source/profile selection is not proof of a newly built image;
+the new `-scvi-query-gpu` image must carry this exact pin and its own receipt,
+labels and actual-image qualification. PyBench and all six other pack pins stay
+unchanged. For native AMD64/ARM64 preparation, see
+`containers/apptainer/STANDARD_PROFILE.md`; only explicitly tested architectures
+and runtimes have execution evidence.
 
 From clean source worktrees at the pinned commits, prepare a clean library and
 instance receipt explicitly:
@@ -47,8 +56,8 @@ installed pack, and atomically writes a receipt outside the R library.
 `SCWB_LATENT_PYTHON` is set to the supplied interpreter for scwbLatent's CPU
 dependency probe and its venv entry is bound into the installation receipt.
 The interpreter must provide scvi-tools, anndata, scipy and Torch with CPU
-execution support. GPU scVI or PeakVI fit/project additionally requires CUDA-enabled Torch and an
-allocated visible device. This step does not run any scientific operation.
+execution support. Explicit GPU scVI training/query/decode or PeakVI fit/project requires
+CUDA-enabled Torch and an allocated visible device. This step does not run any scientific operation.
 
 In every R process that needs the full profile, opt in explicitly:
 

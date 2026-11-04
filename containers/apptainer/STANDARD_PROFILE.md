@@ -6,7 +6,7 @@ ruptures and the latent Python dependencies. This rebuild replaces core,
 PyBench and the seven pinned packs; it does not reinstall the scientific stack.
 The same helper supports native AMD64. Cross-architecture building is not provided.
 
-For explicit GPU scVI or PeakVI fit/project, the base must already contain CUDA-enabled PyTorch compatible with
+For explicit GPU scVI training/query/decode or PeakVI fit/project, the base must already contain CUDA-enabled PyTorch compatible with
 the allocated node. The helper deliberately does not replace Torch. `--nv` exposes
 NVIDIA drivers/devices but cannot turn CPU-only Torch into a CUDA build. A build
 and activation smoke on CPU are not GPU qualification.
@@ -76,13 +76,17 @@ Use the site's actual container executable and scheduler-provided device setup.
 Do not seize a GPU from the Council model server. The script must end with
 `SCVI_GPU_SMOKE_PASS`; CPU fallback or an unavailable-GPU stop is not a pass.
 
-The current source profile selects the accepted six-operation scwbLatent 0.1.4
-GPU correction and 65 packed operations plus five core operations. The engine
+The current source profile selects the accepted six-operation scwbLatent 0.1.5
+GPU query/decode correction and 65 packed operations plus five core operations. The engine
 ancestry anchor is e5622ddb4983e61ca0c9470dd1ea352a67f77cd3; packaging descendants
 retain identical R/src runtime sources. The accepted local corrective commit must
 be available in the pack repository before cloning; it need not be published.
-The October29 AMD64 dependency base is unchanged. A private source overlay GPU
-pass does not qualify a newly built image. Record the actual new image checksum,
+For this AMD64 collaborator refresh, use the delivered November4 SIF as the
+dependency base (SHA256
+27d4823ced4562e2ce12e9d47ed3d30e49f4d8fb21db52a4d0a5fe7dd0413e51),
+leaving it and the older October image unchanged. Choose new output/context
+names with a `-scvi-query-gpu` suffix. This source selection does not qualify a
+newly built image. Record the actual new image checksum,
 source/receipt identities and allocated-device witnesses separately.
 
 For packaging-only checks, run `tests/profile/run_standard_profile_matrix.R` with
