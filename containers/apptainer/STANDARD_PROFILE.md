@@ -60,7 +60,7 @@ Activate explicitly in each analysis R process:
 library(scworkbench)
 source(system.file("standard_profile", "activate.R", package = "scworkbench"))
 scwb_standard_profile_activate("/opt/standard_profile_installation_receipt.json")
-stopifnot(nrow(wb_operation_packs()) == 7L, length(wb_list_ops()) == 70L)
+stopifnot(nrow(wb_operation_packs()) == 7L, length(wb_list_ops()) == 73L)
 ```
 
 Before launching Honeybee, run the retained synthetic GPU gate inside the new
@@ -76,18 +76,23 @@ Use the site's actual container executable and scheduler-provided device setup.
 Do not seize a GPU from the Council model server. The script must end with
 `SCVI_GPU_SMOKE_PASS`; CPU fallback or an unavailable-GPU stop is not a pass.
 
-The current source profile selects the accepted six-operation scwbLatent 0.1.5
-GPU query/decode correction and 65 packed operations plus five core operations. The engine
-ancestry anchor is e5622ddb4983e61ca0c9470dd1ea352a67f77cd3; packaging descendants
-retain identical R/src runtime sources. The accepted local corrective commit must
-be available in the pack repository before cloning; it need not be published.
-For this AMD64 collaborator refresh, use the delivered November4 SIF as the
-dependency base (SHA256
-27d4823ced4562e2ce12e9d47ed3d30e49f4d8fb21db52a4d0a5fe7dd0413e51),
-leaving it and the older October image unchanged. Choose new output/context
-names with a `-scvi-query-gpu` suffix. This source selection does not qualify a
-newly built image. Record the actual new image checksum,
-source/receipt identities and allocated-device witnesses separately.
+The current profile selects Statistics 0.1.6 at
+05c49d86447ffafe966936e5c1a92f8a607e00b2 and 68 packed operations plus five
+core operations (73 total). The accepted source-table core ancestry anchor is
+d4fbc6fa669d4420a1345024bf9f0fe0f923df15; this packaging descendant retains
+identical R/src runtime sources to that anchor. PyBench and the six other pack
+pins remain unchanged. Latent intentionally stays at qualified 9e98f1f rather
+than remote 328b677: that remote change touches only README.md.
+
+For this AMD64 collaborator refresh, use the delivered November4
+scVI-query-GPU SIF as the dependency base (SHA256
+7c55f1256cec7e5e23336e8f7f101be3ab3eb5827ee9abd01f1613dd403fb72f),
+preserving it and every older image. Choose new November5 output/context names
+with a `-source-tables-statistics` suffix. This source selection does not qualify
+a newly built image. Record its actual checksum, labels, final-path installation
+receipt, installed core/Statistics source proof, and focused composed replay
+with the source mounted read-only. Reuse unchanged GPU/scVI/PeakVI evidence
+explicitly; cheap CUDA/ruptures probes are not fresh GPU scientific qualification.
 
 For packaging-only checks, run `tests/profile/run_standard_profile_matrix.R` with
 `SCWB_PROFILE_CATALOG_ONLY=1`. This retains installer/identity/activation/negative/
