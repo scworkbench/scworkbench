@@ -78,7 +78,8 @@ Do not seize a GPU from the Council model server. The script must end with
 
 The current profile selects Statistics 0.1.6 at
 05c49d86447ffafe966936e5c1a92f8a607e00b2 and 68 packed operations plus five
-core operations (73 total). The accepted source-table core ancestry anchor is
+core operations (73 total). The unchanged required engine ancestry anchor is
+e5622ddb4983e61ca0c9470dd1ea352a67f77cd3. The accepted source-table core is
 d4fbc6fa669d4420a1345024bf9f0fe0f923df15; this packaging descendant retains
 identical R/src runtime sources to that anchor. PyBench and the six other pack
 pins remain unchanged. Latent intentionally stays at qualified 9e98f1f rather

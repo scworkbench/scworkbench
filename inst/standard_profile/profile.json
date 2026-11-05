@@ -9,7 +9,7 @@
   ],
   "packed_operation_count": 68,
   "pybench_source_commit": "608066e77583a37d9187a7bb5c8a5c49c082b17d",
-  "core_start_commit": "d4fbc6fa669d4420a1345024bf9f0fe0f923df15",
+  "core_start_commit": "e5622ddb4983e61ca0c9470dd1ea352a67f77cd3",
   "packs": [
     {
       "package": "scwbStatistics",

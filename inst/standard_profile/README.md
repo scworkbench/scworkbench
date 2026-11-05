@@ -11,7 +11,8 @@ scwbGenePrograms, scwbRNA, scwbRepresentation, scwbTrajectory, scwbLatent and
 scwbATAC. Those packs contribute 68 normal scientific operations; core
 contributes five. Protocol/conformance fixtures are not part of the profile.
 
-This profile selects the accepted source-table core ancestry
+This profile requires the existing engine ancestry anchor
+`e5622ddb4983e61ca0c9470dd1ea352a67f77cd3` and selects accepted source-table core
 `d4fbc6fa669d4420a1345024bf9f0fe0f923df15` and exact seven-pack revisions in
 `profile.json`. Statistics 0.1.6 at
 `05c49d86447ffafe966936e5c1a92f8a607e00b2` adds matrix/table grouped reductions
