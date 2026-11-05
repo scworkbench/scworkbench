@@ -212,3 +212,59 @@ selections ignore NA and retain the other values; this does not introduce SQL
 NULL matching. Filter containers must be lists with unique, non-empty column
 names. Empty selections use a constant-false SQL predicate without loading table
 payloads.
+
+## Admitting ground tables without an analytical operation
+
+`wb_import_table()` admits an existing typed `obs_table` or `feature_table` as
+bundle-owned ground data and returns `wb_ref_artifact(id, "source_table")`.
+It needs no cells, matrices or feature-set registry. It records an honest
+`source_table_import` ingestion producer with content identity and source
+attribution, rather than inventing a scientific operation or computation.
+Upstream derivation remains externally supplied and not engine-observed.
+
+```r
+source <- list(inputs = list(wb_source_input(
+  source_id = "local_design", role = "ground_table", format = "wb_primitive",
+  scope = "in_memory")))
+map <- wb_prim_obs_table(data.frame(item = c("a", "b"), value = c(.2, .4)))
+ref <- wb_import_table(b, map, artifact_id = "design",
+                       source_identity = source, key_columns = "item")
+# Supply ref as an ordinary typed input to an existing operation.
+```
+
+Admission accepts ordinary integer, double, logical and character columns with
+native typed storage. Row order, finite double bits, genuine negative double
+zero and typed missing values survive reopening. Feature tables require
+`feature_id`; this route does not assert membership in a matrix feature axis.
+Optional keys reject missing and duplicate combinations without sorting rows.
+No keys means no additional uniqueness claim. Attributed, list and matrix columns
+are outside this new admission contract; their older getters are unchanged.
+
+Artifact IDs are stable caller-supplied names. Existing IDs error by default.
+`on_duplicate="reuse"` returns the same reference only if actual content,
+attribution and declared keys match; it never overwrites or duplicates rows.
+Payload and provenance publish in one SQL transaction under the writer lock.
+Manifest publication follows the commit, as for existing ingestion. If manifest
+refresh fails after the SQL commit, explicit identical reuse safely refreshes
+it. A healthy identical reuse reuses the existing manifest publication.
+
+For target replay, the source tables are immutable prerequisites, not analytical
+ancestors. A fresh source-only destination can be prepared entirely with public
+APIs: `wb_init_bundle()`, `wb_art_load()` from the available source bundle, and
+`wb_import_table()` under the same artifact IDs. Source declarations and keys can
+be recovered from `wb_art_list(source, include_provenance=TRUE)` and its retained
+`provenance_json` parameters. Then use `wb_target_reproduction_plan()` and
+`wb_target_execute_plan()` normally. Missing tables fail as missing immutable
+boundaries; summaries and hashes do not regenerate their rows.
+
+In-memory attribution honestly identifies the original process-local input; it
+does not make that original R object portable or verify how values were derived.
+The admitted typed table is separately retained and content-verified. Checksummed
+local file declarations can instead use `scope="external_file"` without an
+accession. A file declaration does not imply that this API parsed or verified the
+derivation of the supplied typed values. Preserve any required upstream file as
+a separate declared boundary. The supported recipe performs no SQL writes.
+
+Downstream invocations retain references and identities, not another literal copy
+of the source records. Ordinary session staging still takes the existing transient
+SQLite snapshot; admission does not change that execution mechanism.

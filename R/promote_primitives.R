@@ -1475,14 +1475,14 @@ wb_promote_analysis <- function(bundle,
 .wb_promote_tabular_common <- function(bundle, run, out_name, prim,
                                        artifact_type, entity_kind,
                                        name = NULL, description = NULL, created_by = NULL,
-                                       parent_artifacts = list()) {
+                                       parent_artifacts = list(), artifact_id = NULL) {
   # pybench-parity: planned (payload contract)
   # pybench-counterpart: pybench.artifacts_payload.write_artifact_table_payload (planned)
   .wb_require_pkg("jsonlite", "tabular artifact promotion")
   con <- bundle$con
   .wb_promotion_artifacts_schema(bundle)
 
-  artifact_id <- .wb_new_artifact_id(artifact_type, bundle)
+  artifact_id <- artifact_id %||% .wb_new_artifact_id(artifact_type, bundle)
   created_at <- format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z")
   storage <- .wb_table_storage(prim)
   prov_json <- .wb_prov_json(run, parent_artifacts, output_name = out_name)
