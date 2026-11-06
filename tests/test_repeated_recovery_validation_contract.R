@@ -126,13 +126,13 @@ test_staged_missing_artifact_fallback_authority_contract <- function() {
   # selected overlay. Preserve the exact getter condition, not a try-error string.
   direct <- .rr_error(wb_art_load(staged$bundle, "early", expected_kind = "model_ref"))
   resolved <- .rr_error(.wb_resolve_input(staged$bundle, s, "a", "model_ref",
-    list(a = wb_ref_artifact("early"))))
+    list(a = wb_ref_artifact("early", "source_table"))))
   stopifnot(identical(class(direct), class(resolved)),
     identical(conditionMessage(direct), conditionMessage(resolved)))
   DBI::dbExecute(staged$bundle$con, "UPDATE artifact_table_rows SET row_json='{' WHERE artifact_id='early';")
   direct <- .rr_error(wb_art_load(staged$bundle, "early"))
   resolved <- .rr_error(.wb_resolve_input(staged$bundle, s, "a", "obs_table",
-    list(a = wb_ref_artifact("early"))))
+    list(a = wb_ref_artifact("early", "source_table"))))
   stopifnot(identical(class(direct), class(resolved)),
     identical(conditionMessage(direct), conditionMessage(resolved)),
     identical(wb_art_load(b, "early")$table$value, 1))
