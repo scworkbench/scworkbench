@@ -637,7 +637,7 @@
         source$producer_occurrence <- list(run_id = binding$run_id, output = binding$output)
       }
       else {
-        producer <- wb_entity_certificate(bundle, "space", value$space_id)$producer
+        producer <- .wb_certificate_producer(bundle$con, "space", value$space_id)
         if (!is.null(producer$run_id)) source$producer_occurrence <- list(snapshot_id = producer$snapshot_id,
           run_id = producer$run_id, output = producer$output$output_name)
       }
@@ -1210,7 +1210,7 @@
     primitive <- if (rows$primitive_kind[[1L]] == "space_2d") wb_prim_space_2d(id) else wb_prim_space(id)
     value <- .wb_operation_pack_v7_bind_space(source, primitive)
     attr(value, "native_space_plan") <- NULL
-    producer <- wb_entity_certificate(source, "space", id)$producer
+    producer <- .wb_certificate_producer(source$con, "space", id)
     identity <- .wb_prov_payload_identity(source, value)
     .wb_operation_pack_assert(identical(producer$run_id, run_id) && identical(producer$output$output_name, output) &&
       all(rows$content_sha256 == identity$content_sha256) && all(rows$content_identity_scheme == identity$content_identity_scheme),
@@ -1244,7 +1244,7 @@
   .wb_operation_pack_assert(identical(fact$run_id, run_id) && identical(fact$output_name, output) &&
     length(operations) == 1L && identical(fact$op_name, operations[[1L]]) && identical(owner$source_op[[1L]], operations[[1L]]),
     "PRIMITIVE_OUTPUT_INVALID", "Published artifact differs from its exact native producer/output slot.")
-  producer <- wb_entity_certificate(getter_source, "artifact", ids[[1L]])$producer
+  producer <- .wb_certificate_producer(getter_source$con, "artifact", ids[[1L]])
   identity <- .wb_prov_payload_identity(getter_source, value)
   .wb_operation_pack_assert(identical(producer$run_id, run_id) &&
     identical(producer$output$output_name, output) &&
@@ -1281,7 +1281,7 @@
     reference <- paste0("run:", binding$run_id, "/", binding$output)
   } else if (identical(ref$ref_type, "artifact")) {
     reference <- paste0("artifact:", ref$artifact_id)
-    producer <- wb_entity_certificate(bundle, "artifact", ref$artifact_id)$producer
+    producer <- .wb_certificate_producer(bundle$con, "artifact", ref$artifact_id)
     .wb_operation_pack_assert(!is.null(producer$run_id), "PRIMITIVE_SOURCE_UNAVAILABLE", "The selected table producer is unavailable.")
     .wb_operation_pack_assert(identical(ref$output, producer$output$output_name) &&
       identical(identity$content_sha256, producer$output$content_sha256) &&

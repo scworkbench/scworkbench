@@ -266,13 +266,11 @@ wb_session_add_run <- function(session, run) {
         parents <- unique(c(parents, ref$run_id))
         dependency <- list(run_id = ref$run_id, output = ref$output)
       } else if (identical(ref$ref_type, "artifact")) {
-        val <- try(wb_art_load(bundle, artifact_id = ref$artifact_id, expected_kind = expected_kind), silent = TRUE)
-        if (inherits(val, "try-error") && !is.null(session$staging_source_dir)) {
-          source_bundle <- wb_open_bundle(session$staging_source_dir, validate = FALSE)
-          on.exit(wb_close_bundle(source_bundle), add = TRUE)
-          val <- wb_art_load(source_bundle, artifact_id = ref$artifact_id, expected_kind = expected_kind)
-        }
-        if (inherits(val, "try-error")) stop(val)
+        artifact_bundle <- bundle
+        if (is.null(artifact_bundle$staging_source_dir))
+          artifact_bundle$staging_source_dir <- session$staging_source_dir
+        val <- wb_art_load(artifact_bundle, artifact_id = ref$artifact_id,
+          expected_kind = expected_kind)
         prov_refs[[name]] <- ref
       } else {
         stop("Unknown ref_type: ", ref$ref_type, call. = FALSE)

@@ -30,120 +30,162 @@
   invisible(TRUE)
 }
 
+.wb_promotion_retirement_reference <- function(output) {
+  reference <- list(name = output$name, kind = output$kind)
+  if (!is.null(output$space_id)) reference$space_id <- output$space_id
+  if (!is.null(output$family_identity)) reference$family_identity <- output$family_identity
+  reference
+}
+
+# Absence of payload.rds alone is not completed retirement: its ledger entry,
+# graph sidecars and authenticated model read copies may still need work.
+.wb_promotion_retirement_pending <- function(call, result) {
+  present <- function(path) {
+    link <- Sys.readlink(path)
+    file.exists(path) || dir.exists(path) || (!is.na(link) && nzchar(link))
+  }
+  if (present(file.path(call, "model_payload_reads"))) return(TRUE)
+  all_published <- all(vapply(result$ledger$outputs, `[[`, character(1), "name") %in% result$published_outputs)
+  for (output in result$ledger$outputs) {
+    if (!output$name %in% result$published_outputs) next
+    if (!identical(output, .wb_promotion_retirement_reference(output)) ||
+        present(file.path(call, "outputs", output$name, "payload.rds"))) return(TRUE)
+    if (all_published && output$kind == "graph" &&
+        any(vapply(file.path(call, "outputs", output$name,
+          c("graph.parts.ndjson", "payload.json")), present, logical(1)))) return(TRUE)
+    if (all_published && output$kind == "model_ref" &&
+        present(file.path(call, "outputs", output$name, "model_tree"))) return(TRUE)
+  }
+  FALSE
+}
+
 .wb_promotion_workspace_retire <- function(workspace) {
-  for (path in workspace$retire_after_commit) {
-    if (identical(basename(path), "payload.rds") && identical(basename(dirname(dirname(path))), "outputs")) {
-      call <- dirname(dirname(dirname(path)))
-      if (file.exists(file.path(call, "invocation.json"))) {
-        result <- .wb_operation_pack_record_validate(call, bundle = workspace$bundle)
-        .wb_operation_pack_assert(isTRUE(result$ok), "PRIMITIVE_OUTPUT_INVALID", "Committed table retirement validation failed.")
-        name <- basename(dirname(path))
-        if (!name %in% result$published_outputs) next
-        ledger <- result$ledger
-        ledger$outputs <- lapply(ledger$outputs, function(output) {
-          if (identical(output$name, name)) {
-            reference <- list(name = name, kind = output$kind)
-            if (!is.null(output$space_id)) reference$space_id <- output$space_id
-            if (!is.null(output$family_identity)) reference$family_identity <- output$family_identity
-            reference
-          } else output
-        })
-        if (!identical(ledger, result$ledger)) .wb_pack_write_ledger(ledger, call)
+  paths <- unique(workspace$retire_after_commit)
+  calls <- vapply(paths, function(path) {
+    call <- dirname(dirname(dirname(path)))
+    if (identical(basename(path), "payload.rds") &&
+        identical(basename(dirname(dirname(path))), "outputs") &&
+        file.exists(file.path(call, "invocation.json"))) call else ""
+  }, character(1))
+  # Recovery has just validated this one record. It may hand that observation
+  # directly to retirement, but it never survives a ledger/payload mutation.
+  observed <- workspace$validated_record
+  for (call in unique(c(calls[nzchar(calls)], observed$path))) {
+    result <- if (!is.null(observed) && identical(observed$path, call))
+      observed$result else .wb_operation_pack_record_validate(call, bundle = workspace$bundle)
+    .wb_operation_pack_assert(isTRUE(result$ok), "PRIMITIVE_OUTPUT_INVALID", "Committed table retirement validation failed.")
+    if (!.wb_promotion_retirement_pending(call, result)) next
+    selected <- paths[calls == call]
+    selected <- selected[basename(dirname(selected)) %in% result$published_outputs]
+    ledger <- result$ledger
+    selected_names <- basename(dirname(selected))
+    ledger$outputs <- lapply(ledger$outputs, function(output) {
+      if (output$name %in% selected_names) .wb_promotion_retirement_reference(output) else output
+    })
+    if (!identical(ledger, result$ledger)) .wb_pack_write_ledger(ledger, call)
+    for (path in selected) {
+      .wb_promotion_transaction_fault("before_retire_payload", workspace = workspace, path = path)
+      if (file.exists(path) || dir.exists(path)) {
+        unlink(path, recursive = TRUE, force = TRUE)
       }
+      .wb_promotion_transaction_fault("after_retire_payload", workspace = workspace, path = path)
     }
+    # Re-observe after publication/deletion and fault hooks, even if a payload
+    # was already absent. Never reuse the pre-mutation invocation observation.
+    checked <- .wb_operation_pack_record_validate(call, bundle = workspace$bundle)
+    .wb_operation_pack_assert(isTRUE(checked$ok), "PRIMITIVE_OUTPUT_INVALID", "Committed retirement changed invocation validity.")
+    # A matrix may keep its sole primary fragments in the invocation. That
+    # does not make an authenticated duplicate input-model tree primary.
+    reads <- file.path(call, "model_payload_reads")
+    if (isTRUE(checked$ok) && dir.exists(reads) &&
+        isTRUE(.wb_pack_published_primitive(workspace$bundle, checked$ledger$run_id)$committed)) {
+      model_inputs <- Filter(function(input) identical(input$kind, "model_ref"), checked$ledger$inputs)
+      authorities <- lapply(model_inputs, function(input) {
+        reference <- input$source$reference %||% ""
+        if (startsWith(reference, "artifact:")) {
+          model <- wb_art_load(workspace$bundle, sub("^artifact:", "", reference), expected_kind = "model_ref")
+        } else {
+          # Staged ancestry remains the exact recorded run/output occurrence.
+          # Authenticate its committed output; equal bytes are not authority.
+          parts <- strsplit(sub("^run:", "", reference), "/", fixed = TRUE)[[1L]]
+          .wb_operation_pack_assert(startsWith(reference, "run:") && length(parts) == 2L &&
+            all(nzchar(parts)), "PRIMITIVE_OUTPUT_INVALID", "Input-model source reference is unavailable.")
+          retained <- .wb_pack_published_primitive(workspace$bundle, parts[[1L]], parts[[2L]])
+          if (isTRUE(retained$published)) model <- retained$value else {
+            # An unselected ancestor is a committed invocation output, not a
+            # public artifact. Resolve that exact occurrence before using its
+            # primary tree as authority for retiring a duplicate read tree.
+            producer <- .wb_pack_call_path(workspace$bundle, parts[[1L]])
+            checked_source <- .wb_operation_pack_record_validate(producer,
+              load_payloads = TRUE, bundle = workspace$bundle)
+            verification_stages <- Filter(is.environment, lapply(
+              checked_source$retained_payloads, function(value) attr(value, "graph_stage", exact = TRUE)))
+            on.exit(for (stage in verification_stages) .wb_graph_stage_discard(stage), add = TRUE)
+            model <- checked_source$retained_payloads[[parts[[2L]]]]
+            occurrence <- input$source$producer_occurrence
+            .wb_operation_pack_assert(isTRUE(retained$committed) && isTRUE(checked_source$ok) &&
+              identical(checked_source$ledger$completion, "complete") &&
+              identical(checked_source$ledger$run_id, parts[[1L]]) &&
+              identical(model$kind, "model_ref") &&
+              identical(occurrence$run_id, parts[[1L]]) && identical(occurrence$output, parts[[2L]]),
+              "PRIMITIVE_OUTPUT_INVALID", "Internal input-model source differs from its exact committed invocation output.")
+            rows <- DBI::dbGetQuery(workspace$bundle$con, paste0(
+              "SELECT o.primitive_kind,o.content_sha256,o.content_identity_scheme FROM prov_run_outputs o ",
+              "JOIN prov_heads h ON h.snapshot_id=o.snapshot_id JOIN prov_commits c ON c.commit_id=h.commit_id ",
+              "WHERE o.run_id=? AND o.output_name=? AND c.state='complete';"), params = as.list(parts))
+            identity <- .wb_prov_payload_identity(workspace$bundle, model)
+            .wb_operation_pack_assert(nrow(rows) > 0L && all(rows$primitive_kind == "model_ref") &&
+              all(rows$content_sha256 == identity$content_sha256) &&
+              all(rows$content_identity_scheme == identity$content_identity_scheme) &&
+              identical(input$source$content_identity$sha256, identity$content_sha256) &&
+              identical(input$source$content_identity$scheme, identity$content_identity_scheme),
+              "PRIMITIVE_OUTPUT_INVALID", "Internal input-model identity differs from its committed output or consumer occurrence.")
+          }
+          .wb_operation_pack_assert(identical(model$kind, "model_ref"),
+            "PRIMITIVE_OUTPUT_INVALID", "Input-model source has no authenticated retained output.")
+        }
+        primary <- model$model_tree_root %||% model$model_path
+        if (!.wb_path_is_absolute(primary)) primary <- file.path(workspace$bundle$dir, primary)
+        primary <- normalizePath(primary, winslash = "/", mustWork = TRUE)
+        .wb_operation_pack_assert(!.wb_path_inside(primary, reads), "PRIMITIVE_OUTPUT_INVALID",
+          "Input-model read tree is still an authoritative primary and is preserved.")
+        source <- .wb_operation_pack_v3_model_tree_source(workspace$bundle, model, model$engine, model$model_type)
+        manifest <- source$manifest
+        if (isTRUE(source$temporary)) unlink(source$root, recursive = TRUE, force = TRUE)
+        manifest
+      })
+      copies <- file.path(list.dirs(reads, recursive = FALSE, full.names = TRUE), "tree")
+      for (copy in copies) {
+        matches <- vapply(authorities, function(manifest) isTRUE(tryCatch(
+          identical(.wb_operation_pack_v3_model_tree_manifest(copy, manifest$engine,
+            manifest$model_type, manifest$primary_path), manifest), error = function(e) FALSE)), logical(1))
+        .wb_operation_pack_assert(any(matches), "PRIMITIVE_OUTPUT_INVALID",
+          "Input-model read tree has no equal authenticated retained primary and is preserved.")
+      }
+      for (copy in copies) {
+        unlink(copy, recursive = TRUE, force = TRUE)
+        if (!length(list.files(dirname(copy), all.files = TRUE, no.. = TRUE))) unlink(dirname(copy), recursive = TRUE)
+      }
+      if (!length(list.files(reads, all.files = TRUE, no.. = TRUE))) unlink(reads, recursive = TRUE)
+    }
+    if (isTRUE(checked$ok) && all(vapply(checked$ledger$outputs, `[[`, character(1), "name") %in% checked$published_outputs)) {
+      for (output in checked$ledger$outputs) if (output$kind == "graph") {
+        unlink(file.path(call, "outputs", output$name, "graph.parts.ndjson"), force = TRUE)
+        unlink(file.path(call, "outputs", output$name, "payload.json"), force = TRUE)
+      }
+      for (output in checked$ledger$outputs) if (output$kind == "model_ref") {
+        native <- .wb_pack_published_primitive(workspace$bundle, checked$ledger$run_id, output$name)$value
+        primary <- normalizePath(native$model_tree_root, winslash = "/", mustWork = TRUE)
+        .wb_operation_pack_assert(!.wb_path_inside(primary, call), "PRIMITIVE_OUTPUT_INVALID", "Primary managed model must be outside its invocation before retirement.")
+        unlink(file.path(call, "outputs", output$name, "model_tree"), recursive = TRUE, force = TRUE)
+      }
+      unlink(file.path(call, "model_payload_reads"), recursive = TRUE, force = TRUE)
+    }
+  }
+  for (path in paths[!nzchar(calls)]) {
     .wb_promotion_transaction_fault("before_retire_payload", workspace = workspace, path = path)
     if (file.exists(path) || dir.exists(path)) unlink(path, recursive = TRUE, force = TRUE)
     .wb_promotion_transaction_fault("after_retire_payload", workspace = workspace, path = path)
-    if (exists("call", inherits = FALSE) && file.exists(file.path(call, "invocation.json"))) {
-      checked <- .wb_operation_pack_record_validate(call, bundle = workspace$bundle)
-      # A matrix may keep its sole primary fragments in the invocation. That
-      # does not make an authenticated duplicate input-model tree primary.
-      reads <- file.path(call, "model_payload_reads")
-      if (isTRUE(checked$ok) && dir.exists(reads) &&
-          isTRUE(.wb_pack_published_primitive(workspace$bundle, checked$ledger$run_id)$committed)) {
-        model_inputs <- Filter(function(input) identical(input$kind, "model_ref"), checked$ledger$inputs)
-        authorities <- lapply(model_inputs, function(input) {
-          reference <- input$source$reference %||% ""
-          if (startsWith(reference, "artifact:")) {
-            model <- wb_art_load(workspace$bundle, sub("^artifact:", "", reference), expected_kind = "model_ref")
-          } else {
-            # Staged ancestry remains the exact recorded run/output occurrence.
-            # Authenticate its committed output; equal bytes are not authority.
-            parts <- strsplit(sub("^run:", "", reference), "/", fixed = TRUE)[[1L]]
-            .wb_operation_pack_assert(startsWith(reference, "run:") && length(parts) == 2L &&
-              all(nzchar(parts)), "PRIMITIVE_OUTPUT_INVALID", "Input-model source reference is unavailable.")
-            retained <- .wb_pack_published_primitive(workspace$bundle, parts[[1L]], parts[[2L]])
-            if (isTRUE(retained$published)) model <- retained$value else {
-              # An unselected ancestor is a committed invocation output, not a
-              # public artifact. Resolve that exact occurrence before using its
-              # primary tree as authority for retiring a duplicate read tree.
-              producer <- .wb_pack_call_path(workspace$bundle, parts[[1L]])
-              checked_source <- .wb_operation_pack_record_validate(producer,
-                load_payloads = TRUE, bundle = workspace$bundle)
-              verification_stages <- Filter(is.environment, lapply(
-                checked_source$retained_payloads, function(value) attr(value, "graph_stage", exact = TRUE)))
-              on.exit(for (stage in verification_stages) .wb_graph_stage_discard(stage), add = TRUE)
-              model <- checked_source$retained_payloads[[parts[[2L]]]]
-              occurrence <- input$source$producer_occurrence
-              .wb_operation_pack_assert(isTRUE(retained$committed) && isTRUE(checked_source$ok) &&
-                identical(checked_source$ledger$completion, "complete") &&
-                identical(checked_source$ledger$run_id, parts[[1L]]) &&
-                identical(model$kind, "model_ref") &&
-                identical(occurrence$run_id, parts[[1L]]) && identical(occurrence$output, parts[[2L]]),
-                "PRIMITIVE_OUTPUT_INVALID", "Internal input-model source differs from its exact committed invocation output.")
-              rows <- DBI::dbGetQuery(workspace$bundle$con, paste0(
-                "SELECT o.primitive_kind,o.content_sha256,o.content_identity_scheme FROM prov_run_outputs o ",
-                "JOIN prov_heads h ON h.snapshot_id=o.snapshot_id JOIN prov_commits c ON c.commit_id=h.commit_id ",
-                "WHERE o.run_id=? AND o.output_name=? AND c.state='complete';"), params = as.list(parts))
-              identity <- .wb_prov_payload_identity(workspace$bundle, model)
-              .wb_operation_pack_assert(nrow(rows) > 0L && all(rows$primitive_kind == "model_ref") &&
-                all(rows$content_sha256 == identity$content_sha256) &&
-                all(rows$content_identity_scheme == identity$content_identity_scheme) &&
-                identical(input$source$content_identity$sha256, identity$content_sha256) &&
-                identical(input$source$content_identity$scheme, identity$content_identity_scheme),
-                "PRIMITIVE_OUTPUT_INVALID", "Internal input-model identity differs from its committed output or consumer occurrence.")
-            }
-            .wb_operation_pack_assert(identical(model$kind, "model_ref"),
-              "PRIMITIVE_OUTPUT_INVALID", "Input-model source has no authenticated retained output.")
-          }
-          primary <- model$model_tree_root %||% model$model_path
-          if (!.wb_path_is_absolute(primary)) primary <- file.path(workspace$bundle$dir, primary)
-          primary <- normalizePath(primary, winslash = "/", mustWork = TRUE)
-          .wb_operation_pack_assert(!.wb_path_inside(primary, reads), "PRIMITIVE_OUTPUT_INVALID",
-            "Input-model read tree is still an authoritative primary and is preserved.")
-          source <- .wb_operation_pack_v3_model_tree_source(workspace$bundle, model, model$engine, model$model_type)
-          manifest <- source$manifest
-          if (isTRUE(source$temporary)) unlink(source$root, recursive = TRUE, force = TRUE)
-          manifest
-        })
-        copies <- file.path(list.dirs(reads, recursive = FALSE, full.names = TRUE), "tree")
-        for (copy in copies) {
-          matches <- vapply(authorities, function(manifest) isTRUE(tryCatch(
-            identical(.wb_operation_pack_v3_model_tree_manifest(copy, manifest$engine,
-              manifest$model_type, manifest$primary_path), manifest), error = function(e) FALSE)), logical(1))
-          .wb_operation_pack_assert(any(matches), "PRIMITIVE_OUTPUT_INVALID",
-            "Input-model read tree has no equal authenticated retained primary and is preserved.")
-        }
-        for (copy in copies) {
-          unlink(copy, recursive = TRUE, force = TRUE)
-          if (!length(list.files(dirname(copy), all.files = TRUE, no.. = TRUE))) unlink(dirname(copy), recursive = TRUE)
-        }
-        if (!length(list.files(reads, all.files = TRUE, no.. = TRUE))) unlink(reads, recursive = TRUE)
-      }
-      if (isTRUE(checked$ok) && all(vapply(checked$ledger$outputs, `[[`, character(1), "name") %in% checked$published_outputs)) {
-        for (output in checked$ledger$outputs) if (output$kind == "graph") {
-          unlink(file.path(call, "outputs", output$name, "graph.parts.ndjson"), force = TRUE)
-          unlink(file.path(call, "outputs", output$name, "payload.json"), force = TRUE)
-        }
-        for (output in checked$ledger$outputs) if (output$kind == "model_ref") {
-          native <- .wb_pack_published_primitive(workspace$bundle, checked$ledger$run_id, output$name)$value
-          primary <- normalizePath(native$model_tree_root, winslash = "/", mustWork = TRUE)
-          .wb_operation_pack_assert(!.wb_path_inside(primary, call), "PRIMITIVE_OUTPUT_INVALID", "Primary managed model must be outside its invocation before retirement.")
-          unlink(file.path(call, "outputs", output$name, "model_tree"), recursive = TRUE, force = TRUE)
-        }
-        unlink(file.path(call, "model_payload_reads"), recursive = TRUE, force = TRUE)
-      }
-    }
   }
   invisible(TRUE)
 }

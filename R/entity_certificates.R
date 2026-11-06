@@ -181,6 +181,9 @@
       return(.wb_certificate_state("unavailable", "artifact_producer_anchor_unavailable"))
     rows <- .wb_certificate_query(con, "prov_run_outputs",
       paste0("SELECT snapshot_id, run_id, output_name, primitive_kind, output_hash, ", .wb_prov_output_identity_select(con), ", ", .wb_prov_output_replay_select(con), " FROM prov_run_outputs WHERE artifact_id = ? ORDER BY snapshot_id, run_id, output_name;"), list(id))
+    facts <- rows; facts$artifact_id <- rep(id, nrow(rows))
+    .wb_prov_assert_record_consistency(facts, "artifact_id",
+      c("run_id", "output_name", "primitive_kind"), "PROVENANCE_NODE_CONFLICT")
     history <- rows[rows$snapshot_id != anchor, , drop = FALSE]
     if (nrow(history)) producer_history <- .wb_certificate_rows(history)
     rows <- rows[rows$snapshot_id == anchor, , drop = FALSE]
@@ -234,8 +237,19 @@
   rows <- .wb_certificate_query(con, "prov_runs", paste0("SELECT *, ", .wb_prov_run_identity_select(con), " FROM prov_runs WHERE run_id = ? ORDER BY snapshot_id;"), list(id))
   if (!nrow(rows)) return(NULL)
   # A globally unique run may occur in several snapshots only with identical evidence.
+  .wb_prov_assert_record_consistency(rows, "run_id",
+    c("op_name", "created_at", "notes", "params_json", "inputs_json",
+      "symbolic_inputs_json", "execution_inputs_json", "run_hash", "op_version",
+      "runtime_fingerprint_json", "contract_json", "contract_hash",
+      "run_hash_scheme", "contract_hash_scheme"), "PROVENANCE_NODE_CONFLICT")
   row <- rows[1, , drop = FALSE]
   outputs <- .wb_certificate_query(con, "prov_run_outputs", paste0("SELECT snapshot_id, output_name, primitive_kind, artifact_id, output_hash, ", .wb_prov_output_identity_select(con), ", ", .wb_prov_output_replay_select(con), " FROM prov_run_outputs WHERE run_id = ? ORDER BY snapshot_id, output_name;"), list(id))
+  .wb_prov_assert_record_consistency(outputs, "output_name",
+    c("primitive_kind", "output_hash", "structural_fingerprint", "content_sha256",
+      "verification_level", "verification_status", "replay_equivalence_policy",
+      "replay_equivalence_reference", "replay_equivalence_status",
+      "content_identity_scheme", "output_hash_scheme", "structural_fingerprint_scheme"),
+    "PROVENANCE_EDGE_CONFLICT")
   bindings <- .wb_certificate_query(con, "prov_run_entity_bindings", "SELECT * FROM prov_run_entity_bindings WHERE run_id=? ORDER BY snapshot_id,direction,binding_name,entity_kind,entity_id;", list(id))
   edges <- .wb_certificate_query(con, "prov_run_edges", "SELECT snapshot_id, parent_run_id, child_run_id, edge_type, edge_label FROM prov_run_edges WHERE parent_run_id = ? OR child_run_id = ? ORDER BY snapshot_id, parent_run_id, child_run_id, edge_type, edge_label;", list(id, id))
   receipts <- .wb_certificate_query(con, "prov_replay_equivalence_results", "SELECT * FROM prov_replay_equivalence_results WHERE original_run_id = ? OR replay_run_id = ? ORDER BY original_run_id, original_output_name, replay_run_id;", list(id, id))

@@ -879,6 +879,7 @@
   if (dir.exists(pending)) for (entry in list.dirs(pending, recursive = FALSE, full.names = TRUE))
     unlink(entry, recursive = TRUE, force = TRUE)
   records <- if (dir.exists(root)) setdiff(list.dirs(root, recursive = FALSE, full.names = TRUE), pending) else character()
+  audited <- FALSE
   for (record in records) {
     .wb_operation_pack_assert(file.exists(file.path(record, "invocation.json")),
       "PRIMITIVE_OUTPUT_INVALID", "Only current invocation records are supported; unrecognized record preserved.")
@@ -887,11 +888,24 @@
       committed <- tryCatch(.wb_pack_published_primitive(bundle, ledger$run_id)$committed, error = function(e) TRUE)
       reference_only <- any(vapply(ledger$outputs, function(x) x$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph") && is.null(x$path), logical(1)))
       if (committed || reference_only) {
+        # Whole-history provenance consistency belongs to this recovery boundary,
+        # not to every output producer lookup (which needs only its exact anchor).
+        if (!audited) {
+          reader <- bundle; reader$read_only <- TRUE
+          audit <- tryCatch(wb_prov_bundle_dag(reader, include_snapshots = TRUE,
+            include_registry_mutations = TRUE, include_superseded = TRUE), error = identity)
+          .wb_operation_pack_assert(!inherits(audit, "error"), "PRIMITIVE_OUTPUT_INVALID",
+            if (inherits(audit, "error")) paste0("Committed provenance is invalid and preserved: ",
+              conditionMessage(audit)) else "Committed provenance validation failed.")
+          audited <- TRUE
+        }
         result <- .wb_operation_pack_record_validate(record, bundle = bundle)
         .wb_operation_pack_assert(isTRUE(result$ok), "PRIMITIVE_OUTPUT_INVALID",
           paste0("Committed invocation is invalid and preserved: ", basename(record), " (", result$code, ")."))
         paths <- vapply(result$published_outputs, function(name) file.path(record, "outputs", name, "payload.rds"), character(1))
-        .wb_promotion_workspace_retire(list(bundle = bundle, retire_after_commit = paths))
+        if (.wb_promotion_retirement_pending(record, result))
+          .wb_promotion_workspace_retire(list(bundle = bundle, retire_after_commit = paths,
+            validated_record = list(path = record, result = result)))
         next
       }
     }

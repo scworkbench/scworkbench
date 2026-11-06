@@ -142,10 +142,8 @@ wb_art_load <- function(bundle, artifact_id, expected_kind = NULL,
     if (nzchar(source_dir) && dir.exists(source_dir) &&
         !identical(normalizePath(source_dir, winslash = "/", mustWork = TRUE),
                    normalizePath(bundle$dir, winslash = "/", mustWork = TRUE))) {
-      source_bundle <- wb_open_bundle(source_dir, validate = FALSE)
-      on.exit(wb_close_bundle(source_bundle), add = TRUE)
-      return(wb_art_load(source_bundle, artifact_id = artifact_id, expected_kind = expected_kind,
-                         allow_untrusted_deserialization = allow_untrusted_deserialization))
+      return(.wb_art_staging_source_load(bundle, source_dir, artifact_id,
+        expected_kind, allow_untrusted_deserialization))
     }
   }
   .wb_assert(nrow(art) == 1, paste0("wb_art_load(): artifact not found: ", artifact_id))
