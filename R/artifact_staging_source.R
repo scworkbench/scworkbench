@@ -3,14 +3,21 @@
 # only admissible source; no alternate bundle or equal-content lookup is tried.
 .wb_art_staging_source_load <- function(bundle, source_dir, artifact_id,
     expected_kind, allow_untrusted_deserialization) {
+  .wb_art_staging_source_observe(bundle, source_dir, function(source)
+    wb_art_load(source, artifact_id, expected_kind,
+      allow_untrusted_deserialization = allow_untrusted_deserialization))
+}
+
+# Shared only by the two artifact getter paths that observe the recorded source.
+# The callback cannot outlive an owned reader; borrowed live handles stay open.
+.wb_art_staging_source_observe <- function(bundle, source_dir, read) {
   root <- normalizePath(source_dir, winslash = "/", mustWork = TRUE)
   source <- bundle$staging_source_bundle
   if (inherits(source, "scworkbench_bundle")) {
     .wb_assert(identical(normalizePath(source$dir, winslash = "/", mustWork = TRUE), root),
       "Staging artifact source handle differs from its recorded source directory.")
     if (!is.null(source$con) && DBI::dbIsValid(source$con))
-      return(wb_art_load(source, artifact_id, expected_kind,
-        allow_untrusted_deserialization = allow_untrusted_deserialization))
+      return(read(source))
   }
   # A persisted overlay may have no live source handle. Observe its explicitly
   # recorded current source without opening a writer or running recovery. Use
@@ -30,6 +37,5 @@
     paste0("BUNDLE_SCHEMA_UPGRADE_REQUIRED: ", status$message))
   source <- structure(list(dir = root, manifest = manifest, con = con,
     read_only = TRUE), class = "scworkbench_bundle")
-  wb_art_load(source, artifact_id, expected_kind,
-    allow_untrusted_deserialization = allow_untrusted_deserialization)
+  read(source)
 }

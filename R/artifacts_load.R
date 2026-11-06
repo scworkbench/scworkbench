@@ -412,6 +412,12 @@ wb_art_load <- function(bundle, artifact_id, expected_kind = NULL,
         primary <- as.character(df$model_primary_path[[1]] %||% "")[1]
         .wb_assert(identical(primary, tree$primary_path),
           "wb_art_load(): durable model primary path differs from its tree manifest.")
+        source_root <- .wb_art_staged_model_root(bundle, artifact_id,
+          stored_model_path, model_path, p, tree)
+        if (!is.null(source_root)) {
+          model_path <- source_root
+          p$model_path <- source_root
+        }
         observed <- .wb_operation_pack_v3_model_tree_manifest(model_path,
           engine, p$model_type, primary,
           code = "PYBENCH_INPUT_IDENTITY_MISMATCH", phase = "resolution")
