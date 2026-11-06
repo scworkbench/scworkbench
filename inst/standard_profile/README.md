@@ -11,20 +11,19 @@ scwbGenePrograms, scwbRNA, scwbRepresentation, scwbTrajectory, scwbLatent and
 scwbATAC. Those packs contribute 68 normal scientific operations; core
 contributes five. Protocol/conformance fixtures are not part of the profile.
 
-This profile requires the existing engine ancestry anchor
-`e5622ddb4983e61ca0c9470dd1ea352a67f77cd3` and selects accepted source-table core
-`d4fbc6fa669d4420a1345024bf9f0fe0f923df15` and exact seven-pack revisions in
-`profile.json`. Statistics 0.1.6 at
-`05c49d86447ffafe966936e5c1a92f8a607e00b2` adds matrix/table grouped reductions
-and keyed projection, bringing the explicit profile to 73 operations. The
-packaging descendant retains identical R/src sources to that accepted core.
-PyBench remains at the locked 608066e revision. Generate a fresh installer
-receipt for this lock; earlier receipts are invalid.
+This profile retains the required engine ancestry anchor
+`e5622ddb4983e61ca0c9470dd1ea352a67f77cd3` and selects accepted recovery core
+`1bd3e8d6881cd688bdadab024415e599b04f7f5b`, including source-table API ancestor
+`d4fbc6fa669d4420a1345024bf9f0fe0f923df15`. Packaging descendants retain identical
+R/src sources to the accepted recovery core. Statistics 0.1.6 remains at
+`05c49d86447ffafe966936e5c1a92f8a607e00b2`; all seven pack/PyBench pins, manifest
+identities and 73 operation definitions are unchanged. This refresh changes
+recovery/retirement and staged source lookup, not scientific methods.
+Generate a fresh installation-instance receipt; do not reuse an earlier receipt.
 
 scwbLatent remains intentionally pinned to qualified 0.1.5 at
 `9e98f1fdfbe1f08292828bc656f2fb8aa5094abb`. Remote main
-`328b67740c93272497eb66fb00eb666099b3de4f` changes only README.md; it changes
-no numerical code, method declarations or Python assets.
+`328b67740c93272497eb66fb00eb666099b3de4f` changes only README.md.
 
 The Latent pin retains all six current operations, scVI/G1 controls, restored
 PeakVI GPU fit/project and model-bound union. Both frozen scVI query operations
@@ -36,17 +35,17 @@ Actual CPU/GPU source qualification reused a genuine retained model without new
 scVI training and used device-matched direct API oracles. This is not CPU/GPU
 numerical parity, training-scale or biological qualification.
 
-The November4 AMD64 scVI-query-GPU image (SHA256
-`7c55f1256cec7e5e23336e8f7f101be3ab3eb5827ee9abd01f1613dd403fb72f`)
-is the unchanged dependency base for the November5 source-tables-statistics
-refresh. Keep it and all older images unchanged; choose new output/context paths.
-A source/profile selection is not proof of a newly built image. The new image
-needs its own receipt, labels, checksum and focused installed-code/import/replay
-qualification. Reuse unchanged GPU/scVI/PeakVI qualification explicitly; cheap
-runtime probes do not claim fresh full GPU scientific qualification. PyBench
-and all six other pack pins stay unchanged. For native AMD64/ARM64 preparation,
-see `containers/apptainer/STANDARD_PROFILE.md`; only explicitly tested
-architectures and runtimes have execution evidence.
+The November5 AMD64 source-tables-statistics image (SHA256
+`7f722b5df0ed3d1eba1178a5219a64584c46c4ed7161267be7e75c9cf6ca32e7`)
+is the unchanged dependency base for the November6 recovery-validation refresh.
+Keep all remaining old images/evidence unchanged and choose new output/context
+paths. A profile/source selection is not proof of a newly built image: record its
+own receipt, labels, checksum and focused installed recovery/fallback/corruption
+qualification. Reuse accepted numerical/model/GPU/scVI/PeakVI qualification
+explicitly; cheap runtime probes are not fresh full GPU scientific qualification.
+The legacy model-payload atomicity fixture has a disclosed identical baseline
+failure; no complete-suite or original-study speedup claim is made. See
+`containers/apptainer/STANDARD_PROFILE.md` for native preparation.
 
 From clean source worktrees at the pinned commits, prepare a clean library and
 instance receipt explicitly:

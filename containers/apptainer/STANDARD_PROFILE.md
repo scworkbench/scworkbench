@@ -76,24 +76,22 @@ Use the site's actual container executable and scheduler-provided device setup.
 Do not seize a GPU from the Council model server. The script must end with
 `SCVI_GPU_SMOKE_PASS`; CPU fallback or an unavailable-GPU stop is not a pass.
 
-The current profile selects Statistics 0.1.6 at
-05c49d86447ffafe966936e5c1a92f8a607e00b2 and 68 packed operations plus five
-core operations (73 total). The unchanged required engine ancestry anchor is
-e5622ddb4983e61ca0c9470dd1ea352a67f77cd3. The accepted source-table core is
-d4fbc6fa669d4420a1345024bf9f0fe0f923df15; this packaging descendant retains
-identical R/src runtime sources to that anchor. PyBench and the six other pack
-pins remain unchanged. Latent intentionally stays at qualified 9e98f1f rather
-than remote 328b677: that remote change touches only README.md.
+The current profile retains Statistics 0.1.6 at
+05c49d86447ffafe966936e5c1a92f8a607e00b2, PyBench 608066e and every other pack
+pin: 68 packed plus five core operations (73 total). The required engine ancestry
+anchor remains e5622ddb4983e61ca0c9470dd1ea352a67f77cd3. The accepted recovery
+core is 1bd3e8d6881cd688bdadab024415e599b04f7f5b; packaging descendants retain
+identical R/src sources to that pin. Latent stays at qualified 9e98f1f rather than
+README-only remote 328b677. No scientific method/dependency/GPU asset changed.
 
-For this AMD64 collaborator refresh, use the delivered November4
-scVI-query-GPU SIF as the dependency base (SHA256
-7c55f1256cec7e5e23336e8f7f101be3ab3eb5827ee9abd01f1613dd403fb72f),
-preserving it and every older image. Choose new November5 output/context names
-with a `-source-tables-statistics` suffix. This source selection does not qualify
-a newly built image. Record its actual checksum, labels, final-path installation
-receipt, installed core/Statistics source proof, and focused composed replay
-with the source mounted read-only. Reuse unchanged GPU/scVI/PeakVI evidence
-explicitly; cheap CUDA/ruptures probes are not fresh GPU scientific qualification.
+For this native AMD64 refresh, use the November5 source-tables-statistics SIF
+(SHA256 7f722b5df0ed3d1eba1178a5219a64584c46c4ed7161267be7e75c9cf6ca32e7).
+Preserve every remaining older image and choose new November6 output/context
+names with a `-recovery-validation` suffix. Record actual new labels, checksum,
+final-path receipt and installed recovery/fallback/corruption/recipient checks.
+Reuse accepted numerical/model/GPU/scVI/PeakVI evidence; no new fits/full suite
+or original-study speedup is implied. The unchanged old model-payload atomicity
+test has a disclosed identical baseline failure, not a qualified pass.
 
 For packaging-only checks, run `tests/profile/run_standard_profile_matrix.R` with
 `SCWB_PROFILE_CATALOG_ONLY=1`. This retains installer/identity/activation/negative/
