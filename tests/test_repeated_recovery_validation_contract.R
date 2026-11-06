@@ -56,6 +56,12 @@ test_completed_retirement_repeated_recovery_contract <- function() {
     stopifnot(counts$record == 3L, counts$dag == 1L)
     wb_close_bundle(b); b <- NULL
   }
+  b <- wb_open_bundle(f$root); stopifnot(wb_finalize_recipient_bundle(b)$ready)
+  wb_close_bundle(b); b <- NULL
+  counts$record <- 0L; counts$dag <- 0L
+  b <- wb_open_bundle(f$root, read_only = TRUE)
+  stopifnot(counts$record == 3L, counts$dag == 1L)
+  wb_close_bundle(b); b <- NULL
   TRUE
 }
 

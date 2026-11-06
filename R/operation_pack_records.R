@@ -897,6 +897,7 @@
           .wb_operation_pack_assert(!inherits(audit, "error"), "PRIMITIVE_OUTPUT_INVALID",
             if (inherits(audit, "error")) paste0("Committed provenance is invalid and preserved: ",
               conditionMessage(audit)) else "Committed provenance validation failed.")
+          audit <- NULL
           audited <- TRUE
         }
         result <- .wb_operation_pack_record_validate(record, bundle = bundle)
@@ -943,7 +944,18 @@
     "Recipient bundle contains an interrupted current invocation generation.", class = "wb_operation_pack_v2_error")
   root <- .wb_operation_pack_v2_store(bundle)
   if (!dir.exists(root)) return(invisible(TRUE))
-  for (record in setdiff(list.dirs(root, recursive = FALSE, full.names = TRUE), pending)) {
+  records <- setdiff(list.dirs(root, recursive = FALSE, full.names = TRUE), pending)
+  if (length(records)) {
+    # Preserve recipient-wide consistency at its explicit validation boundary,
+    # without rebuilding the same graph for each individual output producer.
+    audit <- tryCatch(wb_prov_bundle_dag(bundle, include_snapshots = TRUE,
+      include_registry_mutations = TRUE, include_superseded = TRUE), error = identity)
+    .wb_operation_pack_assert(!inherits(audit, "error"), "PYBENCH_REOPEN_VALIDATION_FAILED",
+      if (inherits(audit, "error")) paste0("Recipient provenance is invalid: ", conditionMessage(audit))
+      else "Recipient provenance validation failed.", class = "wb_operation_pack_v2_error")
+    audit <- NULL
+  }
+  for (record in records) {
     result <- .wb_operation_pack_record_validate(record, bundle = bundle)
     .wb_operation_pack_assert(isTRUE(result$ok) && identical(result$state$state, "reopened"),
       "PYBENCH_REOPEN_VALIDATION_FAILED",
