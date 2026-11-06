@@ -42,9 +42,9 @@ test_completed_retirement_repeated_recovery_contract <- function() {
   wb_close_bundle(b); b <- NULL
   ns <- asNamespace("scworkbench"); counts <- new.env(); counts$record <- 0L; counts$dag <- 0L
   trace(".wb_operation_pack_record_validate", where = ns, print = FALSE,
-    tracer = substitute(E$record <- E$record + 1L, list(E = counts)))
+    tracer = function() counts$record <- counts$record + 1L)
   trace("wb_prov_bundle_dag", where = ns, print = FALSE,
-    tracer = substitute(E$dag <- E$dag + 1L, list(E = counts)))
+    tracer = function() counts$dag <- counts$dag + 1L)
   on.exit({untrace(".wb_operation_pack_record_validate", where = ns);
     untrace("wb_prov_bundle_dag", where = ns)}, add = TRUE)
   old <- options(scworkbench.promotion_transaction_test_hook = function(event, ...) {
