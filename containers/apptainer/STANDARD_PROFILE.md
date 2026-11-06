@@ -79,8 +79,8 @@ Do not seize a GPU from the Council model server. The script must end with
 The current profile retains Statistics 0.1.6 at
 05c49d86447ffafe966936e5c1a92f8a607e00b2, PyBench 608066e and every other pack
 pin: 68 packed plus five core operations (73 total). The required engine ancestry
-anchor remains e5622ddb4983e61ca0c9470dd1ea352a67f77cd3. The accepted recovery
-core is 1bd3e8d6881cd688bdadab024415e599b04f7f5b; packaging descendants retain
+anchor remains e5622ddb4983e61ca0c9470dd1ea352a67f77cd3. The accepted staged-model source-authority
+core is 31e3ab26305d0b9fe305edc513cd9d0aee8c6983; packaging descendants retain
 identical R/src sources to that pin. Latent stays at qualified 9e98f1f rather than
 README-only remote 328b677. No scientific method/dependency/GPU asset changed.
 
@@ -97,3 +97,19 @@ For packaging-only checks, run `tests/profile/run_standard_profile_matrix.R` wit
 `SCWB_PROFILE_CATALOG_ONLY=1`. This retains installer/identity/activation/negative/
 rollback/idempotence checks while skipping scientific dispatch and lifecycle runs.
 The default matrix still selects its scientific lifecycle checks.
+
+The November 6 staged-model refresh authenticates only exact core-created linked
+model projections against their committed source rows, completed native producer
+occurrence/content and strict source tree. Regular private COW trees retain normal
+validation. The getter does not eagerly copy model trees or admit arbitrary links.
+The new dependency base is the November 6 recovery-validation AMD64 SIF, SHA256
+`bfb401cb621033a930ce06dec0a3ab9c990b0cdc6be5060c47f51dadde8da52b`.
+Use distinct `-staged-model` output/context names and a fresh installation receipt.
+All pack, PyBench, profile, dependency and GPU assets remain pinned as above.
+The earlier dependency-base paragraph documents the preceding recovery refresh.
+
+The saved diagnostic003 model query passed with zero fits; that focused retained
+execution is not a numerical oracle or full-study/replay qualification. The separate
+recipient producer-binding defect remains unresolved. Private linked staging
+overlays are not standalone public recipient bundles. Preserve these limits in
+delivery records; no new fits or full suite are implied by this packaging refresh.

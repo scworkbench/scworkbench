@@ -12,10 +12,10 @@ scwbATAC. Those packs contribute 68 normal scientific operations; core
 contributes five. Protocol/conformance fixtures are not part of the profile.
 
 This profile retains the required engine ancestry anchor
-`e5622ddb4983e61ca0c9470dd1ea352a67f77cd3` and selects accepted recovery core
-`1bd3e8d6881cd688bdadab024415e599b04f7f5b`, including source-table API ancestor
+`e5622ddb4983e61ca0c9470dd1ea352a67f77cd3` and selects accepted staged-model source-authority core
+`31e3ab26305d0b9fe305edc513cd9d0aee8c6983`, including source-table API ancestor
 `d4fbc6fa669d4420a1345024bf9f0fe0f923df15`. Packaging descendants retain identical
-R/src sources to the accepted recovery core. Statistics 0.1.6 remains at
+R/src sources to the accepted staged-model source-authority core. Statistics 0.1.6 remains at
 `05c49d86447ffafe966936e5c1a92f8a607e00b2`; all seven pack/PyBench pins, manifest
 identities and 73 operation definitions are unchanged. This refresh changes
 recovery/retirement and staged source lookup, not scientific methods.
@@ -103,3 +103,19 @@ individual activation, missing/wrong pin and receipt guards, collision checks,
 publication rollback and idempotence. It generates its collision fixture through
 the current SDK scaffold. Omitting the switch retains the lifecycle selection;
 a catalog-only pass does not claim those scientific fixtures were executed.
+
+The November 6 staged-model refresh authenticates only exact core-created linked
+model projections against their committed source rows, completed native producer
+occurrence/content and strict source tree. Regular private COW trees retain normal
+validation. The getter does not eagerly copy model trees or admit arbitrary links.
+The new dependency base is the November 6 recovery-validation AMD64 SIF, SHA256
+`bfb401cb621033a930ce06dec0a3ab9c990b0cdc6be5060c47f51dadde8da52b`.
+Use distinct `-staged-model` output/context names and a fresh installation receipt.
+All pack, PyBench, profile, dependency and GPU assets remain pinned as above.
+The earlier dependency-base paragraph documents the preceding recovery refresh.
+
+The saved diagnostic003 model query passed with zero fits; that focused retained
+execution is not a numerical oracle or full-study/replay qualification. The separate
+recipient producer-binding defect remains unresolved. Private linked staging
+overlays are not standalone public recipient bundles. Preserve these limits in
+delivery records; no new fits or full suite are implied by this packaging refresh.
