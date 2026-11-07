@@ -722,8 +722,9 @@
         labels <- NULL; computed <- TRUE
       }
       if (output$kind == "space_2d") labels <- c("x", "y")
-      allocated <- if (is.null(output$space_id_parameter)) .wb_allocate_identifier(
-        paste0(output$name, "_"), 16L, purpose = "current model-paired space") else params[[output$space_id_parameter]]
+      allocated <- if (is.null(output$space_id_parameter))
+        .wb_target_replay_space_allocate(bundle, operation, output) %||% .wb_allocate_identifier(
+          paste0(output$name, "_"), 16L, purpose = "current model-paired space") else params[[output$space_id_parameter]]
       policy <- .wb_operation_pack_v3_publication_map(operation)[[output$name]] %||%
         list(output = output$name, policy = "native_space_add_v7", target_kind = "space",
           target_id_parameter = output$space_id_parameter)
@@ -748,13 +749,21 @@
   for (i in seq_along(operation$inputs)) if (!is.null(operation$inputs[[i]]$reference_policy)) {
     input <- operation$inputs[[i]]
     ref <- bundle$pybench_session_binding$input_refs[[input$name]]
-    ancestry <- .wb_operation_pack_v3_artifact_ancestry(bundle,
-      list(name = input$name, input = input$name), request$inputs[[i]]$descriptor, ref, params)
-    reference <- .wb_operation_pack_v5_reference(ancestry, request$execution_capability$source_state_identity)
+    reference <- if (identical(input$reference_policy, "completed_producer_bound_v1"))
+      .wb_completed_producer_reference(bundle, input$name, inputs[[input$name]],
+        request$execution_capability$source_state_identity) else NULL
+    if (is.null(reference)) {
+      ancestry <- .wb_operation_pack_v3_artifact_ancestry(bundle,
+        list(name = input$name, input = input$name), request$inputs[[i]]$descriptor, ref, params)
+      reference <- .wb_operation_pack_v5_reference(ancestry, request$execution_capability$source_state_identity)
+    }
     if (reference$status == "verified") reference$source_associations <-
       .wb_operation_pack_v5_source_associations(bundle, reference$producer_occurrence)
     .wb_operation_pack_assert(input$reference_policy != "current_provenance_bound_v1" || reference$status == "verified",
       "PRIMITIVE_REFERENCE_REQUIRED", "Input requires a current provenance-bound retained artifact.")
+    .wb_operation_pack_assert(input$reference_policy != "completed_producer_bound_v1" ||
+      reference$status %in% c("verified", "verified_staged"),
+      "PRIMITIVE_REFERENCE_REQUIRED", "Input requires its actual completed staged or retained producer.")
     request$input_contracts[[i]]$reference <- reference
   }
   attr(operation, "primitive_contract") <- list(inputs = operation$inputs, outputs = operation$outputs)
@@ -767,6 +776,9 @@
 }
 
 .wb_pack_sources_current <- function(bundle, request) {
+  for (input in attr(request, "current_operation")$inputs) if (input$kind == "model_ref" &&
+      !is.null(bundle$pybench_session_binding$source_runs[[input$name]]))
+    .wb_completed_invocation_source(bundle, input$name, attr(request, "registry_inputs")[[input$name]])
   .wb_operation_pack_assert(identical(attr(request, "registry_values"), .wb_pack_registry_values(bundle,
     attr(request, "current_operation"), attr(request, "registry_inputs"), attr(request, "effective_cells"), request$params,
       attr(request, "current_registry_input_records"))),
@@ -1264,16 +1276,18 @@
   if (!is.null(binding)) {
     claims_current <- identical(binding$source_schema, "scworkbench.operation_pack.current")
     if (value$kind %in% c("relation_family", "path_2d_family", "space_path_family", "model_ref", "graph") && claims_current) {
-      path <- .wb_pack_call_path(bundle, binding$run_id)
-      path <- .wb_bundle_path_require(bundle, substring(path, nchar(bundle$dir) + 2L),
-        expected_type = "directory", purpose = "completed primitive source invocation")
-      call <- jsonlite::read_json(file.path(path, "invocation.json"), simplifyVector = FALSE)
-      output <- Filter(function(x) identical(x$name, binding$output), call$outputs)
-      .wb_operation_pack_assert(identical(call$schema, "scworkbench.operation.invocation") &&
-        identical(call$completion, "complete") && identical(call$run_id, binding$run_id) &&
-        identical(call$operation, binding$operation) &&
-        length(output) == 1L && identical(output[[1L]]$kind, value$kind),
-        "PRIMITIVE_SOURCE_UNAVAILABLE", "Selected primitive source is not its actual completed current output.")
+      if (identical(value$kind, "model_ref")) .wb_completed_invocation_source(bundle, name, value) else {
+        path <- .wb_pack_call_path(bundle, binding$run_id)
+        path <- .wb_bundle_path_require(bundle, substring(path, nchar(bundle$dir) + 2L),
+          expected_type = "directory", purpose = "completed primitive source invocation")
+        call <- jsonlite::read_json(file.path(path, "invocation.json"), simplifyVector = FALSE)
+        output <- Filter(function(x) identical(x$name, binding$output), call$outputs)
+        .wb_operation_pack_assert(identical(call$schema, "scworkbench.operation.invocation") &&
+          identical(call$completion, "complete") && identical(call$run_id, binding$run_id) &&
+          identical(call$operation, binding$operation) &&
+          length(output) == 1L && identical(output[[1L]]$kind, value$kind),
+          "PRIMITIVE_SOURCE_UNAVAILABLE", "Selected primitive source is not its actual completed current output.")
+      }
     }
     occurrence <- list(run_id = binding$run_id, output = binding$output)
     if (value$kind %in% c("relation_family", "path_2d_family", "space_path_family", "model_ref", "graph") &&

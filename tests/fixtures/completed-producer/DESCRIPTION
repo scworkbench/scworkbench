@@ -1,0 +1,8 @@
+Package: scwbCompletedProducerFixture
+Version: 0.0.1
+Title: Fixed Completed Producer Contract Fixture
+Description: Emits fixed native model and PCA-shaped sibling outputs without fitting a scientific model.
+Authors@R: person("Contract", "Fixture", email="fixture@example.org", role=c("aut","cre"))
+License: MIT
+Encoding: UTF-8
+Imports: scworkbench (>= 0.1.6)

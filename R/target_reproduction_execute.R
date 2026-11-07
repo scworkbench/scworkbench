@@ -238,7 +238,7 @@
 
 .wb_target_reproduction_receipts_persist <- function(bundle, receipts,
                                                        promoted_df,
-                                                       snapshot_id) {
+                                                       snapshot_id, workspace = NULL) {
   .wb_assert(is.data.frame(receipts) && nrow(receipts) > 0L,
              "Target reproduction requires terminal verification receipts.")
   .wb_assert(
@@ -263,11 +263,70 @@
   receipts$replay_artifact_id <- as.character(
     promoted_df$artifact_id[match_index]
   )
-  .wb_assert(
-    all(nzchar(receipts$replay_artifact_id)) &&
-      !anyNA(receipts$replay_artifact_id),
-    "Every terminal verification receipt requires a promoted artifact."
-  )
+  .wb_assert(RSQLite::sqliteIsTransacting(bundle$con),
+    "Replay receipts require the actual promotion transaction.")
+  for (i in seq_len(nrow(receipts))) {
+    receipt <- receipts[i, , drop = FALSE]
+    output <- DBI::dbGetQuery(bundle$con, paste0(
+      "SELECT o.*,r.op_name,c.commit_id AS receipt_commit_id FROM prov_run_outputs o JOIN prov_runs r ",
+      "ON r.snapshot_id=o.snapshot_id AND r.run_id=o.run_id ",
+      "JOIN prov_heads h ON h.snapshot_id=o.snapshot_id ",
+      "JOIN prov_commits c ON c.commit_id=h.commit_id ",
+      "WHERE o.snapshot_id=? AND o.run_id=? AND o.output_name=? AND c.state='complete';"),
+      params = list(snapshot_id, receipt$replay_run_id[[1L]], receipt$original_output_name[[1L]]))
+    .wb_assert(nrow(output) == 1L &&
+      identical(output$primitive_kind[[1L]], receipt$primitive_kind[[1L]]) &&
+      identical(output$verification_status[[1L]], "content_verified") &&
+      identical(output$content_sha256[[1L]], receipt$replayed_content_sha256[[1L]]) &&
+      identical(output$content_identity_scheme[[1L]], receipt$replayed_content_identity_scheme[[1L]]),
+      "Terminal receipt differs from its actual completed promotion output.")
+    artifact <- receipt$replay_artifact_id[[1L]]
+    if (!is.na(artifact) && nzchar(artifact)) {
+      .wb_assert(identical(output$artifact_id[[1L]], artifact) &&
+        nrow(DBI::dbGetQuery(bundle$con,
+          "SELECT 1 FROM artifacts WHERE artifact_id=? AND provenance_snapshot_id=? AND type=?;",
+          params = list(artifact, snapshot_id, receipt$primitive_kind[[1L]]))) == 1L,
+        "Terminal receipt lacks its exact promoted artifact association.")
+      next
+    }
+    kind <- receipt$primitive_kind[[1L]]
+    definition <- .wb_operation_pack_registry$operations[[output$op_name[[1L]]]]$definition
+    declared <- Filter(function(x) identical(x$name, receipt$original_output_name[[1L]]) &&
+      identical(x$kind, kind), definition$current_definition$outputs %||% list())
+    .wb_assert(kind %in% c("matrix", "space", "space_2d") && length(declared) == 1L &&
+      .wb_operation_pack_direct_materialization(definition, receipt$original_output_name[[1L]], kind) &&
+      identical(promoted_df$status[[match_index[[i]]]], "ok") &&
+      (is.na(output$artifact_id[[1L]]) || !nzchar(output$artifact_id[[1L]])),
+      "Every artifact terminal receipt requires its genuine promoted artifact.")
+    entity_kind <- if (kind == "matrix") "matrix" else "space"
+    bindings <- DBI::dbGetQuery(bundle$con, paste0(
+      "SELECT DISTINCT entity_id,content_hash,content_identity_scheme FROM prov_run_entity_bindings ",
+      "WHERE snapshot_id=? AND run_id=? AND binding_name=? AND direction='output' AND entity_kind=?;"),
+      params = list(snapshot_id, receipt$replay_run_id[[1L]], receipt$original_output_name[[1L]], entity_kind))
+    .wb_assert(nrow(bindings) == 1L &&
+      identical(bindings$content_hash[[1L]], receipt$replayed_content_sha256[[1L]]) &&
+      identical(bindings$content_identity_scheme[[1L]], receipt$replayed_content_identity_scheme[[1L]]),
+      "Direct terminal receipt lacks its exact materialization binding.")
+    id <- bindings$entity_id[[1L]]
+    primitive <- switch(kind, matrix = wb_prim_matrix(id), space = wb_prim_space(id), space_2d = wb_prim_space_2d(id))
+    .wb_assert(inherits(workspace, "wb_promotion_workspace") &&
+      identical(workspace$bundle$dir, bundle$dir) &&
+      identical(workspace$bundle$con, bundle$con) &&
+      identical(workspace$commit_id, output$receipt_commit_id[[1L]]) &&
+      identical(workspace$pending_root, file.path(bundle$dir, "provenance", ".pending", workspace$commit_id)),
+      "Direct terminal receipts require their actual private promotion workspace.")
+    # These are newly promoted direct outputs. Their registry paths already
+    # name the final layout, while all prepared bytes (including descendants
+    # of a copied native invocation root) live under this exact pending root.
+    materialized <- bundle
+    materialized$dir <- workspace$pending_root
+    if (entity_kind == "space") .wb_space_payload_summary(materialized, id,
+      verify_hash = TRUE)
+    actual <- .wb_prov_payload_identity(materialized, primitive)
+    .wb_assert(identical(actual$content_sha256, receipt$replayed_content_sha256[[1L]]) &&
+      identical(actual$content_identity_scheme, receipt$replayed_content_identity_scheme[[1L]]),
+      "Direct terminal materialization content differs from its verified replay output.")
+  }
 
   for (i in seq_len(nrow(receipts))) {
     if (i == 1L) {
@@ -313,6 +372,7 @@
 #' @export
 wb_target_execute_plan <- function(plan, execution_bundle_dir) {
   .wb_target_plan_assert_executable(plan)
+  space_targets <- .wb_target_replay_space_targets(plan)
   destination <- .wb_target_preflight_execution_bundle(plan, execution_bundle_dir)
   bundle <- wb_open_bundle(destination, read_only = FALSE)
   on.exit(try(wb_close_bundle(bundle), silent = TRUE), add = TRUE)
@@ -347,11 +407,24 @@ wb_target_execute_plan <- function(plan, execution_bundle_dir) {
       execution_inputs, replay_map = replay_map,
       artifact_replay_map = artifact_replay_map
     )
-    result <- wb_session_run_op(
+    dispatch <- function() wb_session_run_op(
       session, bundle, as.character(row$op_name[1]),
       inputs = execution_inputs,
       notes = as.character(row$notes[1] %||% "")[1]
     )
+    if (is.null(space_targets[[run_id]])) result <- dispatch() else {
+      staged <- .wb_session_stage_bundle(bundle, session)
+      session <- staged$session
+      connection <- staged$bundle$con
+      previous <- connection@ref$wb_target_replay_space_targets
+      connection@ref$wb_target_replay_space_targets <- space_targets[[run_id]]
+      result <- tryCatch({
+        value <- dispatch()
+        .wb_assert(!length(connection@ref$wb_target_replay_space_targets$targets),
+          "Replay did not consume its exact recorded logical space targets.")
+        value
+      }, finally = connection@ref$wb_target_replay_space_targets <- previous)
+    }
     expected_registry <- (plan$registry_requests %||% data.frame())[
       as.character((plan$registry_requests %||% data.frame())$run_id) == run_id,
       , drop = FALSE]

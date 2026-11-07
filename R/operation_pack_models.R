@@ -594,7 +594,7 @@
           "Matrix-trained model source, fitted axis, or latent space changed.",
           "resolution")
       .wb_operation_pack_v3_matrix_model_fitted_space_recheck(bundle,
-        artifact_id, linkage, .plan=fitted_plan)
+        artifact_id, linkage, .plan=fitted_plan, input_name=input_name, model=model)
       fitted_plan$close()
       owned_plans[[length(owned_plans)]] <- NULL
       fitted_plan <- NULL
@@ -1104,7 +1104,20 @@
 # deliberately read-only and fails closed on missing or ambiguous evidence.
 
 .wb_operation_pack_v3_matrix_model_fitted_space_recheck <- function(bundle,
-    artifact_id, linkage, fitted_values = NULL, .plan = NULL) {
+    artifact_id, linkage, fitted_values = NULL, .plan = NULL,
+    input_name = NULL, model = NULL) {
+  if (!nzchar(as.character(artifact_id)[1]) && !is.null(input_name)) {
+    source <- .wb_completed_invocation_source(bundle, input_name, model)
+    if (is.null(source)) .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
+      "Matrix-trained model lacks its actual completed native producer.", "resolution")
+    siblings <- Filter(function(x) identical(x$kind, "space") &&
+      identical(x$space_id, linkage$paired_fitted_space_id), source$values)
+    if (length(siblings) != 1L) .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
+      "Matrix-trained model lacks its exact fitted-space producer sibling.", "resolution")
+    .wb_completed_space_association(bundle, siblings[[1L]])
+    if (!is.null(.plan)) .plan$guard()
+    return(invisible(TRUE))
+  }
   source <- bundle$staging_source_bundle %||% NULL
   if (inherits(source, "scworkbench_bundle") &&
       nrow(DBI::dbGetQuery(source$con,

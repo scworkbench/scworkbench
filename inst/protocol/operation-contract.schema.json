@@ -132,7 +132,8 @@
             "reference_policy": {
               "enum": [
                 "optional_current_provenance_v1",
-                "current_provenance_bound_v1"
+                "current_provenance_bound_v1",
+                "completed_producer_bound_v1"
               ]
             }
           }

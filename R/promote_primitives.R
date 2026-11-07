@@ -701,7 +701,7 @@ wb_promote_analysis <- function(bundle,
   if (!is.null(target_reproduction_receipts)) {
     atomic_verification <- .wb_target_reproduction_receipts_persist(
       bundle = bundle, receipts = target_reproduction_receipts,
-      promoted_df = promoted_df, snapshot_id = snapshot_id
+      promoted_df = promoted_df, snapshot_id = snapshot_id, workspace = workspace
     )
   }
 

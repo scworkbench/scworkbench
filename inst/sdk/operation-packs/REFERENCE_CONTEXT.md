@@ -7,3 +7,31 @@ A selected input follows the effective selected axis; a reference input retains 
 Pass `wb_ref_run(run_id, output)` to reuse an actual completed staged output and `wb_ref_artifact(artifact_id, output)` for a retained artifact. These references do not manufacture producer authority. Core verifies current invocation/native provenance and source occurrences. Manual/native values without a current producer claim remain unknown; an operation name alone does not establish a current producer.
 
 Readers and writers are invocation-scoped and close after completion or failure. Do not retain them or mutate the context. Missing outputs, foreign axes, repeated forbidden reads, incomplete streams, stale sources and partial mandatory sibling closures reject before successful publication. There is no public request/receipt replay API.
+# Completed native producer references (core 0.1.6)
+
+The existing current ABI accepts `completed_producer_bound_v1` on reference
+table inputs. It requires an exact completed staged native invocation or the
+existing authenticated retained artifact. `current_provenance_bound_v1` remains
+explicitly retained-only; `optional_current_provenance_v1` is unchanged.
+
+For a completed staged input, `context$inputs[[name]]$reference$status` is
+`verified_staged`. Its producer occurrence contains `source_run_id`,
+`source_transition_id` and `source_session_id`; there is no invented snapshot or
+artifact id. `source_receipt_identity` authenticates the native invocation
+record using the existing payload-manifest identity. `output_role`,
+`source_scope_identity` and source-association facts bind sibling outputs to
+that same actual producer and current scope. Retained references remain
+`verified` with genuine artifact/run/snapshot associations.
+
+Core validates the selected run/output call facts, completed native record,
+typed content and current sibling spaces before execution and checks the
+reference again before publication. Completion permits downstream computation;
+explicit promotion controls durability. A failed/incomplete, foreign, changed or
+same-byte unrelated producer does not satisfy this contract.
+
+Use occurrence evidence to validate dependencies, then keep execution-specific
+run/session/snapshot/artifact occurrence annotations in core provenance. Do not
+copy them into scientific table metadata or values. Preserve scientifically
+meaningful identifiers, logical matrix/space linkage, axes, labels, units and
+method settings. Newly clean scientific outputs use the existing exact replay
+policy; historical mixed-contract receipts are not rewritten or reinterpreted.

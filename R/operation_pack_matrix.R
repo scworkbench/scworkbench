@@ -78,6 +78,13 @@
 
 .wb_operation_pack_v5_sources_assert_current <- function(bundle,request,inputs) {
   for (contract in request$input_contracts) {
+    if (identical(contract$reference$status, "verified_staged")) {
+      observed <- .wb_completed_producer_reference(bundle, contract$name,
+        inputs[[contract$name]], request$execution_capability$source_state_identity)
+      if (!identical(observed, contract$reference)) .wb_operation_pack_v3_error(
+        "PRIMITIVE_SOURCE_STALE", "Completed staged producer changed during invocation.", "execution")
+      next
+    }
     expected <- contract$reference$source_associations
     if (!length(expected)) next
     observed <- .wb_operation_pack_v5_source_associations(bundle,contract$reference$producer_occurrence)

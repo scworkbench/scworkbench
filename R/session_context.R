@@ -553,6 +553,7 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
       run <- .wb_get_run(session, binding$run_id)
       list(session_id = session$session_id, run_id = run$run_id,
         operation = run$op_name, source_schema = run$operation_pack$schema_version,
+        params = run$params, inputs = run$inputs, source_pack = run$operation_pack,
         output = binding$output,
         graph_stage = if (identical(run$outputs[[binding$output]]$kind, "graph"))
           attr(run$outputs[[binding$output]], "graph_stage", exact = TRUE) else NULL)

@@ -1,0 +1,365 @@
+{
+  "schema_version": "scworkbench.operation_pack.current",
+  "backend": "R",
+  "namespace": "completedfixture",
+  "package": {
+    "name": "scwbCompletedProducerFixture",
+    "version": "0.0.1"
+  },
+  "entry_point": "scwbCompletedProducerFixture::register_operation_pack",
+  "operations": [
+    {
+      "name": "emit",
+      "qualified_name": "completedfixture::emit",
+      "title": "emit",
+      "description": "Fixed synthetic contract output; no statistical fit or model deserialization.",
+      "runner": ".emit",
+      "inputs": [
+        {
+          "name": "matrix",
+          "kind": "matrix",
+          "participation": "selected",
+          "reader_name": "chunks",
+          "block_size_parameter": "chunk_size",
+          "read_mode": "ordered_cells",
+          "value_policy": "nonnegative_integer_v1"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "space",
+          "kind": "space",
+          "axis_source": "matrix"
+        },
+        {
+          "name": "model",
+          "kind": "model_ref",
+          "matrix_trained_contained_model_closure_policy": {
+            "policy": "matrix_trained_contained_model_closure.v1",
+            "engine": "scvi",
+            "model_type": "scvi_train",
+            "primary_path": "model.pt",
+            "source_matrix_input": "matrix",
+            "paired_space_output": "space",
+            "latent_dimensions_parameter": "n_latent",
+            "required_sibling_terminals": [
+              "space",
+              "fit_summary"
+            ],
+            "file_order": "utf8_path_lexicographic_v1",
+            "maximum_file_count": 32,
+            "maximum_total_bytes": 1073741824
+          }
+        },
+        {
+          "name": "fit_summary",
+          "kind": "obs_table",
+          "table_type": "pca_fit_summary",
+          "entity_kind": "generic"
+        },
+        {
+          "name": "loadings",
+          "kind": "feature_table",
+          "table_type": "pca_loadings",
+          "feature_associations": {
+            "policy": "supplied",
+            "registry_source": "matrix"
+          }
+        }
+      ],
+      "dependencies": [],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "chunk_size": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 16
+          },
+          "n_latent": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 2,
+            "default": 2
+          }
+        }
+      },
+      "promotion_closure": {
+        "space": [
+          "space",
+          "model",
+          "fit_summary",
+          "loadings"
+        ],
+        "model": [
+          "space",
+          "model",
+          "fit_summary",
+          "loadings"
+        ],
+        "fit_summary": [
+          "space",
+          "model",
+          "fit_summary",
+          "loadings"
+        ],
+        "loadings": [
+          "space",
+          "model",
+          "fit_summary",
+          "loadings"
+        ]
+      }
+    },
+    {
+      "name": "project",
+      "qualified_name": "completedfixture::project",
+      "title": "project",
+      "description": "Fixed synthetic contract output; no statistical fit or model deserialization.",
+      "runner": ".project",
+      "inputs": [
+        {
+          "name": "query_matrix",
+          "kind": "matrix",
+          "participation": "selected",
+          "reader_name": "chunks",
+          "block_size_parameter": "chunk_size",
+          "read_mode": "ordered_cells",
+          "value_policy": "nonnegative_integer_v1"
+        },
+        {
+          "name": "model",
+          "kind": "model_ref",
+          "participation": "reference"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "space",
+          "kind": "space",
+          "axis_source": "query_matrix",
+          "space_id_parameter": "space_id_out"
+        },
+        {
+          "name": "projection_summary",
+          "kind": "obs_table",
+          "table_type": "scvi_project_summary",
+          "entity_kind": "generic"
+        }
+      ],
+      "dependencies": [],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "chunk_size": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 16
+          },
+          "n_latent": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 2,
+            "default": 2
+          },
+          "space_id_out": {
+            "type": "string",
+            "minLength": 1,
+            "default": "fixture_query"
+          }
+        }
+      },
+      "promotion_closure": {
+        "space": [
+          "space"
+        ],
+        "projection_summary": [
+          "projection_summary"
+        ]
+      },
+      "self_linked_contained_model_reads": [
+        {
+          "name": "fitted_model",
+          "input": "model",
+          "reader": "read_self_linked_contained_model_payload",
+          "allowed_models": [
+            {
+              "engine": "scvi",
+              "model_type": "scvi_train"
+            }
+          ],
+          "linkage_policy": "authenticated_existing_source_and_cell_linkage_v1",
+          "maximum_file_count": 32,
+          "maximum_total_bytes": 1073741824,
+          "call_discipline": "exactly_once"
+        }
+      ]
+    },
+    {
+      "name": "siblings",
+      "qualified_name": "completedfixture::siblings",
+      "title": "siblings",
+      "description": "Fixed synthetic contract output; no statistical fit or model deserialization.",
+      "runner": ".siblings",
+      "inputs": [
+        {
+          "name": "loadings",
+          "kind": "feature_table",
+          "participation": "reference",
+          "feature_associations": {
+            "policy": "supplied"
+          },
+          "reference_policy": "completed_producer_bound_v1"
+        },
+        {
+          "name": "fit_summary",
+          "kind": "obs_table",
+          "participation": "reference",
+          "reference_policy": "completed_producer_bound_v1"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "kind": "obs_table",
+          "table_type": "fixture_result",
+          "entity_kind": "generic"
+        }
+      ],
+      "dependencies": [],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "chunk_size": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 16
+          },
+          "n_latent": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 2,
+            "default": 2
+          }
+        }
+      },
+      "promotion_closure": {
+        "result": [
+          "result"
+        ]
+      }
+    },
+    {
+      "name": "retained_only",
+      "qualified_name": "completedfixture::retained_only",
+      "title": "retained_only",
+      "description": "Fixed synthetic contract output; no statistical fit or model deserialization.",
+      "runner": ".retained_only",
+      "inputs": [
+        {
+          "name": "loadings",
+          "kind": "feature_table",
+          "participation": "reference",
+          "feature_associations": {
+            "policy": "supplied"
+          },
+          "reference_policy": "current_provenance_bound_v1"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "kind": "obs_table",
+          "table_type": "fixture_result",
+          "entity_kind": "generic"
+        }
+      ],
+      "dependencies": [],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "chunk_size": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 16
+          },
+          "n_latent": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 2,
+            "default": 2
+          }
+        }
+      },
+      "promotion_closure": {
+        "result": [
+          "result"
+        ]
+      }
+    },
+    {
+      "name": "matrix_copy",
+      "qualified_name": "completedfixture::matrix_copy",
+      "title": "Fixed matrix copy",
+      "description": "Copies known fixture values without scientific fitting.",
+      "runner": ".matrix_copy",
+      "inputs": [
+        {
+          "name": "matrix",
+          "kind": "matrix",
+          "participation": "selected",
+          "reader_name": "chunks",
+          "block_size_parameter": "chunk_size",
+          "read_mode": "ordered_cells",
+          "value_policy": "nonnegative_integer_v1"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "matrix",
+          "kind": "matrix",
+          "axis_source": "matrix",
+          "matrix_id_parameter": "matrix_id_out",
+          "layer": "counts"
+        },
+        {
+          "name": "summary",
+          "kind": "obs_table",
+          "table_type": "fixture_matrix_summary",
+          "entity_kind": "generic"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "chunk_size": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 16
+          },
+          "matrix_id_out": {
+            "type": "string",
+            "minLength": 1,
+            "default": "fixture_matrix"
+          }
+        }
+      },
+      "dependencies": [],
+      "promotion_closure": {
+        "matrix": [
+          "matrix",
+          "summary"
+        ],
+        "summary": [
+          "matrix",
+          "summary"
+        ]
+      }
+    }
+  ]
+}
