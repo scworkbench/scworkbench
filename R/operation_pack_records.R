@@ -894,6 +894,9 @@
     require(all(!is.na(info$type) & as.character(info$type)=="directory") &&
       all(grepl("^transition_[A-Za-z0-9]+$",basename(pending))),"unrecognized pending generation")
   }
+  private_root <- file.path(bundle$dir,"provenance",".pending")
+  private <- if (dir.exists(private_root)) list.files(private_root,full.names=TRUE,all.files=TRUE,no..=TRUE) else character()
+  if (!length(c(records,pending,private))) return(list(records=records,recover=character(),pending=pending,private=private))
   # One batch of existing durable facts; no payload columns or hashes are read.
   committed <- DBI::dbGetQuery(bundle$con,paste0(
     "SELECT r.run_id FROM prov_runs r JOIN prov_heads h ON h.snapshot_id=r.snapshot_id ",
@@ -996,8 +999,6 @@
     info <- fs::file_info(retained,follow=FALSE,fail=FALSE)
     require(all(!is.na(info$type) & as.character(info$type)=="file"),"missing or unsafe retained primary payload")
   }
-  private_root <- file.path(bundle$dir,"provenance",".pending")
-  private <- if (dir.exists(private_root)) list.files(private_root,full.names=TRUE,all.files=TRUE,no..=TRUE) else character()
   if (length(private)) for (entry in private) {
     state <- DBI::dbGetQuery(bundle$con,"SELECT state FROM prov_commits WHERE commit_id=?;",params=list(basename(entry)))
     require(nrow(state)==1L && identical(state$state[[1L]],"complete") && !nzchar(Sys.readlink(entry)),"unknown/incomplete private promotion workspace")

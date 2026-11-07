@@ -53,15 +53,18 @@ test_completed_retirement_repeated_recovery_contract <- function() {
   for (i in 1:2) {
     counts$record <- 0L; counts$dag <- 0L
     b <- wb_open_bundle(f$root)
-    stopifnot(counts$record == 3L, counts$dag == 1L)
+    stopifnot(counts$record == 0L, counts$dag == 0L)
     wb_close_bundle(b); b <- NULL
   }
   b <- wb_open_bundle(f$root); stopifnot(wb_finalize_recipient_bundle(b)$ready)
   wb_close_bundle(b); b <- NULL
   counts$record <- 0L; counts$dag <- 0L
   b <- wb_open_bundle(f$root, read_only = TRUE)
-  stopifnot(counts$record == 3L, counts$dag == 1L)
+  stopifnot(counts$record == 0L, counts$dag == 0L)
   wb_close_bundle(b); b <- NULL
+  counts$record <- 0L; counts$dag <- 0L
+  stopifnot(wb_bundle_validation_report(f$root,level="recipient")$ok,
+    counts$record==3L,counts$dag==1L)
   TRUE
 }
 
@@ -105,12 +108,17 @@ test_pending_retirement_fault_retry_and_corruption_contract <- function() {
   error <- tryCatch(.rr_error(.wb_promotion_workspace_retire(list(bundle = b,
     retire_after_commit = paths))), finally = options(old))
   stopifnot(identical(error$code, "PRIMITIVE_OUTPUT_INVALID")); wb_close_bundle(b)
-  # Native committed payload corruption must still reject a writable recovery.
+  # Opening a completed record is readiness, while consumption and explicit
+  # recipient audit still reject corrupted payloads without mutating them.
   f <- .rr_fixture(); roots <- c(roots, f$root); b <- f$bundle
   id <- setdiff(wb_art_list(b)$artifact_id, "ground")[[1L]]
   DBI::dbExecute(b$con, "UPDATE artifact_table_rows SET row_json='{' WHERE artifact_id=?;", params = list(id))
   wb_close_bundle(b); before <- .rr_files(f$root)
-  .rr_error(wb_open_bundle(f$root)); stopifnot(identical(before, .rr_files(f$root)))
+  reopened <- wb_open_bundle(f$root)
+  .rr_error(wb_art_load(reopened,id));wb_close_bundle(reopened)
+  report <- wb_bundle_validation_report(f$root,level="recipient")
+  stopifnot(!report$ok,"OPERATION_PACK_RECIPIENT_INVALID" %in% report$diagnostics$code,
+    identical(before,.rr_files(f$root)))
   TRUE
 }
 

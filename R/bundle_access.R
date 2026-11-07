@@ -9,6 +9,11 @@
 #' @param validate If TRUE, run wb_validate_bundle().
 #' @param read_only If TRUE, open SQLite explicitly read-only and disable all
 #'   schema migration or bundle mutation. Use for recipient inspection mounts.
+#' @details
+#' Default opening checks metadata readiness and recovers recognized unfinished
+#' work when writable. It does not authenticate every completed payload/history.
+#' Request `validate=TRUE` or use [wb_bundle_validation_report()] for an explicit
+#' integrity audit; consuming getters retain their payload/producer checks.
 #' @return A bundle handle
 # pybench-parity: yes
 # pybench-counterpart: pybench.bundle.open_bundle
