@@ -2331,7 +2331,7 @@
                 "pattern": "^[a-z][a-z0-9_]*$"
               },
               "reader": {
-                "const": "read_retained_artifact_collection_item"
+                "enum": ["read_retained_artifact_collection_item", "read_completed_producer_collection_item"]
               },
               "item_key_field": {
                 "type": "string",

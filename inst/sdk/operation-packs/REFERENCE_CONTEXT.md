@@ -35,3 +35,15 @@ copy them into scientific table metadata or values. Preserve scientifically
 meaningful identifiers, logical matrix/space linkage, axes, labels, units and
 method settings. Newly clean scientific outputs use the existing exact replay
 policy; historical mixed-contract receipts are not rewritten or reinterpreted.
+
+Current core 0.1.7 adds `read_completed_producer_collection_item` as an explicit
+G4 collection opt-in. The existing `read_retained_artifact_collection_item` remains
+retained-only. Both use the existing ordinal/slot reader owner and limits. The
+new operational grant identifies staged source occurrences with actual session,
+run, transition, output and native receipt facts, without artifact/snapshot or
+lifecycle claims; retained items preserve genuine lifecycle/ancestry checks.
+No scientific payload is copied into grants. Session run references in declared
+slots establish actual parent dependencies and are revalidated against completed
+native invocations before execution and publication. Anonymous values, foreign
+sessions, incomplete invocations and substituted outputs cannot establish source
+authority. Scientific payload identity and replay policies are unchanged.

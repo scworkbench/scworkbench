@@ -253,6 +253,7 @@
   for (declaration in operation$artifact_collection_reads %||% list()) {
     name <- as.character(declaration$name)[1]
     parameter <- as.character(declaration$parameter)[1]
+    completed <- identical(declaration$reader, "read_completed_producer_collection_item")
     raw_items <- params[[parameter]] %||% list()
     if (!is.list(raw_items)) .wb_operation_pack_v3_error(
       "PYBENCH_INPUT_IDENTITY_MISMATCH",
@@ -293,44 +294,45 @@
           paste0("Required artifact collection slot is absent: ", slot_name),
           "resolution")
         if (!active) next
-        ref <- .wb_operation_pack_v3_artifact_ref(raw_ref)
-        if (is.null(ref)) .wb_operation_pack_v3_error(
-          "PYBENCH_INPUT_IDENTITY_MISMATCH",
-          "Artifact collection reference is not a symbolic artifact reference.",
-          "resolution")
-        output_name <- as.character(raw_ref$output_name %||% ref$output %||%
-          "")[1]
-        ref_key <- paste(ref$artifact_id, output_name, sep = "\034")
-        if (ref_key %in% seen) .wb_operation_pack_v3_error(
-          "PYBENCH_INPUT_IDENTITY_MISMATCH",
-          "Artifact/output reference occurs more than once in a collection.",
-          "resolution")
-        seen <- c(seen, ref_key)
-        primitive <- tryCatch(wb_art_load(bundle, ref$artifact_id),
-          error = identity)
-        if (inherits(primitive, "error") || !.wb_is_primitive(primitive))
-          .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
-            "Artifact collection reference cannot be loaded.", "resolution")
+        staged <- completed && is.list(raw_ref) && identical(raw_ref$ref_type, "run")
+        if (staged) {
+          key <- .wb_completed_collection_key(name, parameter_ordinal, slot_name)
+          selected <- .wb_completed_collection_source(bundle, key, slot_name, raw_ref)
+          primitive <- selected$value
+          output_name <- selected$reference$output_name
+        } else {
+          ref <- .wb_operation_pack_v3_artifact_ref(raw_ref)
+          if (is.null(ref)) .wb_operation_pack_v3_error(
+            "PYBENCH_INPUT_IDENTITY_MISMATCH",
+            "Artifact collection reference is not a symbolic artifact reference.", "resolution")
+          output_name <- if (is.list(raw_ref)) as.character(raw_ref$output_name %||% ref$output %||% "")[1] else ""
+          primitive <- tryCatch(wb_art_load(bundle, ref$artifact_id), error = identity)
+          if (inherits(primitive, "error") || !.wb_is_primitive(primitive))
+            .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
+              "Artifact collection reference cannot be loaded.", "resolution")
+        }
         kind <- as.character(primitive$kind)[1]
         allowed <- as.character(unlist(slot$allowed_kinds, use.names = FALSE))
         if (!kind %in% allowed) .wb_operation_pack_v3_error(
           "PYBENCH_CAPABILITY_MISMATCH",
           "Artifact collection reference kind is outside its slot allowlist.",
           "resolution")
-        input_record <- .wb_operation_pack_v2_input_descriptor(slot_name,
-          primitive, list(name = slot_name, kind = kind, required = TRUE,
-            alignment = "none"))$descriptor
-        ancestry_decl <- list(name = paste0(name, "_", resolved_ordinal,
-          "_", slot_name), input = slot_name, parameter_assertions = list())
-        ancestry <- .wb_operation_pack_v3_artifact_ancestry(bundle,
-          ancestry_decl, input_record, ref$artifact_id)
-        if (nzchar(output_name) && !identical(output_name,
-            as.character(ancestry$source_output_name)[1]))
-          .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
-            "Artifact collection output name differs from its producer output.",
-            "resolution")
-        lifecycle_identity <- .wb_operation_pack_v2_identity_plain(
-          "scworkbench.artifact.lifecycle.v1", ancestry$lifecycle)
+        if (!staged) {
+          input_record <- .wb_operation_pack_v2_input_descriptor(slot_name,
+            primitive, list(name = slot_name, kind = kind, required = TRUE,
+              alignment = "none"))$descriptor
+          ancestry_decl <- list(name = paste0(name, "_", resolved_ordinal,
+            "_", slot_name), input = slot_name, parameter_assertions = list())
+          ancestry <- .wb_operation_pack_v3_artifact_ancestry(bundle,
+            ancestry_decl, input_record, ref$artifact_id)
+          if (nzchar(output_name) && !identical(output_name,
+              as.character(ancestry$source_output_name)[1]))
+            .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
+              "Artifact collection output name differs from its producer output.",
+              "resolution")
+          lifecycle_identity <- .wb_operation_pack_v2_identity_plain(
+            "scworkbench.artifact.lifecycle.v1", ancestry$lifecycle)
+        }
         relative <- paste0("artifact_collection_reads/", name, "/",
           resolved_ordinal, "/", slot_name, "/payload.rds")
         path <- file.path(stage_root, relative)
@@ -352,27 +354,45 @@
         total_bytes <- total_bytes + bytes
         payload_manifest <- if (current) NULL else .wb_operation_pack_v3_phase5_payload_manifest(
           path, relative)
-        reference <- list(slot = slot_name, artifact_id = ref$artifact_id,
-          output_name = as.character(ancestry$source_output_name)[1],
-          kind = kind, content_identity = input_record$content_identity,
-          lifecycle_identity = lifecycle_identity,
-          ancestry_identity = .wb_operation_pack_v3_unscoped_identity(
-            ancestry$snapshot_identity),
-          payload_manifest_identity = payload_manifest)
-        reference$reference_identity <- .wb_operation_pack_v2_identity_plain(
-          "scworkbench.retained_artifact_reference.v1", reference)
+        if (staged) {
+          reference <- selected$reference
+          source_record <- selected[c("binding_key", "source_ref")]
+          source_record$reference <- reference
+        } else {
+          reference <- list(slot = slot_name, artifact_id = ref$artifact_id,
+            output_name = as.character(ancestry$source_output_name)[1],
+            kind = kind, content_identity = input_record$content_identity,
+            lifecycle_identity = lifecycle_identity,
+            ancestry_identity = .wb_operation_pack_v3_unscoped_identity(
+              ancestry$snapshot_identity),
+            payload_manifest_identity = payload_manifest)
+          reference$reference_identity <- .wb_operation_pack_v2_identity_plain(
+            "scworkbench.retained_artifact_reference.v1", reference)
+          if (completed) {
+            reference$source_mode <- "retained_producer_v1"
+            reference$producer_occurrence <- list(snapshot_id = ancestry$source_snapshot_id,
+              run_id = ancestry$source_run_id, output = ancestry$source_output_name)
+            reference$reference_identity <- NULL
+            reference$reference_identity <- .wb_operation_pack_v2_identity_plain("scworkbench.input.binding", reference)
+          }
+          source_record <- list(reference = reference, ancestry = ancestry,
+            ancestry_declaration = ancestry_decl)
+        }
+        ref_key <- if (completed) paste(reference$producer_occurrence$run_id,
+          reference$output_name, sep = "\034") else paste(reference$artifact_id, output_name, sep = "\034")
+        if (ref_key %in% seen) .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
+          "Artifact/output reference occurs more than once in a collection.", "resolution")
+        seen <- c(seen, ref_key)
         refs[[length(refs) + 1L]] <- reference
         item_values[[slot_name]] <- private_primitive
-        source_snapshots[[ref_key]] <- list(reference = reference,
-          ancestry = ancestry, primitive = primitive,
-          ancestry_declaration = ancestry_decl)
+        source_snapshots[[paste(name, parameter_ordinal, slot_name, sep = ":")]] <- source_record
       }
       descriptor <- list(parameter_ordinal = as.integer(parameter_ordinal),
         resolved_ordinal = as.integer(resolved_ordinal),
         item_key = keys[[parameter_ordinal]],
         order_value = orders[[parameter_ordinal]], references = refs)
       descriptor$item_identity <- .wb_operation_pack_v2_identity_plain(
-        "scworkbench.retained_artifact_collection_item.v1", descriptor)
+        if (completed) "scworkbench.input.binding" else "scworkbench.retained_artifact_collection_item.v1", descriptor)
       if (!length(refs)) .wb_operation_pack_v3_error(
         "PYBENCH_INPUT_IDENTITY_MISMATCH",
         "Artifact collection item activates no declared reference slot.",
@@ -389,11 +409,12 @@
       function(x) list(resolved_ordinal = x$resolved_ordinal,
         item_key = x$item_key, item_identity = x$item_identity)))
     collection_identity <- .wb_operation_pack_v2_identity_plain(
-      "scworkbench.retained_artifact_collection.v1", collection)
+      if (completed) "scworkbench.input.binding" else "scworkbench.retained_artifact_collection.v1", collection)
     grant <- list(schema =
-        "scworkbench.operation_pack.retained_artifact_collection_grant.v1",
+        if (completed) "scworkbench.operation_pack.completed_producer_collection_grant.v1" else
+          "scworkbench.operation_pack.retained_artifact_collection_grant.v1",
       name = name, parameter = parameter,
-      reader = "read_retained_artifact_collection_item",
+      reader = declaration$reader,
       limits = list(minimum_items = as.integer(declaration$minimum_items),
         maximum_items = as.integer(declaration$maximum_items),
         maximum_references = as.integer(declaration$maximum_references),
@@ -758,12 +779,15 @@
         list(), `[[`, character(1), "name"))
     artifact_values <- attr(request, "operation_pack_v3_artifact_collection_values") %||% list()
     state$artifact_collection_calls <- list()
-    if (length(artifact_grants))
-        adapter$readers$read_retained_artifact_collection_item <- function(collection_name, resolved_ordinal, slot) {
+    for (reader_name in unique(vapply(artifact_grants, `[[`, character(1), "reader"))) local({
+        selected_reader <- reader_name
+        adapter$readers[[selected_reader]] <<- function(collection_name, resolved_ordinal, slot) {
             collection_name <- as.character(collection_name)[1]
             resolved_ordinal <- as.integer(resolved_ordinal)[1]
             slot <- as.character(slot)[1]
             grant <- artifact_grants[[collection_name]]
+            if (is.null(grant) || !identical(grant$reader, selected_reader))
+                .wb_operation_pack_v3_error("PYBENCH_CAPABILITY_MISMATCH", "Collection reader is outside its declared source mode.", "execution")
             calls <- state$artifact_collection_calls[[collection_name]] %||% list()
             expected <- do.call(c, lapply(grant$items, function(item) lapply(item$references, function(ref) list(ordinal = item$resolved_ordinal,
                 slot = ref$slot, reference = ref))))
@@ -778,11 +802,13 @@
             value <- artifact_values[[collection_name]][[resolved_ordinal]][[slot]]
             result <- list(grant_identity = .wb_operation_pack_v3_unscoped_identity(grant$grant_identity), resolved_ordinal = resolved_ordinal,
                 slot = slot, reference_identity = next_call$reference$reference_identity, content_identity = next_call$reference$content_identity)
-            result$result_identity <- .wb_operation_pack_v2_identity_plain("scworkbench.operation_pack.retained_artifact_collection_result.v1",
-                result)
+            result$result_identity <- .wb_operation_pack_v2_identity_plain(
+                if (identical(selected_reader, "read_completed_producer_collection_item")) "scworkbench.input.binding" else
+                  "scworkbench.operation_pack.retained_artifact_collection_result.v1", result)
             state$artifact_collection_calls[[collection_name]][[length(calls) + 1L]] <- list(result = result, reference = next_call$reference)
             .wb_operation_pack_v2_deep_copy(value)
         }
+    })
     axis_grants <- stats::setNames(request$named_cell_axis_collection_grants %||% list(), vapply(request$named_cell_axis_collection_grants %||%
         list(), `[[`, character(1), "name"))
     axis_values <- attr(request, "operation_pack_v3_named_axis_values") %||% list()
@@ -907,6 +933,13 @@
     artifact_sources <- attr(request, "operation_pack_v3_artifact_collection_sources") %||% list()
     for (source in artifact_sources) {
         ref <- source$reference
+        if (identical(ref$source_mode, "completed_staged_producer_v1")) {
+            observed <- .wb_completed_collection_source(bundle, source$binding_key, ref$slot, source$source_ref)
+            if (!identical(observed$reference, ref))
+                .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
+                  "Completed collection producer changed before publication.", "audit")
+            next
+        }
         primitive <- tryCatch(wb_art_load(bundle, ref$artifact_id), error = identity)
         if (inherits(primitive, "error"))
             .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH", "Artifact collection source disappeared before publication.",

@@ -510,6 +510,33 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
   .wb_validate_resolved_op_inputs(op_name, resolved)
   .wb_session_validate_dependencies(session, resolved, parents,
     .bindings = dependency_bindings)
+  # Only explicit completed-collection declarations may bind session run refs.
+  # Values are temporary resolver inputs; operational grants carry refs/identities.
+  collection_values <- list(); collection_bindings <- list(); collection_parents <- character()
+  declarations <- graph_operation$artifact_collection_reads %||% list()
+  for (declaration in declarations) if (identical(declaration$reader,
+      "read_completed_producer_collection_item")) {
+    items <- inputs[[declaration$parameter]] %||% list()
+    for (ordinal in seq_along(items)) for (slot in declaration$reference_slots) {
+      ref <- items[[ordinal]][[slot$field]]
+      if (!is.list(ref) || !identical(ref$ref_type, "run")) next
+      .wb_validate_reference_shape(ref, "completed collection slot")
+      run <- .wb_get_run(session, ref$run_id)
+      .wb_assert(ref$output %in% names(run$outputs), "Completed collection producer output is absent.")
+      kind <- run$outputs[[ref$output]]$kind
+      .wb_assert(kind %in% unlist(slot$allowed_kinds, use.names = FALSE),
+        "Completed collection producer kind is outside its slot allowlist.")
+      key <- .wb_completed_collection_key(declaration$name, ordinal, slot$slot)
+      rr <- .wb_resolve_input(work_bundle, session, key, kind, stats::setNames(list(ref), key))
+      collection_values[[key]] <- rr$value
+      collection_bindings[[key]] <- rr$dependency
+      collection_parents <- unique(c(collection_parents, rr$parents))
+    }
+  }
+  if (length(collection_values)) .wb_session_validate_dependencies(session, collection_values,
+    collection_parents, .bindings = collection_bindings)
+  parents <- unique(c(parents, collection_parents))
+  dependency_bindings <- c(dependency_bindings, collection_bindings)
   attr(resolved, "operation_pack_v4_matrix_source_selections") <- matrix_source_selections
 
   # This is the sole operation-runner ownership point for effective cells.
@@ -560,6 +587,8 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
     })
   }
   work_bundle$pybench_session_binding$input_refs <- inputs
+  for (key in names(collection_values))
+    .wb_completed_invocation_source(work_bundle, key, collection_values[[key]])
   if (!is.null(session$durable)) {
     .wb_session_operation_marker(session, op_name = op_name, run_id = planned_run_id)
     completed_operation <- FALSE

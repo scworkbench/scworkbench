@@ -1,6 +1,6 @@
 # A completed staged invocation is a producer occurrence, not a durability
 # claim. Only the core-issued selected run/output binding locates this record.
-.wb_completed_invocation_source <- function(bundle, name, value) {
+.wb_completed_invocation_source <- function(bundle, name, value = NULL) {
   binding <- bundle$pybench_session_binding$source_runs[[name]]
   if (is.null(binding)) return(NULL)
   fail <- function(message) .wb_operation_pack_v3_error(
@@ -14,17 +14,28 @@
   committed <- .wb_pack_published_primitive(bundle, binding$run_id)$committed
   checked <- .wb_operation_pack_record_validate(path, load_payloads = TRUE,
     bundle = if (isTRUE(committed)) bundle else NULL)
+  # Validation may open graph siblings even when the selected source is a
+  # table/model. Keep only requested graph ownership; unused readers must close.
+  for (sibling in setdiff(names(checked$retained_payloads), binding$output)) {
+    if (identical(checked$retained_payloads[[sibling]]$kind, "graph")) {
+      stage <- attr(checked$retained_payloads[[sibling]], "graph_stage", exact = TRUE)
+      if (is.environment(stage)) .wb_graph_stage_discard(stage)
+      checked$retained_payloads[[sibling]] <- NULL
+    }
+  }
   ledger <- checked$ledger
   output <- Filter(function(x) identical(x$name, binding$output), ledger$outputs %||% list())
   if (!isTRUE(checked$ok) || !identical(ledger$completion, "complete") ||
       !identical(ledger$run_id, binding$run_id) ||
       !identical(ledger$operation, binding$operation) || length(output) != 1L ||
-      !identical(output[[1L]]$kind, value$kind) ||
       !.wb_pack_call_matches(ledger, binding$operation, binding$params,
         binding$source_pack, binding$inputs))
     fail("Selected staged producer is not its exact completed native output.")
   expected <- checked$retained_payloads[[binding$output]]
   if (is.null(expected)) fail("Selected completed producer output is unavailable.")
+  if (is.null(value)) value <- expected
+  if (!.wb_is_primitive(value) || !identical(output[[1L]]$kind, value$kind))
+    fail("Selected staged producer is not its exact completed native output kind.")
   if (value$kind %in% c("space", "space_2d")) {
     if (!identical(value$space_id, expected$space_id))
       fail("Selected staged space differs from its completed producer output.")
@@ -213,4 +224,29 @@
   value$grant_identity <- .wb_operation_pack_v2_identity_scoped(value$schema,
     "grant excluding grant_identity", value)
   value
+}
+
+# Slot names are private binding keys, never execution or durability identifiers.
+.wb_completed_collection_key <- function(collection, ordinal, slot) {
+  paste("collection", collection, as.integer(ordinal), slot, sep = ":")
+}
+
+.wb_completed_collection_source <- function(bundle, key, slot, ref) {
+  binding <- bundle$pybench_session_binding$source_runs[[key]]
+  .wb_operation_pack_assert(!is.null(binding) && identical(ref$ref_type, "run") &&
+    identical(ref$run_id, binding$run_id) && identical(ref$output, binding$output),
+    "PYBENCH_INPUT_IDENTITY_MISMATCH", "Collection slot lacks its exact core-issued completed producer binding.")
+  source <- .wb_completed_invocation_source(bundle, key)
+  value <- source$values[[binding$output]]
+  identity <- .wb_prov_payload_identity(bundle, value,
+    staging_bundle = bundle$staging_source_bundle)
+  reference <- list(slot = slot, source_mode = "completed_staged_producer_v1",
+    artifact_id = NULL, output_name = binding$output, kind = value$kind,
+    content_identity = list(scheme = identity$content_identity_scheme, sha256 = identity$content_sha256),
+    producer_occurrence = list(run_id = binding$run_id, output = binding$output,
+      session_id = binding$session_id, transition_id = basename(source$path)),
+    source_receipt_identity = source$receipt_identity)
+  reference$reference_identity <- .wb_operation_pack_v2_identity_plain(
+    "scworkbench.input.binding", reference)
+  list(reference = reference, value = value, binding_key = key, source_ref = ref)
 }

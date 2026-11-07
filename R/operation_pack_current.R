@@ -1508,11 +1508,18 @@
   attr(request, "operation_pack_v3_named_axis_sources") <- named$sources
   attr(request, "operation_pack_v3_optional_display_values") <- displays$values
   attr(request, "operation_pack_v3_optional_display_sources") <- displays$sources
-  facts <- lapply(collections$sources, function(source) list(name = paste0("artifact_collection:", source$reference$slot),
-    kind = "artifact_ancestry", reference = paste0("artifact:", source$reference$artifact_id), count = 1L,
-    content_identity = source$reference$content_identity,
-    producer_occurrence = list(snapshot_id = source$ancestry$source_snapshot_id,
-      run_id = source$ancestry$source_run_id, output = source$ancestry$source_output_name)))
+  facts <- lapply(collections$sources, function(source) {
+    if (identical(source$reference$source_mode, "completed_staged_producer_v1")) return(list(
+      name = paste0("artifact_collection:", source$reference$slot), kind = source$reference$kind,
+      reference = paste0("run:", source$reference$producer_occurrence$run_id, "/", source$reference$output_name),
+      count = 1L, content_identity = source$reference$content_identity,
+      producer_occurrence = source$reference$producer_occurrence))
+    list(name = paste0("artifact_collection:", source$reference$slot), kind = "artifact_ancestry",
+      reference = paste0("artifact:", source$reference$artifact_id), count = 1L,
+      content_identity = source$reference$content_identity,
+      producer_occurrence = list(snapshot_id = source$ancestry$source_snapshot_id,
+        run_id = source$ancestry$source_run_id, output = source$ancestry$source_output_name))
+  })
   # Carry native source identities into the ordinary provenance binding owner.
   # Selection identity and native registry identity describe different facts.
   cell_set_fact <- function(name, role, count, selection) {
