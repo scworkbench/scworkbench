@@ -895,10 +895,15 @@
       all(grepl("^transition_[A-Za-z0-9]+$",basename(pending))),"unrecognized pending generation")
   }
   private_root <- file.path(bundle$dir,"provenance",".pending")
-  private_status <- .wb_path_status(bundle$dir,file.path("provenance",".pending"),
-    expected_type="directory",must_exist=FALSE,purpose="promotion recovery readiness")
   private_link <- Sys.readlink(private_root)
-  require(isTRUE(private_status$ok) && (is.na(private_link) || !nzchar(private_link)),"unsafe private promotion root")
+  if (file.exists(private_root) || dir.exists(private_root) || (!is.na(private_link) && nzchar(private_link))) {
+    private_type <- fs::file_info(private_root,follow=FALSE,fail=FALSE)$type[[1L]]
+    require(!is.na(private_type) && as.character(private_type)=="directory" &&
+      (is.na(private_link) || !nzchar(private_link)),"unsafe private promotion root")
+  }
+  # Existing session overlays may read through a source provenance directory.
+  # An empty pending root is no recovery work. Every actual workspace below
+  # still requires contained ownership before it can enter mutation.
   private <- if (dir.exists(private_root)) list.files(private_root,full.names=TRUE,all.files=TRUE,no..=TRUE) else character()
   if (!length(c(records,pending,private))) return(list(records=records,recover=character(),pending=pending,private=private))
   # One batch of existing durable facts; no payload columns or hashes are read.
@@ -1019,7 +1024,7 @@
   if (length(private)) for (entry in private) {
     state <- DBI::dbGetQuery(bundle$con,"SELECT state FROM prov_commits WHERE commit_id=?;",params=list(basename(entry)))
     require(nrow(state)==1L && identical(state$state[[1L]],"complete") && !nzchar(Sys.readlink(entry)),"unknown/incomplete private promotion workspace")
-    contained <- .wb_path_status(bundle$dir,entry,expected_type="directory",must_exist=TRUE,purpose="completed private promotion workspace")
+    contained <- .wb_path_status(bundle$dir,file.path("provenance",".pending",basename(entry)),expected_type="directory",must_exist=TRUE,purpose="completed private promotion workspace")
     require(isTRUE(contained$ok),"unsafe private promotion workspace")
     contents <- as.character(fs::dir_ls(entry,recurse=TRUE,all=TRUE,follow=FALSE))
     require(all(dir.exists(contents)) && !any(nzchar(Sys.readlink(contents))),"private promotion workspace contains unresolved payloads")
