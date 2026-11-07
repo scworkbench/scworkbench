@@ -46,7 +46,7 @@ test_capsule_provenance_pass_contract <- function() {
   stopifnot(RSQLite::sqliteIsTransacting(b$con));DBI::dbRollback(b$con)
   .wb_entity_lifecycle_upsert(b$con,"artifact","ground")
   DBI::dbBegin(b$con)
-  DBI::dbExecute(b$con,"UPDATE entity_lifecycle SET lifecycle_state='tombstoned' WHERE entity_kind='artifact' AND entity_id='ground';")
+  DBI::dbExecute(b$con,"UPDATE entity_lifecycle SET lifecycle_state='retracted' WHERE entity_kind='artifact' AND entity_id='ground';")
   stopifnot(grepl("CAPSULE_INPUT_NOT_CURRENT",conditionMessage(.cp_error(.wb_capsule_inputs_prepare(b,refs[1L]))),fixed=TRUE))
   DBI::dbRollback(b$con)
   .cp_error(.wb_capsule_inputs_prepare(b,list(absent=wb_ref_entity("artifact","absent"))))
@@ -96,48 +96,78 @@ test_capsule_source_file_changes_contract <- function() {
 }
 
 
+.cp_published_fixture <- function() {
+  b <- .cp_fixture(); wb_operation_pack_load("scwbStatistics")
+  ref <- wb_ref_artifact("ground","source_table")
+  x <- wb_session_run_op(wb_session_new(),b,"scwbstatistics::keyed_numeric_compare",
+    inputs=list(a=ref,b=ref,a_keys="id",b_keys="id",a_values="value",b_values="value",compare_space="raw"))
+  promoted <- wb_session_promote_current(b,x$session,outputs=names(x$run$outputs))
+  wb_session_discard(x$session)
+  ids <- promoted$promoted$artifact_id[promoted$promoted$status=="ok"]
+  ids <- ids[vapply(ids,function(id)nrow(wb_art_load(b,id)$table)>1L,logical(1))]
+  stopifnot(length(ids)>0L)
+  list(bundle=b,id=ids[[1L]])
+}
+
 test_recovery_stored_table_identity_contract <- function() {
-  b <- .cp_fixture()
+  f <- .cp_published_fixture(); b <- f$bundle; id <- f$id
   on.exit({try(wb_close_bundle(b),silent=TRUE);unlink(b$dir,recursive=TRUE)},add=TRUE)
-  value <- wb_art_load(b,"ground")
+  value <- wb_art_load(b,id)
   expected <- .wb_prov_payload_identity(b,value)
-  stopifnot(identical(expected$content_sha256,.wb_prov_stored_table_content_sha256(b$con,"ground")),
-    identical(expected$content_identity_scheme,.wb_table_stored_identity_scheme(b$con,"ground")))
-  producer <- .wb_certificate_producer(b$con,"artifact","ground")
+  stopifnot(identical(expected$content_sha256,.wb_prov_stored_table_content_sha256(b$con,id)),
+    identical(expected$content_identity_scheme,.wb_table_stored_identity_scheme(b$con,id)))
+  producer <- .wb_certificate_producer(b$con,"artifact",id)
   published <- .wb_pack_published_primitive(b,producer$run_id,producer$output$output_name)
   stopifnot(isTRUE(published$published),identical(published$value,value))
-  DBI::dbExecute(b$con,"UPDATE artifact_table_rows SET row_json=? WHERE artifact_id='ground' AND row_idx=(SELECT MIN(row_idx) FROM artifact_table_rows WHERE artifact_id='ground');",params=list('{"id":"a","value":9}'))
+  DBI::dbExecute(b$con,"UPDATE artifact_table_rows SET row_json='{}' WHERE artifact_id=? AND row_idx=(SELECT MIN(row_idx) FROM artifact_table_rows WHERE artifact_id=?);",params=list(id,id))
   .cp_error(.wb_pack_published_primitive(b,producer$run_id,producer$output$output_name))
   TRUE
 }
 
-
 test_recovery_table_payload_claims_contract <- function() {
   for (fault in c("row","header","meta","order","missing")) {
-    b <- .cp_fixture()
+    cat("TABLE_PAYLOAD_FAULT",fault,"\n");flush.console()
+    f <- .cp_published_fixture(); b <- f$bundle; id <- f$id
     tryCatch({
-      expected <- .wb_prov_stored_table_content_sha256(b$con,"ground")
-      producer <- .wb_certificate_producer(b$con,"artifact","ground")
+      expected <- .wb_prov_stored_table_content_sha256(b$con,id)
+      producer <- .wb_certificate_producer(b$con,"artifact",id)
       check <- function() .wb_pack_published_primitive(b,producer$run_id,producer$output$output_name)
       stopifnot(isTRUE(check()$published))
       DBI::dbBegin(b$con)
-      if (fault=="row") DBI::dbExecute(b$con,"UPDATE artifact_table_rows SET row_json=? WHERE artifact_id='ground' AND row_idx=(SELECT MIN(row_idx) FROM artifact_table_rows WHERE artifact_id='ground');",params=list('{"id":"a","value":9}'))
-      if (fault=="header") DBI::dbExecute(b$con,"UPDATE artifact_tables SET table_type='changed' WHERE artifact_id='ground';")
-      if (fault=="meta") DBI::dbExecute(b$con,"UPDATE artifact_tables SET meta_json='{}' WHERE artifact_id='ground';")
+      if (fault=="row") DBI::dbExecute(b$con,"UPDATE artifact_table_rows SET row_json='{}' WHERE artifact_id=? AND row_idx=(SELECT MIN(row_idx) FROM artifact_table_rows WHERE artifact_id=?);",params=list(id,id))
+      if (fault=="header") DBI::dbExecute(b$con,"UPDATE artifact_tables SET table_type='changed' WHERE artifact_id=?;",params=list(id))
+      if (fault=="meta") DBI::dbExecute(b$con,"UPDATE artifact_tables SET meta_json=json_set(meta_json,'$.repair_corruption','changed') WHERE artifact_id=?;",params=list(id))
       if (fault=="order") {
-        idx <- DBI::dbGetQuery(b$con,"SELECT MIN(row_idx)+MAX(row_idx) n FROM artifact_table_rows WHERE artifact_id='ground';")$n
-        DBI::dbExecute(b$con,"UPDATE artifact_table_rows SET row_idx=row_idx+1000 WHERE artifact_id='ground';")
-        DBI::dbExecute(b$con,"UPDATE artifact_table_rows SET row_idx=?-row_idx WHERE artifact_id='ground';",params=list(idx+1000L))
+        idx <- DBI::dbGetQuery(b$con,"SELECT MIN(row_idx)+MAX(row_idx) n FROM artifact_table_rows WHERE artifact_id=?;",params=list(id))$n
+        DBI::dbExecute(b$con,"UPDATE artifact_table_rows SET row_idx=row_idx+1000 WHERE artifact_id=?;",params=list(id))
+        DBI::dbExecute(b$con,"UPDATE artifact_table_rows SET row_idx=?-row_idx WHERE artifact_id=?;",params=list(idx+1000L,id))
       }
-      if (fault=="missing") DBI::dbExecute(b$con,"DELETE FROM artifact_table_rows WHERE artifact_id='ground' AND row_idx=(SELECT MIN(row_idx) FROM artifact_table_rows WHERE artifact_id='ground');")
-      actual <- tryCatch(.wb_prov_stored_table_content_sha256(b$con,"ground"),error=identity)
+      if (fault=="missing") DBI::dbExecute(b$con,"DELETE FROM artifact_table_rows WHERE artifact_id=? AND row_idx=(SELECT MIN(row_idx) FROM artifact_table_rows WHERE artifact_id=?);",params=list(id,id))
+      actual <- tryCatch(.wb_prov_stored_table_content_sha256(b$con,id),error=identity)
       stopifnot(inherits(actual,"error") || !identical(actual,expected))
-      # Published-primitive authority deliberately uses its committed auxiliary
-      # reader; direct stored hashing above sees this connection's live writes.
+      # Published authority intentionally reads committed state. The direct
+      # stored owner above independently sees the caller's uncommitted writes.
       stopifnot(isTRUE(check()$published))
       DBI::dbCommit(b$con)
       .cp_error(check())
     },finally={try(wb_close_bundle(b),silent=TRUE);unlink(b$dir,recursive=TRUE)})
   }
+  TRUE
+}
+
+
+test_provenance_group_folding_conflicts_contract <- function() {
+  a <- .wb_prov_bundle_node(id="artifact:owned",node_type="artifact",label="owned",snapshot_id="s1")
+  b <- a; b$snapshot_id <- "s2"; b$snapshot_ids <- .wb_prov_snapshot_ids_json("s2")
+  folded <- .wb_prov_canonicalize_nodes(rbind(a,b,a))
+  stopifnot(nrow(folded)==1L,identical(.wb_prov_snapshot_ids(folded$snapshot_id,folded$snapshot_ids),c("s1","s2")))
+  b$label <- "conflict"
+  stopifnot(identical(.cp_error(.wb_prov_canonicalize_nodes(rbind(a,b)))$code,"PROVENANCE_NODE_CONFLICT"))
+  a <- .wb_prov_bundle_edge(from="artifact:owned",to="run:owned",edge_type="CONSUMES",label="input",run_id="r1",snapshot_id="s1")
+  b <- a; b$snapshot_id <- "s2"; b$snapshot_ids <- .wb_prov_snapshot_ids_json("s2")
+  folded <- .wb_prov_canonicalize_edges(rbind(a,b,a))
+  stopifnot(nrow(folded)==1L,identical(.wb_prov_snapshot_ids(folded$snapshot_id,folded$snapshot_ids),c("s1","s2")))
+  b$run_id <- "conflict"
+  stopifnot(identical(.cp_error(.wb_prov_canonicalize_edges(rbind(a,b)))$code,"PROVENANCE_EDGE_CONFLICT"))
   TRUE
 }
