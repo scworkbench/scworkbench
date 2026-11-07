@@ -76,40 +76,33 @@ Use the site's actual container executable and scheduler-provided device setup.
 Do not seize a GPU from the Council model server. The script must end with
 `SCVI_GPU_SMOKE_PASS`; CPU fallback or an unavailable-GPU stop is not a pass.
 
-The current profile retains Statistics 0.1.6 at
-05c49d86447ffafe966936e5c1a92f8a607e00b2, PyBench 608066e and every other pack
-pin: 68 packed plus five core operations (73 total). The required engine ancestry
-anchor remains e5622ddb4983e61ca0c9470dd1ea352a67f77cd3. The accepted staged-model source-authority
-core is 31e3ab26305d0b9fe305edc513cd9d0aee8c6983; packaging descendants retain
-identical R/src sources to that pin. Latent stays at qualified 9e98f1f rather than
-README-only remote 328b677. No scientific method/dependency/GPU asset changed.
+The November 7 combined provenance profile selects accepted core
+`1ed7cd166e3df7059bb275f61646d812fe83d6c5` (0.1.7). Packaging descendants
+retain identical R/src files. The required ancestry anchor remains
+`e5622ddb4983e61ca0c9470dd1ea352a67f77cd3`. Exact pack pins and manifest
+identities are recorded in profile.json: 68 packed plus five core operations,
+73 total. PyBench remains at 608066e77583a37d9187a7bb5c8a5c49c082b17d.
 
-For this native AMD64 refresh, use the November5 source-tables-statistics SIF
-(SHA256 7f722b5df0ed3d1eba1178a5219a64584c46c4ed7161267be7e75c9cf6ca32e7).
-Preserve every remaining older image and choose new November6 output/context
-names with a `-recovery-validation` suffix. Record actual new labels, checksum,
-final-path receipt and installed recovery/fallback/corruption/recipient checks.
-Reuse accepted numerical/model/GPU/scVI/PeakVI evidence; no new fits/full suite
-or original-study speedup is implied. The unchanged old model-payload atomicity
-test has a disclosed identical baseline failure, not a qualified pass.
+Representation 0.1.1 and Latent 0.1.6 accept authenticated completed staged
+producers and remove execution-occurrence fields from scientific outputs.
+Trajectory 0.1.3 and GenePrograms 0.1.1 apply the accepted provenance cleanup.
+Scientific numerical functions, native code, Python assets and dependencies are
+unchanged. Old output receipts retain their original contract and hashes.
+Latent includes the README-only remote 328b677 by an ordinary merge; all other
+files match accepted 3e311799a3d9f0684d0e64946fda51c70b3a76df.
+Trajectory requires core >= 0.1.7; Representation and Latent require >= 0.1.6.
+
+Use the November 6 staged-model AMD64 SIF as the dependency base, SHA256
+`43bc74a107c1a2ab421f060cd47757c97b6845123b731f7959e88e9fbe959a12`.
+Choose fresh `20261107-combined-provenance` output/context paths and generate
+a fresh final-path installation receipt. Preserve all earlier images/evidence.
+Record actual image labels, installed identities, profile checks and checksum.
+Reuse accepted scientific/GPU qualification; no new fits or full-suite pass is
+implied. The inherited model-payload atomicity fixture has a disclosed identical
+baseline failure. Final affected replay and full-study readiness are separate
+gates; source acceptance alone does not authorize the primary study launch.
 
 For packaging-only checks, run `tests/profile/run_standard_profile_matrix.R` with
 `SCWB_PROFILE_CATALOG_ONLY=1`. This retains installer/identity/activation/negative/
 rollback/idempotence checks while skipping scientific dispatch and lifecycle runs.
 The default matrix still selects its scientific lifecycle checks.
-
-The November 6 staged-model refresh authenticates only exact core-created linked
-model projections against their committed source rows, completed native producer
-occurrence/content and strict source tree. Regular private COW trees retain normal
-validation. The getter does not eagerly copy model trees or admit arbitrary links.
-The new dependency base is the November 6 recovery-validation AMD64 SIF, SHA256
-`bfb401cb621033a930ce06dec0a3ab9c990b0cdc6be5060c47f51dadde8da52b`.
-Use distinct `-staged-model` output/context names and a fresh installation receipt.
-All pack, PyBench, profile, dependency and GPU assets remain pinned as above.
-The earlier dependency-base paragraph documents the preceding recovery refresh.
-
-The saved diagnostic003 model query passed with zero fits; that focused retained
-execution is not a numerical oracle or full-study/replay qualification. The separate
-recipient producer-binding defect remains unresolved. Private linked staging
-overlays are not standalone public recipient bundles. Preserve these limits in
-delivery records; no new fits or full suite are implied by this packaging refresh.
