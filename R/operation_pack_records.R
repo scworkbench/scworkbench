@@ -873,19 +873,166 @@
         retained_payloads = values, published_outputs = published_outputs, unavailable_outputs = unavailable_outputs)
 }
 
-.wb_operation_pack_v2_recover <- function(bundle) {
+# Invocation metadata describes publication/recovery state, not current payload
+# authenticity. Full validation remains explicit and in consuming getters.
+.wb_operation_pack_open_inventory <- function(bundle) {
   root <- .wb_operation_pack_v2_store(bundle)
-  pending <- file.path(root, ".pending")
-  if (dir.exists(pending)) for (entry in list.dirs(pending, recursive = FALSE, full.names = TRUE))
-    unlink(entry, recursive = TRUE, force = TRUE)
-  records <- if (dir.exists(root)) setdiff(list.dirs(root, recursive = FALSE, full.names = TRUE), pending) else character()
+  require <- function(ok, message) .wb_operation_pack_assert(isTRUE(ok),
+    "PRIMITIVE_OUTPUT_INVALID", paste0("Invocation readiness refused; state preserved: ",message))
+  status <- .wb_path_status(bundle$dir,"operation_calls",expected_type="directory",must_exist=FALSE,purpose="invocation readiness")
+  require(isTRUE(status$ok) && (!file.exists(root) || !nzchar(Sys.readlink(root))),"unsafe invocation root")
+  entries <- if (dir.exists(root)) list.files(root,full.names=TRUE,all.files=TRUE,no..=TRUE) else character()
+  pending_root <- file.path(root,".pending")
+  records <- setdiff(entries,pending_root)
+  if (length(entries)) {
+    info <- fs::file_info(entries,follow=FALSE,fail=FALSE)
+    require(all(!is.na(info$type) & as.character(info$type)=="directory"),"unknown or unsafe invocation entry")
+  }
+  pending <- if (dir.exists(pending_root)) list.files(pending_root,full.names=TRUE,all.files=TRUE,no..=TRUE) else character()
+  if (length(pending)) {
+    info <- fs::file_info(pending,follow=FALSE,fail=FALSE)
+    require(all(!is.na(info$type) & as.character(info$type)=="directory") &&
+      all(grepl("^transition_[A-Za-z0-9]+$",basename(pending))),"unrecognized pending generation")
+  }
+  # One batch of existing durable facts; no payload columns or hashes are read.
+  committed <- DBI::dbGetQuery(bundle$con,paste0(
+    "SELECT r.run_id FROM prov_runs r JOIN prov_heads h ON h.snapshot_id=r.snapshot_id ",
+    "JOIN prov_commits c ON c.commit_id=h.commit_id WHERE c.state='complete' UNION ",
+    "SELECT o.run_id FROM prov_run_outputs o JOIN prov_heads h ON h.snapshot_id=o.snapshot_id ",
+    "JOIN prov_commits c ON c.commit_id=h.commit_id WHERE c.state='complete' UNION ",
+    "SELECT b.run_id FROM prov_run_entity_bindings b JOIN prov_commits c ON c.commit_id=b.commit_id ",
+    "WHERE c.state='complete';"))$run_id
+  outputs <- DBI::dbGetQuery(bundle$con,paste0(
+    "SELECT DISTINCT o.run_id,o.output_name,o.primitive_kind,o.artifact_id,",
+    "a.type AS native_kind,a.provenance_snapshot_id,o.snapshot_id ",
+    "FROM prov_run_outputs o JOIN prov_heads h ON h.snapshot_id=o.snapshot_id ",
+    "JOIN prov_commits c ON c.commit_id=h.commit_id LEFT JOIN artifacts a ON a.artifact_id=o.artifact_id ",
+    "WHERE c.state='complete';"))
+  groups <- split(seq_len(nrow(outputs)),paste(outputs$run_id,outputs$output_name,sep="\034"))
+  spaces <- DBI::dbGetQuery(bundle$con,paste0(
+    "SELECT DISTINCT b.run_id,b.binding_name,b.entity_id FROM prov_run_entity_bindings b ",
+    "JOIN prov_commits c ON c.commit_id=b.commit_id WHERE c.state='complete' ",
+    "AND b.direction='output' AND b.entity_kind='space';"))
+  space_groups <- split(seq_len(nrow(spaces)),paste(spaces$run_id,spaces$binding_name,sep="\034"))
+  registries <- DBI::dbGetQuery(bundle$con,paste0(
+    "SELECT DISTINCT m.run_id FROM prov_registry_mutations m JOIN prov_commits c ON c.commit_id=m.commit_id ",
+    "WHERE c.state='complete' AND m.registry_type='operation_pack_cell_set_family';"))$run_id
+  # A published current ledger identifies abandoned pre-rename work. Unknown
+  # nonempty generations are preserved; no new recovery marker is invented.
+  for (entry in pending) {
+    files <- list.files(entry,all.files=TRUE,no..=TRUE)
+    if (!length(files)) next
+    metadata <- file.path(entry,"invocation.json")
+    info <- fs::file_info(metadata,follow=FALSE,fail=FALSE)
+    ledger <- if (!is.na(info$type[[1L]]) && as.character(info$type[[1L]])=="file")
+      tryCatch(jsonlite::read_json(metadata,simplifyVector=FALSE),error=identity) else NULL
+    require(is.list(ledger) && !inherits(ledger,"error") &&
+      identical(ledger$schema,"scworkbench.operation.invocation") && identical(ledger$completion,"published") &&
+      is.character(ledger$run_id) && length(ledger$run_id)==1L && !is.na(ledger$run_id) &&
+      !ledger$run_id %in% committed,"pending generation is unknown or already committed")
+  }
+  recover <- character()
+  retained <- character(); parents <- character()
+  if (length(records)) {
+    info <- fs::file_info(file.path(records,"invocation.json"),follow=FALSE,fail=FALSE)
+    require(all(!is.na(info$type) & as.character(info$type)=="file"),"missing or unsafe current invocation ledger")
+  }
+  native_kinds <- c("cell_vector","cell_vector_family","feature_table","obs_table","relation_family",
+    "path_2d_family","space_path_family","model_ref","graph")
+  for (i in seq_along(records)) {
+    record <- records[[i]]; file <- file.path(record,"invocation.json")
+    require(file.exists(file) && !nzchar(Sys.readlink(file)),paste0(basename(record)," has no safe current ledger"))
+    ledger <- tryCatch(jsonlite::read_json(file,simplifyVector=FALSE),error=identity)
+    scalar <- function(x) is.character(x) && length(x)==1L && !is.na(x) && nzchar(x)
+    require(is.list(ledger) && !inherits(ledger,"error") && identical(ledger$schema,"scworkbench.operation.invocation") &&
+      scalar(ledger$run_id) && scalar(ledger$operation) && scalar(ledger$completion) && ledger$completion %in% c("complete","published") &&
+      is.list(ledger$outputs) && length(ledger$outputs)>0L && all(vapply(ledger$outputs,is.list,logical(1))),paste0(basename(record)," has malformed/unsupported invocation metadata"))
+    names_out <- vapply(ledger$outputs,function(x) if(scalar(x$name))x$name else "",character(1))
+    require(all(grepl("^[A-Za-z][A-Za-z0-9_]*$",names_out)) && !anyDuplicated(names_out),"invalid output names")
+    published <- character()
+    is_committed <- ledger$run_id %in% committed
+    for (output in ledger$outputs) {
+      require(scalar(output$kind) && output$kind %in% c(native_kinds,"space","space_2d","matrix","cell_set_family_admission"),"unknown output kind")
+      key <- paste(ledger$run_id,output$name,sep="\034")
+      rows <- outputs[groups[[key]] %||% integer(),,drop=FALSE]
+      if (is_committed && nrow(rows)) {
+        require(length(unique(rows$primitive_kind))==1L && identical(rows$primitive_kind[[1L]],output$kind),"ambiguous output kind")
+        if (output$kind %in% native_kinds) {
+          ids <- unique(rows$artifact_id[!is.na(rows$artifact_id) & nzchar(rows$artifact_id)])
+          require(length(ids)<=1L,"ambiguous native output slot")
+          if (length(ids)) {
+            anchored <- rows[!is.na(rows$native_kind) & rows$native_kind==output$kind &
+              !is.na(rows$provenance_snapshot_id) & rows$provenance_snapshot_id==rows$snapshot_id,,drop=FALSE]
+            require(nrow(anchored)>0L,"native output anchor is missing or inconsistent")
+            published <- c(published,output$name)
+          }
+        } else if (output$kind %in% c("space","space_2d")) {
+          bindings <- spaces[space_groups[[key]] %||% integer(),,drop=FALSE]
+          require(length(unique(bindings$entity_id))<=1L,"ambiguous space output slot")
+          if (nrow(bindings)) {
+            require(identical(bindings$entity_id[[1L]],output$space_id),"space output ID differs from its binding")
+            published <- c(published,output$name)
+          }
+        }
+      }
+      if (is.null(output$path)) {
+        require(is_committed && output$kind!="matrix" &&
+          (nrow(rows)>0L || (output$kind=="cell_set_family_admission" && ledger$run_id %in% registries)) &&
+          (!output$kind %in% native_kinds || output$name %in% published),"reference has no completed output occurrence")
+      } else {
+        require(identical(output$path,file.path("outputs",output$name,"payload.rds")),"unsafe retained output declaration")
+        if (!output$name %in% published) retained <- c(retained,file.path(record,output$path))
+      }
+      parents <- c(parents,file.path(record,"outputs"),file.path(record,"outputs",output$name))
+    }
+    pending_retirement <- is_committed && .wb_promotion_retirement_pending(record,list(ledger=ledger,published_outputs=published))
+    if (!identical(ledger$completion,"complete") || pending_retirement) recover <- c(recover,record)
+  }
+  if (length(parents)) {
+    info <- fs::file_info(unique(parents),follow=FALSE,fail=FALSE)
+    require(all(is.na(info$type) | as.character(info$type)=="directory"),"unsafe output directory")
+  }
+  if (length(retained)) {
+    info <- fs::file_info(retained,follow=FALSE,fail=FALSE)
+    require(all(!is.na(info$type) & as.character(info$type)=="file"),"missing or unsafe retained primary payload")
+  }
+  private_root <- file.path(bundle$dir,"provenance",".pending")
+  private <- if (dir.exists(private_root)) list.files(private_root,full.names=TRUE,all.files=TRUE,no..=TRUE) else character()
+  if (length(private)) for (entry in private) {
+    state <- DBI::dbGetQuery(bundle$con,"SELECT state FROM prov_commits WHERE commit_id=?;",params=list(basename(entry)))
+    require(nrow(state)==1L && identical(state$state[[1L]],"complete") && !nzchar(Sys.readlink(entry)),"unknown/incomplete private promotion workspace")
+    contained <- .wb_path_status(bundle$dir,entry,expected_type="directory",must_exist=TRUE,purpose="completed private promotion workspace")
+    require(isTRUE(contained$ok),"unsafe private promotion workspace")
+    contents <- as.character(fs::dir_ls(entry,recurse=TRUE,all=TRUE,follow=FALSE))
+    require(all(dir.exists(contents)) && !any(nzchar(Sys.readlink(contents))),"private promotion workspace contains unresolved payloads")
+  }
+  list(records=records,recover=unique(recover),pending=pending,private=private)
+}
+
+.wb_operation_pack_v2_assert_openable <- function(bundle) {
+  inventory <- .wb_operation_pack_open_inventory(bundle)
+  .wb_operation_pack_assert(!length(c(inventory$recover,inventory$pending,inventory$private)),
+    "PYBENCH_REOPEN_VALIDATION_FAILED","Bundle contains unfinished invocation/promotion recovery; open writable to recover known state.",
+    class="wb_operation_pack_v2_error")
+  invisible(TRUE)
+}
+
+.wb_operation_pack_v2_recover <- function(bundle) {
+  lock <- .wb_bundle_writer_lock_acquire(bundle,operation="invocation recovery readiness")
+  on.exit(.wb_bundle_writer_lock_release(lock),add=TRUE)
+  inventory <- .wb_operation_pack_open_inventory(bundle)
+  if (!length(c(inventory$recover,inventory$pending,inventory$private))) return(invisible(TRUE))
+  root <- .wb_operation_pack_v2_store(bundle)
+  pending <- file.path(root,".pending")
+  for (entry in inventory$pending) unlink(entry,recursive=TRUE,force=TRUE)
+  records <- inventory$recover
   audited <- FALSE
   for (record in records) {
     .wb_operation_pack_assert(file.exists(file.path(record, "invocation.json")),
       "PRIMITIVE_OUTPUT_INVALID", "Only current invocation records are supported; unrecognized record preserved.")
     ledger <- tryCatch(jsonlite::read_json(file.path(record, "invocation.json")), error = identity)
     if (!inherits(ledger, "error")) {
-      committed <- tryCatch(.wb_pack_published_primitive(bundle, ledger$run_id)$committed, error = function(e) TRUE)
+      committed <- .wb_pack_published_primitive(bundle, ledger$run_id)$committed
       reference_only <- any(vapply(ledger$outputs, function(x) x$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph") && is.null(x$path), logical(1)))
       if (committed || reference_only) {
         # Whole-history provenance consistency belongs to this recovery boundary,
@@ -915,9 +1062,9 @@
     if (isTRUE(result$ok) && identical(state, "published")) {
       complete <- .wb_operation_pack_record_validate(record, load_payloads = TRUE)
       if (isTRUE(complete$ok)) .wb_pack_write_ledger(complete$ledger, record, "complete") else
-        unlink(record, recursive = TRUE, force = TRUE)
-    } else if (!isTRUE(result$ok) || !identical(state, "reopened"))
-      unlink(record, recursive = TRUE, force = TRUE)
+        .wb_operation_pack_assert(FALSE,"PRIMITIVE_OUTPUT_INVALID","Unfinished invocation validation failed; state preserved.")
+    } else .wb_operation_pack_assert(isTRUE(result$ok) && identical(state,"reopened"),
+      "PRIMITIVE_OUTPUT_INVALID","Unfinished invocation cannot be recovered; state preserved.")
   }
   # A crash after COMMIT can leave only directory scaffolding from the generic
   # promotion workspace. Keep unknown/incomplete commits and every remaining
@@ -934,6 +1081,7 @@
         system2("rmdir", shQuote(c(contents[order(nchar(contents), decreasing = TRUE)], entry)),
           stdout = FALSE, stderr = FALSE)
     }
+  .wb_manifest_publish_current_locked(bundle,result=TRUE,force=TRUE)
   invisible(TRUE)
 }
 

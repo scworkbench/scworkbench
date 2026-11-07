@@ -101,7 +101,7 @@ wb_open_bundle <- function(bundle_dir, validate = FALSE, read_only = FALSE) {
     .wb_operation_pack_v2_recover(bundle)
   } else {
     .wb_capsule_assert_no_residue(bundle, "recipient read-only open")
-    .wb_operation_pack_v2_assert_recipient(bundle)
+    .wb_operation_pack_v2_assert_openable(bundle)
   }
   if (isTRUE(validate)) {
     wb_validate_bundle(bundle_dir, read_only = read_only)
