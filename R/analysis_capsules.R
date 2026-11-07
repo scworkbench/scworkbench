@@ -137,6 +137,18 @@ wb_ref_entity <- function(entity_kind, entity_id) {
 .wb_capsule_inputs_prepare <- function(bundle, inputs) {
   .wb_assert(is.list(inputs) && length(inputs) > 0L && !is.null(names(inputs)) && all(nzchar(names(inputs))) && !anyDuplicated(names(inputs)), "inputs must be a non-empty uniquely named list of public typed entity references.")
   .wb_assert(!any(grepl("[/\\\\]", names(inputs))) && !any(names(inputs) %in% c(".", "..")), "CAPSULE_BINDING_PATH_TRAVERSAL: input names cannot contain path separators or dot traversal components.")
+  refs <- lapply(seq_along(inputs), function(i)
+    .wb_capsule_normalize_ref(inputs[[i]], paste0("inputs[['", names(inputs)[i], "']]")))
+  identities <- .wb_capsule_inputs_observe(bundle, refs)
+  lapply(seq_along(refs), function(i) {
+    ref <- refs[[i]]; identity <- identities[[i]]
+    list(order = i, name = names(inputs)[i], entity_kind = ref$entity_kind, entity_id = ref$entity_id, content_sha256 = identity$content_sha256, content_identity_scheme = identity$content_identity_scheme, observed_identity = identity$observed)
+  })
+}
+
+# Registration and validation use the same pass owner. Conditions may be
+# returned to the validator for its existing per-binding diagnostics.
+.wb_capsule_inputs_observe <- function(bundle, refs, capture_errors = FALSE) {
   # One SQLite read snapshot, including any caller-owned uncommitted state.
   # SAVEPOINT does not commit or roll back the caller's transaction. Every pass
   # builds its own graph and independently observes each selected payload.
@@ -148,19 +160,20 @@ wb_ref_entity <- function(entity_kind, entity_id) {
     try(DBI::dbExecute(bundle$con, paste0("RELEASE ", scope, ";")), silent = TRUE)
   }, add = TRUE)
   changes <- DBI::dbGetQuery(bundle$con, "SELECT CAST(total_changes() AS TEXT) n;")$n
-  refs <- lapply(seq_along(inputs), function(i)
-    .wb_capsule_normalize_ref(inputs[[i]], paste0("inputs[['", names(inputs)[i], "']]")))
+  refs <- force(refs)
   graph <- NULL
   if (any(!vapply(refs, function(ref) ref$entity_kind %in% c("metadata_field", "external_source"), logical(1)))) {
     reader <- structure(list(dir=bundle$dir, manifest=bundle$manifest,
       con=bundle$con, read_only=TRUE), class="scworkbench_bundle")
-    graph <- wb_prov_bundle_dag(reader, include_snapshots = TRUE,
-      include_registry_mutations = TRUE, include_superseded = TRUE)
+    graph <- tryCatch(wb_prov_bundle_dag(reader, include_snapshots = TRUE,
+      include_registry_mutations = TRUE, include_superseded = TRUE), error=identity)
   }
-  out <- lapply(seq_along(refs), function(i) {
-    ref <- refs[[i]]
-    identity <- .wb_capsule_input_identity(bundle, ref, graph = graph)
-    list(order = i, name = names(inputs)[i], entity_kind = ref$entity_kind, entity_id = ref$entity_id, content_sha256 = identity$content_sha256, content_identity_scheme = identity$content_identity_scheme, observed_identity = identity$observed)
+  out <- lapply(refs, function(ref) {
+    observe <- function() {
+      if (inherits(graph,"error") && !ref$entity_kind %in% c("metadata_field","external_source")) stop(graph)
+      .wb_capsule_input_identity(bundle, ref, graph = graph)
+    }
+    if (isTRUE(capture_errors)) tryCatch(observe(),error=identity) else observe()
   })
   .wb_assert(identical(changes, DBI::dbGetQuery(bundle$con,
     "SELECT CAST(total_changes() AS TEXT) n;")$n),
@@ -735,7 +748,18 @@ wb_capsule_emit_reproduction <- function(bundle,capsule_id,out_dir) {
     entity_kind="capsule", entity_id=basename(path), path=relative(path),
     observed="payload directory without committed registry row", message="An analysis-capsule payload tree is visible without a corresponding committed registry row."
   )
-  caps <- DBI::dbGetQuery(con,"SELECT * FROM analysis_capsules ORDER BY capsule_id;")
+  reader <- structure(list(dir=root,con=con,manifest=list(),read_only=TRUE),class="scworkbench_bundle")
+  caps <- NULL; all_inputs <- NULL
+  observations <- tryCatch(.wb_capsule_inputs_observe(reader, {
+    # Evaluate these reads inside the same snapshot as the shared graph.
+    caps <- DBI::dbGetQuery(con,"SELECT * FROM analysis_capsules ORDER BY capsule_id;")
+    all_inputs <- if (nrow(caps)) DBI::dbGetQuery(con,paste0(
+      "SELECT i.* FROM analysis_capsule_inputs i JOIN analysis_capsules c ON c.capsule_id=i.capsule_id ",
+      "ORDER BY i.capsule_id,i.input_order;")) else data.frame(capsule_id=character())
+    lapply(seq_len(nrow(all_inputs)),function(j) list(
+      entity_kind=as.character(all_inputs$entity_kind[j]),entity_id=as.character(all_inputs$entity_id[j])))
+  },capture_errors=TRUE),error=identity)
+  if (is.null(caps) || is.null(all_inputs)) stop(observations)
   for (i in seq_len(nrow(caps))) {
     row <- caps[i,,drop=FALSE]; id <- as.character(row$capsule_id[[1L]])
     issue <- function(code,path=NA_character_,expected=NA_character_,observed=NA_character_,message) add(code,check_class="analysis_capsules",entity_kind="capsule",entity_id=id,path=path,expected=expected,observed=observed,message=message)
@@ -753,12 +777,12 @@ wb_capsule_emit_reproduction <- function(bundle,capsule_id,out_dir) {
       stored <- tryCatch(.wb_capsule_parse(row$manifest_json[[1L]]),error=function(e) NULL)
       if (is.null(stored) || !identical(.wb_capsule_json(manifest),.wb_capsule_json(stored))) issue("CAPSULE_MANIFEST_REGISTRY_DISAGREEMENT",row$manifest_path[[1L]],message="Capsule manifest and SQLite registry disagree.")
     }
-    ins <- DBI::dbGetQuery(con,"SELECT * FROM analysis_capsule_inputs WHERE capsule_id=? ORDER BY input_order;",params=list(id))
+    input_indices <- which(all_inputs$capsule_id == id)
+    ins <- all_inputs[input_indices,,drop=FALSE]
     if (!nrow(ins) || anyDuplicated(ins$input_name) || !identical(as.integer(ins$input_order),seq_len(nrow(ins)))) issue("CAPSULE_INPUT_BINDINGS_INVALID",message="Capsule ordered input bindings are missing or invalid.")
     if(nrow(ins)) {
-      reader<-structure(list(dir=root,con=con,manifest=list(),read_only=TRUE),class="scworkbench_bundle")
       for(j in seq_len(nrow(ins))) {
-        observed<-tryCatch(.wb_capsule_input_identity(reader,list(entity_kind=as.character(ins$entity_kind[j]),entity_id=as.character(ins$entity_id[j]))),error=identity)
+        observed <- if (inherits(observations,"error")) observations else observations[[input_indices[[j]]]]
         if(inherits(observed,"error")) issue("CAPSULE_INPUT_ENTITY_INVALID",message=paste0("Capsule input binding is no longer a valid accepted entity: ",conditionMessage(observed)))
         else if(isTRUE(content)&&(!identical(tolower(as.character(observed$content_sha256)),tolower(as.character(ins$content_sha256[j])))||!identical(as.character(observed$content_identity_scheme),as.character(ins$content_identity_scheme[j])))) issue("CAPSULE_INPUT_IDENTITY_MISMATCH",expected=as.character(ins$content_sha256[j]),observed=as.character(observed$content_sha256),message="Capsule input current identity differs from the immutable accepted binding.")
       }

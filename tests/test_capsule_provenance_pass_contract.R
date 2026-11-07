@@ -171,3 +171,65 @@ test_provenance_group_folding_conflicts_contract <- function() {
   stopifnot(identical(.cp_error(.wb_prov_canonicalize_edges(rbind(a,b)))$code,"PROVENANCE_EDGE_CONFLICT"))
   TRUE
 }
+
+
+test_capsule_validation_shared_pass_contract <- function() {
+  b <- .cp_fixture(); external <- tempfile("capsule-validation-");dir.create(external)
+  on.exit({try(wb_close_bundle(b),silent=TRUE);unlink(b$dir,recursive=TRUE);unlink(external,recursive=TRUE)},add=TRUE)
+  for (id in c("changed","absent","retracted")) wb_import_table(b,
+    wb_prim_obs_table(data.frame(id=c("a","b"),value=c(.3,.6))),id,
+    list(inputs=list(wb_source_input(source_id=paste0("validation_",id),role="ground_table",format="wb_primitive",scope="in_memory"))),"id")
+  refs <- lapply(c("ground","ground","changed","absent","retracted"),function(id)wb_ref_entity("artifact",id))
+  names(refs) <- c("good","duplicate","changed","absent","retracted")
+  script <- file.path(external,"report.R");writeLines("# owned terminal report",script)
+  output <- file.path(external,"report.txt");writeLines("retained evidence",output)
+  for (name in c("one","two")) wb_capsule_register(b,name,inputs=refs,script=script,
+    outputs=list(report=list(path=output,role="report",media_type="text/plain")),
+    purpose="custom_terminal_summary",rationale="owned validator regression",
+    catalog_review=list(catalog_identity="test",catalog_version="1",reviewed_at="2026-11-07",decision="retain_as_capsule"))
+  ns <- asNamespace("scworkbench");counts<-new.env();counts$dag<-0L;counts$cert<-0L;counts$fail<-FALSE
+  trace("wb_prov_bundle_dag",where=ns,print=FALSE,tracer=function(){
+    counts$dag<-counts$dag+1L;if(counts$fail)stop("OWNED_DAG_FAULT")
+  })
+  trace(".wb_entity_certificate",where=ns,print=FALSE,tracer=function()counts$cert<-counts$cert+1L)
+  on.exit({untrace("wb_prov_bundle_dag",where=ns);untrace(".wb_entity_certificate",where=ns)},add=TRUE)
+  validate <- function() {
+    counts$dag<-0L;counts$cert<-0L;diagnostics<-list()
+    .wb_validate_analysis_capsules(b$dir,b$con,function(code,...) {
+      diagnostics[[length(diagnostics)+1L]]<<-c(list(code=code),list(...))
+    })
+    stopifnot(counts$dag==1L)
+    diagnostics
+  }
+  stopifnot(!length(validate()),counts$cert==10L)
+  original <- DBI::dbGetQuery(b$con,"SELECT row_json FROM artifact_table_rows WHERE artifact_id='changed' ORDER BY row_idx LIMIT 1;")$row_json
+  .wb_entity_lifecycle_upsert(b$con,"artifact","retracted")
+  DBI::dbBegin(b$con)
+  DBI::dbExecute(b$con,"UPDATE artifact_table_rows SET row_json='{}' WHERE artifact_id='changed' AND row_idx=(SELECT MIN(row_idx) FROM artifact_table_rows WHERE artifact_id='changed');")
+  DBI::dbExecute(b$con,"UPDATE analysis_capsule_inputs SET entity_id='absent_now' WHERE input_name='absent';")
+  DBI::dbExecute(b$con,"UPDATE entity_lifecycle SET lifecycle_state='retracted' WHERE entity_kind='artifact' AND entity_id='retracted';")
+  diagnostics <- validate()
+  invalid <- Filter(function(x)x$code=="CAPSULE_INPUT_ENTITY_INVALID",diagnostics)
+  stopifnot(length(invalid)==6L,RSQLite::sqliteIsTransacting(b$con))
+  messages <- vapply(invalid,`[[`,character(1),"message")
+  for (id in c("changed","absent_now","retracted"))stopifnot(sum(grepl(id,messages,fixed=TRUE))==2L)
+  DBI::dbRollback(b$con);stopifnot(!length(validate()))
+  DBI::dbBegin(b$con)
+  DBI::dbExecute(b$con,"DELETE FROM prov_run_outputs WHERE artifact_id='changed';")
+  stopifnot(sum(vapply(validate(),function(x)x$code=="CAPSULE_INPUT_ENTITY_INVALID",logical(1)))==2L)
+  DBI::dbRollback(b$con);stopifnot(!length(validate()))
+  # A graph failure remains explicit for every affected input; no result is
+  # accepted from a failed audit, and retry builds a fresh observation.
+  counts$fail<-TRUE
+  stopifnot(sum(vapply(validate(),function(x)x$code=="CAPSULE_INPUT_ENTITY_INVALID",logical(1)))==10L)
+  counts$fail<-FALSE;stopifnot(!length(validate()))
+  wb_finalize_recipient_bundle(b);wb_close_bundle(b)
+  files <- function() {
+    paths <- sort(list.files(b$dir,recursive=TRUE,full.names=TRUE,all.files=TRUE,no..=TRUE));paths<-paths[!file.info(paths)$isdir]
+    list(info=file.info(paths)[,c("size","mode","mtime")],sha=vapply(paths,.wb_prov_sha256_file,character(1)))
+  }
+  disk <- files();b<-wb_open_bundle(b$dir,read_only=TRUE)
+  stopifnot(!length(validate()),counts$cert==10L)
+  wb_close_bundle(b);stopifnot(identical(disk,files()))
+  TRUE
+}
