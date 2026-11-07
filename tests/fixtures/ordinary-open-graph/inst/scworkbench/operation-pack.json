@@ -1,0 +1,71 @@
+{
+  "schema_version": "scworkbench.operation_pack.current",
+  "backend": "R",
+  "namespace": "ordinaryopenfixture",
+  "package": {
+    "name": "scwbOrdinaryOpenGraphFixture",
+    "version": "0.0.1"
+  },
+  "entry_point": "scwbOrdinaryOpenGraphFixture::register_operation_pack",
+  "operations": [
+    {
+      "name": "graph",
+      "qualified_name": "ordinaryopenfixture::graph",
+      "title": "Fixed graph retirement fixture",
+      "description": "Four nodes through the current SDK, no fitting.",
+      "runner": ".graph",
+      "inputs": [
+        {
+          "name": "matrix",
+          "kind": "matrix",
+          "participation": "selected",
+          "reader_name": "chunks",
+          "block_size_parameter": "chunk_size",
+          "read_mode": "ordered_cells",
+          "value_policy": "nonnegative_integer_v1"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "kind": "graph",
+          "binding_policy": "optional",
+          "axis_sources": [],
+          "resource_budgets": {
+            "max_nodes": "16",
+            "max_edges": "16",
+            "max_incidences": "64",
+            "max_attribute_fields": "64",
+            "max_staged_bytes": "1048576",
+            "max_published_bytes": "1048576",
+            "max_wal_bytes": "8388608",
+            "max_spill_bytes": "1048576",
+            "max_memory_bytes": "16777216",
+            "max_collect_bytes": "1048576",
+            "partition_limits": {
+              "max_rows": "16",
+              "max_decoded_bytes": "65536"
+            }
+          }
+        }
+      ],
+      "dependencies": [],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "chunk_size": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 16
+          }
+        }
+      },
+      "promotion_closure": {
+        "result": [
+          "result"
+        ]
+      }
+    }
+  ]
+}

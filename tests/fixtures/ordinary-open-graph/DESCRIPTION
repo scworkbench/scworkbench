@@ -1,0 +1,8 @@
+Package: scwbOrdinaryOpenGraphFixture
+Version: 0.0.1
+Title: Ordinary Open Graph Retirement Contract Fixture
+Description: Emits four fixed graph nodes through the current authenticated SDK for generic recovery tests.
+Authors@R: person("Contract", "Fixture", email="fixture@example.org", role=c("aut","cre"))
+License: MIT
+Encoding: UTF-8
+Imports: scworkbench (>= 0.1.6)

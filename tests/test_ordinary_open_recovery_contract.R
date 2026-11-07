@@ -8,12 +8,12 @@ sys.source(file.path(.oo_source,"tests/test_repeated_recovery_validation_contrac
 .oo_close <- function(b) if(!is.null(b) && DBI::dbIsValid(b$con))wb_close_bundle(b)
 .oo_spy <- function() {
   counts<-new.env();counts$records<-character();counts$dag<-0L
-  ns<-asNamespace("scworkbench")
+  ns<-asNamespace("scworkbench");.GlobalEnv$.oo_trace_counts<-counts
   trace(".wb_operation_pack_record_validate",where=ns,print=FALSE,
-    tracer=substitute({COUNTS$records<-c(COUNTS$records,as.character(path))},list(COUNTS=counts)))
+    tracer=quote(.GlobalEnv$.oo_trace_counts$records<-c(.GlobalEnv$.oo_trace_counts$records,as.character(path))))
   trace("wb_prov_bundle_dag",where=ns,print=FALSE,tracer=function()counts$dag<-counts$dag+1L)
   list(counts=counts,reset=function(){counts$records<-character();counts$dag<-0L},
-    close=function(){untrace(".wb_operation_pack_record_validate",where=ns);untrace("wb_prov_bundle_dag",where=ns)})
+    close=function(){untrace(".wb_operation_pack_record_validate",where=ns);untrace("wb_prov_bundle_dag",where=ns);rm(".oo_trace_counts",envir=.GlobalEnv)})
 }
 
 test_ordinary_open_retirement_scope_contract <- function() {
@@ -41,7 +41,7 @@ test_ordinary_open_retirement_scope_contract <- function() {
 }
 
 test_ordinary_open_unknown_residue_preservation_contract <- function() {
-  for (fault in c("missing_ledger","malformed_ledger","unknown_pending","partial_pending","committed_pending","unknown_promotion","nonempty_promotion","unsafe_record")) {
+  for (fault in c("missing_ledger","malformed_ledger","unknown_pending","partial_pending","committed_pending","unknown_promotion","nonempty_promotion","unsafe_private_root","unsafe_record")) {
     cat("OPEN_RESIDUE_CASE",fault,"\n");flush.console()
     f<-.oo_fixture();b<-f$bundle;call<-.wb_pack_call_path(b,f$run_id)
     if(fault=="missing_ledger")unlink(file.path(call,"invocation.json"))
@@ -59,6 +59,13 @@ test_ordinary_open_unknown_residue_preservation_contract <- function() {
       id<-if(fault=="unknown_promotion")"unknown"else DBI::dbGetQuery(b$con,"SELECT commit_id FROM prov_commits WHERE state='complete' LIMIT 1;")$commit_id[[1L]]
       path<-file.path(b$dir,"provenance",".pending",id);dir.create(path,recursive=TRUE)
       if(fault=="nonempty_promotion")writeLines("primary? preserve",file.path(path,"unknown.bin"))
+    }
+    if(fault=="unsafe_private_root"){
+      outside<-file.path(b$dir,"owned-empty");dir.create(outside)
+      dir.create(file.path(b$dir,"provenance"),showWarnings=FALSE)
+      pending<-file.path(b$dir,"provenance",".pending")
+      if(dir.exists(pending)){stopifnot(!length(list.files(pending,all.files=TRUE,no..=TRUE)));unlink(pending,recursive=TRUE)}
+      stopifnot(file.symlink(outside,pending))
     }
     if(fault=="unsafe_record"){
       moved<-paste0(call,".owned");stopifnot(file.rename(call,moved),file.symlink(moved,call))
@@ -120,5 +127,102 @@ test_ordinary_open_complete_private_and_published_recovery_contract <- function(
     identical(jsonlite::read_json(file.path(call,"invocation.json"))$completion,"complete"))
   wb_close_bundle(p);p<-NULL;spy$reset();p<-wb_open_bundle(private,read_only=TRUE)
   stopifnot(!length(spy$counts$records),spy$counts$dag==0L)
+  TRUE
+}
+
+
+.oo_matrix_fixture <- function() {
+  b<-wb_init_bundle(tempfile("owned-open-matrix-"));cells<-c("a","b","c","d")
+  wb_define_cells(b,cells)
+  wb_attach_matrix(b,"counts",matrix(as.integer(1:8),2L,dimnames=list(c("g1","g2"),cells)),feature_type="gene")
+  b
+}
+
+test_ordinary_open_model_tree_and_read_copy_residue_contract <- function() {
+  wb_operation_pack_load("scwbCompletedProducerFixture")
+  b<-.oo_matrix_fixture();root<-b$dir;x<-NULL
+  on.exit({if(!is.null(x))try(wb_session_discard(x$session),silent=TRUE);.oo_close(b);unlink(root,recursive=TRUE)},add=TRUE)
+  x<-wb_session_run_op(wb_session_new(),b,"completedfixture::emit",
+    inputs=list(matrix="counts",cell_ids=c("a","b"),min_cells=1L))
+  promoted<-wb_session_promote_current(b,x$session,outputs=names(x$run$outputs))
+  id<-promoted$promoted$artifact_id[promoted$promoted$output=="model"][[1L]]
+  model<-wb_art_load(b,id);primary<-model$model_tree_root;before<-.oo_files(primary)
+  call<-.wb_pack_call_path(b,x$run$run_id);copy<-file.path(call,"outputs","model","model_tree")
+  fs::dir_copy(primary,copy);wb_session_discard(x$session);x<-NULL
+  wb_close_bundle(b);b<-NULL
+  .oo_error(wb_open_bundle(root,read_only=TRUE))
+  b<-wb_open_bundle(root)
+  stopifnot(!dir.exists(copy),identical(before,.oo_files(primary)),
+    identical(wb_art_load(b,id)$model_tree_manifest,model$model_tree_manifest))
+  # An unrecognized input-model copy cannot be retired without an authenticated
+  # retained primary, even when this invocation itself is committed/complete.
+  unowned<-file.path(call,"model_payload_reads","unowned","tree");dir.create(unowned,recursive=TRUE)
+  writeBin(as.raw(1:8),file.path(unowned,"model.pt"))
+  wb_close_bundle(b);b<-NULL;disk<-.oo_files(root)
+  error<-.oo_error(wb_open_bundle(root))
+  stopifnot(grepl("preserved",conditionMessage(error),fixed=TRUE),dir.exists(unowned),
+    identical(disk,.oo_files(root)),identical(before,.oo_files(primary)))
+  TRUE
+}
+
+test_ordinary_open_graph_sidecar_retirement_contract <- function() {
+  wb_operation_pack_load("scwbOrdinaryOpenGraphFixture")
+  b<-.oo_matrix_fixture();root<-b$dir;x<-NULL
+  on.exit({if(!is.null(x))try(wb_session_discard(x$session),silent=TRUE);.oo_close(b);unlink(root,recursive=TRUE)},add=TRUE)
+  x<-wb_session_run_op(wb_session_new(),b,"ordinaryopenfixture::graph",
+    inputs=list(matrix="counts",cell_set="all",min_cells=1L))
+  promoted<-wb_session_promote_current(b,x$session,outputs="result")
+  id<-promoted$promoted$artifact_id[[1L]];graph<-wb_art_load(b,id)
+  identity<-.wb_prov_payload_identity(b,graph)
+  call<-.wb_pack_call_path(b,x$run$run_id)
+  paths<-file.path(call,"outputs","result",c("graph.parts.ndjson","payload.json"))
+  for(path in paths)writeLines("owned obsolete sidecar",path)
+  wb_session_discard(x$session);x<-NULL;wb_close_bundle(b);b<-NULL
+  .oo_error(wb_open_bundle(root,read_only=TRUE))
+  b<-wb_open_bundle(root)
+  stopifnot(!any(file.exists(paths)),identical(identity,.wb_prov_payload_identity(b,wb_art_load(b,id))))
+  wb_finalize_recipient_bundle(b);wb_close_bundle(b);b<-NULL
+  b<-wb_open_bundle(root,read_only=TRUE)
+  stopifnot(identical(identity,.wb_prov_payload_identity(b,wb_art_load(b,id))))
+  TRUE
+}
+
+
+test_ordinary_open_postcommit_process_death_contract <- function() {
+  work<-tempfile("owned-open-death-");dir.create(work)
+  root<-file.path(work,"bundle");marker<-file.path(work,"committed");child<-file.path(work,"child.R");log<-file.path(work,"child.log")
+  b<-NULL
+  on.exit({.oo_close(b);unlink(work,recursive=TRUE)},add=TRUE)
+  literal<-function(x)paste(deparse(as.character(x)),collapse="")
+  writeLines(c(
+    "library(scworkbench)",
+    sprintf("b<-wb_init_bundle(%s)",literal(root)),
+    "wb_operation_pack_load('scwbStatistics')",
+    "ref<-wb_import_table(b,wb_prim_obs_table(data.frame(id=c('a','b'),value=c(.2,.4))),'ground',list(inputs=list(wb_source_input(source_id='owned_process_death',role='ground_table',format='wb_primitive',scope='in_memory'))),'id')",
+    "x<-wb_session_run_op(wb_session_new(),b,'scwbstatistics::keyed_numeric_compare',inputs=list(a=ref,b=ref,a_keys='id',b_keys='id',a_values='value',b_values='value',compare_space='raw'))",
+    sprintf("options(scworkbench.promotion_transaction_test_hook=function(event,...){if(event=='after_database_commit_before_retirement'){writeLines('durable COMMIT reached',%s);tools::pskill(Sys.getpid(),9L);Sys.sleep(10);stop('SIGKILL failed')}})",literal(marker)),
+    "wb_session_promote_current(b,x$session,outputs=names(x$run$outputs))",
+    "stop('process-death hook was not reached')"
+  ),child)
+  status<-suppressWarnings(system2(file.path(R.home('bin'),'Rscript'),c('--vanilla',shQuote(child)),stdout=log,stderr=log))
+  cat("OWNED_POSTCOMMIT_CHILD_ACTUAL_EXIT",status,"\n");flush.console()
+  stopifnot(status==137L,file.exists(marker))
+  lock<-wb_bundle_writer_lock_info(root,stale_after_seconds=0)
+  stopifnot(isTRUE(lock$locked))
+  # The established explicit stale-lock recovery is separate from data recovery;
+  # ordinary open must never steal a dead/unknown writer's lock automatically.
+  wb_recover_bundle_writer_lock(root,"RECOVER STALE SCWORKBENCH WRITER LOCK",stale_after_seconds=0,allow_unknown_owner=TRUE)
+  .oo_error(wb_open_bundle(root,read_only=TRUE))
+  spy<-.oo_spy();on.exit(spy$close(),add=TRUE)
+  b<-wb_open_bundle(root)
+  stopifnot(length(spy$counts$records)>=2L,length(unique(spy$counts$records))==1L,
+    spy$counts$dag==1L,!length(.wb_operation_pack_open_inventory(b)$recover),
+    !length(.wb_operation_pack_open_inventory(b)$private))
+  stopifnot(nrow(wb_art_list(b))==3L)
+  wb_finalize_recipient_bundle(b);wb_close_bundle(b);b<-NULL
+  spy$reset();b<-wb_open_bundle(root,read_only=TRUE)
+  stopifnot(!length(spy$counts$records),spy$counts$dag==0L)
+  wb_close_bundle(b);b<-NULL
+  stopifnot(wb_bundle_validation_report(root,level="recipient")$ok)
   TRUE
 }

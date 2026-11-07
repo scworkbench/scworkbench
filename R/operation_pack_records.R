@@ -895,6 +895,10 @@
       all(grepl("^transition_[A-Za-z0-9]+$",basename(pending))),"unrecognized pending generation")
   }
   private_root <- file.path(bundle$dir,"provenance",".pending")
+  private_status <- .wb_path_status(bundle$dir,file.path("provenance",".pending"),
+    expected_type="directory",must_exist=FALSE,purpose="promotion recovery readiness")
+  private_link <- Sys.readlink(private_root)
+  require(isTRUE(private_status$ok) && (is.na(private_link) || !nzchar(private_link)),"unsafe private promotion root")
   private <- if (dir.exists(private_root)) list.files(private_root,full.names=TRUE,all.files=TRUE,no..=TRUE) else character()
   if (!length(c(records,pending,private))) return(list(records=records,recover=character(),pending=pending,private=private))
   # One batch of existing durable facts; no payload columns or hashes are read.
@@ -917,9 +921,17 @@
     "JOIN prov_commits c ON c.commit_id=b.commit_id WHERE c.state='complete' ",
     "AND b.direction='output' AND b.entity_kind='space';"))
   space_groups <- split(seq_len(nrow(spaces)),paste(spaces$run_id,spaces$binding_name,sep="\034"))
-  registries <- DBI::dbGetQuery(bundle$con,paste0(
-    "SELECT DISTINCT m.run_id FROM prov_registry_mutations m JOIN prov_commits c ON c.commit_id=m.commit_id ",
-    "WHERE c.state='complete' AND m.registry_type='operation_pack_cell_set_family';"))$run_id
+  registry_rows <- DBI::dbGetQuery(bundle$con,paste0(
+    "SELECT DISTINCT m.run_id,m.registry_key_json FROM prov_registry_mutations m ",
+    "JOIN prov_commits c ON c.commit_id=m.commit_id WHERE c.state='complete' ",
+    "AND m.registry_type='operation_pack_cell_set_family';"))
+  registry_slots <- vapply(seq_len(nrow(registry_rows)),function(i) {
+    key <- tryCatch(jsonlite::fromJSON(registry_rows$registry_key_json[[i]],simplifyVector=FALSE),error=identity)
+    require(is.list(key) && !inherits(key,"error") && is.character(key$output_name) &&
+      length(key$output_name)==1L && !is.na(key$output_name) && nzchar(key$output_name),
+      "registry output key is malformed")
+    paste(registry_rows$run_id[[i]],key$output_name,sep="\034")
+  },character(1))
   # A published current ledger identifies abandoned pre-rename work. Unknown
   # nonempty generations are preserved; no new recovery marker is invented.
   for (entry in pending) {
@@ -958,6 +970,9 @@
       require(scalar(output$kind) && output$kind %in% c(native_kinds,"space","space_2d","matrix","cell_set_family_admission"),"unknown output kind")
       key <- paste(ledger$run_id,output$name,sep="\034")
       rows <- outputs[groups[[key]] %||% integer(),,drop=FALSE]
+      require(!is_committed || nrow(rows)>0L ||
+        (output$kind=="cell_set_family_admission" && key %in% registry_slots),
+        "completed invocation output occurrence is missing")
       if (is_committed && nrow(rows)) {
         require(length(unique(rows$primitive_kind))==1L && identical(rows$primitive_kind[[1L]],output$kind),"ambiguous output kind")
         if (output$kind %in% native_kinds) {
@@ -978,9 +993,11 @@
           }
         }
       }
+      if (output$kind=="cell_set_family_admission" && key %in% registry_slots)
+        published <- c(published,output$name)
       if (is.null(output$path)) {
         require(is_committed && output$kind!="matrix" &&
-          (nrow(rows)>0L || (output$kind=="cell_set_family_admission" && ledger$run_id %in% registries)) &&
+          (nrow(rows)>0L || (output$kind=="cell_set_family_admission" && key %in% registry_slots)) &&
           (!output$kind %in% native_kinds || output$name %in% published),"reference has no completed output occurrence")
       } else {
         require(identical(output$path,file.path("outputs",output$name,"payload.rds")),"unsafe retained output declaration")
