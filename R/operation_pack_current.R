@@ -1257,7 +1257,13 @@
     length(operations) == 1L && identical(fact$op_name, operations[[1L]]) && identical(owner$source_op[[1L]], operations[[1L]]),
     "PRIMITIVE_OUTPUT_INVALID", "Published artifact differs from its exact native producer/output slot.")
   producer <- .wb_certificate_producer(getter_source$con, "artifact", ids[[1L]])
-  identity <- .wb_prov_payload_identity(getter_source, value)
+  # Table getters still validate and load the retained payload above. Hash the
+  # canonical stored rows through the same owner used by certificates, avoiding
+  # a second JSON reconstruction of the entire validated table on every open.
+  identity <- if (value$kind %in% c("feature_table", "obs_table")) list(
+    content_sha256 = .wb_prov_stored_table_content_sha256(getter_source$con, ids[[1L]]),
+    content_identity_scheme = .wb_table_stored_identity_scheme(getter_source$con, ids[[1L]])
+  ) else .wb_prov_payload_identity(getter_source, value)
   .wb_operation_pack_assert(identical(producer$run_id, run_id) &&
     identical(producer$output$output_name, output) &&
     all(rows$content_sha256 == identity$content_sha256) &&

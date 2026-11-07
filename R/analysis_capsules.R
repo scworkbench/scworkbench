@@ -108,6 +108,9 @@ wb_ref_entity <- function(entity_kind, entity_id) {
     return(list(content_sha256 = tolower(sha), content_identity_scheme = .wb_capsule_file_scheme(), observed = list(source_id = id, declaration_sha256 = .wb_prov_sha256_object(declaration))))
   }
   cert <- .wb_entity_certificate(bundle, kind, id, graph = graph)
+  .wb_assert(!identical(cert$producer$status, "corrupt") &&
+    !identical(cert$identity$observed$status, "corrupt"),
+    paste0("CAPSULE_INPUT_CORRUPT: ", kind, ":", id, " failed producer or payload verification."))
   state <- as.character(cert$lifecycle$state %||% "current")[1L]
   .wb_assert(identical(state, "current") || identical(state, "persisted"), paste0("CAPSULE_INPUT_NOT_CURRENT: ", kind, ":", id))
   candidates <- unlist(list(cert$identity$declared$content_sha256, cert$identity$observed$content_sha256, cert$identity$content_sha256, cert$producer$output$content_sha256), use.names = FALSE)
@@ -149,7 +152,8 @@ wb_ref_entity <- function(entity_kind, entity_id) {
     .wb_capsule_normalize_ref(inputs[[i]], paste0("inputs[['", names(inputs)[i], "']]")))
   graph <- NULL
   if (any(!vapply(refs, function(ref) ref$entity_kind %in% c("metadata_field", "external_source"), logical(1)))) {
-    reader <- bundle; reader$read_only <- TRUE
+    reader <- structure(list(dir=bundle$dir, manifest=bundle$manifest,
+      con=bundle$con, read_only=TRUE), class="scworkbench_bundle")
     graph <- wb_prov_bundle_dag(reader, include_snapshots = TRUE,
       include_registry_mutations = TRUE, include_superseded = TRUE)
   }
