@@ -483,6 +483,12 @@
 #' @return A JSON-serializable `scworkbench.provenance.entity_certificate.v1` list.
 #' @export
 wb_entity_certificate <- function(bundle, entity_kind, entity_id) {
+  .wb_entity_certificate(bundle, entity_kind, entity_id)
+}
+
+# A graph may be shared only by the synchronous, read-snapshot capsule pass.
+# Public certificates always construct a fresh observation. No retained cache.
+.wb_entity_certificate <- function(bundle, entity_kind, entity_id, graph = NULL) {
   .wb_assert(inherits(bundle, "scworkbench_bundle"), "bundle must be scworkbench_bundle")
   .wb_require_pkg("jsonlite", "entity provenance certificates")
   kind <- match.arg(as.character(entity_kind)[1], c("external_source", "metadata_field", "cell_set", "matrix", "space", "model", "artifact", "run", "capsule", "capsule_output"))
@@ -496,7 +502,7 @@ wb_entity_certificate <- function(bundle, entity_kind, entity_id) {
     dir = bundle$dir, manifest = bundle$manifest, con = bundle$con, read_only = TRUE
   ), class = "scworkbench_bundle")
   con <- reader$con
-  graph <- wb_prov_bundle_dag(reader, include_snapshots = TRUE, include_registry_mutations = TRUE, include_superseded = TRUE)
+  if (is.null(graph)) graph <- wb_prov_bundle_dag(reader, include_snapshots = TRUE, include_registry_mutations = TRUE, include_superseded = TRUE)
   node_id <- .wb_certificate_node_id(kind, id)
   if (identical(kind, "model") && paste0("model:", id) %in% as.character(graph$nodes$id))
     node_id <- paste0("model:", id)

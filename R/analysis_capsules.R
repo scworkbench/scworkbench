@@ -86,7 +86,7 @@ wb_ref_entity <- function(entity_kind, entity_id) {
   !nrow(row) || all(as.character(row$lifecycle_state)=="current")
 }
 
-.wb_capsule_input_identity <- function(bundle, ref) {
+.wb_capsule_input_identity <- function(bundle, ref, graph = NULL) {
   kind <- as.character(ref$entity_kind); id <- as.character(ref$entity_id)
   .wb_assert(.wb_capsule_lifecycle_current(bundle, kind, id), paste0("CAPSULE_INPUT_NOT_CURRENT: ", kind, ":", id, " is deleted, tombstoned, or superseded."))
   if (kind == "metadata_field") {
@@ -107,7 +107,7 @@ wb_ref_entity <- function(entity_kind, entity_id) {
     .wb_assert(grepl("^[A-Fa-f0-9]{64}$", sha), paste0("CAPSULE_INPUT_UNBOUND: external_source:", id, " has no full SHA-256 identity."))
     return(list(content_sha256 = tolower(sha), content_identity_scheme = .wb_capsule_file_scheme(), observed = list(source_id = id, declaration_sha256 = .wb_prov_sha256_object(declaration))))
   }
-  cert <- wb_entity_certificate(bundle, kind, id)
+  cert <- .wb_entity_certificate(bundle, kind, id, graph = graph)
   state <- as.character(cert$lifecycle$state %||% "current")[1L]
   .wb_assert(identical(state, "current") || identical(state, "persisted"), paste0("CAPSULE_INPUT_NOT_CURRENT: ", kind, ":", id))
   candidates <- unlist(list(cert$identity$declared$content_sha256, cert$identity$observed$content_sha256, cert$identity$content_sha256, cert$producer$output$content_sha256), use.names = FALSE)
@@ -134,11 +134,36 @@ wb_ref_entity <- function(entity_kind, entity_id) {
 .wb_capsule_inputs_prepare <- function(bundle, inputs) {
   .wb_assert(is.list(inputs) && length(inputs) > 0L && !is.null(names(inputs)) && all(nzchar(names(inputs))) && !anyDuplicated(names(inputs)), "inputs must be a non-empty uniquely named list of public typed entity references.")
   .wb_assert(!any(grepl("[/\\\\]", names(inputs))) && !any(names(inputs) %in% c(".", "..")), "CAPSULE_BINDING_PATH_TRAVERSAL: input names cannot contain path separators or dot traversal components.")
-  lapply(seq_along(inputs), function(i) {
-    ref <- .wb_capsule_normalize_ref(inputs[[i]], paste0("inputs[['", names(inputs)[i], "']]"))
-    identity <- .wb_capsule_input_identity(bundle, ref)
+  # One SQLite read snapshot, including any caller-owned uncommitted state.
+  # SAVEPOINT does not commit or roll back the caller's transaction. Every pass
+  # builds its own graph and independently observes each selected payload.
+  scope <- "scwb_capsule_inputs"
+  DBI::dbExecute(bundle$con, paste0("SAVEPOINT ", scope, ";"))
+  active <- TRUE
+  on.exit(if (active) {
+    try(DBI::dbExecute(bundle$con, paste0("ROLLBACK TO ", scope, ";")), silent = TRUE)
+    try(DBI::dbExecute(bundle$con, paste0("RELEASE ", scope, ";")), silent = TRUE)
+  }, add = TRUE)
+  changes <- DBI::dbGetQuery(bundle$con, "SELECT CAST(total_changes() AS TEXT) n;")$n
+  refs <- lapply(seq_along(inputs), function(i)
+    .wb_capsule_normalize_ref(inputs[[i]], paste0("inputs[['", names(inputs)[i], "']]")))
+  graph <- NULL
+  if (any(!vapply(refs, function(ref) ref$entity_kind %in% c("metadata_field", "external_source"), logical(1)))) {
+    reader <- bundle; reader$read_only <- TRUE
+    graph <- wb_prov_bundle_dag(reader, include_snapshots = TRUE,
+      include_registry_mutations = TRUE, include_superseded = TRUE)
+  }
+  out <- lapply(seq_along(refs), function(i) {
+    ref <- refs[[i]]
+    identity <- .wb_capsule_input_identity(bundle, ref, graph = graph)
     list(order = i, name = names(inputs)[i], entity_kind = ref$entity_kind, entity_id = ref$entity_id, content_sha256 = identity$content_sha256, content_identity_scheme = identity$content_identity_scheme, observed_identity = identity$observed)
   })
+  .wb_assert(identical(changes, DBI::dbGetQuery(bundle$con,
+    "SELECT CAST(total_changes() AS TEXT) n;")$n),
+    "CAPSULE_INPUT_STATE_CHANGED: database changed during input observation.")
+  DBI::dbExecute(bundle$con, paste0("RELEASE ", scope, ";"))
+  active <- FALSE
+  out
 }
 
 .wb_capsule_assert_external_file <- function(bundle, path, label) {
@@ -471,24 +496,24 @@ wb_capsule_register <- function(bundle, name, description = NULL, inputs, script
   script <- .wb_capsule_assert_external_file(bundle, script, "script")
   entrypoint <- basename(script)
   language <- .wb_capsule_language(language, entrypoint)
-  in_rows <- .wb_capsule_inputs_prepare(bundle, inputs)
-  out_rows <- .wb_capsule_outputs_prepare(bundle, outputs)
-  observed_parameters <- .wb_capsule_parameters(parameters)
-  review <- .wb_capsule_catalog_review(catalog_review)
-  rels <- .wb_capsule_relationships(bundle, relationships)
-  command <- .wb_capsule_command(command)
-  .wb_assert(is.list(runtime), "runtime must be a list declaration.")
-
-  op_names <- tryCatch({z<-wb_list_ops();if(is.data.frame(z))as.character(z$op_name) else as.character(z)}, error=function(e) character())
-  explicit <- if (identical(language, "R")) .wb_capsule_r_registered_ops(script, op_names) else character()
-  .wb_assert(!length(explicit), paste0("CAPSULE_MINIMUM_CUSTOM_SURFACE: source explicitly calls registered operation(s): ", paste(explicit, collapse=", "), ". Execute standard transformations as ops and register only the terminal custom surface."))
-
-  input_shape <- lapply(in_rows, function(x) list(name=x$name, entity_kind=x$entity_kind))
-  parameter_shape <- lapply(observed_parameters, function(x) x[c("name","value_type","cardinality","explicit_null")])
-  output_shape <- lapply(out_rows, function(x) list(name=x$name, role=x$role, media_type=x$media_type, structural_metadata=x$structural_metadata))
-  sigs <- list(input_shape=.wb_capsule_signature("input-shape", input_shape), parameter_shape=.wb_capsule_signature("parameter-shape", parameter_shape), output_shape=.wb_capsule_signature("output-shape", output_shape))
-
   .wb_with_bundle_writer_lock(bundle, operation = "analysis capsule registration", code = {
+    in_rows <- .wb_capsule_inputs_prepare(bundle, inputs)
+    out_rows <- .wb_capsule_outputs_prepare(bundle, outputs)
+    observed_parameters <- .wb_capsule_parameters(parameters)
+    review <- .wb_capsule_catalog_review(catalog_review)
+    rels <- .wb_capsule_relationships(bundle, relationships)
+    command <- .wb_capsule_command(command)
+    .wb_assert(is.list(runtime), "runtime must be a list declaration.")
+
+    op_names <- tryCatch({z<-wb_list_ops();if(is.data.frame(z))as.character(z$op_name) else as.character(z)}, error=function(e) character())
+    explicit <- if (identical(language, "R")) .wb_capsule_r_registered_ops(script, op_names) else character()
+    .wb_assert(!length(explicit), paste0("CAPSULE_MINIMUM_CUSTOM_SURFACE: source explicitly calls registered operation(s): ", paste(explicit, collapse=", "), ". Execute standard transformations as ops and register only the terminal custom surface."))
+
+    input_shape <- lapply(in_rows, function(x) list(name=x$name, entity_kind=x$entity_kind))
+    parameter_shape <- lapply(observed_parameters, function(x) x[c("name","value_type","cardinality","explicit_null")])
+    output_shape <- lapply(out_rows, function(x) list(name=x$name, role=x$role, media_type=x$media_type, structural_metadata=x$structural_metadata))
+    sigs <- list(input_shape=.wb_capsule_signature("input-shape", input_shape), parameter_shape=.wb_capsule_signature("parameter-shape", parameter_shape), output_shape=.wb_capsule_signature("output-shape", output_shape))
+
     .wb_ensure_analysis_capsule_tables(bundle$con)
     .wb_assert(nrow(DBI::dbGetQuery(bundle$con, "SELECT 1 FROM analysis_capsules WHERE name=?;", params=list(name))) == 0L, paste0("Capsule name already exists: ", name))
     capsule_id <- .wb_allocate_db_identifier(bundle$con, "analysis_capsules", "capsule_id", "cap_", purpose="analysis capsule")

@@ -148,9 +148,10 @@
   stable <- setdiff(names(nodes), c("snapshot_id", "snapshot_ids"))
   out <- vector("list", length(unique(as.character(nodes$id))))
   ids <- sort(unique(as.character(nodes$id)))
+  groups <- split(seq_len(nrow(nodes)), as.character(nodes$id))
   for (i in seq_along(ids)) {
     id <- ids[[i]]
-    rows <- nodes[as.character(nodes$id) == id, , drop = FALSE]
+    rows <- nodes[groups[[id]], , drop = FALSE]
     row <- rows[1L, , drop = FALSE]
     for (field in stable) {
       values <- .wb_prov_evidence_values(rows[[field]])
@@ -192,10 +193,11 @@
   }, character(1))
   stable <- setdiff(names(edges), c("snapshot_id", "snapshot_ids", "semantic_key"))
   keys <- sort(unique(as.character(edges$semantic_key)))
+  groups <- split(seq_len(nrow(edges)), as.character(edges$semantic_key))
   out <- vector("list", length(keys))
   for (i in seq_along(keys)) {
     key <- keys[[i]]
-    rows <- edges[as.character(edges$semantic_key) == key, , drop = FALSE]
+    rows <- edges[groups[[key]], , drop = FALSE]
     row <- rows[1L, , drop = FALSE]
     for (field in stable) {
       values <- .wb_prov_evidence_values(rows[[field]])
@@ -991,13 +993,13 @@ wb_prov_bundle_dag <- function(bundle,
       }
       nodes_df <- rbind(nodes_df, binding_node)
       consumes <- identical(as.character(bindings$relationship_type[i]), "CONSUMES")
-      edges_df <- unique(rbind(edges_df, .wb_prov_bundle_edge(
+      edges_df <- rbind(edges_df, .wb_prov_bundle_edge(
         from = if (consumes) node_id else paste0("run:", bindings$run_id[i]),
         to = if (consumes) paste0("run:", bindings$run_id[i]) else node_id,
         edge_type = as.character(bindings$relationship_type[i]),
         label = as.character(bindings$binding_name[i]), run_id = bindings$run_id[i],
         snapshot_id = bindings$snapshot_id[i]
-      )))
+      ))
     }
   }
 
