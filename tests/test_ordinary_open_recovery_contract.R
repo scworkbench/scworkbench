@@ -226,3 +226,53 @@ test_ordinary_open_postcommit_process_death_contract <- function() {
   stopifnot(wb_bundle_validation_report(root,level="recipient")$ok)
   TRUE
 }
+
+# Recovery must prove ownership of every pending entry before deleting any one.
+test_ordinary_open_pending_generation_ownership_contract <- function() {
+  for (fault in c("valid","empty","three_field","extra_file","extra_dir","bad_payload","unsafe_payload","mixed_unknown_first","mixed_unknown_last")) {
+    cat("PENDING_OWNERSHIP_CASE",fault,"\n");flush.console()
+    f<-.oo_fixture();b<-f$bundle;x<-NULL
+    ref<-wb_ref_artifact("ground","source_table")
+    x<-wb_session_run_op(wb_session_new(),b,"scwbstatistics::keyed_numeric_compare",
+      inputs=list(a=ref,b=ref,a_keys="id",b_keys="id",a_values="value",b_values="value",compare_space="raw"))
+    stage<-wb_session_view(x$session)
+    source<-.wb_pack_call_path(stage,x$run$run_id)
+    pending<-file.path(b$dir,"operation_calls",".pending");dir.create(pending,recursive=TRUE,showWarnings=FALSE)
+    valid<-file.path(pending,if(fault=="mixed_unknown_first")"transition_zvalid"else"transition_avalid")
+    fs::dir_copy(source,valid)
+    ledger<-jsonlite::read_json(file.path(valid,"invocation.json"));.wb_pack_write_ledger(ledger,valid,"published")
+    wb_session_discard(x$session);x<-NULL
+    stopifnot(isTRUE(.wb_operation_pack_record_validate(valid)$ok))
+    target<-valid
+    if(fault %in% c("mixed_unknown_first","mixed_unknown_last")) {
+      target<-file.path(pending,if(fault=="mixed_unknown_first")"transition_aunknown"else"transition_zunknown")
+      dir.create(target)
+    }
+    if(fault %in% c("three_field","mixed_unknown_first","mixed_unknown_last")) {
+      jsonlite::write_json(list(schema="scworkbench.operation.invocation",completion="published",run_id="owned_uncommitted"),file.path(target,"invocation.json"),auto_unbox=TRUE)
+      writeLines("must survive",file.path(target,"unknown.bin"))
+    }
+    if(fault=="extra_file")writeLines("must survive",file.path(target,"unknown.bin"))
+    if(fault=="extra_dir")dir.create(file.path(target,"unknown"))
+    payload<-file.path(valid,ledger$outputs[[1L]]$path)
+    if(fault=="bad_payload")writeLines("invalid",payload)
+    if(fault=="unsafe_payload"){
+      outside<-file.path(b$dir,"owned-outside");writeLines("must survive",outside)
+      unlink(payload);stopifnot(file.symlink(outside,payload))
+    }
+    if(fault=="empty"){
+      unlink(valid,recursive=TRUE);dir.create(valid)
+    }
+    wb_close_bundle(b);b<-NULL;before<-.oo_files(f$root)
+    .oo_error(wb_open_bundle(f$root,read_only=TRUE));stopifnot(identical(before,.oo_files(f$root)))
+    if(fault %in% c("valid","empty")) {
+      b<-wb_open_bundle(f$root);stopifnot(!dir.exists(valid));wb_close_bundle(b);b<-NULL
+      b<-wb_open_bundle(f$root,read_only=TRUE);wb_close_bundle(b);b<-NULL
+    } else {
+      error<-.oo_error(wb_open_bundle(f$root))
+      stopifnot(grepl("preserved",conditionMessage(error),fixed=TRUE),identical(before,.oo_files(f$root)),dir.exists(valid))
+    }
+    unlink(f$root,recursive=TRUE)
+  }
+  TRUE
+}

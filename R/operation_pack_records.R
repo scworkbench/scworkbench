@@ -946,10 +946,38 @@
     info <- fs::file_info(metadata,follow=FALSE,fail=FALSE)
     ledger <- if (!is.na(info$type[[1L]]) && as.character(info$type[[1L]])=="file")
       tryCatch(jsonlite::read_json(metadata,simplifyVector=FALSE),error=identity) else NULL
+    scalar <- function(x) is.character(x) && length(x)==1L && !is.na(x) && nzchar(x)
     require(is.list(ledger) && !inherits(ledger,"error") &&
       identical(ledger$schema,"scworkbench.operation.invocation") && identical(ledger$completion,"published") &&
-      is.character(ledger$run_id) && length(ledger$run_id)==1L && !is.na(ledger$run_id) &&
-      !ledger$run_id %in% committed,"pending generation is unknown or already committed")
+      scalar(ledger$run_id) && scalar(ledger$operation) && !ledger$run_id %in% committed &&
+      is.list(ledger$outputs) && length(ledger$outputs)>0L &&
+      all(vapply(ledger$outputs,is.list,logical(1))),"pending generation is unknown, incomplete or already committed")
+    names_out <- vapply(ledger$outputs,function(x) if(scalar(x$name))x$name else "",character(1))
+    require(all(grepl("^[A-Za-z][A-Za-z0-9_]*$",names_out)) && !anyDuplicated(names_out),
+      "pending generation has invalid output names")
+    expected_files <- c("invocation.json",file.path("outputs",names_out,"payload.rds"))
+    require(all(vapply(seq_along(ledger$outputs),function(i) {
+      output <- ledger$outputs[[i]]
+      scalar(output$path) && identical(output$path,expected_files[[i+1L]]) && scalar(output$payload_sha256)
+    },logical(1))),"pending generation has incomplete output ownership")
+    contained <- .wb_path_status(bundle$dir,file.path("operation_calls",".pending",basename(entry)),
+      expected_type="directory",must_exist=TRUE,purpose="abandoned invocation generation")
+    require(isTRUE(contained$ok),"unsafe pending generation")
+    contents <- as.character(fs::dir_ls(entry,recurse=TRUE,all=TRUE,follow=FALSE))
+    types <- fs::file_info(contents,follow=FALSE,fail=FALSE)$type
+    require(all(!is.na(types) & as.character(types) %in% c("file","directory")),
+      "pending generation contains unsafe entries")
+    relative <- substring(contents,nchar(entry)+2L)
+    expected_dirs <- c("outputs",file.path("outputs",names_out))
+    # A payload seal alone does not authorize deleting arbitrary sibling files.
+    # Extra sidecar/read trees without this exact ownership closure stay intact.
+    require(setequal(relative[as.character(types)=="file"],expected_files) &&
+      setequal(relative[as.character(types)=="directory"],expected_dirs),
+      "pending generation contains unrecognized files or directories")
+    checked <- tryCatch(.wb_operation_pack_record_validate(entry),error=identity)
+    require(is.list(checked) && !inherits(checked,"error") && isTRUE(checked$ok),
+      paste0("pending generation failed existing invocation validation: ",
+        if(inherits(checked,"error"))conditionMessage(checked) else checked$code %||% "invalid_invocation"))
   }
   recover <- character()
   retained <- character(); parents <- character()
