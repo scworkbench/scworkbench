@@ -11,31 +11,30 @@ scwbGenePrograms, scwbRNA, scwbRepresentation, scwbTrajectory, scwbLatent and
 scwbATAC. Those packs contribute 68 normal scientific operations; core
 contributes five. Protocol/conformance fixtures are not part of the profile.
 
-The November 7 combined provenance profile selects accepted core
-`1ed7cd166e3df7059bb275f61646d812fe83d6c5` (0.1.7). Packaging descendants
-retain identical R/src files. The required ancestry anchor remains
-`e5622ddb4983e61ca0c9470dd1ea352a67f77cd3`. Exact pack pins and manifest
-identities are recorded in profile.json: 68 packed plus five core operations,
-73 total. PyBench remains at 608066e77583a37d9187a7bb5c8a5c49c082b17d.
+The November 8 capsule/open recovery release packages accepted core
+`2a5e6b515de0bedbe0556e60d2c8eb7049f79959` as version 0.1.8. Packaging
+descendants retain identical R/src files. The required ancestry anchor remains
+`e5622ddb4983e61ca0c9470dd1ea352a67f77cd3`. Exact pack pins, manifest bytes,
+PyBench and dependency stack are unchanged: 68 packed plus five core operations.
 
-Representation 0.1.1 and Latent 0.1.6 accept authenticated completed staged
-producers and remove execution-occurrence fields from scientific outputs.
-Trajectory 0.1.3 and GenePrograms 0.1.1 apply the accepted provenance cleanup.
-Scientific numerical functions, native code, Python assets and dependencies are
-unchanged. Old output receipts retain their original contract and hashes.
-Latent includes the README-only remote 328b677 by an ordinary merge; all other
-files match accepted 3e311799a3d9f0684d0e64946fda51c70b3a76df.
-Trajectory requires core >= 0.1.7; Representation and Latent require >= 0.1.6.
+Capsule registration uses a coherent preparation graph and shared validation
+observations. Default opens inspect durable metadata and recover recognized
+actual work without revalidating every completed historical payload. Explicit
+content/recipient reports and authenticated consuming owners retain full audits.
+Unknown, incomplete or unsafe pending contents are preserved with diagnostics;
+all pending entries are preflighted before cleanup. Additional sidecar/read trees
+without exact ownership closure remain preserved. No persistent cache or new
+recovery protocol is introduced. Scientific functions and dependencies are unchanged.
 
-Use the November 6 staged-model AMD64 SIF as the dependency base, SHA256
-`43bc74a107c1a2ab421f060cd47757c97b6845123b731f7959e88e9fbe959a12`.
-Choose fresh `20261107-combined-provenance` output/context paths and generate
-a fresh final-path installation receipt. Preserve all earlier images/evidence.
-Record actual image labels, installed identities, profile checks and checksum.
-Reuse accepted scientific/GPU qualification; no new fits or full-suite pass is
-implied. The inherited model-payload atomicity fixture has a disclosed identical
-baseline failure. Final affected replay and full-study readiness are separate
-gates; source acceptance alone does not authorize the primary study launch.
+Use the November 7 combined-provenance AMD64 SIF as the dependency base, SHA256
+`d1ac36e2b72cc4b447e9359e8128bdb23cbc175bbdcd9792be6735a0e5efad50`.
+Choose fresh `20261108-capsule-open-recovery` output/context paths and generate a
+fresh final-path installation receipt. Preserve prior images and evidence.
+Qualification covers affected recovery/capsule mechanics and default-open costs;
+accepted scientific/GPU evidence is reused. No new fits or full-suite pass is
+implied. The inherited model-payload atomicity fixture baseline failure remains
+disclosed. Study report-only recovery, recipient verification and reproduction
+remain separate reviewed gates owned by the study Controller.
 
 The Latent pin retains all six current operations, scVI/G1 controls, restored
 PeakVI GPU fit/project and model-bound union. Both frozen scVI query operations

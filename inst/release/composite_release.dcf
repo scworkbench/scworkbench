@@ -1,6 +1,6 @@
 SchemaVersion: scworkbench.composite-release.v2
-ReleaseVersion: 0.1.7
-ScworkbenchVersion: 0.1.7
+ReleaseVersion: 0.1.8
+ScworkbenchVersion: 0.1.8
 PyBenchVersion: 0.1.0
 PyBenchCommit: 608066e77583a37d9187a7bb5c8a5c49c082b17d
 PyBenchRepository: git@gitlab.liu.se:hende58/pybench.git
