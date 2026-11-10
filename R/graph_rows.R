@@ -54,5 +54,7 @@
   # a merely parseable or rounded JSON value is never admitted by this path.
   plain<-tryCatch(jsonlite::fromJSON(text,simplifyVector=FALSE),error=function(e)NULL)
   fast<-if(is.null(plain))NULL else .wb_graph_partition_json(plain,bytes)
-  if(!is.null(fast) && identical(enc2utf8(text),fast))plain else .wb_graph_parse(text)
+  if(!is.null(fast) && identical(enc2utf8(text),fast)) return(plain)
+  .wb_operation_pack_v2_assert_strict_json(text)
+  .wb_graph_parse(text)
 }

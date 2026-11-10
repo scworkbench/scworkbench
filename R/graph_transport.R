@@ -112,7 +112,6 @@
   repeat {
     line <- reader$next_line()
     if (is.null(line)) break
-    .wb_operation_pack_v2_assert_strict_json(line)
     part <- .wb_graph_parse_partition(line, budgets$partition_bytes)
     .wb_graph_partition_validate(part, budgets)
     if (first) {

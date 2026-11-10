@@ -51,6 +51,7 @@ static int number(SEXP x,graph_row *r) {
     if(ATTRIB(x)!=R_NilValue) {
         int seen=0;
         for(SEXP a=ATTRIB(x);a!=R_NilValue;a=CDR(a)) {
+            if(TYPEOF(TAG(a))!=SYMSXP)return 0;
             const char *name=CHAR(PRINTNAME(TAG(a)));int flag=0;
             if(!strcmp(name,"operation_pack_json_number"))flag=1;
             else if(!strcmp(name,"operation_pack_canonical_number"))flag=2;
