@@ -29,7 +29,10 @@ interface and receipt rather than inferring relationships from filenames.
 For current graph outputs, promotion verifies each complete invocation once,
 including all required outputs. When the session owns a completed immutable
 source, core compares every contained transport partition with a fresh reader
-of that source and independently verifies its graph identities. The resulting
+of that source and independently verifies its graph identities. Recorded frames
+keep their producer-issued row/byte limits; comparison/storage uses effective
+SQL pages, and frame decoding still fits aggregate working-memory admission.
+The resulting
 observation lasts only for that promotion; changed source bytes or claims fail
 closed. Mutable or unavailable source stages keep the ordinary validation path.
 The retained graph receives an independent identity check, and publication and

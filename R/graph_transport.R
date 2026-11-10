@@ -94,7 +94,8 @@
 .wb_graph_import_parts <- function(path, budgets = list(), expected = NULL,
   connections = list(), cache_slots = 1L, .immutable_seal = FALSE,
   .compare_stage = NULL) {
-  budgets <- .wb_graph_budgets(budgets)
+  producer_budgets <- .wb_graph_budgets(budgets)
+  budgets <- producer_budgets
   for (con in Filter(function(con) !is.null(con) && DBI::dbIsValid(con), connections))
     budgets <- .wb_graph_effective_budgets(con, budgets)
   .wb_graph_require(is.numeric(cache_slots) && length(cache_slots) == 1L &&
@@ -106,7 +107,16 @@
   restore <- .wb_graph_aggregate_connection_budget(connections, budgets, extra = cache_slots)
   on.exit(restore(), add = TRUE)
   cache_kib <- attr(restore, "wb_graph_cache_kib", exact = TRUE)
-  reader <- .wb_graph_ndjson_reader(path, budgets$partition_bytes)
+  # Recorded transport frames belong to their producer grant. An unrelated
+  # graph's smaller page limit cannot change that already-issued framing.
+  # Keep the effective SQL page policy, and admit the producer frame within
+  # the remaining aggregate working-memory envelope before decoding it.
+  frame_budgets <- budgets
+  frame_budgets$partition_rows <- producer_budgets$partition_rows
+  frame_budgets$partition_bytes <- min(producer_budgets$partition_bytes,
+    floor((as.numeric(budgets$memory_bytes) - budgets$sqlite_cache_kib * 1024) / 8))
+  frame_budgets <- .wb_graph_budgets(frame_budgets)
+  reader <- .wb_graph_ndjson_reader(path, frame_budgets$partition_bytes)
   state <- NULL; succeeded <- FALSE
   comparing <- !is.null(.compare_stage)
   .wb_graph_require(!comparing || !isTRUE(.immutable_seal), "GRAPH_PAYLOAD_INVALID",
@@ -122,8 +132,8 @@
   repeat {
     line <- reader$next_line()
     if (is.null(line)) break
-    part <- .wb_graph_parse_partition(line, budgets$partition_bytes)
-    .wb_graph_partition_validate(part, budgets)
+    part <- .wb_graph_parse_partition(line, frame_budgets$partition_bytes)
+    .wb_graph_partition_validate(part, frame_budgets)
     if (first) {
       .wb_graph_require(part$component == "header" && part$first_ordinal == "0" &&
         part$row_count == "1", "GRAPH_PART_ORDER_INVALID", "Header must occur once first.")
@@ -149,26 +159,59 @@
       first <- FALSE
     } else {
       .wb_graph_require(part$component != "header", "GRAPH_PART_ORDER_INVALID", "Repeated header.")
-      .wb_graph_rows_validate(part$component, part$rows, budgets$partition_bytes)
+      .wb_graph_rows_validate(part$component, part$rows, frame_budgets$partition_bytes)
+      component <- part$component
+      encoded <- NULL
+      if (comparing || length(part$rows) > budgets$partition_rows ||
+          frame_budgets$partition_bytes > budgets$partition_bytes) {
+        encoded <- .wb_graph_rows_json(component, part$rows, frame_budgets$partition_bytes)
+        if (is.null(encoded)) encoded <- vapply(part$rows, .wb_operation_pack_canonical_json, character(1))
+      }
       if (comparing) {
-        component <- part$component; index <- match(component, .wb_graph_components())
+        index <- match(component, .wb_graph_components())
         .wb_graph_require(index >= component_seen &&
           identical(part$first_ordinal, counts_seen[[component]]),
           "GRAPH_PART_ORDER_INVALID", "Comparison partition is repeated, missing or reordered.")
-        actual <- .wb_graph_page(state$con, "staged", component, part$first_ordinal,
-          length(part$rows), budgets$partition_bytes)
-        encoded <- .wb_graph_rows_json(component, part$rows, budgets$partition_bytes)
-        if (is.null(encoded)) encoded <- vapply(part$rows, .wb_operation_pack_canonical_json, character(1))
-        stored <- if (.wb_graph_json_rows_valid(component, actual$record_json, budgets$partition_bytes))
-          actual$record_json else vapply(actual$record_json, function(text)
-            .wb_operation_pack_canonical_json(.wb_graph_parse(text)), character(1))
-        .wb_graph_require(identical(as.character(actual$row_ordinal), as.character(
-          .wb_graph_i64(part$first_ordinal) + bit64::as.integer64(seq_along(part$rows)-1L))) &&
-          identical(unname(stored), unname(encoded)), "GRAPH_SEAL_MISMATCH",
-          "Transport records differ from the actual source rows.")
+      }
+      consumed <- 0L
+      while (consumed < length(part$rows)) {
+        ordinal <- .wb_graph_add_count(part$first_ordinal, consumed)
+        page_rows <- min(length(part$rows)-consumed, budgets$partition_rows)
+        if (comparing) {
+          actual <- .wb_graph_page(state$con, "staged", component, ordinal,
+            page_rows, budgets$partition_bytes)
+          n <- nrow(actual)
+          .wb_graph_require(n > 0L, "GRAPH_SEAL_MISMATCH",
+            "Transport records exceed the actual source rows.")
+          stored <- if (.wb_graph_json_rows_valid(component, actual$record_json, budgets$partition_bytes))
+            actual$record_json else vapply(actual$record_json, function(text)
+              .wb_operation_pack_canonical_json(.wb_graph_parse(text)), character(1))
+          selected <- seq.int(consumed+1L, length.out=n)
+          .wb_graph_require(identical(as.character(actual$row_ordinal), as.character(
+            .wb_graph_i64(ordinal) + bit64::as.integer64(seq_len(n)-1L))) &&
+            identical(unname(stored), unname(encoded[selected])), "GRAPH_SEAL_MISMATCH",
+            "Transport records differ from the actual source rows.")
+        } else {
+          # Default imports also retain producer framing while writing only
+          # effective, bounded SQL parts. Observation chains remain framed by
+          # the original transport, never these private storage pieces.
+          n <- page_rows
+          if (!is.null(encoded)) {
+            sizes <- nchar(encoded[seq.int(consumed+1L,length.out=page_rows)], type="bytes")
+            n <- sum(cumsum(sizes) <= budgets$partition_bytes)
+          }
+          .wb_graph_require(n > 0L, "GRAPH_RESOURCE_EXCEEDED",
+            "Single graph record exceeds the effective SQL-part budget.")
+          selected <- seq.int(consumed+1L, length.out=n)
+          .wb_graph_append(state, component,
+            if (consumed == 0L && n == length(part$rows)) part$rows else part$rows[selected], ordinal)
+        }
+        consumed <- consumed + n
+      }
+      if (comparing) {
         counts_seen[[component]] <- .wb_graph_add_count(part$first_ordinal, length(part$rows))
         component_seen <- index
-      } else .wb_graph_append(state, part$component, part$rows, part$first_ordinal)
+      }
     }
     observations <- .wb_graph_observe_part(observations, part)
   }
