@@ -96,12 +96,12 @@
   .compare_stage = NULL) {
   producer_budgets <- .wb_graph_budgets(budgets)
   budgets <- producer_budgets
+  if (!is.null(.compare_stage)) connections <- c(connections, list(.compare_stage$con))
   for (con in Filter(function(con) !is.null(con) && DBI::dbIsValid(con), connections))
     budgets <- .wb_graph_effective_budgets(con, budgets)
   .wb_graph_require(is.numeric(cache_slots) && length(cache_slots) == 1L &&
     is.finite(cache_slots) && cache_slots >= 1L && cache_slots == floor(cache_slots),
     "GRAPH_RESOURCE_POLICY_INVALID", "Invalid imported-stage cache reservation.")
-  if (!is.null(.compare_stage)) connections <- c(connections, list(.compare_stage$con))
   # Reserve every surviving output slot before SQLite creates the new stage.
   # The private connection context is never serialized into a request or grant.
   restore <- .wb_graph_aggregate_connection_budget(connections, budgets, extra = cache_slots)

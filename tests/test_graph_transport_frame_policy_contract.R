@@ -38,6 +38,13 @@ test_graph_transport_heterogeneous_frame_and_sql_page_contract <- function() {
   stopifnot(identical(result$identity,x$source$seal),
     all(vapply(seen,function(p)p$page<=16L&&p$bytes<=65536&&p$rows<=16L,logical(1))),
     any(vapply(seen,function(p)p$component=='attribute_values'&&p$after=='32'&&p$rows==4L,logical(1))))
+  # The actual comparison source also supplies effective policy when callers
+  # do not redundantly list it among the other live connections.
+  seen <- list()
+  source_only <- .wb_graph_import_parts(x$path,x$source$budgets,expected=x$expected,
+    .compare_stage=x$source)
+  stopifnot(identical(source_only$identity,x$source$seal),
+    all(vapply(seen,function(p)p$page<=16L&&p$bytes<=65536&&p$rows<=16L,logical(1))))
   imported <- .wb_graph_import_parts(x$path,x$source$budgets,expected=x$expected,
     connections=list(x$source$con,x$small$con))
   on.exit(.wb_graph_stage_discard(imported),add=TRUE,after=FALSE)
@@ -72,5 +79,8 @@ test_graph_transport_aggregate_frame_memory_rejection_contract <- function() {
     stopifnot(inherits(failed,'wb_graph_error'),identical(failed$code,'GRAPH_RESOURCE_EXCEEDED'),
       DBI::dbIsValid(x$source$con),file.exists(x$source$path))
   }
+  failed <- tryCatch(.wb_graph_import_parts(x$path,x$source$budgets,expected=x$expected,
+    .compare_stage=x$source),error=identity)
+  stopifnot(inherits(failed,'wb_graph_error'),identical(failed$code,'GRAPH_RESOURCE_EXCEEDED'))
   TRUE
 }
