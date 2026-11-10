@@ -26,6 +26,16 @@ closure; selecting part does not authorize breaking the binding. Core validates
 observed outputs against admitted grants before publication. Inspect the
 interface and receipt rather than inferring relationships from filenames.
 
+For current graph outputs, promotion verifies each complete invocation once,
+including all required outputs. When the session owns a completed immutable
+source, core compares every contained transport partition with a fresh reader
+of that source and independently verifies its graph identities. The resulting
+observation lasts only for that promotion; changed source bytes or claims fail
+closed. Mutable or unavailable source stages keep the ordinary validation path.
+The retained graph receives an independent identity check, and publication and
+retirement remain separate transaction states. A failed publication preserves
+the source workspace for retry; interrupted retirement is completed by recovery.
+
 Named cell sets consumed by an operation are durable scientific dependencies.
 Promotion records their binding role plus source and effective membership
 SHA-256/count evidence; explicit cell-ID vectors are not mislabeled as durable

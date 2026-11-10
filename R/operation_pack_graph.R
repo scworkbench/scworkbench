@@ -361,7 +361,8 @@
 # Reopen is independent of pack installation and never trusts a compact seal
 # in place of the actual contained partitions.
 .wb_operation_pack_v4_graph_payload <- function(root, name, observation, grant,
-  connections = list(), cache_slots = 1L, .immutable_seal = FALSE) {
+  connections = list(), cache_slots = 1L, .immutable_seal = FALSE,
+  .compare_stage = NULL) {
   path <- file.path(root, "outputs", name, "payload.json")
   parts <- file.path(root, "outputs", name, "graph.parts.ndjson")
   for (target in c(path, parts)) .wb_graph_require(file.exists(target) &&
@@ -381,9 +382,11 @@
   staged <- .wb_graph_import_parts(parts,
     .wb_operation_pack_v4_graph_budgets(grant$resource_budgets), expected = observation,
     connections = connections, cache_slots = cache_slots,
-    .immutable_seal = .immutable_seal)
+    .immutable_seal = .immutable_seal, .compare_stage = .compare_stage)
+  observed <- if (!is.null(.compare_stage)) staged else NULL
+  if (!is.null(observed)) staged <- observed$stage
   succeeded <- FALSE
-  on.exit(if (!succeeded) .wb_graph_stage_discard(staged), add = TRUE)
+  on.exit(if (!succeeded && is.null(observed)) .wb_graph_stage_discard(staged), add = TRUE)
   # Independently enforce the manifest-issued ceilings for Python admission
   # and retained reopen; native writer checks are not publication authority.
   for (component in c("nodes", "edges", "incidences", "attribute_fields"))
@@ -391,7 +394,7 @@
       .wb_graph_i64(grant$resource_budgets[[paste0("max_", component)]]),
       "GRAPH_RESOURCE_EXCEEDED", "Actual graph payload exceeds the issued count budget.")
   succeeded <- TRUE
-  staged
+  if (!is.null(observed)) observed else staged
 }
 
 

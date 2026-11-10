@@ -113,7 +113,8 @@
   writes
 }
 
-.wb_pack_graph_record_value <- function(path, output) {
+.wb_pack_graph_record_value <- function(path, output, .compare_stage = NULL,
+  .connections = list()) {
   value <- readRDS(file.path(path, output$path))
   .wb_graph_require(identical(value$kind, "graph") && is.null(attr(value, "graph_stage", exact = TRUE)),
     "GRAPH_PAYLOAD_INVALID", "Graph payload must be an identity-only reference header.")
@@ -125,11 +126,15 @@
   for (field in c("content_identity", "binding_identity", "descriptor_identity"))
     .wb_graph_require(identical(.wb_operation_pack_canonical_json(value[[field]]),
       .wb_operation_pack_canonical_json(seal[[field]])), "GRAPH_SEAL_MISMATCH", "Graph header differs from actual output.")
-  stage <- .wb_operation_pack_v4_graph_payload(path, output$name, seal, grant)
+  stage <- .wb_operation_pack_v4_graph_payload(path, output$name, seal, grant,
+    .compare_stage = .compare_stage, connections = .connections)
+  observed <- if (!is.null(.compare_stage)) stage else NULL
+  if (!is.null(observed)) stage <- observed$stage
   okay <- FALSE
-  on.exit(if (!okay) .wb_graph_stage_discard(stage), add = TRUE)
+  on.exit(if (!okay && is.null(observed)) .wb_graph_stage_discard(stage), add = TRUE)
   .wb_operation_pack_v4_graph_output_bindings_assert(stage, grant)
-  attr(value, "graph_stage") <- stage
+  if (is.null(observed)) attr(value, "graph_stage") <- stage else
+    attr(value, "promotion_graph_observation") <- observed
   okay <- TRUE
   value
 }

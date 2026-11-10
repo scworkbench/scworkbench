@@ -328,24 +328,54 @@
 
 .wb_operation_pack_v2_prepare_transition_payloads <- function(staging_bundle, bundle, workspace, runs, topo, graph_connections = list()) {
   if (is.null(staging_bundle)) return(invisible(workspace))
-  for (rid in topo) {
-    if (.wb_run_is_committed(bundle, rid)) next
-    source <- runs[[rid]]$operation_pack
+  prepare_run <- function(rid) {
+    if (.wb_run_is_committed(bundle, rid)) return(invisible(NULL))
+    run <- runs[[rid]]; source <- run$operation_pack
     if (!.wb_pack_current(source)) {
       .wb_operation_pack_assert(is.null(source), "OPERATION_PACK_INCOMPATIBLE",
         "Only current pack invocations can be promoted; unclaimed core/manual runs keep their native primitive path.")
-      next
+      return(invisible(NULL))
     }
-    for (name in names(runs[[rid]]$outputs)) {
-      primitive <- runs[[rid]]$outputs[[name]]
-      relative <- .wb_pack_assert_retention(staging_bundle, runs[[rid]], name, primitive)
+    checked <- NULL; record_before <- NULL
+    # A complete current invocation is one observation, even when its graph
+    # and summary are both retained. No mutation or fault callback intervenes
+    # between this check and the per-output occurrence comparisons below.
+    supported <- c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph")
+    if (all(vapply(run$outputs, function(p) p$kind %in% supported, logical(1)))) {
+      path <- .wb_pack_call_path(staging_bundle, rid)
+      record_before <- .wb_prov_file_tree_sha256(path)
+      committed <- .wb_pack_published_primitive(staging_bundle, rid)$committed
+      graph_sources <- lapply(run$outputs, function(p) {
+        stage <- attr(p, "graph_stage", exact = TRUE)
+        if (identical(p$kind, "graph") && !is.null(.wb_promotion_graph_source_guard(stage))) stage else NULL
+      })
+      checked <- .wb_operation_pack_record_validate(path, load_payloads = TRUE,
+        bundle = if (committed) staging_bundle else NULL, .graph_sources = graph_sources,
+        .graph_connections = graph_connections)
+      stages <- Filter(is.environment, lapply(checked$retained_payloads,
+        function(p) attr(p, "graph_stage", exact = TRUE)))
+      on.exit(for (stage in stages) .wb_graph_stage_discard(stage), add = TRUE)
+    }
+    for (name in names(run$outputs)) {
+      primitive <- run$outputs[[name]]
+      relative <- .wb_pack_assert_retention(staging_bundle, run, name, primitive, .checked = checked)
+      observed <- attr(checked$retained_payloads[[name]], "promotion_graph_observation", exact = TRUE)
+      if (!is.null(observed)) workspace$graph_observations[[rid]][[name]] <- observed
       .wb_prepare_staged_payload(staging_bundle, workspace, relative)
-      if (primitive$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph"))
+      if (primitive$kind %in% supported)
         .wb_promotion_workspace_retire_after_commit(workspace, file.path(relative, "outputs", name, "payload.rds"))
     }
-    for (admission in runs[[rid]]$operation_pack_registry_requests %||% list())
+    if (!is.null(record_before)) {
+      mapping <- workspace$mappings[[relative]]
+      .wb_operation_pack_assert(identical(record_before, .wb_prov_file_tree_sha256(path)) &&
+        !is.null(mapping) && identical(record_before, .wb_prov_file_tree_sha256(mapping$pending)),
+        "PRIMITIVE_OUTPUT_INVALID", "Invocation bytes changed during promotion verification/copy.")
+    }
+    for (admission in run$operation_pack_registry_requests %||% list())
       .wb_promotion_workspace_retire_after_commit(workspace, file.path(relative, "outputs", admission$output_name, "payload.rds"))
+    invisible(NULL)
   }
+  for (rid in topo) prepare_run(rid)
   invisible(workspace)
 }
 

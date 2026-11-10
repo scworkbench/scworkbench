@@ -1010,11 +1010,12 @@
   invisible(ledger)
 }
 
-.wb_pack_assert_retention <- function(bundle, run, output, primitive) {
+.wb_pack_assert_retention <- function(bundle, run, output, primitive, .checked = NULL) {
   if (primitive$kind %in% c("space", "space_2d")) {
     path <- .wb_pack_call_path(bundle, run$run_id)
     committed <- .wb_pack_published_primitive(bundle, run$run_id)$committed
-    checked <- .wb_operation_pack_record_validate(path, load_payloads = TRUE, bundle = if (committed) bundle else NULL)
+    checked <- if (!is.null(.checked)) .checked else
+      .wb_operation_pack_record_validate(path, load_payloads = TRUE, bundle = if (committed) bundle else NULL)
     value <- checked$retained_payloads[[output]]
     .wb_operation_pack_assert(isTRUE(checked$ok) &&
       .wb_pack_call_matches(checked$ledger, run$op_name, run$params, run$operation_pack, run$inputs, primitive$cell_id) &&
@@ -1025,11 +1026,12 @@
   if (primitive$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph")) {
     path <- .wb_pack_call_path(bundle, run$run_id)
     committed <- .wb_pack_published_primitive(bundle, run$run_id)$committed
-    checked <- .wb_operation_pack_record_validate(path, load_payloads = TRUE,
-      bundle = if (committed) bundle else NULL)
+    checked <- if (!is.null(.checked)) .checked else
+      .wb_operation_pack_record_validate(path, load_payloads = TRUE,
+        bundle = if (committed) bundle else NULL)
     verification_stages <- lapply(checked$retained_payloads, function(value) attr(value, "graph_stage", exact = TRUE))
     verification_stages <- Filter(is.environment, verification_stages)
-    on.exit(for (stage in verification_stages) .wb_graph_stage_discard(stage), add = TRUE)
+    if (is.null(.checked)) on.exit(for (stage in verification_stages) .wb_graph_stage_discard(stage), add = TRUE)
     .wb_operation_pack_assert(isTRUE(checked$ok) && identical(checked$ledger$completion, "complete") &&
       .wb_pack_call_matches(checked$ledger, run$op_name, run$params, run$operation_pack, run$inputs,
         if (primitive$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) primitive$cell_id else NULL,
@@ -1171,10 +1173,14 @@
 # Read the same canonical database through a separate reader on writable
 # bundles: rows visible only inside the caller's transaction are not durable.
 # Finalized read-only bundles already have a committed immutable connection.
-.wb_pack_published_primitive <- function(bundle, run_id, output = NULL, space_id = NULL) {
+.wb_pack_published_primitive <- function(bundle, run_id, output = NULL, space_id = NULL,
+  .read_connection = NULL) {
   source <- bundle
-  source$con <- .wb_sqlite_aux_read_connect(bundle$con)
-  on.exit(DBI::dbDisconnect(source$con), add = TRUE)
+  source$con <- if (is.null(.read_connection)) .wb_sqlite_aux_read_connect(bundle$con) else .read_connection
+  if (is.null(.read_connection)) on.exit(DBI::dbDisconnect(source$con), add = TRUE)
+  if (!is.null(.read_connection)) .wb_operation_pack_assert(
+    identical(.wb_sqlite_aux_read_target(source$con), .wb_sqlite_aux_read_target(bundle$con)),
+    "PRIMITIVE_OUTPUT_INVALID", "Promotion reader differs from its actual bundle source.")
   source$read_only <- TRUE
   committed <- DBI::dbGetQuery(source$con, paste0(
     "SELECT 1 FROM prov_runs r JOIN prov_heads h ON h.snapshot_id=r.snapshot_id ",

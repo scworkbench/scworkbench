@@ -70,9 +70,21 @@
   # Recovery has just validated this one record. It may hand that observation
   # directly to retirement, but it never survives a ledger/payload mutation.
   observed <- workspace$validated_record
+  # One owned read connection retains the existing bounded graph observation
+  # across ledger retirement. Each lookup still freshly checks headers,
+  # certificates and SQLite epochs; a DB mutation invalidates that observation.
+  read_connection <- .wb_sqlite_aux_read_connect(workspace$bundle$con)
+  on.exit(DBI::dbDisconnect(read_connection), add = TRUE)
+  if (length(workspace$graph_connections)) {
+    restore <- .wb_graph_aggregate_connection_budget(
+      c(workspace$graph_connections, list(read_connection)),
+      .wb_graph_effective_budgets(workspace$bundle$con))
+    on.exit(restore(), add = TRUE, after = FALSE)
+  }
   for (call in unique(c(calls[nzchar(calls)], observed$path))) {
     result <- if (!is.null(observed) && identical(observed$path, call))
-      observed$result else .wb_operation_pack_record_validate(call, bundle = workspace$bundle)
+      observed$result else .wb_operation_pack_record_validate(call, bundle = workspace$bundle,
+        .read_connection = read_connection)
     .wb_operation_pack_assert(isTRUE(result$ok), "PRIMITIVE_OUTPUT_INVALID", "Committed table retirement validation failed.")
     if (!.wb_promotion_retirement_pending(call, result)) next
     selected <- paths[calls == call]
@@ -92,7 +104,8 @@
     }
     # Re-observe after publication/deletion and fault hooks, even if a payload
     # was already absent. Never reuse the pre-mutation invocation observation.
-    checked <- .wb_operation_pack_record_validate(call, bundle = workspace$bundle)
+    checked <- .wb_operation_pack_record_validate(call, bundle = workspace$bundle,
+        .read_connection = read_connection)
     .wb_operation_pack_assert(isTRUE(checked$ok), "PRIMITIVE_OUTPUT_INVALID", "Committed retirement changed invocation validity.")
     # A matrix may keep its sole primary fragments in the invocation. That
     # does not make an authenticated duplicate input-model tree primary.

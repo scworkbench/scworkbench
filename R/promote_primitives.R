@@ -450,6 +450,7 @@ wb_promote_analysis <- function(bundle,
   runtime_fingerprint <- .wb_promotion_runtime_fingerprint()
   .wb_migrate_provenance_tables(bundle$con)
   workspace <- .wb_promotion_workspace_new(bundle, commit_id)
+  workspace$graph_connections <- graph_connections
   workspace$target_reproduction_atomicity <-
     !is.null(target_reproduction_receipts)
   tryCatch({

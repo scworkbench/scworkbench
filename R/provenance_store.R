@@ -646,12 +646,7 @@
       state <- attr(prim, "graph_stage", exact = TRUE)
       .wb_graph_sql_identities(state$con, "staged", state$budgets)
     } else wb_graph_identity(prim)
-    return(list(structural_fingerprint = structural,
-      content_sha256 = identity$content_identity$sha256,
-      content_identity_scheme = identity$content_identity$scheme,
-      graph_binding_identity = identity$binding_identity,
-      graph_descriptor_identity = identity$descriptor_identity,
-      verification_level = "content", verification_status = "content_verified"))
+    return(.wb_prov_graph_payload_identity(prim, identity))
   }
   if (kind %in% c("feature_table", "obs_table")) {
     return(list(structural_fingerprint = structural, content_sha256 = .wb_prov_table_content_sha256(prim), content_identity_scheme = .wb_table_identity_scheme(.wb_table_storage(prim)), verification_level = "content", verification_status = "content_verified"))
@@ -1689,6 +1684,10 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
             if (is.null(graph_stage)) list() else graph_stage$budgets) else list()
           identity <- .wb_promotion_table_observed_identity(
             .table_observations[[rid]][[nm]], prim)
+          if (is.null(identity) && identical(kind, "graph")) {
+            graph_observed <- .wb_promotion_graph_observed(workspace, rid, nm, prim)
+            if (!is.null(graph_observed)) identity <- .wb_prov_graph_payload_identity(prim, graph_observed)
+          }
           if (is.null(identity)) identity <- .wb_prov_payload_identity(bundle, prim,
             workspace = workspace, staging_bundle = staging_bundle,
             graph_budgets = graph_policy)
@@ -3475,4 +3474,13 @@ wb_freeze_packet <- function(bundle,
   }
 
   list(snapshot_id = fr$snapshot_id, out_dir = fr$out_dir, files = files)
+}
+
+.wb_prov_graph_payload_identity <- function(prim, identity) {
+  list(structural_fingerprint = .wb_prov_structural_fingerprint(prim),
+    content_sha256 = identity$content_identity$sha256,
+    content_identity_scheme = identity$content_identity$scheme,
+    graph_binding_identity = identity$binding_identity,
+    graph_descriptor_identity = identity$descriptor_identity,
+    verification_level = "content", verification_status = "content_verified")
 }

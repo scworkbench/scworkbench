@@ -92,13 +92,15 @@
 }
 
 .wb_graph_import_parts <- function(path, budgets = list(), expected = NULL,
-  connections = list(), cache_slots = 1L, .immutable_seal = FALSE) {
+  connections = list(), cache_slots = 1L, .immutable_seal = FALSE,
+  .compare_stage = NULL) {
   budgets <- .wb_graph_budgets(budgets)
   for (con in Filter(function(con) !is.null(con) && DBI::dbIsValid(con), connections))
     budgets <- .wb_graph_effective_budgets(con, budgets)
   .wb_graph_require(is.numeric(cache_slots) && length(cache_slots) == 1L &&
     is.finite(cache_slots) && cache_slots >= 1L && cache_slots == floor(cache_slots),
     "GRAPH_RESOURCE_POLICY_INVALID", "Invalid imported-stage cache reservation.")
+  if (!is.null(.compare_stage)) connections <- c(connections, list(.compare_stage$con))
   # Reserve every surviving output slot before SQLite creates the new stage.
   # The private connection context is never serialized into a request or grant.
   restore <- .wb_graph_aggregate_connection_budget(connections, budgets, extra = cache_slots)
@@ -106,7 +108,15 @@
   cache_kib <- attr(restore, "wb_graph_cache_kib", exact = TRUE)
   reader <- .wb_graph_ndjson_reader(path, budgets$partition_bytes)
   state <- NULL; succeeded <- FALSE
-  on.exit({reader$close(); if (!succeeded && !is.null(state)) .wb_graph_stage_discard(state)}, add = TRUE)
+  comparing <- !is.null(.compare_stage)
+  .wb_graph_require(!comparing || !isTRUE(.immutable_seal), "GRAPH_PAYLOAD_INVALID",
+    "Promotion comparison cannot issue a fresh handoff.")
+  before <- if (comparing) .wb_promotion_graph_source_guard(.compare_stage) else NULL
+  if (comparing) .wb_graph_require(!is.null(before), "GRAPH_PAYLOAD_INVALID",
+    "Promotion comparison requires the actual immutable completed source.")
+  counts_seen <- stats::setNames(rep("0", length(.wb_graph_components())), .wb_graph_components())
+  component_seen <- 1L
+  on.exit({reader$close(); if (!succeeded && !comparing && !is.null(state)) .wb_graph_stage_discard(state)}, add = TRUE)
   observations <- .wb_graph_observations_new()
   first <- TRUE
   repeat {
@@ -121,12 +131,44 @@
       .wb_graph_closed(header, c("schema", "direction_mode"), "graph header")
       .wb_graph_require(identical(header$schema, "scworkbench.graph.content.v1"),
         "GRAPH_VERSION_UNSUPPORTED", "Unsupported graph content header.")
-      state <- .wb_graph_stage_new(header$direction_mode, budgets, cache_kib)
+      if (comparing) {
+        # A fresh immutable reader observes actual file bytes rather than a
+        # potentially stale page cache on the session's long-lived connection.
+        state <- list2env(as.list.environment(.compare_stage, all.names = TRUE), parent = emptyenv())
+        state$con <- .wb_sqlite_connect_immutable(state$path, bigint = "character", cache_size = -cache_kib)
+        on.exit(DBI::dbDisconnect(state$con), add = TRUE)
+        attr(state$con, "wb_graph_owned_stage") <- TRUE
+        .wb_graph_configure(state$con, budgets, cache_kib)
+        state$con@ref$wb_graph_policy <- budgets
+        state$con@ref$wb_graph_cache_kib <- cache_kib
+        direction <- DBI::dbGetQuery(state$con,
+          "SELECT direction_mode FROM artifact_graph_meta WHERE artifact_id='staged';")$direction_mode
+        .wb_graph_require(identical(direction, header$direction_mode),
+          "GRAPH_SEAL_MISMATCH", "Transport direction differs from actual source.")
+      } else state <- .wb_graph_stage_new(header$direction_mode, budgets, cache_kib)
       first <- FALSE
     } else {
       .wb_graph_require(part$component != "header", "GRAPH_PART_ORDER_INVALID", "Repeated header.")
       .wb_graph_rows_validate(part$component, part$rows, budgets$partition_bytes)
-      .wb_graph_append(state, part$component, part$rows, part$first_ordinal)
+      if (comparing) {
+        component <- part$component; index <- match(component, .wb_graph_components())
+        .wb_graph_require(index >= component_seen &&
+          identical(part$first_ordinal, counts_seen[[component]]),
+          "GRAPH_PART_ORDER_INVALID", "Comparison partition is repeated, missing or reordered.")
+        actual <- .wb_graph_page(state$con, "staged", component, part$first_ordinal,
+          length(part$rows), budgets$partition_bytes)
+        encoded <- .wb_graph_rows_json(component, part$rows, budgets$partition_bytes)
+        if (is.null(encoded)) encoded <- vapply(part$rows, .wb_operation_pack_canonical_json, character(1))
+        stored <- if (.wb_graph_json_rows_valid(component, actual$record_json, budgets$partition_bytes))
+          actual$record_json else vapply(actual$record_json, function(text)
+            .wb_operation_pack_canonical_json(.wb_graph_parse(text)), character(1))
+        .wb_graph_require(identical(as.character(actual$row_ordinal), as.character(
+          .wb_graph_i64(part$first_ordinal) + bit64::as.integer64(seq_along(part$rows)-1L))) &&
+          identical(unname(stored), unname(encoded)), "GRAPH_SEAL_MISMATCH",
+          "Transport records differ from the actual source rows.")
+        counts_seen[[component]] <- .wb_graph_add_count(part$first_ordinal, length(part$rows))
+        component_seen <- index
+      } else .wb_graph_append(state, part$component, part$rows, part$first_ordinal)
     }
     observations <- .wb_graph_observe_part(observations, part)
   }
@@ -153,8 +195,17 @@
     .wb_graph_require(!is.null(handoff_bytes), "GRAPH_PAYLOAD_INVALID",
       "Cannot observe the quiescent graph stage before semantic validation.")
   }
-  state$seal <- .wb_graph_sql_identities(state$con, "staged", state$budgets)
-  state$observations <- observations
+  identity <- .wb_graph_sql_identities(state$con, "staged", budgets)
+  if (comparing) {
+    for (component in .wb_graph_components()) .wb_graph_require(
+      identical(counts_seen[[component]], .wb_graph_count(state$con, "staged", component)),
+      "GRAPH_SEAL_MISMATCH", "Transport does not cover the complete actual source.")
+    .wb_graph_require(identical(before, .wb_promotion_graph_source_guard(.compare_stage)),
+      "GRAPH_PAYLOAD_INVALID", "Actual source changed during transport verification.")
+  } else {
+    state$seal <- identity
+    state$observations <- observations
+  }
   if (!is.null(expected)) {
     counts <- c(list(header = "1"), stats::setNames(lapply(.wb_graph_components(),
       function(component) .wb_graph_count(state$con, "staged", component)), .wb_graph_components()))
@@ -165,7 +216,7 @@
       .wb_operation_pack_canonical_json(expected$component_observations)),
       "GRAPH_SEAL_MISMATCH", "Imported partitions disagree with independently issued observation.")
     for (field in c("content_identity", "binding_identity", "descriptor_identity"))
-      .wb_graph_require(identical(state$seal[[field]], expected[[field]]),
+      .wb_graph_require(identical(identity[[field]], expected[[field]]),
         "GRAPH_SEAL_MISMATCH", "Imported payload disagrees with the complete declared output seal.")
   }
   if (isTRUE(.immutable_seal))
@@ -173,6 +224,11 @@
       .wb_operation_pack_v4_graph_stage_guard(state)), "GRAPH_PAYLOAD_INVALID",
       "Graph stage bytes changed during semantic validation.")
   if (isTRUE(.immutable_seal)) state$handoff_bytes <- handoff_bytes
+  if (comparing) {
+    succeeded <- TRUE
+    return(list(stage = .compare_stage, identity = identity, guard = before,
+      effective_budgets = .wb_graph_effective_budgets(.compare_stage$con, .compare_stage$budgets)))
+  }
   state$finished <- TRUE; succeeded <- TRUE
   state
 }

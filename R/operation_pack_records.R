@@ -666,7 +666,8 @@
 
 # Current native scientific invocation record owner.
 
-.wb_operation_pack_record_validate <- function(path, load_payloads = FALSE, bundle = NULL) {
+.wb_operation_pack_record_validate <- function(path, load_payloads = FALSE, bundle = NULL,
+  .graph_sources = list(), .read_connection = NULL, .graph_connections = list()) {
     fail <- function(code) list(ok = FALSE, code = code)
     ledger <- tryCatch(jsonlite::read_json(file.path(path, "invocation.json"), simplifyVector = FALSE), error = identity)
     if (inherits(ledger, "error") || !identical(ledger$schema, "scworkbench.operation.invocation") || !ledger$completion %in%
@@ -713,8 +714,8 @@
         }
         if (!is.null(bundle) && output$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table",
             "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph")) {
-            published <- tryCatch(.wb_pack_published_primitive(bundle, ledger$run_id, output$name, space_id = output$space_id),
-                error = identity)
+            published <- tryCatch(.wb_pack_published_primitive(bundle, ledger$run_id, output$name, space_id = output$space_id,
+                .read_connection = .read_connection), error = identity)
             if (inherits(published, "error"))
                 return(fail("committed_table_invalid"))
             if (isTRUE(published$unavailable)) {
@@ -748,12 +749,13 @@
         if (!file.exists(payload) || !identical(.wb_operation_pack_v2_file_sha256(payload), output$payload_sha256))
             return(fail("output_payload_mismatch"))
         if (output$kind == "graph") {
-            value <- tryCatch(.wb_pack_graph_record_value(path, output), error = identity)
+            value <- tryCatch(.wb_pack_graph_record_value(path, output, .compare_stage = .graph_sources[[output$name]],
+                .connections = .graph_connections), error = identity)
             if (inherits(value, "error"))
                 return(fail("invalid_graph_output"))
             if (load_payloads)
                 values[[output$name]] <- value
-            else .wb_graph_stage_discard(attr(value, "graph_stage", exact = TRUE))
+            else if (is.null(.graph_sources[[output$name]])) .wb_graph_stage_discard(attr(value, "graph_stage", exact = TRUE))
             next
         }
         value <- tryCatch(readRDS(payload), error = identity)

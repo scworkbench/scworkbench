@@ -201,7 +201,9 @@ wb_art_graph_slice <- function(bundle, artifact_id, component, offset = "0", lim
   restore_budget <- .wb_graph_aggregate_connection_budget(c(.wb_graph_bundle_connections(bundle), list(stage$con)),
     .wb_graph_effective_budgets(bundle$con, stage$budgets))
   baseline <- .wb_graph_disk_usage(bundle$con)
-  identity <- .wb_graph_sql_identities(stage$con, "staged", stage$budgets)
+  identity <- .wb_promotion_graph_observed(workspace, run$run_id, out_name, prim)
+  source_guard <- if (!is.null(identity)) .wb_promotion_graph_source_guard(stage) else NULL
+  if (is.null(identity)) identity <- .wb_graph_sql_identities(stage$con, "staged", stage$budgets)
   .wb_graph_require(.wb_graph_i64(identity$canonical_bytes) <= .wb_graph_i64(stage$budgets$published_bytes),
     "GRAPH_RESOURCE_EXCEEDED", "Graph canonical payload exceeds publication budget.")
   # Bindings require independent core source admission, not just self-hashes.
@@ -239,6 +241,9 @@ wb_art_graph_slice <- function(bundle, artifact_id, component, offset = "0", lim
       .wb_promotion_transaction_fault("graph_component_rows", component = component)
     }, page = stage$budgets$partition_rows, bytes = stage$budgets$partition_bytes)
   .wb_graph_sources_assert(bundle, stage$con, "staged", stage$budgets)
+  if (!is.null(source_guard)) .wb_graph_require(identical(source_guard,
+    .wb_promotion_graph_source_guard(stage)), "GRAPH_PAYLOAD_INVALID",
+    "Actual graph source changed during publication.")
   .wb_graph_disk_admit(bundle$con, stage$budgets, baseline)
   artifact_id
 }
@@ -264,4 +269,28 @@ wb_art_graph_slice <- function(bundle, artifact_id, component, offset = "0", lim
     }
   }, page = budgets$partition_rows, bytes = budgets$partition_bytes)
   invisible(TRUE)
+}
+
+# Promotion-local observations of actual immutable source bytes. These are never
+# serialized, carried into another promotion, or accepted by ordinary readers.
+.wb_promotion_graph_source_guard <- function(stage) {
+  if (!is.environment(stage) || !isTRUE(stage$finished)) return(NULL)
+  guard <- .wb_operation_pack_v4_graph_stage_guard(stage)
+  if (is.null(guard)) return(NULL)
+  guard[c("connection", "target", "file_identity", "sha256")]
+}
+
+.wb_promotion_graph_observed <- function(workspace, run_id, output, prim) {
+  if (!is.environment(workspace)) return(NULL)
+  observed <- workspace$graph_observations[[run_id]][[output]]
+  stage <- attr(prim, "graph_stage", exact = TRUE)
+  if (is.null(observed) || !identical(stage, observed$stage)) return(NULL)
+  .wb_graph_require(identical(observed$guard, .wb_promotion_graph_source_guard(stage)),
+    "GRAPH_PAYLOAD_INVALID", "Verified graph source changed within promotion.")
+  if (!identical(observed$effective_budgets,
+        .wb_graph_effective_budgets(stage$con, stage$budgets))) return(NULL)
+  for (field in c("content_identity", "binding_identity", "descriptor_identity"))
+    .wb_graph_require(identical(observed$identity[[field]], prim[[field]]),
+      "GRAPH_SEAL_MISMATCH", "Graph claims changed within promotion.")
+  observed$identity
 }
