@@ -36,7 +36,7 @@ part<-get('.wb_graph_partition',ns)('nodes','0',list(list(node_id='a')))
 text<-canon(part)
 stopifnot(isTRUE(.Call(get("C_scwb_graph_partition_canonical",ns),text,1048576)))
 # Deep/malformed input must go through the strict checker before JSON decoding.
-deep<-paste0(strrep("[",150),"0",strrep("]",150))
+deep<-paste0(strrep("[",150),"0",strrep("]",149))
 parse_part<-get('.wb_graph_parse_partition',ns)
 stopifnot(identical(canon(parse_part(text,1048576)),text))
 old<-function(x){get('.wb_operation_pack_v2_assert_strict_json',ns)(x);parse(x)}
@@ -49,6 +49,12 @@ changed<-sub('"node_id":"a"','"node_id":"b"',text,fixed=TRUE)
 value<-parse_part(changed,1048576)
 e<-tryCatch(get('.wb_graph_partition_validate',ns)(value,get('.wb_graph_budgets',ns)()),error=identity)
 stopifnot(inherits(e,'wb_graph_error'),e$code=='GRAPH_CONTENT_IDENTITY_MISMATCH')
+# Native allocation protection is checked with forced GC on a tiny batch.
+on.exit(gctorture(FALSE),add=TRUE)
+gctorture(TRUE)
+protected<-decode('incidences',encode('incidences',fixtures$incidences[1:2]))
+gctorture(FALSE)
+stopifnot(identical(protected,lapply(vapply(fixtures$incidences[1:2],canon,character(1)),parse)))
 TRUE
 
 }
