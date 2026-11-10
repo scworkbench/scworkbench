@@ -33,6 +33,7 @@ stopifnot(inherits(e,'wb_graph_error'),e$code=='GRAPH_ID_INVALID')
 # Exact canonical framing proves uniqueness; malformed/noncanonical input retains
 # the original strict parser, including precision and duplicate-key failures.
 part<-get('.wb_graph_partition',ns)('nodes','0',list(list(node_id='a')))
+stopifnot(is.null(get(".wb_graph_partition_json",ns)(structure(part,class="unfamiliar_part"))))
 text<-canon(part)
 stopifnot(isTRUE(.Call(get("C_scwb_graph_partition_canonical",ns),text,1048576)))
 # Deep/malformed input must go through the strict checker before JSON decoding.

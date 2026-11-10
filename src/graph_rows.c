@@ -16,7 +16,7 @@ static const char *node_keys[] = {"node_id"};
 static const char *edge_keys[] = {"direction", "edge_id", "kind"};
 static const char *inc_keys[] = {"edge_id", "incidence_id", "node_id", "ordinal", "role"};
 static int component(SEXP x) {
-    if (TYPEOF(x)!=STRSXP || XLENGTH(x)!=1 || STRING_ELT(x,0)==NA_STRING) return 0;
+    if (TYPEOF(x)!=STRSXP || OBJECT(x) || ALTREP(x) || ATTRIB(x)!=R_NilValue || XLENGTH(x)!=1 || STRING_ELT(x,0)==NA_STRING) return 0;
     const char *s=CHAR(STRING_ELT(x,0));
     return !strcmp(s,"nodes") ? 1 : !strcmp(s,"edges") ? 3 : !strcmp(s,"incidences") ? 5 : 0;
 }

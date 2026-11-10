@@ -22,16 +22,17 @@
 }
 .wb_graph_partition_json <- function(value, bytes = .Machine$integer.max) {
   required <- c("schema","component","first_ordinal","row_count","rows")
-  if (!is.list(value) || is.null(names(value)) || anyDuplicated(names(value)) ||
+  if (!is.list(value) || is.object(value) ||
+      !identical(names(attributes(value)), "names") || is.null(names(value)) || anyDuplicated(names(value)) ||
       !setequal(names(value), c(required, if ("partition_identity" %in% names(value)) "partition_identity")) ||
       !identical(value$schema,"scworkbench.graph.component_partition.v1") ||
       !all(vapply(value[setdiff(required,"rows")], function(x)
         is.character(x) && length(x)==1L && !is.na(x) && is.null(attributes(x)), logical(1)))) return(NULL)
   if ("partition_identity" %in% names(value)) {
     id<-value$partition_identity
-    if (!is.list(id) || !setequal(names(id),c("scheme","sha256")) || anyDuplicated(names(id)) ||
+    if (!is.list(id) || is.object(id) || !identical(names(attributes(id)), "names") || !setequal(names(id),c("scheme","sha256")) || anyDuplicated(names(id)) ||
         !identical(id$scheme,"scworkbench.graph.partition.v1") ||
-        !is.character(id$sha256) || length(id$sha256)!=1L || is.na(id$sha256) ||
+        !is.character(id$sha256) || !is.null(attributes(id$sha256)) || length(id$sha256)!=1L || is.na(id$sha256) ||
         !grepl("^[0-9a-f]{64}$",id$sha256)) return(NULL)
   }
   rows<-.wb_graph_rows_json(value$component,value$rows,bytes)
