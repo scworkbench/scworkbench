@@ -1,0 +1,202 @@
+#include <R.h>
+#include <Rinternals.h>
+#include <R_ext/Utils.h>
+#include <stdint.h>
+#include <string.h>
+#include <math.h>
+
+/* Bounded fast subset of the EXISTING canonical graph row contract.
+ * All rows are eligible before allocation. Escapes, non-ASCII, noncanonical
+ * numbers, classes and unfamiliar shapes use the unchanged R implementation. */
+typedef struct {
+    const char *s[5]; int len[5]; double ordinal;
+    char number[32]; int number_len;
+} graph_row;
+static const char *node_keys[] = {"node_id"};
+static const char *edge_keys[] = {"direction", "edge_id", "kind"};
+static const char *inc_keys[] = {"edge_id", "incidence_id", "node_id", "ordinal", "role"};
+static int component(SEXP x) {
+    if (TYPEOF(x)!=STRSXP || XLENGTH(x)!=1 || STRING_ELT(x,0)==NA_STRING) return 0;
+    const char *s=CHAR(STRING_ELT(x,0));
+    return !strcmp(s,"nodes") ? 1 : !strcmp(s,"edges") ? 3 : !strcmp(s,"incidences") ? 5 : 0;
+}
+static const char **keys(int nf) {return nf==1 ? node_keys : nf==3 ? edge_keys : inc_keys;}
+static int plain(SEXP x, SEXPTYPE type) {
+    return TYPEOF(x)==type && !OBJECT(x) && !ALTREP(x) && ATTRIB(x)==R_NilValue;
+}
+static int ascii(SEXP x, const char **out, int *len) {
+    if (!plain(x,STRSXP) || XLENGTH(x)!=1) return 0;
+    SEXP v=STRING_ELT(x,0);
+    if(v==NA_STRING || Rf_getCharCE(v)==CE_BYTES || Rf_getCharCE(v)==CE_LATIN1) return 0;
+    int n=LENGTH(v);if(n<1 || n>256)return 0;
+    const unsigned char *p=(const unsigned char *)CHAR(v);
+    for(int i=0;i<n;i++)if(p[i]<32 || p[i]>126 || p[i]=='"' || p[i]=='\\')return 0;
+    *out=(const char *)p;*len=n;return 1;
+}
+static int ordinal_text(double x, char *out) {
+    if(!R_FINITE(x) || x<0 || x>999999999999999.0 || floor(x)!=x)return 0;
+    if(x==0){out[0]='0';out[1]=0;return 1;}
+    uint64_t n=(uint64_t)x;char reverse[16],digits[16];int nd=0;
+    while(n){reverse[nd++]=(char)('0'+n%10);n/=10;}
+    for(int j=0;j<nd;j++)digits[j]=reverse[nd-1-j];
+    int last=nd-1;while(last>0 && digits[last]=='0')last--;
+    int at=0;out[at++]=digits[0];
+    if(last){out[at++]='.';for(int j=1;j<=last;j++)out[at++]=digits[j];}
+    out[at++]='e';int exp=nd-1;if(exp>=10)out[at++]='1';out[at++]=(char)('0'+exp%10);out[at]=0;return at;
+}
+static int number(SEXP x,graph_row *r) {
+    if(OBJECT(x)||ALTREP(x)||XLENGTH(x)!=1 || (TYPEOF(x)!=INTSXP && TYPEOF(x)!=REALSXP))return 0;
+    double value=TYPEOF(x)==INTSXP ? (INTEGER_ELT(x,0)==NA_INTEGER ? NA_REAL : INTEGER_ELT(x,0)) : REAL_ELT(x,0);
+    int n=ordinal_text(value,r->number);if(!n)return 0;
+    if(ATTRIB(x)!=R_NilValue) {
+        int seen=0;
+        for(SEXP a=ATTRIB(x);a!=R_NilValue;a=CDR(a)) {
+            const char *name=CHAR(PRINTNAME(TAG(a)));int flag=0;
+            if(!strcmp(name,"operation_pack_json_number"))flag=1;
+            else if(!strcmp(name,"operation_pack_canonical_number"))flag=2;
+            else return 0;
+            SEXP v=CAR(a);
+            if((seen&flag)||!plain(v,STRSXP)||XLENGTH(v)!=1||STRING_ELT(v,0)==NA_STRING ||
+                LENGTH(STRING_ELT(v,0))!=n || memcmp(CHAR(STRING_ELT(v,0)),r->number,(size_t)n))return 0;
+            seen|=flag;
+        }
+        if(seen!=3)return 0;
+    }
+    r->ordinal=value;r->number_len=n;return 1;
+}
+static int enums(int nf,const graph_row *r) {
+    if(nf==3)return (!strcmp(r->s[0],"directed")||!strcmp(r->s[0],"undirected")) &&
+        (!strcmp(r->s[2],"ordinary")||!strcmp(r->s[2],"hyper"));
+    if(nf==5)return !strcmp(r->s[4],"tail")||!strcmp(r->s[4],"head")||!strcmp(r->s[4],"member");
+    return 1;
+}
+static int row_value(SEXP x,int nf,graph_row *r) {
+    if(TYPEOF(x)!=VECSXP||OBJECT(x)||ALTREP(x)||XLENGTH(x)!=nf)return 0;
+    SEXP names=Rf_getAttrib(x,R_NamesSymbol);
+    if(!plain(names,STRSXP)||XLENGTH(names)!=nf)return 0;
+    for(SEXP a=ATTRIB(x);a!=R_NilValue;a=CDR(a))if(TAG(a)!=R_NamesSymbol)return 0;
+    const char **k=keys(nf);int seen=0;
+    for(int j=0;j<nf;j++) {
+        if(STRING_ELT(names,j)==NA_STRING)return 0;
+        const char *name=CHAR(STRING_ELT(names,j));int found=-1;
+        for(int i=0;i<nf;i++)if(!strcmp(k[i],name)){found=i;break;}
+        if(found<0 || (seen&(1<<found)))return 0;seen|=1<<found;
+        if(nf==5 && found==3){if(!number(VECTOR_ELT(x,j),r))return 0;}
+        else if(!ascii(VECTOR_ELT(x,j),&r->s[found],&r->len[found]))return 0;
+    }
+    return enums(nf,r);
+}
+static int render(const graph_row *r,int nf,char *out) {
+    const char **k=keys(nf);int at=0;out[at++]='{';
+    for(int j=0;j<nf;j++) {
+        if(j)out[at++]=',';out[at++]='"';int n=(int)strlen(k[j]);memcpy(out+at,k[j],(size_t)n);at+=n;
+        out[at++]='"';out[at++]=':';
+        if(nf==5 && j==3){memcpy(out+at,r->number,(size_t)r->number_len);at+=r->number_len;}
+        else {out[at++]='"';memcpy(out+at,r->s[j],(size_t)r->len[j]);at+=r->len[j];out[at++]='"';}
+    }
+    out[at++]='}';out[at]=0;return at;
+}
+static int allowance(SEXP bound,R_xlen_t n,double total,int carrier) {
+    if(!plain(bound,REALSXP)||XLENGTH(bound)!=1)return 0;
+    double b=REAL_ELT(bound,0);
+    return R_FINITE(b)&&b>0&&n<=16384&&total<=b&&total+(double)carrier*n+16384<=8*b;
+}
+SEXP scwb_graph_rows_encode(SEXP comp,SEXP rows,SEXP bound,SEXP materialize) {
+    int nf=component(comp);if(!nf||!plain(rows,VECSXP)||TYPEOF(materialize)!=LGLSXP||XLENGTH(materialize)!=1||LOGICAL_ELT(materialize,0)==NA_LOGICAL)return R_NilValue;
+    R_xlen_t n=XLENGTH(rows);if(n>16384)return R_NilValue;
+    double total=0;graph_row r;char buffer[1024];
+    for(R_xlen_t i=0;i<n;i++) {
+        if(!(i%128))R_CheckUserInterrupt();
+        if(!row_value(VECTOR_ELT(rows,i),nf,&r))return R_NilValue;
+        total+=render(&r,nf,buffer);
+    }
+    if(!allowance(bound,n,total,256))return R_NilValue;
+    if(!LOGICAL_ELT(materialize,0))return Rf_ScalarLogical(1);
+    SEXP out=PROTECT(Rf_allocVector(STRSXP,n));
+    for(R_xlen_t i=0;i<n;i++) {
+        if(!(i%128))R_CheckUserInterrupt();
+        if(!row_value(VECTOR_ELT(rows,i),nf,&r))Rf_error("Graph row eligibility changed.");
+        int len=render(&r,nf,buffer);SET_STRING_ELT(out,i,Rf_mkCharLenCE(buffer,len,CE_UTF8));
+    }
+    UNPROTECT(1);return out;
+}
+/* Parse ONLY the exact canonical bytes emitted above. General JSON, including
+ * valid alternative spellings, always remains with the original parser. */
+static int take(const char **p,const char *end,const char *literal) {
+    size_t n=strlen(literal);if((size_t)(end-*p)<n||memcmp(*p,literal,n))return 0;*p+=n;return 1;
+}
+static int text_number(const char *p,int n,graph_row *r) {
+    if(n==1 && p[0]=='0'){r->ordinal=0;r->number[0]='0';r->number[1]=0;r->number_len=1;return 1;}
+    if(n<3||n>24||p[0]<'1'||p[0]>'9')return 0;
+    uint64_t sig=0;int digits=0,fraction=0,dot=0,at=0;
+    for(;at<n && p[at]!='e';at++) {
+        if(p[at]=='.'){if(dot||!digits)return 0;dot=1;continue;}
+        if(p[at]<'0'||p[at]>'9'||digits>=15)return 0;
+        sig=sig*10+(unsigned)(p[at]-'0');digits++;if(dot)fraction++;
+    }
+    if(at>=n-1||p[at]!='e'||(dot&&!fraction))return 0;
+    at++;int exp=0;if(n-at>2||(n-at>1&&p[at]=='0'))return 0;
+    for(;at<n;at++){if(p[at]<'0'||p[at]>'9')return 0;exp=exp*10+p[at]-'0';}
+    if(exp>14||exp<fraction)return 0;
+    for(int i=fraction;i<exp;i++){if(sig>999999999999999ULL/10)return 0;sig*=10;}
+    int len=ordinal_text((double)sig,r->number);
+    if(len!=n||memcmp(r->number,p,(size_t)n))return 0;
+    r->number_len=len;r->ordinal=(double)sig;return 1;
+}
+static int row_text(SEXP value,int nf,graph_row *r) {
+    if(value==NA_STRING||Rf_getCharCE(value)==CE_BYTES||Rf_getCharCE(value)==CE_LATIN1)return 0;
+    const char *p=CHAR(value),*end=p+LENGTH(value);const char **k=keys(nf);
+    if(!take(&p,end,"{"))return 0;
+    for(int j=0;j<nf;j++) {
+        if(j&&!take(&p,end,","))return 0;
+        if(!take(&p,end,"\"")||!take(&p,end,k[j])||!take(&p,end,"\":"))return 0;
+        if(nf==5&&j==3) {
+            const char *start=p;while(p<end&&*p!=',')p++;
+            if(!text_number(start,(int)(p-start),r))return 0;
+        } else {
+            if(!take(&p,end,"\""))return 0;const char *start=p;
+            while(p<end&&*p!='"') {unsigned char b=(unsigned char)*p;if(b<32||b>126||b=='\\')return 0;p++;}
+            int n=(int)(p-start);if(n<1||n>256||!take(&p,end,"\""))return 0;
+            r->s[j]=start;r->len[j]=n;
+        }
+    }
+    if(!take(&p,end,"}")||p!=end)return 0;
+    /* Raw string spans are not NUL-terminated. Compare via a rendered value's
+     * fixed enum lengths instead of strcmp on those spans. */
+    if(nf==3) {
+        int dir=(r->len[0]==8&&!memcmp(r->s[0],"directed",8))||(r->len[0]==10&&!memcmp(r->s[0],"undirected",10));
+        int kind=(r->len[2]==8&&!memcmp(r->s[2],"ordinary",8))||(r->len[2]==5&&!memcmp(r->s[2],"hyper",5));
+        if(!dir||!kind)return 0;
+    }
+    if(nf==5&&!((r->len[4]==4&&!memcmp(r->s[4],"tail",4))||(r->len[4]==4&&!memcmp(r->s[4],"head",4))||(r->len[4]==6&&!memcmp(r->s[4],"member",6))))return 0;
+    return 1;
+}
+SEXP scwb_graph_rows_decode(SEXP comp,SEXP texts,SEXP bound,SEXP materialize) {
+    int nf=component(comp);if(!nf||!plain(texts,STRSXP)||TYPEOF(materialize)!=LGLSXP||XLENGTH(materialize)!=1||LOGICAL_ELT(materialize,0)==NA_LOGICAL)return R_NilValue;
+    R_xlen_t n=XLENGTH(texts);if(n>16384)return R_NilValue;double total=0;graph_row r;
+    for(R_xlen_t i=0;i<n;i++) {if(!(i%128))R_CheckUserInterrupt();if(!row_text(STRING_ELT(texts,i),nf,&r))return R_NilValue;total+=LENGTH(STRING_ELT(texts,i));}
+    if(!allowance(bound,n,total,1024))return R_NilValue;
+    if(!LOGICAL_ELT(materialize,0))return Rf_ScalarLogical(1);
+    SEXP out=PROTECT(Rf_allocVector(VECSXP,n)),names=PROTECT(Rf_allocVector(STRSXP,nf));const char **k=keys(nf);
+    for(int j=0;j<nf;j++)SET_STRING_ELT(names,j,Rf_mkChar(k[j]));
+    for(R_xlen_t i=0;i<n;i++) {
+        if(!(i%128))R_CheckUserInterrupt();if(!row_text(STRING_ELT(texts,i),nf,&r))Rf_error("Graph row eligibility changed.");
+        SEXP row=PROTECT(Rf_allocVector(VECSXP,nf));Rf_setAttrib(row,R_NamesSymbol,names);
+        for(int j=0;j<nf;j++) {
+            if(nf==5&&j==3) {
+                SEXP v=PROTECT(r.ordinal==0?Rf_ScalarInteger(0):Rf_ScalarReal(r.ordinal));
+                SEXP token=PROTECT(Rf_allocVector(STRSXP,1));
+                SET_STRING_ELT(token,0,Rf_mkCharLenCE(r.number,r.number_len,CE_UTF8));
+                Rf_setAttrib(v,Rf_install("operation_pack_json_number"),token);
+                Rf_setAttrib(v,Rf_install("operation_pack_canonical_number"),token);
+                SET_VECTOR_ELT(row,j,v);UNPROTECT(2);
+            } else {
+                SEXP v=PROTECT(Rf_allocVector(STRSXP,1));
+                SET_STRING_ELT(v,0,Rf_mkCharLenCE(r.s[j],r.len[j],CE_UTF8));
+                SET_VECTOR_ELT(row,j,v);UNPROTECT(1);
+            }
+        }
+        SET_VECTOR_ELT(out,i,row);UNPROTECT(1);
+    }
+    UNPROTECT(2);return out;
+}

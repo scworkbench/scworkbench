@@ -285,6 +285,8 @@
   # expanded attribute/mapping rows. Abort before visiting the remaining tree.
   .wb_graph_require(is.numeric(bytes) && length(bytes) == 1L &&
     is.finite(bytes) && bytes > 0, "GRAPH_RESOURCE_POLICY_INVALID", "Materialization budget.")
+  fast <- .wb_graph_partition_json(value, bytes)
+  if (!is.null(fast)) return(invisible(nchar(fast, type = "bytes")))
   used <- 0
   add <- function(n) {
     used <<- used + n
@@ -519,7 +521,8 @@
   .wb_graph_require(is.null(first_ordinal) || identical(first_ordinal, start),
     "GRAPH_PART_ORDER_INVALID", "Partition is stale, repeated or missing.")
   if (!length(rows)) {state$component <- index; return(invisible(TRUE))}
-  encoded <- vapply(rows, .wb_operation_pack_canonical_json, character(1))
+  encoded <- .wb_graph_rows_json(component, rows, state$budgets$partition_bytes)
+  if (is.null(encoded)) encoded <- vapply(rows, .wb_operation_pack_canonical_json, character(1))
   .wb_graph_require(sum(nchar(encoded, type = "bytes")) <= state$budgets$partition_bytes,
     "GRAPH_RESOURCE_EXCEEDED", "Decoded partition byte budget exceeded.")
   ordinals <- as.character(.wb_graph_i64(start) + bit64::as.integer64(seq_along(rows) - 1L))
@@ -624,7 +627,8 @@
       .wb_graph_require(identical(as.character(rows$row_ordinal), as.character(
         .wb_graph_i64(expected) + bit64::as.integer64(seq_len(nrow(rows)) - 1L))),
         "GRAPH_PART_ORDER_INVALID", "Missing/gapped stored partition rows.")
-      for (json in rows$record_json) .wb_graph_row_validate(component, .wb_graph_parse(json))
+      if (!.wb_graph_json_rows_valid(component, rows$record_json, budgets$partition_bytes))
+        for (json in rows$record_json) .wb_graph_row_validate(component, .wb_graph_parse(json))
       if (component == "edges" && nrow(rows))
         max_edge_bytes <<- max(max_edge_bytes,nchar(rows$record_json,type="bytes"))
       expected <<- .wb_graph_add_count(expected, nrow(rows))
@@ -676,21 +680,23 @@
       rows = nrow(batch), encoded_bytes = sum(encoded),
       carrier_bytes=aggregate_carrier_bytes*nrow(batch),max_rows=aggregate_rows,
       observed_max_edge_bytes=max_edge_bytes))
-    for (i in seq_len(nrow(batch))) {
-      edge <- .wb_graph_parse(batch$edge_json[[i]])
-      n <- bit64::as.integer64(batch$n[[i]])
-      directed <- edge$direction == "directed"
-      ordinary <- edge$kind == "ordinary"
-      .wb_graph_require(meta$direction_mode[[1]] == "mixed" ||
-        meta$direction_mode[[1]] == edge$direction, "GRAPH_DIRECTION_INVALID", edge$edge_id)
-      .wb_graph_require(n > 0 && as.character(batch$lo[[i]]) == "0" &&
-        bit64::as.integer64(batch$hi[[i]]) == n - 1,
-        "GRAPH_ORDINAL_INVALID", edge$edge_id)
-      valid <- if (ordinary && directed) n == 2 && batch$tails[[i]] == 1 &&
-        batch$heads[[i]] == 1 else if (ordinary) n == 2 && batch$members[[i]] == 2 else
-        if (directed) batch$tails[[i]] > 0 && batch$heads[[i]] > 0 &&
-          batch$members[[i]] == 0 else batch$members[[i]] == n
-      .wb_graph_require(valid, "GRAPH_ARITY_INVALID", edge$edge_id)
+    edge <- .wb_graph_parse_rows("edges", batch$edge_json, budgets$partition_bytes)
+    direction <- vapply(edge, `[[`, character(1), "direction")
+    kind <- vapply(edge, `[[`, character(1), "kind")
+    n <- bit64::as.integer64(batch$n)
+    mode_ok <- meta$direction_mode[[1]] == "mixed" | meta$direction_mode[[1]] == direction
+    ordinal_ok <- n > 0 & as.character(batch$lo) == "0" & bit64::as.integer64(batch$hi) == n - 1
+    arity_ok <- ifelse(kind == "ordinary", ifelse(direction == "directed",
+      n == 2 & batch$tails == 1 & batch$heads == 1,
+      n == 2 & batch$members == 2), ifelse(direction == "directed",
+      batch$tails > 0 & batch$heads > 0 & batch$members == 0, batch$members == n))
+    valid <- mode_ok & ordinal_ok & arity_ok
+    bad <- which(is.na(valid) | !valid)
+    if (length(bad)) {
+      i <- bad[[1L]]; id <- edge[[i]]$edge_id
+      .wb_graph_require(mode_ok[[i]], "GRAPH_DIRECTION_INVALID", id)
+      .wb_graph_require(ordinal_ok[[i]], "GRAPH_ORDINAL_INVALID", id)
+      .wb_graph_require(arity_ok[[i]], "GRAPH_ARITY_INVALID", id)
     }
   }, finally = DBI::dbClearResult(cursor))
   .wb_graph_transient_admit(budgets,database_path)
@@ -717,17 +723,21 @@
     .wb_graph_transient_admit(budgets, database_path)
     batch <- DBI::dbFetch(order_cursor, n = budgets$partition_rows)
     if (!nrow(batch)) break
-    for (i in seq_len(nrow(batch))) {
-      current_edge <- bit64::as.integer64(batch$edge_ordinal[[i]])
-      ordinal <- as.numeric(batch$ordinal[[i]])
-      .wb_graph_require((current_edge > previous_edge && ordinal == 0) ||
-        (current_edge == previous_edge && ordinal == previous_ordinal + 1),
-        "GRAPH_ORDER_INVALID", "Incidences do not follow declared edge/ordinal order.")
-      if (batch$kind[[i]] == "ordinary" && batch$direction[[i]] == "directed")
-        .wb_graph_require(batch$role[[i]] == if (ordinal == 0) "tail" else "head",
-          "GRAPH_ROLE_INVALID", "Directed ordinary edge must be tail then head.")
-      previous_edge <- current_edge; previous_ordinal <- ordinal
+    current <- bit64::as.integer64(batch$edge_ordinal)
+    ordinal <- as.numeric(batch$ordinal)
+    before_edge <- c(previous_edge, utils::head(current, -1L))
+    before_ordinal <- c(previous_ordinal, utils::head(ordinal, -1L))
+    order_ok <- (current > before_edge & ordinal == 0) |
+      (current == before_edge & ordinal == before_ordinal + 1)
+    role_ok <- !(batch$kind == "ordinary" & batch$direction == "directed") |
+      batch$role == ifelse(ordinal == 0, "tail", "head")
+    valid <- order_ok & role_ok; bad <- which(is.na(valid) | !valid)
+    if (length(bad)) {
+      i <- bad[[1L]]
+      .wb_graph_require(order_ok[[i]], "GRAPH_ORDER_INVALID", "Incidences do not follow declared edge/ordinal order.")
+      .wb_graph_require(role_ok[[i]], "GRAPH_ROLE_INVALID", "Directed ordinary edge must be tail then head.")
     }
+    previous_edge <- utils::tail(current, 1L); previous_ordinal <- utils::tail(ordinal, 1L)
   }, finally = DBI::dbClearResult(order_cursor))
   .wb_graph_validate_sql_attributes(con, artifact_id, budgets)
   invisible(TRUE)
@@ -801,10 +811,16 @@
   array <- function(component, transform = .wb_graph_parse, predicate = "", params = list()) {
     emit("["); first <- TRUE
     .wb_graph_scan(con, artifact_id, component, function(rows) {
-      for (json in rows$record_json) {
+      # Canonical topology rows are proven as a complete bounded batch. Other
+      # representations still use the original parser/encoder, including all
+      # attribute transforms. Token framing/accounting is once per page.
+      fast <- identical(transform, .wb_graph_parse) &&
+        .wb_graph_json_rows_valid(component, rows$record_json, budgets$partition_bytes)
+      tokens <- if (fast) rows$record_json else
+        vapply(rows$record_json, function(json) .wb_operation_pack_canonical_json(transform(json)), character(1))
+      if (length(tokens)) {
         if (!first) emit(",")
-        emit(.wb_operation_pack_canonical_json(transform(json)))
-        first <<- FALSE
+        emit(paste(tokens, collapse = ",")); first <<- FALSE
       }
     }, page = budgets$partition_rows, bytes = budgets$partition_bytes,
       predicate = predicate, params = params)

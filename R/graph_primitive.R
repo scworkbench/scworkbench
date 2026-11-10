@@ -209,8 +209,9 @@ wb_graph_encode_finite_f64 <- function(values) {
 }
 
 .wb_graph_identity <- function(scheme, preimage) {
-  list(scheme = scheme, sha256 = digest::digest(charToRaw(
-    .wb_operation_pack_canonical_json(preimage)), algo = "sha256", serialize = FALSE))
+  bytes <- .wb_graph_partition_encode(preimage)
+  list(scheme = scheme, sha256 = digest::digest(charToRaw(bytes),
+    algo = "sha256", serialize = FALSE))
 }
 
 .wb_graph_content_identity <- function(content) {

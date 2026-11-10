@@ -202,7 +202,7 @@
     rows <- .wb_graph_page(bundle$con, .source_id, component, state$offset,
       state$limits$partition_rows, state$limits$partition_bytes - 1024)
     .wb_graph_require(nrow(rows) > 0L, "GRAPH_READER_INCOMPLETE", "Missing admitted graph partition.")
-    part <- .wb_graph_partition(component, state$offset, lapply(rows$record_json, .wb_graph_parse))
+    part <- .wb_graph_partition(component, state$offset, .wb_graph_parse_rows(component, rows$record_json, state$limits$partition_bytes))
     .wb_graph_partition_validate(part, state$limits)
     part
   }
@@ -282,7 +282,7 @@
     list(write_part = function(component, rows) {
       .wb_graph_require(!finished && !state$used, "GRAPH_WRITER_RETIRED", "Graph writer finished.")
       .wb_graph_require(component %in% .wb_graph_components(), "GRAPH_PART_ORDER_INVALID", "Unknown graph component.")
-      for (row in rows) .wb_graph_row_validate(component, row)
+      .wb_graph_rows_validate(component, rows, staged$budgets$partition_bytes)
       .wb_graph_append(staged, component, rows)
       invisible(NULL)
     }, finish = function() {

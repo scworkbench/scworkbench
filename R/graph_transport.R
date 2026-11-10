@@ -113,7 +113,7 @@
     line <- reader$next_line()
     if (is.null(line)) break
     .wb_operation_pack_v2_assert_strict_json(line)
-    part <- .wb_graph_parse(line)
+    part <- .wb_graph_parse_partition(line, budgets$partition_bytes)
     .wb_graph_partition_validate(part, budgets)
     if (first) {
       .wb_graph_require(part$component == "header" && part$first_ordinal == "0" &&
@@ -126,7 +126,7 @@
       first <- FALSE
     } else {
       .wb_graph_require(part$component != "header", "GRAPH_PART_ORDER_INVALID", "Repeated header.")
-      for (row in part$rows) .wb_graph_row_validate(part$component, row)
+      .wb_graph_rows_validate(part$component, part$rows, budgets$partition_bytes)
       .wb_graph_append(state, part$component, part$rows, part$first_ordinal)
     }
     observations <- .wb_graph_observe_part(observations, part)
@@ -190,7 +190,7 @@
   observations <- .wb_graph_observations_new()
   emit <- function(part) {
     .wb_graph_partition_validate(part, budgets)
-    writeBin(charToRaw(paste0(.wb_operation_pack_canonical_json(part), "\n")), output)
+    writeBin(charToRaw(paste0(.wb_graph_partition_encode(part), "\n")), output)
     observations <<- .wb_graph_observe_part(observations, part)
   }
   mode <- DBI::dbGetQuery(con, "SELECT direction_mode FROM artifact_graph_meta WHERE artifact_id=?;",
@@ -199,7 +199,7 @@
     schema = "scworkbench.graph.content.v1", direction_mode = mode))))
   for (component in .wb_graph_components()) .wb_graph_scan(con, artifact_id, component,
     function(rows) emit(.wb_graph_partition(component, as.character(rows$row_ordinal[[1]]),
-      lapply(rows$record_json, .wb_graph_parse))), page = budgets$partition_rows,
+      .wb_graph_parse_rows(component, rows$record_json, budgets$partition_bytes))), page = budgets$partition_rows,
     bytes = budgets$partition_bytes - 1024)
   succeeded <- TRUE
   observations
