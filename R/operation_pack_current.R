@@ -296,7 +296,7 @@
     if (graph_route) .wb_operation_pack_assert(
       sum(vapply(op$inputs, function(x) x$kind == "graph", logical(1))) <= 1L &&
       sum(vapply(op$outputs, function(x) x$kind == "graph", logical(1))) <= 1L &&
-      all(vapply(op$inputs, function(x) x$kind %in% c("matrix", "graph", "cell_vector"), logical(1))) &&
+      all(vapply(op$inputs, function(x) x$kind %in% c("matrix", "graph", "cell_vector", "obs_table"), logical(1))) &&
       all(vapply(op$outputs, function(x) x$kind %in% c("graph", "obs_table"), logical(1))),
       "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Graph operations require existing graph source and terminal owners.")
     for (output in op$outputs) if (output$kind %in% c("cell_vector", "cell_vector_family", "relation_family", "path_2d_family", "space_path_family")) {
