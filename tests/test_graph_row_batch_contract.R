@@ -34,13 +34,21 @@ stopifnot(inherits(e,'wb_graph_error'),e$code=='GRAPH_ID_INVALID')
 # the original strict parser, including precision and duplicate-key failures.
 part<-get('.wb_graph_partition',ns)('nodes','0',list(list(node_id='a')))
 text<-canon(part)
+stopifnot(isTRUE(.Call(get("C_scwb_graph_partition_canonical",ns),text,1048576)))
+# Deep/malformed input must go through the strict checker before JSON decoding.
+deep<-paste0(strrep("[",150),"0",strrep("]",150))
 parse_part<-get('.wb_graph_parse_partition',ns)
 stopifnot(identical(canon(parse_part(text,1048576)),text))
 old<-function(x){get('.wb_operation_pack_v2_assert_strict_json',ns)(x);parse(x)}
-mutations<-c(sub('"node_id":"a"','"node_id":"a","node_id":"b"',text,fixed=TRUE),
+mutations<-c(deep,sub('"node_id":"a"','"node_id":"a","node_id":"b"',text,fixed=TRUE),
  sub('"rows":','"rows":[],"rows":',text,fixed=TRUE),paste0(text,'garbage'))
 for(x in mutations){a<-tryCatch(old(x),error=identity);b<-tryCatch(parse_part(x,1048576),error=identity)
  stopifnot(inherits(a,'error'),inherits(b,'error'),identical(a$code,b$code),identical(conditionMessage(a),conditionMessage(b)))}
+# Changing data while keeping a well-formed old identity must still fail.
+changed<-sub('"node_id":"a"','"node_id":"b"',text,fixed=TRUE)
+value<-parse_part(changed,1048576)
+e<-tryCatch(get('.wb_graph_partition_validate',ns)(value,get('.wb_graph_budgets',ns)()),error=identity)
+stopifnot(inherits(e,'wb_graph_error'),e$code=='GRAPH_CONTENT_IDENTITY_MISMATCH')
 TRUE
 
 }

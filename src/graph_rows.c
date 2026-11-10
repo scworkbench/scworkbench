@@ -144,9 +144,8 @@ static int text_number(const char *p,int n,graph_row *r) {
     if(len!=n||memcmp(r->number,p,(size_t)n))return 0;
     r->number_len=len;r->ordinal=(double)sig;return 1;
 }
-static int row_text(SEXP value,int nf,graph_row *r) {
-    if(value==NA_STRING||Rf_getCharCE(value)==CE_BYTES||Rf_getCharCE(value)==CE_LATIN1)return 0;
-    const char *p=CHAR(value),*end=p+LENGTH(value);const char **k=keys(nf);
+static int row_at(const char **cursor,const char *end,int nf,graph_row *r) {
+    const char *p=*cursor;const char **k=keys(nf);
     if(!take(&p,end,"{"))return 0;
     for(int j=0;j<nf;j++) {
         if(j&&!take(&p,end,","))return 0;
@@ -161,7 +160,7 @@ static int row_text(SEXP value,int nf,graph_row *r) {
             r->s[j]=start;r->len[j]=n;
         }
     }
-    if(!take(&p,end,"}")||p!=end)return 0;
+    if(!take(&p,end,"}"))return 0;
     /* Raw string spans are not NUL-terminated. Compare via a rendered value's
      * fixed enum lengths instead of strcmp on those spans. */
     if(nf==3) {
@@ -170,7 +169,12 @@ static int row_text(SEXP value,int nf,graph_row *r) {
         if(!dir||!kind)return 0;
     }
     if(nf==5&&!((r->len[4]==4&&!memcmp(r->s[4],"tail",4))||(r->len[4]==4&&!memcmp(r->s[4],"head",4))||(r->len[4]==6&&!memcmp(r->s[4],"member",6))))return 0;
-    return 1;
+    *cursor=p;return 1;
+}
+static int row_text(SEXP value,int nf,graph_row *r) {
+    if(value==NA_STRING||Rf_getCharCE(value)==CE_BYTES||Rf_getCharCE(value)==CE_LATIN1)return 0;
+    const char *p=CHAR(value),*end=p+LENGTH(value);
+    return row_at(&p,end,nf,r) && p==end;
 }
 SEXP scwb_graph_rows_decode(SEXP comp,SEXP texts,SEXP bound,SEXP materialize) {
     int nf=component(comp);if(!nf||!plain(texts,STRSXP)||TYPEOF(materialize)!=LGLSXP||XLENGTH(materialize)!=1||LOGICAL_ELT(materialize,0)==NA_LOGICAL)return R_NilValue;
@@ -200,4 +204,42 @@ SEXP scwb_graph_rows_decode(SEXP comp,SEXP texts,SEXP bound,SEXP materialize) {
         SET_VECTOR_ELT(out,i,row);UNPROTECT(1);
     }
     UNPROTECT(2);return out;
+}
+
+/* Closed canonical transport proof BEFORE any general JSON materialization.
+ * This prevents a speculative parser from weakening duplicate/depth/byte
+ * rejection on malformed input. Every other shape uses the old strict parser. */
+static int decimal_string(const char **cursor,const char *end,uint64_t *value) {
+    const char *p=*cursor;if(!take(&p,end,"\""))return 0;
+    const char *start=p;uint64_t n=0;
+    while(p<end&&*p!='"') {
+        if(*p<'0'||*p>'9'||p-start>=19||n>(9223372036854775807ULL-(unsigned)(*p-'0'))/10)return 0;
+        n=n*10+(unsigned)(*p-'0');p++;
+    }
+    if(p==start||(p-start>1&&*start=='0')||!take(&p,end,"\""))return 0;
+    *value=n;*cursor=p;return 1;
+}
+SEXP scwb_graph_partition_canonical(SEXP text,SEXP bound) {
+    if(!plain(text,STRSXP)||XLENGTH(text)!=1||STRING_ELT(text,0)==NA_STRING)return R_NilValue;
+    SEXP x=STRING_ELT(text,0);if(Rf_getCharCE(x)==CE_BYTES||Rf_getCharCE(x)==CE_LATIN1)return R_NilValue;
+    const char *p=CHAR(x),*end=p+LENGTH(x);int nf=0;
+    if(!take(&p,end,"{\"component\":\""))return R_NilValue;
+    if(take(&p,end,"nodes\""))nf=1;
+    else if(take(&p,end,"edges\""))nf=3;
+    else if(take(&p,end,"incidences\""))nf=5;
+    else return R_NilValue;
+    uint64_t first=0,count=0;
+    if(!take(&p,end,",\"first_ordinal\":")||!decimal_string(&p,end,&first)||
+       !take(&p,end,",\"partition_identity\":{\"scheme\":\"scworkbench.graph.partition.v1\",\"sha256\":\""))return R_NilValue;
+    for(int i=0;i<64;i++){if(p==end||!((*p>='0'&&*p<='9')||(*p>='a'&&*p<='f')))return R_NilValue;p++;}
+    if(!take(&p,end,"\"},\"row_count\":")||!decimal_string(&p,end,&count)||count<1||count>16384||
+       !take(&p,end,",\"rows\":["))return R_NilValue;
+    graph_row r;
+    for(uint64_t i=0;i<count;i++) {
+        if(!(i%128))R_CheckUserInterrupt();
+        if((i&&!take(&p,end,","))||!row_at(&p,end,nf,&r))return R_NilValue;
+    }
+    if(!take(&p,end,"],\"schema\":\"scworkbench.graph.component_partition.v1\"}")||p!=end||
+       !allowance(bound,(R_xlen_t)count,LENGTH(x),1024))return R_NilValue;
+    return Rf_ScalarLogical(1);
 }
