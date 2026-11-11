@@ -70,7 +70,7 @@ test_graph_float64_row_batch_contract <- function() {
   values <- wb_graph_encode_finite_f64(c(-0, 0, -5e-324, .Machine$double.xmin,
     .Machine$double.xmax, -.Machine$double.xmax, 1.125))
   rows <- lapply(seq_along(values), function(i) list(scope = "node",
-    field_ordinal = "0", entity_ordinal = as.character(i - 1L), value = values[[i]]))
+    field_ordinal = "0", entity_ordinal = sprintf("%d", i - 1L), value = values[[i]]))
   tokens <- vapply(rows, canon, character(1))
   stopifnot(identical(encode(component, rows), tokens),
     identical(decode(component, tokens), lapply(tokens, parse)),
