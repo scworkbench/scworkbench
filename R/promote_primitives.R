@@ -41,15 +41,14 @@
   sql <- paste0("INSERT INTO ", quote_ident(table), " (", paste(vapply(fields, quote_ident, character(1)), collapse = ", "), ") VALUES (", paste(rep("?", length(fields)), collapse = ", "), ");")
   stmt <- DBI::dbSendStatement(con, sql)
   on.exit(DBI::dbClearResult(stmt), add = TRUE)
-  # RSQLite2.3.7 steps vector parameters in the SAME order on this statement,
-  # without owning a new transaction. Unknown/custom carriers retain the exact
-  # historical per-row bind path (including its warnings and first error).
+  # RSQLite's DBI vector-parameter interface steps rows in order on this
+  # statement without owning a new transaction. Qualification covers the
+  # supported carriers, constraint prefixes and caller rollback/retry behavior.
+  # Custom carriers retain their historical scalar binding path.
   allowance <- tryCatch({
     guard <- getOption("scworkbench.max_dense_materialize_mb", 256)
     ordinary <- inherits(con, "SQLiteConnection") &&
       identical(class(con)[[1L]], "SQLiteConnection") &&
-      identical(as.character(getNamespaceVersion("RSQLite")), "2.3.7") &&
-      identical(as.character(getNamespaceVersion("DBI")), "1.2.3") &&
       identical(class(df), "data.frame") &&
       all(names(attributes(df)) %in% c("names", "row.names", "class")) &&
       is.null(con@ref$wb_graph_policy) && !is.object(guard) &&
@@ -66,8 +65,7 @@
       # apply real-number tests/coercion: valid negative integers may look NaN
       # through the REAL carrier. All other classes/attributes stay rowwise.
       integer64 <- typeof(column) == "double" &&
-        identical(attributes(column), list(class = "integer64")) &&
-        identical(as.character(getNamespaceVersion("bit64")), "4.0.5")
+        identical(attributes(column), list(class = "integer64"))
       if ((!integer64 && (is.object(column) || !is.null(attributes(column)))) ||
           !typeof(column) %in% c("integer", "double", "logical", "character") ||
           length(column) != nrow(df)) return(FALSE)

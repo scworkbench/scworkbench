@@ -163,3 +163,40 @@ test_engine_row_key_template_promoted_family_legacy_inspection_contract <- funct
     identical(inventory(), before))
   TRUE
 }
+
+test_engine_row_key_bounded_total_over_old_admission_contract <- function() {
+  keys <- data.frame(key = sprintf("key_%07d", rev(seq_len(70000L))),
+    cell_id = sprintf("cell_%07d", seq_len(70000L)), stringsAsFactors = FALSE)
+  # The old whole-result optimization rejects this shape. Its scalar byte
+  # oracle is frozen independently of the new batched owner.
+  stopifnot(is.null(scworkbench:::.wb_object_row_key_tokens_template(keys)))
+  expected <- .engine_row_key_template_old(keys)
+  if (as.character(getRversion()) == "4.5.2" &&
+      as.character(getNamespaceVersion("jsonlite")) == "2.0.0")
+    stopifnot(identical(digest::digest(charToRaw(paste0(expected, collapse = "")),
+      algo = "sha256", serialize = FALSE),
+      "9db764b90d70046688c665ac3b3d6f643714c240f060d4b649ed87c30ccfcbce"))
+  ns <- asNamespace("jsonlite"); original <- get("serializeJSON", ns)
+  calls <- 0L
+  spy <- function(...) {calls <<- calls + 1L; original(...)}
+  unlockBinding("serializeJSON", ns); assign("serializeJSON", spy, ns); lockBinding("serializeJSON", ns)
+  actual <- tryCatch(scworkbench:::.wb_object_row_key_tokens(keys), finally = {
+    unlockBinding("serializeJSON", ns); assign("serializeJSON", original, ns); lockBinding("serializeJSON", ns)
+  })
+  stopifnot(identical(actual, expected, attrib.as.set = FALSE))
+  if (scworkbench:::.wb_literal_json_runtime_supported(getRversion(), getNamespaceVersion("jsonlite")))
+    stopifnot(calls == 70L)
+  # A late unsupported key keeps the scalar codec's exact warnings/error and
+  # byte behavior after earlier eligible batches. Typed key domains stay intact.
+  for (value in c(NA_character_, "quote\"", "back\\slash", "雪", "x\ny")) {
+    changed <- keys[seq_len(2001L), , drop = FALSE]
+    changed$key[[2001L]] <- value
+    stopifnot(identical(.engine_row_key_template_observe(scworkbench:::.wb_object_row_key_tokens, changed),
+      .engine_row_key_template_observe(.engine_row_key_template_old, changed)))
+  }
+  mixed <- data.frame(key = bit64::as.integer64(c("9223372036854775807",
+    "-9223372036854775807", "9007199254740993", NA_character_)), cell_id = c("a","b","c","d"))
+  stopifnot(identical(.engine_row_key_template_observe(scworkbench:::.wb_object_row_key_tokens, mixed),
+    .engine_row_key_template_observe(.engine_row_key_template_old, mixed)))
+  TRUE
+}

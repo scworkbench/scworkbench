@@ -62,7 +62,9 @@
       retry_warnings <<- c(retry_warnings, conditionMessage(w)); invokeRestart("muffleWarning")
     })
   list(error = if (inherits(error, "error")) conditionMessage(error) else NULL,
-    warnings = warnings, rows = actual, audit = audit, active = active,
+    warnings = warnings, rows = actual,
+    numeric_bytes = writeBin(as.double(actual$num), raw(), size = 8L, endian = "little"),
+    audit = audit, active = active,
     after_rollback = after_rollback,
     retry_warnings = retry_warnings,
     retry_error = if (inherits(retry, "error")) conditionMessage(retry) else NULL,
@@ -79,9 +81,7 @@ test_engine_sqlite_vector_bind_order_types_and_positive_contract <- function() {
   spy <- .engine_db_bind_spy(); on.exit(spy$close(), add = TRUE, after = FALSE)
   actual <- .engine_db_bind_case(helper, rows, chunk = 4L)
   stopifnot(identical(expected, actual))
-  if (as.character(getNamespaceVersion("RSQLite")) == "2.3.7" &&
-      as.character(getNamespaceVersion("DBI")) == "1.2.3")
-    stopifnot(any(spy$state$lengths > 1L), max(spy$state$lengths) <= 4L)
+  stopifnot(any(spy$state$lengths > 1L), max(spy$state$lengths) <= 4L)
   for (tx in c(FALSE, TRUE)) stopifnot(identical(
     .engine_db_bind_case(.engine_db_bind_original, rows, transaction = tx, chunk = 1L),
     .engine_db_bind_case(helper, rows, transaction = tx, chunk = 10000L)))
@@ -171,9 +171,6 @@ test_engine_sqlite_vector_bind_exact_integer64_contract <- function() {
     "-9007199254740992", "0", "1", "-1", "-2", NA_character_)
   rows <- data.frame(id = bit64::as.integer64(text), txt = rep("plain", length(text)),
     num = rep(1.25, length(text)), flag = rep(TRUE, length(text)))
-  eligible_version <- as.character(getNamespaceVersion("RSQLite")) == "2.3.7" &&
-    as.character(getNamespaceVersion("DBI")) == "1.2.3" &&
-    as.character(getNamespaceVersion("bit64")) == "4.0.5"
   for (tx in c(FALSE, TRUE)) {
     expected <- .engine_db_bind_case(.engine_db_bind_original, rows, transaction = tx)
     spy <- .engine_db_bind_spy()
@@ -182,19 +179,18 @@ test_engine_sqlite_vector_bind_exact_integer64_contract <- function() {
       identical(actual$rows$id_type, ifelse(is.na(text), "null", "integer")),
       is.na(tail(actual$rows$id_text, 1L)),
       identical(tail(actual$rows$id_type, 1L), "null"))
-    if (eligible_version) stopifnot(any(spy$state$lengths > 1L), max(spy$state$lengths) <= 3L)
+    stopifnot(any(spy$state$lengths > 1L), max(spy$state$lengths) <= 3L)
   }
-  # Unknown bit64 never widens eligibility: a private function copy changes only
-  # version lookup, not installed namespaces, payload bits or method dispatch.
-  original_version <- getNamespaceVersion
-  fallback <- helper
-  environment(fallback) <- list2env(list(getNamespaceVersion = function(package) {
-    if (identical(package, "bit64")) "0.0.0" else original_version(package)
-  }), parent = environment(helper))
+  # Labels do not establish DBI binding semantics. The supported plain
+  # integer64 carrier still follows the same vector API under a private label
+  # lookup override; no installed namespace or payload bits are changed.
+  helper_copy <- helper
+  environment(helper_copy) <- list2env(list(getNamespaceVersion = function(package)
+    stop("Version labels must not decide vector binding")), parent = environment(helper))
   spy <- .engine_db_bind_spy()
-  actual <- tryCatch(.engine_db_bind_case(fallback, rows), finally = spy$close())
+  actual <- tryCatch(.engine_db_bind_case(helper_copy, rows), finally = spy$close())
   stopifnot(identical(actual, .engine_db_bind_case(.engine_db_bind_original, rows)),
-    all(spy$state$lengths == 1L))
+    any(spy$state$lengths > 1L))
   for (bad in c(2L, 3L, 4L)) for (tx in c(FALSE, TRUE))
       for (constraint in c("UNIQUE", "CHECK", "FK")) {
     changed <- rows; setup <- character()
@@ -291,5 +287,20 @@ test_engine_sqlite_vector_bind_resource_and_cleanup_fallback_contract <- functio
   stopifnot(all(spy$state$lengths == 1L), DBI::dbGetQuery(con,
     "SELECT COUNT(*) n FROM target")$n[[1L]] == 5L)
   con@ref$wb_graph_policy <- NULL
+  TRUE
+}
+
+test_engine_sqlite_vector_bind_numeric_edges_contract <- function() {
+  values <- c(-0, 0, .Machine$double.xmin, .Machine$double.xmin * .Machine$double.eps,
+    .Machine$double.xmax, 1/3, 2^53, 2^53 + 2, NA_real_, NaN, Inf, -Inf)
+  rows <- data.frame(id = seq_along(values), txt = rep("quoted\"\\ASCII", length(values)),
+    num = values, flag = rep(c(TRUE,FALSE,NA), length.out=length(values)))
+  for (tx in c(FALSE,TRUE)) {
+    expected <- .engine_db_bind_case(.engine_db_bind_original, rows, transaction=tx, chunk=3L)
+    spy <- .engine_db_bind_spy()
+    actual <- tryCatch(.engine_db_bind_case(scworkbench:::.wb_db_append_chunked,
+      rows, transaction=tx, chunk=3L), finally=spy$close())
+    stopifnot(identical(expected,actual),any(spy$state$lengths>1L))
+  }
   TRUE
 }

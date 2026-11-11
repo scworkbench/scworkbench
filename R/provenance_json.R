@@ -270,8 +270,27 @@
 .wb_object_row_key_tokens <- function(keys) {
   if (!nrow(keys)) return(character())
   if (nrow(keys) > 1L) {
-    tokens <- .wb_object_row_key_tokens_template(keys)
-    if (!is.null(tokens)) return(tokens)
+    # The returned token vector is materialized by this legacy API. Admit the
+    # encoder's scratch and copies per batch, independently of that final size.
+    # Keep custom frames/columns on their original subsetting/serialization path.
+    ordinary <- is.data.frame(keys) && identical(class(keys), "data.frame") &&
+      setequal(names(attributes(keys)), c("names", "row.names", "class")) &&
+      ncol(keys) >= 1L && ncol(keys) <= 4L &&
+      all(vapply(keys, function(column) is.character(column) &&
+        is.null(attributes(column)), logical(1)))
+    if (ordinary) {
+      result <- character(nrow(keys))
+      for (start in seq.int(1L, nrow(keys), by = 1000L)) {
+        indices <- seq.int(start, min(as.double(start) + 999, nrow(keys)))
+        block <- keys[indices, , drop = FALSE]
+        tokens <- .wb_object_row_key_tokens_template(block)
+        if (is.null(tokens)) tokens <- vapply(seq_len(nrow(block)), function(i) {
+          jsonlite::serializeJSON(as.list(block[i, , drop = FALSE]), digits = NA)
+        }, character(1))
+        result[indices] <- tokens
+      }
+      return(result)
+    }
   }
   vapply(seq_len(nrow(keys)), function(i) {
     jsonlite::serializeJSON(as.list(keys[i, , drop = FALSE]), digits = NA)
