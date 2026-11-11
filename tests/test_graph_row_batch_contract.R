@@ -100,7 +100,7 @@ test_graph_float64_row_batch_contract <- function() {
   nodes <- lapply(seq_along(values), function(i) list(node_id = paste0("n", i)))
   graph <- wb_prim_graph(nodes, list(), list(), node_attributes =
     list(list(name = "strength", type = "float64_le_hex", nullable = FALSE, values = values)))
-  expected <- wb_graph_identity(graph)
+  expected <- wb_graph_identity(graph)[c("content_identity", "binding_identity", "descriptor_identity")]
   stage <- get(".wb_graph_stage_small", ns)(graph, list(partition_rows = 2L))
   on.exit(get(".wb_graph_stage_discard", ns)(stage), add = TRUE)
   identities <- get(".wb_graph_sql_identities", ns)
