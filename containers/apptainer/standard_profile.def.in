@@ -10,6 +10,7 @@ From: @BASE_SIF@
     PyBenchCommit @PYBENCH_COMMIT@
     ProfileSHA256 @PROFILE_SHA256@
     BaseSIFSHA256 @BASE_SHA256@
+    OptionalNetworksCommit @NETWORKS_COMMIT@
 
 %files
     scworkbench /opt/standard_profile_update/scworkbench
@@ -40,12 +41,18 @@ From: @BASE_SIF@
       /opt/scworkbench /opt/pybench /opt/operation_packs \
       /opt/pyenv/bin/python /usr/local/lib/R/site-library \
       /opt/standard_profile_installation_receipt.json
+    if [ -d /opt/operation_packs/scwbNetworks ]; then
+        Rscript --vanilla /opt/scworkbench/containers/apptainer/install_optional_networks.R \
+          /opt/scworkbench /opt/operation_packs/scwbNetworks \
+          /usr/local/lib/R/site-library /opt/optional_networks_installation_receipt.json
+    fi
     printf '%s\n' \
       'core_commit=@CORE_COMMIT@' \
       'pybench_commit=@PYBENCH_COMMIT@' \
       'standard_profile_sha256=@PROFILE_SHA256@' \
       'base_sif_sha256=@BASE_SHA256@' \
       'architecture=@ARCH@' \
+      'optional_networks_commit=@NETWORKS_COMMIT@' \
       'installation_receipt=/opt/standard_profile_installation_receipt.json' \
       > /opt/scworkbench_standard_profile_provenance.txt
     rm -rf /opt/scworkbench/.git /opt/pybench/.git /opt/operation_packs/*/.git
@@ -61,7 +68,7 @@ path = Path("/.singularity.d/labels.json")
 if path.exists():
     labels = json.loads(path.read_text())
     for key in ("Package", "Stack", "Profile", "Architecture", "CoreCommit",
-                "PyBenchCommit", "ProfileSHA256", "BaseSIFSHA256"):
+                "PyBenchCommit", "ProfileSHA256", "BaseSIFSHA256", "OptionalNetworksCommit"):
         labels.pop(key, None)
     path.write_text(json.dumps(labels))
 PY
@@ -69,4 +76,6 @@ PY
 %help
     scworkbench core, PyBench and seven explicitly activated operation packs.
     Installation receipt: /opt/standard_profile_installation_receipt.json.
+    Networks is optional, explicitly activated, and has its own receipt if installed:
+    /opt/optional_networks_installation_receipt.json.
     Scientific dependencies are inherited from the recorded native-architecture base SIF.

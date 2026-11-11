@@ -8,33 +8,34 @@ or ambient discovery mechanism.
 The profile lock names the exact source commits, package versions, original
 manifest bytes and canonical manifest identities for scwbStatistics,
 scwbGenePrograms, scwbRNA, scwbRepresentation, scwbTrajectory, scwbLatent and
-scwbATAC. Those packs contribute 68 normal scientific operations; core
+scwbATAC. Those packs contribute 69 normal scientific operations; core
 contributes five. Protocol/conformance fixtures are not part of the profile.
 
-The November 8 capsule/open recovery release packages accepted core
-`2a5e6b515de0bedbe0556e60d2c8eb7049f79959` as version 0.1.8. Packaging
-descendants retain identical R/src files. The required ancestry anchor remains
-`e5622ddb4983e61ca0c9470dd1ea352a67f77cd3`. Exact pack pins, manifest bytes,
-PyBench and dependency stack are unchanged: 68 packed plus five core operations.
+The November 11 collaborator refresh packages accepted runtime core
+`a5b12596f13abb07c5dd1948af4af83eeb94b038` without changing production R/src
+or scientific Python bytes. Statistics is pinned to accepted 0d42 (version 0.1.7,
+12 operations). The other six standard packs retain their published accepted
+pins, including Representation a94, the successor to stale local 918ae.
+The standard profile remains exactly seven packs: 69 packed plus five core,
+74 total. PyBench remains 608066e77583a37d9187a7bb5c8a5c49c082b17d.
 
-Capsule registration uses a coherent preparation graph and shared validation
-observations. Default opens inspect durable metadata and recover recognized
-actual work without revalidating every completed historical payload. Explicit
-content/recipient reports and authenticated consuming owners retain full audits.
-Unknown, incomplete or unsafe pending contents are preserved with diagnostics;
-all pending entries are preflighted before cleanup. Additional sidecar/read trees
-without exact ownership closure remain preserved. No persistent cache or new
-recovery protocol is introduced. Scientific functions and dependencies are unchanged.
+Networks e540 is a separately installed OPTIONAL pack with nine operations.
+It is not part of standard activation, the standard profile lock or its receipt.
+Build with SCWB_OPTIONAL_NETWORKS=1 to include the source-verified optional
+installation and /opt/optional_networks_installation_receipt.json. Explicitly
+activate it with scworkbench::wb_operation_pack_load("scwbNetworks"); core alone
+then has 14 operations, or the activated standard profile plus Networks has 83.
+Installing it never activates it. Its lock and receipt record exact source and
+installed instance identities separately from the seven-pack standard profile.
 
-Use the November 7 combined-provenance AMD64 SIF as the dependency base, SHA256
-`d1ac36e2b72cc4b447e9359e8128bdb23cbc175bbdcd9792be6735a0e5efad50`.
-Choose fresh `20261108-capsule-open-recovery` output/context paths and generate a
-fresh final-path installation receipt. Preserve prior images and evidence.
-Qualification covers affected recovery/capsule mechanics and default-open costs;
-accepted scientific/GPU evidence is reused. No new fits or full-suite pass is
-implied. The inherited model-payload atomicity fixture baseline failure remains
-disclosed. Study report-only recovery, recipient verification and reproduction
-remain separate reviewed gates owned by the study Controller.
+Reuse the November 8 AMD64 CUDA-capable dependency base, SHA256
+`4d9058632f53193297952c77fca551f91b4a25f6446b3b26ca5445a2ac05d197`.
+Choose fresh 20261111-networks-table-batching image/context paths and generate
+new final-path receipts. Preserve all prior images/evidence. No scientific
+dependency upgrade, new fit, biological rerun, full-suite pass or new physical
+GPU qualification is implied. Existing accepted scVI/PeakVI/query-decode and
+ruptures paths remain. The inherited model-payload atomicity fixture baseline
+failure remains disclosed; ordinary open is readiness, not a deep audit.
 
 The Latent pin retains all six current operations, scVI/G1 controls, restored
 PeakVI GPU fit/project and model-bound union. Both frozen scVI query operations
@@ -76,7 +77,7 @@ Sys.setenv(SCWB_LATENT_PYTHON = "/path/to/cpu-python")
 profile <- scwb_standard_profile_activate(
   "/path/to/standard-profile-receipt.json",
   lib.loc = "/path/to/clean-r-library")
-stopifnot(nrow(wb_operation_packs()) == 7L, length(wb_list_ops()) == 73L)
+stopifnot(nrow(wb_operation_packs()) == 7L, length(wb_list_ops()) == 74L)
 ```
 
 Before registration, activation checks the installed core instance, all seven

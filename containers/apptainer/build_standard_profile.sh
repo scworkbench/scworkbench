@@ -65,6 +65,21 @@ while IFS=$'\t' read -r package commit manifest_sha; do
 done < <(jq -r '.packs[] | [.package,.source_commit,.manifest_source_sha256] | @tsv' "${PROFILE}")
 [[ "$(jq '.packs | length' "${PROFILE}")" == 7 ]]
 
+# Optional Networks is an explicit image-install choice, never a profile member.
+NETWORKS_COMMIT=none
+case "${SCWB_OPTIONAL_NETWORKS:-0}" in
+  0) ;;
+  1)
+    NETWORKS_LOCK="${SCRIPT_DIR}/optional_networks.json"
+    NETWORKS_COMMIT="$(jq -r .source_commit "${NETWORKS_LOCK}")"
+    NETWORKS_MANIFEST_SHA="$(jq -r .manifest_source_sha256 "${NETWORKS_LOCK}")"
+    clone_pin "${PACKS}/scwbNetworks" "${CONTEXT}/operation_packs/scwbNetworks" "${NETWORKS_COMMIT}"
+    read -r observed _ < <(sha256sum "${CONTEXT}/operation_packs/scwbNetworks/inst/scworkbench/operation-pack.json")
+    [[ "${observed}" == "${NETWORKS_MANIFEST_SHA}" ]] || { echo "Wrong optional Networks manifest" >&2; exit 1; }
+    ;;
+  *) echo "SCWB_OPTIONAL_NETWORKS must be 0 or 1" >&2; exit 1 ;;
+esac
+
 # The checked-out source determines its own build pin; no self-referential Git pin.
 # Escape sed replacement metacharacters in the externally supplied base path.
 BASE_ESCAPED="$(printf '%s' "${BASE}" | sed 's/[\\&|]/\\&/g')"
@@ -74,9 +89,10 @@ sed -e "s|@BASE_SIF@|${BASE_ESCAPED}|g" \
   -e "s|@PYBENCH_COMMIT@|${PYBENCH_COMMIT}|g" \
   -e "s|@PROFILE_SHA256@|${PROFILE_SHA}|g" \
   -e "s|@ARCH@|${ARCH}|g" \
+  -e "s|@NETWORKS_COMMIT@|${NETWORKS_COMMIT}|g" \
   "${SCRIPT_DIR}/standard_profile.def.in" > "${CONTEXT}/standard_profile.def"
-printf 'CORE_COMMIT=%s\nPYBENCH_COMMIT=%s\nPROFILE_SHA256=%s\nBASE_SHA256=%s\nARCH=%s\n' \
-  "${CORE_COMMIT}" "${PYBENCH_COMMIT}" "${PROFILE_SHA}" "${BASE_SHA}" "${ARCH}" \
+printf 'CORE_COMMIT=%s\nPYBENCH_COMMIT=%s\nPROFILE_SHA256=%s\nBASE_SHA256=%s\nARCH=%s\nOPTIONAL_NETWORKS_COMMIT=%s\n' \
+  "${CORE_COMMIT}" "${PYBENCH_COMMIT}" "${PROFILE_SHA}" "${BASE_SHA}" "${ARCH}" "${NETWORKS_COMMIT}" \
   > "${CONTEXT}/build_sources.env"
 echo "Pinned build context: ${CONTEXT}"
 if [[ ${SCWB_PREPARE_ONLY:-0} == 1 ]]; then
