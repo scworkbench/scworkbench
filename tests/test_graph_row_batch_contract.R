@@ -59,3 +59,63 @@ stopifnot(identical(protected,lapply(vapply(fixtures$incidences[1:2],canon,chara
 TRUE
 
 }
+
+test_graph_float64_row_batch_contract <- function() {
+  ns <- asNamespace("scworkbench")
+  canon <- get(".wb_operation_pack_canonical_json", ns)
+  encode <- get(".wb_graph_rows_json", ns)
+  decode <- get(".wb_graph_parse_rows", ns)
+  parse <- get(".wb_graph_parse", ns)
+  component <- "attribute_values"
+  values <- wb_graph_encode_finite_f64(c(-0, 0, -5e-324, .Machine$double.xmin,
+    .Machine$double.xmax, -.Machine$double.xmax, 1.125))
+  rows <- lapply(seq_along(values), function(i) list(scope = "node",
+    field_ordinal = "0", entity_ordinal = as.character(i - 1L), value = values[[i]]))
+  tokens <- vapply(rows, canon, character(1))
+  stopifnot(identical(encode(component, rows), tokens),
+    identical(decode(component, tokens), lapply(tokens, parse)),
+    is.null(encode(component, rows, sum(nchar(tokens, type = "bytes")) - 1)))
+  part <- get(".wb_graph_partition", ns)(component, "0", rows)
+  text <- canon(part)
+  stopifnot(identical(get(".wb_graph_partition_encode", ns)(part), text),
+    isTRUE(.Call(get("C_scwb_graph_partition_canonical", ns), text, 1048576)),
+    identical(get(".wb_graph_parse_partition", ns)(text, 1048576), parse(text)))
+
+  # Other value types and malformed finite-hex candidates use the scalar path.
+  for (value in list(NULL, TRUE, "雪", "000000000000f07f", "000000000000f0ff",
+      "010000000000f87f", "000000000000F03F")) {
+    unfamiliar <- rows[[1L]]
+    unfamiliar["value"] <- list(value)
+    token <- canon(unfamiliar)
+    stopifnot(is.null(encode(component, list(unfamiliar))),
+      !get(".wb_graph_json_rows_valid", ns)(component, token, 1048576),
+      identical(decode(component, token), list(parse(token))))
+  }
+  for (ordinal in c("01", "-1", "9223372036854775808")) {
+    unfamiliar <- rows[[1L]]
+    unfamiliar$entity_ordinal <- ordinal
+    stopifnot(is.null(encode(component, list(unfamiliar))))
+  }
+
+  nodes <- lapply(seq_along(values), function(i) list(node_id = paste0("n", i)))
+  graph <- wb_prim_graph(nodes, list(), list(), node_attributes =
+    list(list(name = "strength", type = "float64_le_hex", nullable = FALSE, values = values)))
+  expected <- wb_graph_identity(graph)
+  stage <- get(".wb_graph_stage_small", ns)(graph, list(partition_rows = 2L))
+  on.exit(get(".wb_graph_stage_discard", ns)(stage), add = TRUE)
+  identities <- get(".wb_graph_sql_identities", ns)
+  stopifnot(identical(identities(stage$con, "staged", stage$budgets)[names(expected)], expected))
+  update <- function(row) DBI::dbExecute(stage$con, paste0(
+    "UPDATE artifact_graph_rows SET record_json=? ",
+    "WHERE component='attribute_values' AND row_ordinal=0;"), params = list(canon(row)))
+  for (field in c("entity_ordinal", "value")) {
+    damaged <- rows[[1L]]
+    damaged[[field]] <- if (field == "value") "000000000000f07f" else "99"
+    update(damaged)
+    failure <- tryCatch(identities(stage$con, "staged", stage$budgets), error = identity)
+    stopifnot(inherits(failure, "wb_graph_error"), failure$code == "GRAPH_ATTRIBUTE_INVALID")
+    update(rows[[1L]])
+  }
+  stopifnot(identical(identities(stage$con, "staged", stage$budgets)[names(expected)], expected))
+  TRUE
+}

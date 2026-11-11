@@ -761,6 +761,18 @@
       expected_fields[[field$scope]] <<- .wb_graph_add_count(expected_fields[[field$scope]], 1L)
       expected <- "0"
       .wb_graph_scan(con, artifact_id, "attribute_values", function(values) {
+        if (identical(field$type, "float64_le_hex") &&
+            .wb_graph_json_rows_valid("attribute_values", values$record_json, budgets$partition_bytes)) {
+          # The bounded canonical proof covers every row and finite hex token.
+          # SQL has selected this field; still prove dense entity order.
+          ordinals <- as.character(.wb_graph_i64(expected) +
+            bit64::as.integer64(seq_len(nrow(values)) - 1L))
+          .wb_graph_require(all(startsWith(values$record_json,
+            paste0('{"entity_ordinal":"', ordinals, '",'))),
+            "GRAPH_ATTRIBUTE_INVALID", field$name)
+          expected <<- .wb_graph_add_count(expected, nrow(values))
+          return(invisible(NULL))
+        }
         for (value_json in values$record_json) {
           value <- .wb_graph_parse(value_json)
           .wb_graph_require(.wb_graph_i64(value$entity_ordinal) == .wb_graph_i64(expected) &&
@@ -808,16 +820,24 @@
       observed_spill <<- written
     }
   }
-  array <- function(component, transform = .wb_graph_parse, predicate = "", params = list()) {
+  array <- function(component, predicate = "", params = list()) {
     emit("["); first <- TRUE
     .wb_graph_scan(con, artifact_id, component, function(rows) {
-      # Canonical topology rows are proven as a complete bounded batch. Other
-      # representations still use the original parser/encoder, including all
-      # attribute transforms. Token framing/accounting is once per page.
-      fast <- identical(transform, .wb_graph_parse) &&
-        .wb_graph_json_rows_valid(component, rows$record_json, budgets$partition_bytes)
-      tokens <- if (fast) rows$record_json else
-        vapply(rows$record_json, function(json) .wb_operation_pack_canonical_json(transform(json)), character(1))
+      # The bounded canonical proof admits the same bytes as the scalar
+      # encoder. Attribute arrays hash the scalar token, not the row envelope.
+      attribute_values <- identical(component, "attribute_values")
+      fast <- .wb_graph_json_rows_valid(component, rows$record_json, budgets$partition_bytes)
+      if (fast && attribute_values) {
+        size <- nchar(rows$record_json, type = "bytes")
+        tokens <- substring(rows$record_json, size - 18L, size - 1L)
+      } else if (fast) {
+        tokens <- rows$record_json
+      } else {
+        tokens <- vapply(rows$record_json, function(json) {
+          value <- .wb_graph_parse(json)
+          .wb_operation_pack_canonical_json(if (attribute_values) value$value else value)
+        }, character(1))
+      }
       if (length(tokens)) {
         if (!first) emit(",")
         emit(paste(tokens, collapse = ",")); first <<- FALSE
@@ -839,7 +859,7 @@
           emit(paste0('{"name":', .wb_operation_pack_canonical_json(field$name),
             ',"nullable":', .wb_operation_pack_canonical_json(field$nullable),
             ',"type":', .wb_operation_pack_canonical_json(field$type), ',"values":'))
-          array("attribute_values", function(json) .wb_graph_parse(json)$value,
+          array("attribute_values",
             "AND json_extract(record_json,'$.scope')=? AND json_extract(record_json,'$.field_ordinal')=?",
             list(scope, field$field_ordinal))
           emit("}"); first_field <<- FALSE

@@ -14,13 +14,14 @@ typedef struct {
 } graph_row;
 static const char *node_keys[] = {"node_id"};
 static const char *edge_keys[] = {"direction", "edge_id", "kind"};
+static const char *attr_value_keys[] = {"entity_ordinal", "field_ordinal", "scope", "value"};
 static const char *inc_keys[] = {"edge_id", "incidence_id", "node_id", "ordinal", "role"};
 static int component(SEXP x) {
     if (TYPEOF(x)!=STRSXP || OBJECT(x) || ALTREP(x) || ATTRIB(x)!=R_NilValue || XLENGTH(x)!=1 || STRING_ELT(x,0)==NA_STRING) return 0;
     const char *s=CHAR(STRING_ELT(x,0));
-    return !strcmp(s,"nodes") ? 1 : !strcmp(s,"edges") ? 3 : !strcmp(s,"incidences") ? 5 : 0;
+    return !strcmp(s,"nodes") ? 1 : !strcmp(s,"edges") ? 3 : !strcmp(s,"incidences") ? 5 : !strcmp(s,"attribute_values") ? 4 : 0;
 }
-static const char **keys(int nf) {return nf==1 ? node_keys : nf==3 ? edge_keys : inc_keys;}
+static const char **keys(int nf) {return nf==1 ? node_keys : nf==3 ? edge_keys : nf==4 ? attr_value_keys : inc_keys;}
 static int plain(SEXP x, SEXPTYPE type) {
     return TYPEOF(x)==type && !OBJECT(x) && !ALTREP(x) && ATTRIB(x)==R_NilValue;
 }
@@ -65,7 +66,36 @@ static int number(SEXP x,graph_row *r) {
     }
     r->ordinal=value;r->number_len=n;return 1;
 }
+static int span_is(const char *text, int len, const char *literal) {
+    return (size_t)len == strlen(literal) && !memcmp(text, literal, (size_t)len);
+}
+
+static int nonnegative_ordinal(const char *text, int len) {
+    if (len < 1 || len > 19 || (len > 1 && text[0] == '0')) return 0;
+    for (int i = 0; i < len; i++)
+        if (text[i] < '0' || text[i] > '9') return 0;
+    return len < 19 || memcmp(text, "9223372036854775807", 19) <= 0;
+}
+
+/* Prove only the finite hexadecimal subset. The declaration still determines
+ * the value's type. This proof never decodes or changes any float64 bits. */
+static int finite_hex_attribute(const graph_row *row) {
+    if (!nonnegative_ordinal(row->s[0], row->len[0]) ||
+        !nonnegative_ordinal(row->s[1], row->len[1])) return 0;
+    const char *scope = row->s[2];
+    int scope_len = row->len[2];
+    if (!span_is(scope, scope_len, "graph") && !span_is(scope, scope_len, "node") &&
+        !span_is(scope, scope_len, "edge") && !span_is(scope, scope_len, "incidence")) return 0;
+    if (row->len[3] != 16) return 0;
+    const char *hex = row->s[3];
+    for (int i = 0; i < 16; i++)
+        if (!(hex[i] >= '0' && hex[i] <= '9') && !(hex[i] >= 'a' && hex[i] <= 'f')) return 0;
+    /* The 11 exponent bits span the last two bytes in little-endian order. */
+    return !(hex[12] == 'f' && (hex[14] == '7' || hex[14] == 'f') && hex[15] == 'f');
+}
+
 static int enums(int nf,const graph_row *r) {
+    if(nf==4)return finite_hex_attribute(r);
     if(nf==3)return (!strcmp(r->s[0],"directed")||!strcmp(r->s[0],"undirected")) &&
         (!strcmp(r->s[2],"ordinary")||!strcmp(r->s[2],"hyper"));
     if(nf==5)return !strcmp(r->s[4],"tail")||!strcmp(r->s[4],"head")||!strcmp(r->s[4],"member");
@@ -169,6 +199,7 @@ static int row_at(const char **cursor,const char *end,int nf,graph_row *r) {
         if(!dir||!kind)return 0;
     }
     if(nf==5&&!((r->len[4]==4&&!memcmp(r->s[4],"tail",4))||(r->len[4]==4&&!memcmp(r->s[4],"head",4))||(r->len[4]==6&&!memcmp(r->s[4],"member",6))))return 0;
+    if(nf==4&&!finite_hex_attribute(r))return 0;
     *cursor=p;return 1;
 }
 static int row_text(SEXP value,int nf,graph_row *r) {
@@ -227,6 +258,7 @@ SEXP scwb_graph_partition_canonical(SEXP text,SEXP bound) {
     if(take(&p,end,"nodes\""))nf=1;
     else if(take(&p,end,"edges\""))nf=3;
     else if(take(&p,end,"incidences\""))nf=5;
+    else if(take(&p,end,"attribute_values\""))nf=4;
     else return R_NilValue;
     uint64_t first=0,count=0;
     if(!take(&p,end,",\"first_ordinal\":")||!decimal_string(&p,end,&first)||
