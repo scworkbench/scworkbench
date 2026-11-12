@@ -120,10 +120,8 @@
 }
 
 .wb_space_payload_coordinate_tiles <- function(meta) {
-  limit <- as.double(getOption("scworkbench.max_dense_materialize_mb",256))*1024^2
-  .wb_assert(is.finite(limit) && limit > 8*1024^2 + 32*meta$n_dims,
-    "Dense-space validation metadata exceeds the configured memory guard.")
-  elements <- max(1L,floor(min(limit-8*1024^2-32*meta$n_dims,32*1024^2)/64))
+  # A validation tile is a bounded work unit, not an aggregate axis allowance.
+  elements <- floor(32*1024^2/64)
   rows <- max(1L,min(meta$chunk_rows,512L,elements))
   list(rows=rows,dimensions=max(1L,min(meta$n_dims,floor(elements/rows))))
 }
@@ -415,9 +413,10 @@
     row
   }
   budget <- .budget %||% .wb_operation_pack_v3_broker_projection_budget(bundle)
-  owned <- 0; released <- FALSE; native_owned <- FALSE
+  owned <- 0; released <- FALSE; native_owned <- FALSE; holds <- list()
   release <- function() {
     if (!released) {
+      for (restore in rev(holds)) restore()
       budget$used <- budget$used-owned
       if (native_owned) {
         budget$space_hdf_users <- budget$space_hdf_users-1L
@@ -430,9 +429,7 @@
   ok <- FALSE
   on.exit(if (!ok) release(), add = TRUE)
   charge <- function(bytes) {
-    if (!is.finite(bytes) || bytes < 0 || budget$used + bytes > budget$limit)
-      .wb_operation_pack_v3_error("PYBENCH_CAPABILITY_MISMATCH",
-        "Typed-space axis metadata exceeds existing working-memory admission.","resolution")
+    .wb_operation_pack_memory_check(budget, bytes, "Typed-space axis metadata", "resolution")
     budget$used <- budget$used+bytes; owned <<- owned+bytes
   }
   # Active HDF chunk/cache allowance, shared by this synchronous invocation's
@@ -440,9 +437,8 @@
   if (is.null(budget$space_hdf_users)) budget$space_hdf_users <- 0L
   if (budget$space_hdf_users==0L) {
     budget$space_hdf_bytes <- 8*1024^2
-    if (budget$used+budget$space_hdf_bytes > budget$limit)
-      .wb_operation_pack_v3_error("PYBENCH_CAPABILITY_MISMATCH",
-        "Typed-space HDF buffers exceed existing working-memory admission.","resolution")
+    .wb_operation_pack_memory_check(budget, budget$space_hdf_bytes,
+      "Typed-space HDF buffers", "resolution")
     budget$used <- budget$used+budget$space_hdf_bytes
   }
   budget$space_hdf_users <- budget$space_hdf_users+1L; native_owned <- TRUE
@@ -491,9 +487,9 @@
   ids <- character(n)
   maximum <- DBI::dbGetQuery(bundle$con,
     "SELECT COALESCE(MAX(length(CAST(cell_id AS BLOB))),0) AS n FROM cells;")$n[[1L]]
-  chunk <- max(1L,min(512L,floor((budget$memory-budget$used)/max(8192,64*(maximum+1)))))
-  .wb_assert(64*(maximum+1) <= budget$memory-budget$used,
-    "Typed-space axis decode exceeds existing working-memory admission.")
+  .wb_operation_pack_memory_check(budget, 64*(maximum+1),
+    "Typed-space axis decode", "resolution")
+  chunk <- max(1L,min(512L,floor(.wb_operation_pack_memory_block(budget)/max(8192,64*(maximum+1)))))
   row_index <- new.env(hash=TRUE,parent=emptyenv())
   for (start in seq.int(1L,n,by=chunk)) {
     positions <- seq.int(start,min(n,start+chunk-1L))
@@ -518,9 +514,9 @@
   .wb_assert(length(labels)==d && !anyNA(labels),"Invalid typed-space dimension labels.")
   physical_labels <- character(d)
   max_label <- max(nchar(labels,type="bytes"))
-  dimension_chunk <- max(1L,min(512L,floor((budget$memory-budget$used)/max(8192,64*(max_label+1)))))
-  .wb_assert(64*(max_label+1)<=budget$memory-budget$used,
-    "Typed-space dimension-label decode exceeds existing working-memory admission.")
+  .wb_operation_pack_memory_check(budget, 64*(max_label+1),
+    "Typed-space dimension-label decode", "resolution")
+  dimension_chunk <- max(1L,min(512L,floor(.wb_operation_pack_memory_block(budget)/max(8192,64*(max_label+1)))))
   for (start in seq.int(1L,d,by=dimension_chunk)) {
     positions <- seq.int(start,min(d,start+dimension_chunk-1L))
     part <- as.character(rhdf5::h5read(path,"dim_labels",index=list(positions)))
@@ -552,9 +548,8 @@
   DBI::dbClearResult(query)
   .wb_assert(position==n,"Typed-space canonical cell axis changed.")
   admission <- function(bytes, elements = block_elements(), .bytes_per_element = 256) {
-    if (.bytes_per_element*as.double(elements)+8192 > budget$memory-budget$used)
-      .wb_operation_pack_v3_error("PYBENCH_CAPABILITY_MISMATCH",
-        "Typed-space response exceeds existing working-memory admission.","execution")
+    .wb_operation_pack_memory_check(budget, .bytes_per_element*as.double(elements)+8192,
+      "Typed-space response")
     if (is.null(budget$policy)) return(function() invisible(NULL))
     reserved <- new.env(parent=emptyenv())
     reserved$disk <- budget$disk+bytes
@@ -564,7 +559,7 @@
       .wb_graph_effective_budgets(bundle$con)), error = function(e) {restore(); stop(e)})
     restore
   }
-  block_elements <- function() max(1L,floor((budget$memory-budget$used-8192)/512))
+  block_elements <- function() max(1L,floor((.wb_operation_pack_memory_block(budget)-8192)/512))
   logical_labels <- if (meta$n_dims==2L) c("dim1","dim2") else meta$dim_labels
   # Only core-owned invocation state consumes this observation. It never
   # supplies a digest: a newly admitted reader independently hashes current
@@ -589,9 +584,10 @@
     invisible(TRUE)
   }
   hold_memory <- function(bytes) {
-    if (!is.finite(bytes) || bytes < 0 || bytes+8192 > budget$memory-budget$used)
-      .wb_operation_pack_v3_error("PYBENCH_CAPABILITY_MISMATCH",
-        "Legacy materialized template exceeds remaining working-memory admission.","resolution")
+    guard()
+    .wb_operation_pack_memory_check(budget, bytes, "Materialized template", "resolution")
+    .wb_operation_pack_memory_check(budget, bytes+8192,
+      "Materialized template", "resolution")
     budget$used <- budget$used+bytes
     restore_policy <- tryCatch({
       if (is.null(budget$policy)) function() NULL else {
@@ -601,12 +597,14 @@
       }
     },error=function(e) {budget$used <- budget$used-bytes;stop(e)})
     restored <- FALSE
-    function() {
+    restore <- function() {
       if (!restored) {
         restore_policy();budget$used <- budget$used-bytes;restored <<- TRUE
       }
       invisible(NULL)
     }
+    holds[[length(holds)+1L]] <<- restore
+    restore
   }
   ok <- TRUE
   list(cells = cells, dimensions = as.integer(c(length(cells), meta$n_dims)),
@@ -615,9 +613,9 @@
     authenticate=authenticate, .authority=function() authority,
     read = function(cells, dims = seq_len(meta$n_dims)) {
       if (released) stop("Typed-space reader is closed.",call.=FALSE)
-      if (64*as.double(length(cells))*length(dims)+8192 > budget$memory-budget$used)
-        .wb_operation_pack_v3_error("PYBENCH_CAPABILITY_MISMATCH",
-          "Typed-space response exceeds existing working-memory admission.","execution")
+      .wb_operation_pack_memory_check(budget, 64*as.double(length(cells))*length(dims)+8192,
+        "Typed-space response")
+      .wb_matrix_read_dense_guard(length(dims), length(cells), "typed-space response")
       guard()
       result <- .wb_space_payload_read(bundle, space_id, cells = cells,
         dims = dims, .plan = plan)

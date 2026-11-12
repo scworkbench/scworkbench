@@ -221,6 +221,7 @@
       }
       .plan$guard()
     }, error = identity)
+    if (inherits(verified,"error") && !is.null(verified$memory_budget_source)) stop(verified)
     if (inherits(verified, "error")) .wb_operation_pack_v3_error(
       "PYBENCH_INPUT_IDENTITY_MISMATCH",
       "Retained space payload differs from its durable content identity.",

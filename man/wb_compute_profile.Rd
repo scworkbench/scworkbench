@@ -28,5 +28,22 @@ Named list of applied option values.
 \description{
 Sets package runtime options for memory/performance tradeoffs.
 Use conservative defaults for local development and higher limits on
-cluster nodes with large RAM.
+cluster nodes with large RAM. These profiles set dense-allocation and chunk
+options only; they neither set nor clear \code{scworkbench.memory_budget_mb}.
+That optional estimated live typed-space reader budget defaults to \code{NULL}
+(unconfigured), and is distinct from process RSS or graph working units.
+}
+\details{
+Ordinary reader admission has no default whole-axis memory ceiling.
+\code{options(scworkbench.memory_budget_mb = 512)} explicitly admits estimated
+live typed-space reader metadata, HDF buffers and reserved response/template
+work within 512 MiB. \code{NULL} removes that discretionary admission policy.
+Multi-space plans created together share the budget; independent getter calls
+have independent budgets. Closing readers releases their reservations, including
+on failed preparation. Authentication admits its simultaneously live fresh plan.
+This option does not limit total process RSS, arbitrary pack allocations, or
+native matrix/graph payloads. Graph cache/partition/collection and disk limits
+retain their documented scope. Dense allocations still obey
+\code{scworkbench.max_dense_materialize_mb}; explicitly configured dense limits
+remain enforced. Streaming work units stay bounded regardless of axis size.
 }

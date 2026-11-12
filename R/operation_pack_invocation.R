@@ -727,25 +727,52 @@
 # Shared bounded native input reader validation.
 
 
+# NULL means no aggregate reader admission policy. Dense-conversion guards and
+# graph working-unit budgets have separate scopes and never supply a default.
 .wb_operation_pack_v3_broker_projection_budget <- function(bundle, policy = NULL) {
   budget <- new.env(parent = emptyenv())
-  limit <- as.numeric(getOption("scworkbench.max_dense_materialize_mb", 256)) * 1024^2
+  configured <- getOption("scworkbench.memory_budget_mb", NULL)
+  if (!is.null(configured)) {
+    .wb_assert(is.numeric(configured) && !is.object(configured) &&
+      length(configured) == 1L && !is.na(configured) &&
+      is.finite(configured) && configured > 0 && configured <= (2^53-1)/1024^2,
+      "Option scworkbench.memory_budget_mb must be NULL or a positive finite MiB value within exact byte arithmetic.")
+    configured <- floor(as.double(configured)*1024^2)
+    .wb_assert(configured >= 1, "Option scworkbench.memory_budget_mb must admit at least one byte.")
+  }
   if (is.null(policy) && !is.null(bundle$con)) policy <- bundle$con@ref$wb_graph_policy
   if (!is.null(policy) && !is.null(bundle$con))
     policy <- .wb_graph_effective_budgets(bundle$con, policy)
-  if (!is.null(policy)) limit <- min(limit, as.numeric(policy$memory_bytes) -
-    as.numeric(policy$sqlite_cache_kib) * 1024 -
-    8 * as.numeric(policy$partition_bytes) - 65536 -
-      .wb_graph_fd_metadata_reservation(policy))
-  # Keep half of the remaining existing allowance for delivery and transient
-  # allocations. This is an aggregate cache admission, not a new user limit.
-  budget$limit <- if (length(limit) == 1L && is.finite(limit) && limit > 0)
-    floor(limit / 2) else 0
-  budget$memory <- if (length(limit) == 1L && is.finite(limit) && limit > 0) limit else 0
+  budget$limit <- configured
+  budget$source <- "option scworkbench.memory_budget_mb"
   budget$policy <- policy
   budget$disk <- 0
   budget$used <- 0
   budget
+}
+
+# Check estimated live reservations before acquisition; callers own release.
+# Accounting is not an RSS limit. Arithmetic stays exact without a policy.
+.wb_operation_pack_memory_check <- function(budget, bytes, purpose, phase = "execution") {
+  valid <- is.numeric(bytes) && !is.object(bytes) && length(bytes) == 1L &&
+    !is.na(bytes) && is.finite(bytes) && bytes >= 0
+  total <- if (valid) budget$used + bytes else NA_real_
+  valid <- valid && is.finite(total) && total <= 2^53-1
+  if (!valid) .wb_operation_pack_v3_error("PYBENCH_CAPABILITY_MISMATCH",
+    paste0(purpose, ": invalid or overflowing memory reservation."), phase)
+  if (!is.null(budget$limit) && total > budget$limit)
+    .wb_operation_pack_v3_error("PYBENCH_CAPABILITY_MISMATCH", paste0(
+      purpose, ": ", budget$source %||% "explicit reader budget",
+      " budget=", format(budget$limit, scientific=FALSE), " bytes; live=",
+      format(budget$used, scientific=FALSE), " bytes; requested=",
+      format(bytes, scientific=FALSE), " bytes."), phase,
+      memory_budget_source=budget$source %||% "explicit reader budget")
+  invisible(TRUE)
+}
+
+# Finite work units remain bounded independently of total axis cardinality.
+.wb_operation_pack_memory_block <- function(budget, target = 32*1024^2) {
+  if (is.null(budget$limit)) target else max(0, min(target, budget$limit-budget$used))
 }
 
 .wb_operation_pack_v3_broker_free_bytes <- function(path) {
@@ -768,12 +795,11 @@
 
 .wb_operation_pack_v3_broker_graph_reservation <- function(bundle, budget, policy) {
   reserved <- policy
-  for (field in c("memory_bytes", "token_bytes")) {
-    available <- as.numeric(policy[[field]]) -
-      if (field == "memory_bytes") budget$used else budget$disk
+  for (field in "token_bytes") {
+    available <- as.numeric(policy[[field]]) - budget$disk
     if (!is.finite(available) || available <= 0)
       .wb_operation_pack_v3_error("PYBENCH_CAPABILITY_MISMATCH",
-        "Private matrix reservations exhaust the graph working allowance.", "execution")
+        "Private reader spill reservations exhaust the graph token allowance.", "execution")
     reserved[[field]] <- format(floor(available), scientific = FALSE, trim = TRUE)
   }
   reserved <- .wb_graph_budgets(reserved)
