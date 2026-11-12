@@ -14,10 +14,27 @@ test_documentation_source_package_curation_contract <- function() {
   public_text <- setdiff(public_text, c(
     "docs/public_documentation_manifest.json", "inst/documentation_manifest.json"
   ))
+  # This intentional rejection fixture must retain the retired protocol token.
+  # Exempt only that token at this exact fixture path, never current guidance.
+  legacy_fixture <- "inst/protocol/fixtures/invalid/v1_request.json"
+  legacy_token <- "pybench-op-v1"
+  violations <- function(path, text) {
+    patterns <- policy$forbidden_public_text_patterns
+    if (identical(path, legacy_fixture)) patterns <- setdiff(patterns, legacy_token)
+    patterns[vapply(patterns, grepl, logical(1), x = text, perl = TRUE)]
+  }
+  stopifnot(legacy_fixture %in% entries$path,
+    file.exists(file.path(root, legacy_fixture)))
+  invalid <- jsonlite::read_json(file.path(root, legacy_fixture))
+  rejected <- tryCatch(scworkbench:::.wb_pyproto_validate_request(invalid), error = identity)
+  stopifnot(identical(invalid$protocol_version, legacy_token),
+    inherits(rejected, "error"),
+    grepl("Unsupported pybench protocol version", conditionMessage(rejected), fixed = TRUE),
+    legacy_token %in% violations("README.md", legacy_token),
+    "/home/dirk" %in% violations(legacy_fixture, "/home/dirk"))
   for (path in public_text) {
     text <- paste(readLines(file.path(root, path), warn = FALSE), collapse = "\n")
-    stopifnot(!any(vapply(policy$forbidden_public_text_patterns, grepl, logical(1),
-                          x = text, perl = TRUE)))
+    stopifnot(length(violations(path, text)) == 0L)
   }
   index <- paste(readLines(file.path(root, "docs/getting_started.md"), warn = FALSE), collapse = "\n")
   required <- c("bundle_concepts.md", "ingestion.md", "sessions_and_ops.md", "promotion_and_provenance.md", "recipient_audit.md", "python_bridge.md", "extension_engineering.md")
