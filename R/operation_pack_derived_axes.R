@@ -655,8 +655,8 @@
 
 #' Declare a derived cell-output axis
 #'
-#' Constructs the closed transient declaration consumed by the ABI-v3 G7
-#' capability. The declaration carries values only; core validates and seals
+#' Constructs the closed transient declaration consumed by the current derived
+#' cell-output-axis capability. The declaration carries values only; core validates and seals
 #' the authoritative axis before any linked output is admitted.
 #'
 #' @param grant One authenticated derived-axis grant supplied in the runner

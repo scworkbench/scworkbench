@@ -32,7 +32,7 @@ Do not treat Shiny behavior as engine truth. Engine contracts are canonical.
 5. Primitives
 - Internal currency: `matrix`, `space`, `space_2d`, `cell_vector`, `cell_vector_family`,
   `relation_family`, `feature_table`, `obs_table`, `model_ref`,
-  `path_2d_family`, `space_path_family`.
+  `path_2d_family`, `space_path_family`, `graph`.
 - Ops consume/produce primitives. Wranglers map primitives to display contracts.
 
 6. Provenance + Promotion
@@ -72,7 +72,7 @@ wb_session_dag(s, bundle = b, include_artifacts = TRUE, include_active = TRUE)
 
 ## Post-Migration Rules
 
-- Core has five operations; the explicitly activated seven-pack profile has 70 (65 packed plus five core).
+- Core has five operations; the explicitly activated seven-pack profile has 74 (69 packed plus five core).
 - New scientific methods normally belong in packs, not the core catalog.
 - Declare primitive IO, use authenticated callbacks, compute, emit primitives.
 - Check backend support and per-grant schedules; schema parity is not execution parity.

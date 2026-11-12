@@ -211,15 +211,37 @@
       "installed_relative_path": null
     },
     {
-      "path": "docs/phase6_matrix_trained_model_boundary.md",
+      "path": "docs/matrix_selection_contract.md",
       "class": "public_canonical",
       "audience": "public",
       "status": "current",
-      "canonical_source": "docs/phase6_matrix_trained_model_boundary.md",
+      "canonical_source": "docs/matrix_selection_contract.md",
       "generator": null,
       "source_tarball": true,
       "installed_package": false,
       "installed_relative_path": null
+    },
+    {
+      "path": "inst/examples/public_getters_and_continuation.R",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/examples/public_getters_and_continuation.R",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "examples/public_getters_and_continuation.R"
+    },
+    {
+      "path": "inst/examples/public_session_lifecycles.R",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/examples/public_session_lifecycles.R",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "examples/public_session_lifecycles.R"
     },
     {
       "path": "docs/source_ownership.md",
@@ -431,17 +453,6 @@
       "installed_relative_path": null
     },
     {
-      "path": "docs/pybench_integration_contract.md",
-      "class": "public_canonical",
-      "audience": "public",
-      "status": "current",
-      "canonical_source": "docs/pybench_integration_contract.md",
-      "generator": null,
-      "source_tarball": true,
-      "installed_package": false,
-      "installed_relative_path": null
-    },
-    {
       "path": "docs/pybench_op_protocol_v2.md",
       "class": "public_canonical",
       "audience": "public",
@@ -572,6 +583,17 @@
       "source_tarball": true,
       "installed_package": true,
       "installed_relative_path": "protocol/pybench-op-v2.schema.json"
+    },
+    {
+      "path": "inst/sdk/operation-packs/FIRST_OPERATION.md",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/sdk/operation-packs/FIRST_OPERATION.md",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "sdk/operation-packs/FIRST_OPERATION.md"
     },
     {
       "path": "inst/sdk/operation-packs/GRAPH_GUIDE.md",
@@ -924,6 +946,116 @@
       "source_tarball": true,
       "installed_package": true,
       "installed_relative_path": "protocol/fixtures/graph-v1/scenario-roundtrip-vectors.json"
+    },
+    {
+      "path": "man/wb_import_table.Rd",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "man/wb_import_table.Rd",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": false,
+      "installed_relative_path": null
+    },
+    {
+      "path": "man/wb_matrix_set_genome.Rd",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "man/wb_matrix_set_genome.Rd",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": false,
+      "installed_relative_path": null
+    },
+    {
+      "path": "man/wb_motif_libraries.Rd",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "man/wb_motif_libraries.Rd",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": false,
+      "installed_relative_path": null
+    },
+    {
+      "path": "man/wb_motif_library_import_jaspar.Rd",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "man/wb_motif_library_import_jaspar.Rd",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": false,
+      "installed_relative_path": null
+    },
+    {
+      "path": "man/wb_motif_library_register.Rd",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "man/wb_motif_library_register.Rd",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": false,
+      "installed_relative_path": null
+    },
+    {
+      "path": "man/wb_motif_match_get.Rd",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "man/wb_motif_match_get.Rd",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": false,
+      "installed_relative_path": null
+    },
+    {
+      "path": "man/wb_motif_match_replace.Rd",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "man/wb_motif_match_replace.Rd",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": false,
+      "installed_relative_path": null
+    },
+    {
+      "path": "man/wb_motif_match_sets.Rd",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "man/wb_motif_match_sets.Rd",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": false,
+      "installed_relative_path": null
+    },
+    {
+      "path": "man/wb_motif_register.Rd",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "man/wb_motif_register.Rd",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": false,
+      "installed_relative_path": null
+    },
+    {
+      "path": "man/wb_motifs.Rd",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "man/wb_motifs.Rd",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": false,
+      "installed_relative_path": null
     },
     {
       "path": "inst/onboarding/AGENT_BIOLOGIST_GUIDE.md",
@@ -3148,17 +3280,6 @@
       "installed_relative_path": null
     },
     {
-      "path": "man/wb_matrix_set_genome.Rd",
-      "class": "generated_public_reference",
-      "audience": "public",
-      "status": "generated",
-      "canonical_source": "R/ roxygen comments",
-      "generator": "devtools::document()",
-      "source_tarball": true,
-      "installed_package": false,
-      "installed_relative_path": null
-    },
-    {
       "path": "man/wb_matrix_spec.Rd",
       "class": "generated_public_reference",
       "audience": "public",
@@ -3237,94 +3358,6 @@
     },
     {
       "path": "man/wb_migrate_bundle.Rd",
-      "class": "generated_public_reference",
-      "audience": "public",
-      "status": "generated",
-      "canonical_source": "R/ roxygen comments",
-      "generator": "devtools::document()",
-      "source_tarball": true,
-      "installed_package": false,
-      "installed_relative_path": null
-    },
-    {
-      "path": "man/wb_motif_libraries.Rd",
-      "class": "generated_public_reference",
-      "audience": "public",
-      "status": "generated",
-      "canonical_source": "R/ roxygen comments",
-      "generator": "devtools::document()",
-      "source_tarball": true,
-      "installed_package": false,
-      "installed_relative_path": null
-    },
-    {
-      "path": "man/wb_motif_library_import_jaspar.Rd",
-      "class": "generated_public_reference",
-      "audience": "public",
-      "status": "generated",
-      "canonical_source": "R/ roxygen comments",
-      "generator": "devtools::document()",
-      "source_tarball": true,
-      "installed_package": false,
-      "installed_relative_path": null
-    },
-    {
-      "path": "man/wb_motif_library_register.Rd",
-      "class": "generated_public_reference",
-      "audience": "public",
-      "status": "generated",
-      "canonical_source": "R/ roxygen comments",
-      "generator": "devtools::document()",
-      "source_tarball": true,
-      "installed_package": false,
-      "installed_relative_path": null
-    },
-    {
-      "path": "man/wb_motif_match_get.Rd",
-      "class": "generated_public_reference",
-      "audience": "public",
-      "status": "generated",
-      "canonical_source": "R/ roxygen comments",
-      "generator": "devtools::document()",
-      "source_tarball": true,
-      "installed_package": false,
-      "installed_relative_path": null
-    },
-    {
-      "path": "man/wb_motif_match_replace.Rd",
-      "class": "generated_public_reference",
-      "audience": "public",
-      "status": "generated",
-      "canonical_source": "R/ roxygen comments",
-      "generator": "devtools::document()",
-      "source_tarball": true,
-      "installed_package": false,
-      "installed_relative_path": null
-    },
-    {
-      "path": "man/wb_motif_match_sets.Rd",
-      "class": "generated_public_reference",
-      "audience": "public",
-      "status": "generated",
-      "canonical_source": "R/ roxygen comments",
-      "generator": "devtools::document()",
-      "source_tarball": true,
-      "installed_package": false,
-      "installed_relative_path": null
-    },
-    {
-      "path": "man/wb_motif_register.Rd",
-      "class": "generated_public_reference",
-      "audience": "public",
-      "status": "generated",
-      "canonical_source": "R/ roxygen comments",
-      "generator": "devtools::document()",
-      "source_tarball": true,
-      "installed_package": false,
-      "installed_relative_path": null
-    },
-    {
-      "path": "man/wb_motifs.Rd",
       "class": "generated_public_reference",
       "audience": "public",
       "status": "generated",

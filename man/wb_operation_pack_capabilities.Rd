@@ -7,7 +7,8 @@
 wb_operation_pack_capabilities(backend = NULL, kind = NULL)
 }
 \arguments{
-\item{backend}{Optional \code{"R"} or \code{"Python"} backend filter.}
+\item{backend}{Optional \code{"R"} or \code{"Python"} backend filter. The current
+native catalog supports R; a Python filter does not enable that backend.}
 
 \item{kind}{Optional primitive kind filter.}
 }

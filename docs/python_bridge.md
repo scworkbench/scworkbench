@@ -1,36 +1,46 @@
-# Python bridge
+# Python computation and native pack boundaries
 
-Python computation returns through the R engine's validation and atomic
-publication boundary. Distinguish three contracts:
+Current native scworkbench packs use the R-only
+`scworkbench.operation_pack.current` declaration. The seven-pack standard
+profile consists of R packs. Their R-owned methods may call private Python
+scientific computation using their declared dependencies; that is not Python
+distribution activation in the native operation catalog.
 
-| Contract | Use |
-| --- | --- |
-| Historical bridge `pybench-op-v2` | Existing engine bridge, not a new-pack template |
-| ABI-v2 Python packs using `pybench-op-v3` | Explicitly activated successor packs |
-| ABI-v3 Python packs using `pybench-op-v4` | Current bounded Python SDK path |
+Core resolves scientific inputs and source/axis identities, issues the pack's
+readers and writers, validates the submitted output closure, and owns staging,
+publication, promotion, provenance and recovery. A private Python helper sees
+only the typed files or checked model inputs its R method deliberately stages;
+it does not acquire committed-bundle registry or publication authority.
+Use `wb_session_run_op()` and the qualified activated operation, for example
+`scwblatent::scvi_train`, rather than constructing protocol payloads.
 
-An R-backed pack may call private Python computation without becoming a
-Python-backed pack. The seven-pack standard profile consists of R packs;
-scwbLatent's configured Python runtime is a dependency, not ambient Python-pack
-activation. Set `SCWB_LATENT_PYTHON` as documented by the standard profile.
+## Independent bridge and standalone PyBench APIs
 
-The historical bridge's machine-readable resource remains shipped:
+The existing engine bridge retains its `pybench-op-v2` wire contract and
+capability-checked private stage. Its schema remains installed:
 
 ```r
 system.file("protocol/pybench-op-v2.schema.json", package = "scworkbench")
 ```
 
-Use registered operations such as `scwblatent::scvi_train` through
-`wb_session_run_op()`; that operation uses the ABI-v3 pack boundary, not the
-historical core bridge. For all operations, do not write protocol payloads or
-artifact registry rows directly.
+See [the bridge contract](pybench_op_protocol_v2.md) for that boundary. It is
+not an operation-pack template. PyBench also exports standalone versioned
+Python pack discovery/activation/execution helpers; their installed
+`standalone_operation_packs.md` and `sdk_authoring.md` references describe those
+compatibility APIs and their required external issuer. For example, standalone
+Python ABI3 uses `pybench-op-v4`; it is not the native R SDK backend. The current native R
+pack executor does not dispatch them. Shared schemas alone do not establish
+integration or executable support for a native R grant.
 
-For new Python packs read PyBench's installed `sdk_authoring.md` and the
-scworkbench [SDK capability catalog](../inst/sdk/operation-packs/CAPABILITIES.md).
-Activate against the exact interpreter and declared distribution. Shared schema
-parity does not supply unsupported runtime callbacks; check each grant.
+PyBench's bundle-native getters support explicit read-only consumers. They do
+not authorize an R pack callback or helper to bypass issued inputs or read
+unrelated committed storage. Preserve exact feature/cell order and missing-value
+semantics across the language boundary; do not assume every private Python
+method must read BPCells files directly.
 
-Dependencies, installed identities, unsupported grants, and receipt mismatches
-must fail closed. Do not bypass them with arbitrary imports, direct SQL,
-caller-authored receipts, or a second catalog. Serialized models are trusted
-executable state, not made safe by hashes. CPU evidence does not qualify GPUs.
+For current native authoring, use the [R SDK](operation_pack_sdk.md) and its
+[capability catalog](../inst/sdk/operation-packs/CAPABILITIES.md). Scientific
+method tests belong to their packs. Source/installed identities, unsupported
+grants and output validation failures remain errors. Serialized models are
+trusted executable state; hashes do not make pickle safe. A CUDA-capable image
+or CPU success does not establish observed GPU execution.

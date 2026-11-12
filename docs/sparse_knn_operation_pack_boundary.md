@@ -4,7 +4,7 @@
 `scwbRepresentation` operation pack. They are not core operations and their old
 `wb_op_*` wrappers have been removed.
 
-ABI v3 resolves `query_cells` and `candidate_cells` through the core cell
+The current declaration resolves `query_cells` and `candidate_cells` through the core cell
 selector contract before dispatch. It grants ordered, identity-bearing typed
 space reads for each axis. `candidate_cells = NULL` selects the declared bundle
 cell universe; when `include_query = FALSE`, all query cells are removed from

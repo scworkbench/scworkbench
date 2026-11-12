@@ -45,7 +45,15 @@ without invoking the container runtime.
 The context retains `standard_profile.def`, `build_sources.env`, pinned Git
 clones and, after success, `image.sha256`. Labels and provenance are generated
 from the actual core HEAD, profile PyBench pin, profile SHA-256 and base image
-SHA-256. There is no manually maintained core self-pin.
+SHA-256. There is no manually maintained core self-pin. Project version labels and OCI
+presentation derive from the frozen DESCRIPTION/pyproject metadata and core
+commit. Inherited base labels are saved at
+`/opt/scworkbench_base_image_labels.json`; their historical version, source and
+license labels are not a whole-image project-version or license claim. Base
+provenance uses `BaseSIFSHA256`, not an invented OCI digest. The build root's old
+help file and colliding presentation labels are removed before metadata
+insertion, so the new definition's help is used without `--force`. Existing
+output images remain protected by the fresh-output guard.
 
 The installer generates a fresh receipt **inside the image at final paths**;
 do not copy a host receipt. Builds run dependency import checks, and the helper

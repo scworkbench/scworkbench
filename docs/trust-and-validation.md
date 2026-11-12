@@ -125,7 +125,7 @@ of publication.
 
 Only a narrow native-R ordinary-RDS case avoids duplicate semantic reconstruction
 immediately after the writer has sealed it: ordinary vector/family/path or table
-outputs, no registry requests, no matrix/model special manifests, and no ABI4
+outputs, no registry requests, no matrix/model special manifests, and no
 graph execution. Eligibility is per output: a mixed native-R transition can
 reuse an ordinary output seal while its special outputs retain deep checks.
 Global receipt, linked-axis/seal and complete-output validation still run.

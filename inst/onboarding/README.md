@@ -30,7 +30,7 @@ file.path(
 ## Start Here
 
 Read [SYSTEM_OVERVIEW.md](SYSTEM_OVERVIEW.md) first for the current core/pack
-partition, activation, eleven primitives, centralized chunking, and backend
+partition, activation, twelve primitives, centralized chunking, and backend
 limitations. For reusable scientific methods, use the installed
 [Operation Pack SDK guide](../sdk/operation-packs/GUIDE.md), not the engine
 extension loop. Run its tutorial before implementing a new method.

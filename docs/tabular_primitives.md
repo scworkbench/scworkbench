@@ -130,7 +130,8 @@ alone is usually not enough for the right display or navigation behavior.
 - `scwbtrajectory::trajectory_geneset_dynamics` -> `signature_table`, `dynamics_table`, `top_sets`, `driver_table`, `driver_curve_table`, `fit_summary` (`obs_table`, promotable)
 - `scwbtrajectory::trajectory_signal_dynamics` -> `signal_table`, `dynamics_table`, `top_signals`, `fit_summary` (`obs_table`, promotable)
 
-The model-backed dynamics operations require a retained model. Their separate
+The model-backed dynamics operations require their declared authenticated model
+input. Their separate
 `scwbtrajectory::trajectory_geneset_dynamics_explicit` and
 `scwbtrajectory::trajectory_signal_dynamics_explicit` counterparts take typed
 pseudotime and an explicit key. Activate the pack before either route.

@@ -25,11 +25,9 @@ Opens a bundle directory and returns a handle containing:
 \item bundle path
 }
 }
-
 \details{
 Default opening checks metadata readiness and recovers recognized unfinished
-work when writable. It does not authenticate every completed payload or the
-whole provenance history. Use \code{validate=TRUE} or
-\code{wb_bundle_validation_report()} for an explicit integrity audit.
-Consuming getters retain their payload and producer checks.
+work when writable. It does not authenticate every completed payload/history.
+Request \code{validate=TRUE} or use \code{\link[=wb_bundle_validation_report]{wb_bundle_validation_report()}} for an explicit
+integrity audit; consuming getters retain their payload/producer checks.
 }

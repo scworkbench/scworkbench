@@ -1,4 +1,4 @@
-# scVI CPU training through scwbLatent
+# scVI training through scwbLatent
 
 `scvi_train` is no longer a core operation. Install and activate the
 `scwbLatent` R operation pack, then call its versioned operation identity
@@ -27,16 +27,22 @@ and normalized matrix labels fail before dispatch. Missing covariates,
 ambiguous fields, reordered or foreign cells,
 nonfinite continuous values and duplicate field selections fail closed.
 
-The private Python helper fits `scvi.model.SCVI` on CPU only. The pack stages
+The private Python helper fits `scvi.model.SCVI` on CPU by default. Explicit
+`use_gpu = TRUE` selects one visible CUDA device and rejects unavailable or
+unusable CUDA rather than falling back to CPU. The returned fit summary records
+requested and observed execution devices; a CUDA-capable image alone is not
+evidence that a particular fit used a GPU. The pack stages
 input files under its own temporary directory, verifies their checksums after
 the helper returns, and submits a latent `space`, contained `model_ref` tree,
 and `fit_summary` in one core-owned atomic output closure. The model and
 summary are promotable terminals; promoting either also materializes the
 space. Output identifiers are newly allocated and immutable. The former core
 overwrite option and deprecated output-space alias are not part of this pack
-contract. GPU and large-data performance are not qualified here.
+contract. This guide does not qualify large-data performance. Exact device qualification
+and its finite scope are recorded by the pack; inspect the activated operation
+interface for its current parameters and defaults.
 
-The prospective pack output identity is distinct from the historical core
+The pack output identity is distinct from the historical core
 operation. The focused old-core comparison uses exact ordered cells and latent
 dimensions plus Spearman correlation of all pairwise latent distances at a
 predeclared minimum of 0.9; it does not compare serialized model bytes or

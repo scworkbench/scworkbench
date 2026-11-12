@@ -7,6 +7,6 @@ citEntry(
     person("Hendrik", "de Weerd", email = "dirkdeweerd.work@gmail.com")
   ),
   year = "2026",
-  note = "R package version 0.1.0",
+  note = "R package version 0.1.8",
   url = "https://gitlab.liu.se/hende58/scworkbench"
 )

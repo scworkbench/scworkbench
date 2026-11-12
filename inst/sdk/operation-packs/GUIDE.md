@@ -2,7 +2,7 @@
 
 Use `wb_operation_pack_scaffold(path, package, namespace, author, email)` to create the current R matrix example in a new directory. Its parent must exist. Generation validates the declaration and publishes with a non-replacing directory rename. It performs no installation or activation. There is one template and one declaration contract: `scworkbench.operation_pack.current`.
 
-Edit `inst/scworkbench/operation-pack.json` and the callback together. Declare named scientific inputs and outputs, parameter constraints, selected or reference participation, source axes and any mandatory promotion closure. The installed `protocol/operation-contract.schema.json` is the declaration authority. `wb_operation_pack_capabilities()` inventories all twelve primitive kinds; it does not grant execution authority. The example implements matrix scaling; support for other kinds does not imply additional scaffold templates.
+Edit `<project>/inst/scworkbench/operation-pack.json` and the callback together. Declare named scientific inputs and outputs, parameter constraints, selected or reference participation, source axes and any mandatory promotion closure. The installed `protocol/operation-contract.schema.json` is the declaration authority. `wb_operation_pack_capabilities()` inventories all twelve primitive kinds; it does not grant execution authority. The example implements matrix scaling; support for other kinds does not imply additional scaffold templates.
 
 For a first extension, see [declaration and execution checks](FIRST_OPERATION.md):
 matrix-derived vector axes, self-inclusive output closures, exact input names,

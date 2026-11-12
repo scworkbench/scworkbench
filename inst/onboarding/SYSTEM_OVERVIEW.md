@@ -29,15 +29,15 @@ wb_operation_pack_capabilities()
 
 Core alone exposes five operations: `feature_set_import`,
 `feature_set_namespace_transfer`, `cell_set_derive`, `metadata_cell_vector`,
-and `slingshot_adopt`. The seven accepted development pack declarations contain
-65 methods, for 70 with core after explicit process-local activation. The
-separate GraphPilot integration fixture contributes 20 test operations. These
-counts do not qualify the source-pinned standard profile: its historical
-57-method tuple has not been qualified against this breaking candidate.
+and `slingshot_adopt`. The seven source-pinned standard-profile packs contain
+69 methods, for 74 with core after explicit process-local activation. Optional
+`scwbNetworks` adds nine methods separately and is not a standard-profile member.
+Exact source locks and installation receipts identify the qualified distribution;
+a count or package version alone does not establish compatibility.
 
 | Pack | Method area | Current methods | Contract |
 | --- | --- | --- | --- |
-| scwbStatistics | Statistical association | 8 | current |
+| scwbStatistics | Statistical association | 12 | current |
 | scwbGenePrograms | Gene programs and signatures | 12 | current |
 | scwbRNA | RNA preprocessing | 5 | current |
 | scwbRepresentation | Representations and neighbours | 7 | current |
@@ -62,9 +62,9 @@ sources; package versions alone do not establish replay compatibility.
 
 ## Primitive Exchange
 
-The eleven kinds are `matrix`, `space`, `space_2d`, `cell_vector`,
+The twelve kinds are `matrix`, `space`, `space_2d`, `cell_vector`,
 `cell_vector_family`, `relation_family`, `feature_table`, `obs_table`,
-`model_ref`, `path_2d_family`, and `space_path_family`.
+`model_ref`, `path_2d_family`, `space_path_family`, and `graph`.
 
 A kind identifies the data shape, not unlimited authority. A declaration also
 specifies profiles, axes and order, missing/empty-value rules, source bindings,

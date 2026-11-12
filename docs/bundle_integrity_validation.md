@@ -73,10 +73,13 @@ legacy/unverifiable claim, never silently interpreted as a current hash. The
 report's `content_coverage` table accounts for every bundle-owned durable
 matrix, space, model, artifact, non-core metadata field, and provenance-bound registry entity as
 `content_verified`, `structurally_checked_only`, `legacy_unverifiable`, or
-`content_mismatch`; declared non-bundled sources can be
-`externally_unavailable`. Missing baselines produce
-`DURABLE_CONTENT_IDENTITY_MISSING`; unavailable non-bundled source inputs retain
-their separate warning-only exception.
+`content_mismatch`. Non-bundled public/external file declarations are
+`external_uninspected`: validation deliberately does not open those paths,
+even when they are accessible, and does not verify their source bytes.
+In-memory provenance is a distinct `nonportable_in_memory_boundary`.
+Missing bundle-owned baselines produce `DURABLE_CONTENT_IDENTITY_MISSING`;
+non-bundled external declarations retain their separate warning-only boundary.
+Bundled missing files and checksum mismatches remain errors.
 
 Metadata-field coverage is independently recomputed from the registry and
 `cells` table in bounded `cell_id` order. Value, missingness, storage type, or

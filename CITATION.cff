@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use scworkbench, please cite the software release and its associated publication."
 title: "scworkbench"
 type: software
-version: "0.1.0"
+version: "0.1.8"
 authors:
   - family-names: "de Weerd"
     given-names: "Hendrik"

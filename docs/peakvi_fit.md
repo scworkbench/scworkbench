@@ -1,6 +1,6 @@
 # PeakVI operation-pack ownership
 
-Current CPU PeakVI execution is owned by the independently installed
+Current PeakVI execution is owned by the independently installed
 `scwbLatent` operation pack. The core no-pack catalog does not register
 `peakvi_fit` or `peakvi_project`; use the qualified operations
 `scwblatent::peakvi_fit` and `scwblatent::peakvi_project` after explicit
@@ -11,8 +11,9 @@ contained output publication, promotion, receipts, provenance and rollback.
 bounded, ordered typed chunks and atomically publishes a fitted latent space,
 contained model tree and fit summary. The fitted space ID is allocated by
 core; it is not a caller-overwritable legacy `space_id_out`. The pack accepts
-CPU execution only. `batch_key` is null until typed metadata authority is
-available.
+CPU execution by default; explicit `use_gpu = TRUE` requires one visible,
+usable CUDA device and fails without it. Fit and projection summaries record
+requested and observed devices. `batch_key` remains restricted to null.
 
 `scwblatent::peakvi_project` consumes an authenticated promoted model and
 disjoint query-matrix cells, then publishes an immutable query latent space
@@ -25,8 +26,8 @@ declaration is neither a signature nor a sandbox.
 
 The pack stages at most `n_features * chunk_size` R matrix elements per
 typed read. Private Python receives stage-relative files, not a bundle path,
-SQL connection or publication authority. This pilot does not qualify GPU,
-large data or full scVI. See the pack's own README and operation manifest for
+SQL connection or publication authority. This guide does not establish device availability or large-data performance.
+A CUDA request, CUDA-capable image and observed CUDA execution are distinct. See the pack's own README and operation manifest for
 the live parameter and output contract.
 
 The former unqualified core operations remain part of historical run and

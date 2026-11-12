@@ -41,8 +41,9 @@ a zero-write failure guarantee. Use `wb_source_preflight(..., strict = FALSE)`
 for normalized declarations plus machine-readable diagnostics without creating
 a bundle.
 
-External paths are checked only at ingestion preflight. Recipient validation
-does not access files outside the bundle. Bundled inputs must instead use a
+External paths are checked by explicit source preflight/ingestion and
+source-consuming execution workflows, not ordinary recipient inspection.
+Recipient validation does not access files outside the bundle. Bundled inputs must instead use a
 contained bundle-relative path and are rehashed during content validation.
 
 ## Nested H5AD conversion

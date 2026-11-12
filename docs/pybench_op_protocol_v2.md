@@ -1,10 +1,11 @@
 # PyBench operation protocol v2
 
-`pybench-op-v2` is the historical engine-bridge protocol, not the current
-operation-pack SDK protocol. ABI-v2 Python packs use `pybench-op-v3`; ABI-v3
-Python packs use `pybench-op-v4`. Retired writable bridge requests are rejected
-before Python receives a bundle path. See [python_bridge.md](python_bridge.md)
-for the current execution routes.
+`pybench-op-v2` is the independent engine-bridge protocol, not the current
+native operation-pack SDK. Current native packs use the R-only current
+declaration; PyBench's standalone versioned pack APIs retain separate protocols
+and do not activate in that native R catalog. Writable bridge-v1 requests are
+rejected; capability-bound bridge-v2 staging writes follow the contract below.
+See [python_bridge.md](python_bridge.md) for these distinct execution routes.
 The machine authority is
 `inst/protocol/pybench-op-v2.schema.json`; the examples below it in
 `fixtures/valid` and `fixtures/invalid` are conformance inputs, not informal
@@ -72,9 +73,9 @@ Python tracebacks are not copied into persisted provenance.
 | v1 writable | any bundle | rejected; no compatibility path |
 
 scVI and PeakVI are owned by the explicitly activated `scwbLatent` R pack,
-which uses private typed Python computation behind ABI v3, not this old core
-bridge. Palantir fit/project are owned by the activated scwbTrajectory pack and use its
-typed G2 v3/G1 private-computation boundary; historical Palantir outputs
+which uses private typed Python computation behind its current R declaration,
+not this bridge. Palantir fit/project are owned by the activated scwbTrajectory pack and use its
+declared model/space private-computation boundary; historical Palantir outputs
 remain inspectable through the generic bundle contracts. Protocol
 conformance is now exercised by explicitly activated synthetic operation-pack
 fixtures; `py_protocol_hello` is not part of the production operation catalog.

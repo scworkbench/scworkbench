@@ -12,8 +12,8 @@ component, and walks each existing ancestor. Each ancestor and the final target
 must resolve to the normalized bundle root or a descendant of it. This ancestor
 walk detects symlink escape even when the final leaf is missing. Missing and
 wrong-type payloads have distinct stable codes. Valid stored paths remain
-relative; absolute paths are returned only to an engine function after the
-containment check.
+relative. Checked runtime absolute convenience paths may be exposed by the
+relevant public getters after containment; they are not portable registry paths.
 
 The stable failure codes are `PATH_EMPTY`, `PATH_ABSOLUTE`, `PATH_ESCAPE`,
 `PATH_SYMLINK_ESCAPE`, `PATH_TYPE_MISMATCH`, and `PAYLOAD_MISSING`.
@@ -44,8 +44,11 @@ such source declarations as uninspected and never reads outside the bundle.
 
 Containment is necessary but is not a claim that serialized bytes are safe.
 `wb_bundle_validation_report(level = "recipient")` checks path, byte identity,
-and trust metadata without calling `readRDS()`, `uwot::load_uwot()`, or a Python
-model loader. Its `path_contract$unsafe_payloads_loaded` value is always false.
+and trust metadata without loading serialized model state through a model
+loader such as `uwot::load_uwot()` or a Python model loader. Validation can read
+contained primitive/materialization RDS data; it is not a promise that no RDS
+deserialization occurs. `path_contract$unsafe_payloads_loaded = FALSE` records
+the model-loading boundary, not proof of hostile-code safety or no RDS reads.
 
 `wb_load_space_model()` and the model-loading branch of `wb_art_load()` load a
 serialized model only when its lifecycle is provenance-bound or when a trusted

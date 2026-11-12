@@ -27,6 +27,7 @@
     {
       "primitive_kind": "space",
       "constructor": "wb_prim_space",
+      "constructor_aliases": "wb_prim_space_values",
       "title": "Space Reference",
       "description": "Symbolic reference to a cell embedding or latent space stored in the bundle.",
       "shape": "space_id",
@@ -37,6 +38,7 @@
     {
       "primitive_kind": "space_2d",
       "constructor": "wb_prim_space_2d",
+      "constructor_aliases": "wb_prim_space_2d_values",
       "title": "2D Space Reference",
       "description": "Reference to a two-dimensional cell space, typically UMAP-like coordinates.",
       "shape": "space_id or table with cell_id/x/y",

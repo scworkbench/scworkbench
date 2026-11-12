@@ -36,7 +36,14 @@ if [[ ${SCWB_PREPARE_ONLY:-0} != 1 ]]; then
 fi
 PROFILE="${CORE}/inst/standard_profile/profile.json"
 CORE_COMMIT="$(git -C "${CORE}" rev-parse HEAD)"
+CORE_VERSION="$(sed -n 's/^Version:[[:space:]]*//p' "${CORE}/DESCRIPTION")"
+PYBENCH_VERSION="$(sed -n 's/^version = "\([^"]*\)"$/\1/p' "${PYBENCH}/pyproject.toml")"
+[[ -n "${CORE_VERSION}" && -n "${PYBENCH_VERSION}" ]] || {
+  echo "Cannot derive core/PyBench versions from frozen package metadata." >&2; exit 1;
+}
+
 PYBENCH_COMMIT="$(jq -r .pybench_source_commit "${PROFILE}")"
+PROFILE_OPERATION_COUNT="$(jq '.packed_operation_count + (.core_operations | length)' "${PROFILE}")"
 [[ -z "$(git -C "${CORE}" status --porcelain)" &&
    -z "$(git -C "${PYBENCH}" status --porcelain)" &&
    "$(git -C "${PYBENCH}" rev-parse HEAD)" == "${PYBENCH_COMMIT}" ]] || {
@@ -86,6 +93,9 @@ BASE_ESCAPED="$(printf '%s' "${BASE}" | sed 's/[\\&|]/\\&/g')"
 sed -e "s|@BASE_SIF@|${BASE_ESCAPED}|g" \
   -e "s|@BASE_SHA256@|${BASE_SHA}|g" \
   -e "s|@CORE_COMMIT@|${CORE_COMMIT}|g" \
+  -e "s|@CORE_VERSION@|${CORE_VERSION}|g" \
+  -e "s|@PYBENCH_VERSION@|${PYBENCH_VERSION}|g" \
+  -e "s|@PROFILE_OPERATION_COUNT@|${PROFILE_OPERATION_COUNT}|g" \
   -e "s|@PYBENCH_COMMIT@|${PYBENCH_COMMIT}|g" \
   -e "s|@PROFILE_SHA256@|${PROFILE_SHA}|g" \
   -e "s|@ARCH@|${ARCH}|g" \

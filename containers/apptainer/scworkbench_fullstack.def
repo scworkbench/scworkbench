@@ -6,8 +6,6 @@ From: bioconductor/bioconductor_docker@sha256:41ed449aa2181f330cdc8d0499a11a7435
     Package scworkbench
     Stack core
     Runtime apptainer
-    ScworkbenchVersion 0.1.0
-    PyBenchVersion 0.1.0
     PyBenchProtocol 2
 
 %help
@@ -20,6 +18,8 @@ From: bioconductor/bioconductor_docker@sha256:41ed449aa2181f330cdc8d0499a11a7435
     - Python analysis stack for scanpy/palantir/scvi/PeakVI CUDA-capable workloads
 
     Optional clients such as scworkbenchShiny and scwb-agent are not bundled.
+    This is the dependency-bootstrap recipe. For a source-pinned update of an
+    existing qualified SIF, use containers/apptainer/build_standard_profile.sh.
 
     Build from the scworkbench repo root so the %files paths resolve:
       apptainer build --fakeroot scworkbench_fullstack.sif containers/apptainer/scworkbench_fullstack.def
@@ -33,6 +33,7 @@ From: bioconductor/bioconductor_docker@sha256:41ed449aa2181f330cdc8d0499a11a7435
     ../pybench/CHANGELOG.md /opt/pybench/CHANGELOG.md
     ../pybench/src /opt/pybench/src
     ../pybench/protocol /opt/pybench/protocol
+    ../pybench/docs /opt/pybench/docs
     scripts/prepare_bpcells_python_fork.sh /opt/scworkbench/scripts/prepare_bpcells_python_fork.sh
     third_party/patches/bpcells-python-noninteger-read.patch /opt/scworkbench/third_party/patches/bpcells-python-noninteger-read.patch
 
@@ -396,6 +397,21 @@ EOF
       --profile "${SCWORKBENCH_RUNTIME_KIND}" \
       --runtime \
       --provenance /opt/scworkbench_runtime_provenance.txt
+
+    # Presentation metadata follows the installed/source package versions,
+    # rather than a stale literal version in the definition's label section.
+    /opt/pyenv/bin/python - <<'PYLABELS'
+import importlib.metadata
+import json
+import re
+from pathlib import Path
+path = Path("/.singularity.d/labels.json")
+labels = json.loads(path.read_text()) if path.exists() else {}
+source = Path("/opt/scworkbench/DESCRIPTION").read_text()
+labels["ScworkbenchVersion"] = re.search(r"^Version:\s*(\S+)", source, re.M)[1]
+labels["PyBenchVersion"] = importlib.metadata.version("pybench")
+path.write_text(json.dumps(labels))
+PYLABELS
 
 %runscript
     exec /bin/bash "$@"

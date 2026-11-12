@@ -83,7 +83,8 @@ wb_operation_pack_scaffold <- function(path, package, namespace, author, email, 
 }
 
 #' Inspect Installed Operation Pack SDK Capabilities
-#' @param backend Optional `"R"` or `"Python"` backend filter.
+#' @param backend Optional `"R"` or `"Python"` backend filter. The current
+#'   native catalog supports R; a Python filter does not enable that backend.
 #' @param kind Optional primitive kind filter.
 #' @return Current catalog derived from the canonical declaration schema.
 #'   Inspection supplies no grants. Unsupported policy combinations are explicit.

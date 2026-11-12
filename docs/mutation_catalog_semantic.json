@@ -1,7 +1,7 @@
 {
   "schema_version": "scworkbench.mutation_catalog.semantic.v1",
   "generated_at": "source-controlled",
-  "record_count": 99,
+  "record_count": 98,
   "meaningful_public_transformation_count": 56,
   "exported_guarded_function_count": 19,
   "exported_guarded_functions": ["wb_add_space", "wb_attach_to_cells", "wb_cell_set_add", "wb_cell_set_remove", "wb_cell_set_replace", "wb_cell_set_set", "wb_define_cells", "wb_feature_set_delete", "wb_feature_set_replace", "wb_ingest_cells", "wb_matrix_set_genome", "wb_motif_library_register", "wb_motif_match_replace", "wb_motif_register", "wb_op_feature_set_import", "wb_refresh_manifest", "wb_register_matrix_fragment", "wb_set_cell_set_style", "wb_set_create"],
@@ -1178,18 +1178,6 @@
     {
       "interface_id": "primitive_payload_writer:.wb_stage_prepare_materializations",
       "function_name": ".wb_stage_prepare_materializations",
-      "category": "primitive_payload_writer",
-      "exported": false,
-      "implemented": true,
-      "durable_mutation": true,
-      "supported_route": "registered_session_execution_and_promotion",
-      "supported_route_count": 1,
-      "boundary": "internal",
-      "direct_committed_write": false
-    },
-    {
-      "interface_id": "primitive_payload_writer:.wb_prepare_materialization_payloads",
-      "function_name": ".wb_prepare_materialization_payloads",
       "category": "primitive_payload_writer",
       "exported": false,
       "implemented": true,

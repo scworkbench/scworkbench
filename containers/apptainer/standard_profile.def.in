@@ -3,6 +3,14 @@ From: @BASE_SIF@
 
 %labels
     Package scworkbench
+    ScworkbenchVersion @CORE_VERSION@
+    PyBenchVersion @PYBENCH_VERSION@
+    org.opencontainers.image.title scworkbench-standard-profile
+    org.opencontainers.image.version @CORE_VERSION@
+    org.opencontainers.image.revision @CORE_COMMIT@
+    org.opencontainers.image.source https://gitlab.liu.se/hende58/scworkbench
+    org.opencontainers.image.url https://gitlab.liu.se/hende58/scworkbench
+    org.opencontainers.image.description Source-pinned scworkbench, PyBench and explicitly activated operation packs
     Stack core
     Profile standard-seven-pack
     Architecture @ARCH@
@@ -59,23 +67,49 @@ From: @BASE_SIF@
     /opt/scworkbench/inst/ci/check_container_source_hygiene.sh \
       /opt/scworkbench /opt/pybench /opt/operation_packs
     rm -rf /opt/standard_profile_update
-    # Remove inherited project labels so the definition can set the new pins
-    # without --force (which could overwrite an existing output image).
+    # Keep original base presentation as historical provenance, then remove
+    # current-project collisions. Singularity otherwise preserves old labels
+    # and help without --force; never use --force on an existing output SIF.
+    rm -f /.singularity.d/runscript.help
     /opt/pyenv/bin/python - <<'PY'
 import json
 from pathlib import Path
 path = Path("/.singularity.d/labels.json")
 if path.exists():
     labels = json.loads(path.read_text())
+    Path("/opt/scworkbench_base_image_labels.json").write_text(
+        json.dumps(labels, sort_keys=True, indent=2) + "\n")
     for key in ("Package", "Stack", "Profile", "Architecture", "CoreCommit",
-                "PyBenchCommit", "ProfileSHA256", "BaseSIFSHA256", "OptionalNetworksCommit"):
+                "PyBenchCommit", "ProfileSHA256", "BaseSIFSHA256", "OptionalNetworksCommit",
+                "ScworkbenchVersion", "PyBenchVersion", "name", "version", "description",
+                "url", "maintainer", "vendor", "license",
+                "org.opencontainers.image.title", "org.opencontainers.image.version",
+                "org.opencontainers.image.revision", "org.opencontainers.image.source",
+                "org.opencontainers.image.description", "org.opencontainers.image.url",
+                "org.opencontainers.image.ref.name", "org.opencontainers.image.authors",
+                "org.opencontainers.image.vendor", "org.opencontainers.image.licenses"):
         labels.pop(key, None)
     path.write_text(json.dumps(labels))
 PY
 
 %help
-    scworkbench core, PyBench and seven explicitly activated operation packs.
-    Installation receipt: /opt/standard_profile_installation_receipt.json.
-    Networks is optional, explicitly activated, and has its own receipt if installed:
-    /opt/optional_networks_installation_receipt.json.
-    Scientific dependencies are inherited from the recorded native-architecture base SIF.
+    scworkbench @CORE_VERSION@ with PyBench @PYBENCH_VERSION@.
+    Core exposes five operations; explicit seven-pack standard activation exposes
+    @PROFILE_OPERATION_COUNT@ operations. Installation alone does not activate packs.
+    Networks is optional and has a separate receipt when installed.
+
+    Current R pack SDK: /opt/scworkbench/inst/sdk/operation-packs/GUIDE.md
+    Lifecycle examples: /opt/scworkbench/inst/examples/public_session_lifecycles.R
+    Source documentation: /opt/scworkbench/README.md
+    Standard receipt: /opt/standard_profile_installation_receipt.json
+    Optional receipt: /opt/optional_networks_installation_receipt.json
+    Base-label history: /opt/scworkbench_base_image_labels.json
+
+    Typed-space reader admission has no default aggregate RAM quota.
+    scworkbench.memory_budget_mb enables explicit estimated reader admission;
+    dense allocations retain scworkbench.max_dense_materialize_mb safeguards.
+    These settings are not process RSS guarantees.
+
+    Scientific dependencies are inherited from the recorded same-architecture
+    base SIF. CUDA-enabled Torch still needs an allocated visible GPU and --nv;
+    image availability does not establish that a GPU fit was executed.

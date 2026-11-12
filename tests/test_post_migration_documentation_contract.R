@@ -42,7 +42,31 @@ test_post_migration_documentation_contract <- function() {
             !any(vapply(audit$paths, function(path) {
               grepl(project_label, read_doc(path), ignore.case = TRUE)
             }, logical(1))))
-  stopifnot(length(audit$paths) >= 70L, audit$r_blocks >= 60L,
-            audit$api_calls >= 150L, nrow(audit$issues) == 0L)
+  # Coverage is defined by current author tasks, not a quota of prose/code.
+  # Removing obsolete guides must not require padding the remaining examples.
+  canonical <- c("README.md", "docs/getting_started.md",
+    "docs/sessions_and_ops.md", "docs/promotion_and_provenance.md",
+    "docs/source_ingestion.md", "docs/tabular_primitives.md",
+    "docs/python_bridge.md", "inst/onboarding/SYSTEM_OVERVIEW.md",
+    "inst/onboarding/AGENT_OPERATOR_GUIDE.md",
+    "inst/sdk/operation-packs/GUIDE.md",
+    "inst/sdk/operation-packs/FIRST_OPERATION.md",
+    "inst/sdk/operation-packs/MATRIX_SELECTIONS.md",
+    "inst/sdk/operation-packs/GRAPH_GUIDE.md",
+    "inst/sdk/operation-packs/MODEL_COMPOSITION_GUIDE.md",
+    "inst/standard_profile/README.md")
+  code_guides <- c("docs/sessions_and_ops.md", "docs/source_ingestion.md",
+    "docs/tabular_primitives.md", "inst/sdk/operation-packs/FIRST_OPERATION.md",
+    "inst/standard_profile/README.md")
+  examples <- c("inst/examples/public_getters_and_continuation.R",
+    "inst/examples/public_session_lifecycles.R",
+    "inst/sdk/operation-packs/scripts/tutorial.R")
+  stopifnot(all(canonical %in% audit$paths),
+    all(vapply(code_guides, function(path)
+      grepl("(?m)^```[rR][[:space:]]*$", read_doc(path), perl = TRUE), logical(1))),
+    all(file.exists(file.path(root, examples))),
+    all(vapply(examples, function(path)
+      length(parse(file.path(root, path))) > 0L, logical(1))),
+    audit$r_blocks > 0L, audit$api_calls > 0L, nrow(audit$issues) == 0L)
   TRUE
 }

@@ -2,7 +2,7 @@
 
 <!-- Generated from wb_mutation_catalog_semantic(); do not edit entries by hand. -->
 
-Record count: 99
+Record count: 98
 
 Meaningful public transformations: 56
 
@@ -1369,20 +1369,6 @@ Boundary: `internal`
 Supported route: `provenance_promotion`
 
 ## `.wb_stage_prepare_materializations`
-
-Category: primitive_payload_writer
-
-Exported: false
-
-Implemented: true
-
-Durable mutation: true
-
-Boundary: `internal`
-
-Supported route: `registered_session_execution_and_promotion`
-
-## `.wb_prepare_materialization_payloads`
 
 Category: primitive_payload_writer
 

@@ -6,7 +6,7 @@ core. The chromVAR method is supplied by the separate `scwbATAC` operation
 pack as `scwbatac::chromvar`; core no longer registers the unqualified method
 or exports its runner.
 
-Activate the installed pack before running the method. Its ABI-v3 manifest
+Activate the installed pack before running the method. Its current R declaration
 requests bounded authenticated genomic and motif reads, a matrix-selected
 provider preflight, and one ordered runtime-key seal for the two complete
 cell-major deviation families plus `motif_summary`. The method materializes

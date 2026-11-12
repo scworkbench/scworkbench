@@ -11,31 +11,35 @@ scwbGenePrograms, scwbRNA, scwbRepresentation, scwbTrajectory, scwbLatent and
 scwbATAC. Those packs contribute 69 normal scientific operations; core
 contributes five. Protocol/conformance fixtures are not part of the profile.
 
-The November 11 collaborator refresh packages accepted runtime core
-`a5b12596f13abb07c5dd1948af4af83eeb94b038` without changing production R/src
-or scientific Python bytes. Statistics is pinned to accepted 0d42 (version 0.1.7,
-12 operations). The other six standard packs retain their published accepted
-pins, including Representation a94, the successor to stale local 918ae.
-The standard profile remains exactly seven packs: 69 packed plus five core,
-74 total. PyBench remains 608066e77583a37d9187a7bb5c8a5c49c082b17d.
+The source lock is the exact current tuple; this README does not maintain a
+parallel set of abbreviated Git pins. Core contributes five operations and the
+seven packs contribute 69, for 74 after explicit activation. Declaration help
+text changes can change manifest/definition identities even when scientific
+parameters and computations stay unchanged; regenerate locks and receipts from
+the reviewed sources rather than reusing an older installed-instance receipt.
 
-Networks e540 is a separately installed OPTIONAL pack with nine operations.
-It is not part of standard activation, the standard profile lock or its receipt.
-Build with SCWB_OPTIONAL_NETWORKS=1 to include the source-verified optional
-installation and /opt/optional_networks_installation_receipt.json. Explicitly
-activate it with scworkbench::wb_operation_pack_load("scwbNetworks"); core alone
-then has 14 operations, or the activated standard profile plus Networks has 83.
-Installing it never activates it. Its lock and receipt record exact source and
-installed instance identities separately from the seven-pack standard profile.
+Networks is a separately installed optional pack with nine operations. It is
+not part of standard activation, the standard profile lock or its receipt.
+Build with `SCWB_OPTIONAL_NETWORKS=1` to include its source-verified installation
+and `/opt/optional_networks_installation_receipt.json`. Explicitly activate it
+with `scworkbench::wb_operation_pack_load("scwbNetworks")`; core plus Networks
+has 14 operations, or standard activation plus Networks has 83. Installation
+alone activates nothing. Optional source locks and installed instance receipts
+remain separate from the seven-pack profile.
 
-Reuse the November 8 AMD64 CUDA-capable dependency base, SHA256
-`4d9058632f53193297952c77fca551f91b4a25f6446b3b26ca5445a2ac05d197`.
-Choose fresh 20261111-networks-table-batching image/context paths and generate
-new final-path receipts. Preserve all prior images/evidence. No scientific
-dependency upgrade, new fit, biological rerun, full-suite pass or new physical
-GPU qualification is implied. Existing accepted scVI/PeakVI/query-decode and
-ruptures paths remain. The inherited model-payload atomicity fixture baseline
-failure remains disclosed; ordinary open is readiness, not a deep audit.
+Use an existing qualified, same-architecture dependency base and fresh image and
+context paths. The builder records its actual base SHA256 and final source
+commits; preserve prior images and evidence. A packaging refresh does not imply
+a dependency upgrade, new fit, biological rerun, full-suite pass or fresh
+physical GPU qualification. Reused evidence retains its exact source/runtime
+scope and inherited failures. Ordinary open checks readiness, not deep integrity.
+
+Current typed-space opening has no default aggregate RAM admission quota.
+`scworkbench.memory_budget_mb` is an explicit estimated live-reader option;
+`scworkbench.max_dense_materialize_mb` remains a separate actual dense-allocation
+guard. Neither is a process RSS guarantee. See
+`docs/matrix_selection_contract.md` in a source checkout and installed
+`help("wb_compute_profile")` for configuration and reservation lifetime.
 
 The Latent pin retains all six current operations, scVI/G1 controls, restored
 PeakVI GPU fit/project and model-bound union. Both frozen scVI query operations

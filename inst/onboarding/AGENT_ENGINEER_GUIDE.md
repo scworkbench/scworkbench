@@ -97,29 +97,27 @@ runner interface. Scientific tests follow their pack, not the core suite.
 6. Update semantic catalogs and docs.
 7. Run `wb_refresh_semantic_catalogs()` and fix any audit failure.
 
-For pack work, use `wb_operation_pack_manifest_validate()` for backend-neutral,
-non-executing structural validation. Installed R packages use
-`wb_operation_pack_validate()` and activate by exact installed package name with
-`wb_operation_pack_load()`; these two R-package APIs execute trusted package
-code. Inspect activated state with `wb_operation_packs()` and
-`wb_operation_pack_inspect()`. ABI v1/v2/v3 admit `R` and `Python` declarations,
-but runtime support is separate and policy-specific. Activate Python explicitly with
-`wb_operation_pack_activate(manifest, python=...)`; PyBench discovers the exact
-installed distribution and entry point and scworkbench independently audits its
-identity, runtime sidecar, receipt, and private-transition mutations. A missing
-configured runtime reports `OPERATION_PACK_RUNTIME_UNAVAILABLE`. Python uses
-distribution metadata, PEP 503 name
-normalization, PEP 440 version comparison, and entry-point group
-`scworkbench.operation_packs.v1` for v1 (the SDK uses the v3 group);
-manifest `entry_point` is the entry-point
-name, not an import target. Conformance is not scientific validation and does
-not provide host-code sandboxing. Packs cannot add primitive kinds,
-storage, getters, promoters, or validation hooks.
-The backend-neutral activation seam is `wb_operation_pack_activate()`; do not
-bypass it with an import-string runner, direct bundle writer, or alternate
-catalog. Timeout, signal, nonzero exit, receipt/runtime forgery, undeclared
-mutation, and publication failure must leave both committed and durable staged
-state unchanged. Host absolute paths are never persisted.
+For pack work, use `wb_operation_pack_manifest_validate()` for non-executing
+structural validation of the current R declaration. Authenticate an installed
+package with `wb_operation_pack_validate()` and activate it by exact package
+name with `wb_operation_pack_load()`. Installed validation/loading can execute
+trusted package code. Inspect state with `wb_operation_packs()` and
+`wb_operation_pack_inspect()`.
+
+The current declaration is R-only; historical operation ABI routing and native
+Python distribution activation are retired. An R-owned method can use its
+explicitly declared Python scientific dependencies. Standalone PyBench APIs
+and the independent bridge retain their separate contracts. Neither shared
+schemas nor an arbitrary import string provide native pack authority.
+Conformance is not scientific validation or host-code sandboxing. Packs cannot
+add primitive kinds, storage, getters, promoters or validation hooks.
+
+Use the existing registry and issued callbacks. Publication failures must not
+partially commit scientific output closure. Durable recovery records and
+failed-attempt facts follow the session contract; this is not a promise that
+every workspace byte remains unchanged. Scientific payload references use the
+bundle containment contract; external-source attribution and runtime evidence
+retain their explicitly documented scope.
 
 ## Long-running operation safety
 

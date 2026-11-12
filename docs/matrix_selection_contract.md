@@ -26,3 +26,20 @@ refuses allocation. Each selected fragment block, including repeated positions,
 is a subrectangle of the admitted output, so its dense conversion cannot exceed
 that per-allocation bound. This guard does not bound total RSS or the sum of live
 objects. Ordinary sparse reads do not acquire a new allocation cap.
+
+## Reader admission and dense allocation have separate scopes
+
+Ordinary typed-space opening has no default aggregate axis-memory ceiling.
+`options(scworkbench.memory_budget_mb = 512)` explicitly admits estimated
+simultaneously live typed-space reader metadata, HDF buffers and reserved
+response/template work within 512 MiB; `NULL` leaves that policy unconfigured.
+Plans prepared together share a budget, while independent getter calls have
+independent budgets. Fresh authentication accounts for its concurrent reader.
+Closing a reader releases its reservations; this is estimated admission, not a
+process RSS cap or accounting for arbitrary pack allocations.
+
+`scworkbench.max_dense_materialize_mb` continues to guard each actual dense
+allocation. It does not supply an aggregate metadata quota. Bounded streaming
+work units, sparse delivery and graph cache/partition/collection/disk limits
+retain their separate scope. `wb_compute_profile()` sets dense and feature-plan
+chunk options; it neither sets nor clears the optional typed-space budget.

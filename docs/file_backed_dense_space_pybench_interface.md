@@ -1,12 +1,11 @@
 # File-backed dense-space R/PyBench interface
 
-Status: **implemented composite interface**. R integration is based on
-checkpoint `a62803cdf369cad05d749963dcaeec5f4c22a4c7`; the compatible PyBench
-writer is commit `8418ca81601558dda3784039e7bf18440c8dac3c`.
-
-This note freezes the shared interface. It does not authorize either runtime
-to write legacy `space_coords`, `space_2d`,
-or `artifact_space_2d` coordinate rows.
+This is the shared native dense-space storage interface. The R getter/ingestion
+owners and PyBench's space writer preserve the same versioned HDF5 payload and
+registry contract. Exact qualified source revisions belong in distribution
+locks and installation receipts, not in a stale minimum-commit claim here.
+Neither runtime may reinterpret this contract as permission to write legacy
+`space_coords`, `space_2d` or `artifact_space_2d` coordinate rows.
 
 ## HDF5 payload
 
@@ -123,7 +122,7 @@ test_operation_pack_v3_matrix_model_boundary_lifecycle_contract()
 RS
 ```
 
-The ABI-v3 matrix-model contract exercises the current generic fitted-space
+The current matrix-trained model contract exercises the current generic fitted-space
 and contained-model boundary. Historical core PeakVI named-op v2 tests have
 been relocated to scwbLatent migration evidence; they are not live no-pack
 operations. Other scVI durable recovery, staging capability, corruption, and

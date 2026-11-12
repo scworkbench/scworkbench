@@ -82,8 +82,13 @@ Every normalized segment must expose:
 - `end_label`
 - `normalization_rule`
 - `boundary_policy`
-- `parent_artifacts`
 - `caveats`
+
+These scientific fields are distributed across the linked local table,
+manifest and primitive metadata; they are not a claim that every column is
+repeated in one dataframe. Actual selected producer occurrences live in core
+invocation/DAG/provenance records. Current scientific manifests do not duplicate
+occurrence-only artifact IDs.
 
 The local segment table stores one row per cell per segment. A cell can appear
 in multiple segment-local rows when it is part of a waypoint overlap.
@@ -103,12 +108,6 @@ Segments may also expose:
 - `distance_threshold`
 - `path_progress`
 - `display_path`
-- `path_artifact_id`
-- `model_artifact_id`
-- `pseudotime_artifact_id`
-- `membership_artifact_id`
-- `confidence_artifact_id`
-- `manifest_artifact_id`
 
 Optional fields must remain explicit. Missing display geometry must not prevent
 analytical pseudotime joining, and missing model metadata must not be silently

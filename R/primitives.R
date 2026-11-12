@@ -327,8 +327,9 @@ wb_prim_matrix_values <- function(values, feature_ids = rownames(values),
 
 #' Create an owned computed space
 #'
-#' Native ABI7 writers allocate the durable identity and publish coordinates.
+#' Current native writers allocate the durable identity and publish coordinates.
 #' Register input foundations with `wb_add_space()` before passing a reference.
+#' The two-dimensional constructor requires exactly two dimensions.
 #' @param values Finite real matrix, cells by dimensions, with dimension labels.
 #' @param cell_ids Ordered unique cell identifiers, defaulting to row names.
 #' @param meta Scientific metadata.

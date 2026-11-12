@@ -244,7 +244,6 @@ collapsed.
 - segment order/index
 - lineage key
 - parent `trajectory_fit_id`
-- parent model/pseudotime/weight/path artifact IDs where supplied
 - biological labels
 - join policy
 - scaling rule
@@ -289,12 +288,14 @@ wb_session_run_op(
 The dynamics outputs record:
 
 - `pseudotime_source_kind = "cell_vector_family"`
-- `pseudotime_artifact_id`
 - `pseudotime_key`
-- `membership_artifact_id`
 - `n_pseudotime_cells`
 - `n_membership_cells`
 - `n_cells_used`
+
+Current scientific payloads retain source kind, keys, fit IDs, ordering and
+settings; actual artifact/run occurrences are retained in core input/DAG and
+provenance facts rather than duplicated as scientific table columns.
 
 The `segment_local_table` and `composite_manifest` should be kept with any
 claim-supporting dynamics analysis because they explain:
@@ -321,7 +322,7 @@ is handled separately by `trajectory_segment_path_join`, which consumes ordered
 parent `path_2d_family` artifacts and produces:
 
 - `curves`: a derived `path_2d_family` for UMAP/embedding overlay.
-- `path_manifest`: an audit table with parent path artifacts, segment order,
+- `path_manifest`: an audit table with segment/path keys, segment order,
   point boundaries, labels, and caveats.
 - `endpoint_qc`: endpoint-distance QC comparing display path start/end points
   with declared endpoint descriptors.

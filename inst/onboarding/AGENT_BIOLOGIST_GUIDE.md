@@ -42,12 +42,12 @@ terminal capsule only for irreducibly question-specific output, and use adoption
 for externally computed authoritative state. Repeated reusable capsule compute
 is a candidate for a pack operation.
 
-The protocol can recognize an R or Python pack even when the corresponding
-execution runtime is not installed. Structural manifest acceptance is not
-activation: Python must be explicitly activated against the exact installed
-distribution in the configured PyBench interpreter. Its operations then use the
-ordinary engine session path and an R-audited private transition. Missing
-runtime support never authorizes an external script or direct bundle write.
+Current native packs declare the R-only current contract. Structural validation
+is non-executing and does not activate a package. Activation authenticates the
+exact installed R package and executes trusted package code; a scientific method
+may use its separately declared Python dependencies. Standalone PyBench Python
+pack APIs are not native R catalog activation. Missing runtime support never
+authorizes an external unrecorded calculation or direct bundle write.
 
 ## Analysis Workflow
 

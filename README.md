@@ -45,7 +45,8 @@ core owns authentication, alignment and atomic publication.
 - **Selectors**: composable cell-selection recipes over bundle state.
 - **Primitives**: typed internal currency, including `matrix`, `space`,
   `space_2d`, `cell_vector`, `cell_vector_family`, `relation_family`,
-  `feature_table`, `obs_table`, `model_ref`, `path_2d_family`, and `space_path_family`.
+  `feature_table`, `obs_table`, `model_ref`, `path_2d_family`, `space_path_family`,
+  and `graph`.
 - **Ops**: explicit analysis operations with declared inputs, parameters,
   outputs, promotable artifacts, and provenance.
 - **Wranglers and plot contracts**: renderer-independent display datasets.
@@ -141,9 +142,10 @@ wb_session_promote_current(
 ## Important Public Surfaces
 
 For domain-neutral ordered graphs, see the [graph primitive contract](docs/graph_primitive.md)
-and installed [ABI4 graph authoring guide](inst/sdk/operation-packs/GRAPH_GUIDE.md).
+and installed [current graph authoring guide](inst/sdk/operation-packs/GRAPH_GUIDE.md).
 Graph packs use declared readers and writers; core owns authenticated associations,
-canonical identities and atomic publication. The default ABI3 SDK remains available.
+canonical identities and atomic publication. Graphs use the same current R
+operation declaration and SDK entry point as other native primitives.
 
 Bundle lifecycle:
 
@@ -216,15 +218,21 @@ Independently distributed scientific operations can be explicitly activated
 through the operation-pack ABI. Installation is inert; see
 [docs/operation_packs.md](docs/operation_packs.md) for trust, authoring,
 provenance, recipient, and conformance semantics.
-Protocols v1, v2, and v3 admit R packages and Python distributions. The
-no-pack core exposes exactly five operations: `feature_set_import`,
+Current native operation packs use the single
+`scworkbench.operation_pack.current` R declaration contract. Installation is
+inert; load a trusted installed package with `wb_operation_pack_load()`.
+Python distribution activation and numbered operation-pack ABIs are not the
+current native authoring route. R packs may use their declared Python
+scientific dependencies; the independent PyBench bridge is a separate contract.
+
+The no-pack core exposes exactly five operations: `feature_set_import`,
 `feature_set_namespace_transfer`, `cell_set_derive`, `metadata_cell_vector`,
-and `slingshot_adopt`. The optional, explicitly activated
+and `slingshot_adopt`. The explicitly activated
 [standard profile](inst/standard_profile/README.md) installs seven pinned R
-packs and exposes 70 normal operations (five core and 65 packed). R packs
-activate in-process; Python packs activate explicitly through the configured
-PyBench interpreter and then execute through the same catalog, session,
-promotion, provenance, replay, and recipient contracts.
+packs and exposes 74 operations (five core and 69 packed). The optional
+`scwbNetworks` pack adds nine operations and is installed and activated
+separately; it is not an eighth standard-profile member. Inspect the actual
+process catalog with `wb_list_ops()` after activation.
 
 Contribution, support, and composite-release policies are documented in
 [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md),

@@ -30,7 +30,7 @@ If you are adding:
 
 Canonical method path:
 
-- SDK scaffold with an ABI-v3 manifest and namespace
+- SDK scaffold with the current R declaration and namespace
 - `function(readers, writers, params, context)` pack runner
 - primitive inputs/outputs, dependencies, grants, and publication closure
 - method tests in the pack and separately invoked installed composites
@@ -46,7 +46,8 @@ Read:
 
 Do:
 
-- return named primitives
+- publish declared primitives through the issued writers; returning an R value
+  does not publish a pack output
 - make promotable outputs explicit
 - keep params explicit for provenance
 
