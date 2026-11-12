@@ -1,5 +1,8 @@
 # Source this file, then call public_getters_and_continuation(bundle_dir,
 # workspace_root). Both paths must be new task-owned directories.
+# Returned first/second promotion receipts contain terminal durable $session
+# handles. Inspect them, then explicitly wb_session_discard() each current handle
+# to remove its workspace. The function closes the source bundle on return.
 public_getters_and_continuation <- function(bundle_dir, workspace_root) {
   library(scworkbench)
   b <- wb_init_bundle(bundle_dir)

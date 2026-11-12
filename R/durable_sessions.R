@@ -613,8 +613,15 @@ wb_session_resume <- function(bundle, workspace) {
 }
 
 #' Finalize A Durable Session
-#' @param session Durable session.
-#' @return Checkpointed finalized session.
+#'
+#' Seal an active durable checkpoint without promoting its results. Finalized
+#' and promoted sessions are terminal: inspect them with [wb_session_open()],
+#' but start a new session for execution. This does not discard the workspace
+#' or finalize a recipient bundle; [wb_finalize_recipient_bundle()] is separate.
+#'
+#' @param session The current durable session handle.
+#' @return Checkpointed finalized session. An already finalized or promoted
+#'   handle is returned unchanged (an idempotent no-op).
 #' @export
 wb_session_finalize <- function(session) { .wb_assert(wb_is_session(session), "session must be wb_session"); if (as.character(session$durable$state %||% "") %in% c("finalized", "promoted")) return(session); .wb_session_checkpoint(session, "finalized") }
 

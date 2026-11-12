@@ -7,11 +7,15 @@
 wb_session_finalize(session)
 }
 \arguments{
-\item{session}{Durable session.}
+\item{session}{The current durable session handle.}
 }
 \value{
-Checkpointed finalized session.
+Checkpointed finalized session. An already finalized or promoted
+handle is returned unchanged (an idempotent no-op).
 }
 \description{
-Finalize A Durable Session
+Seal an active durable checkpoint without promoting its results. Finalized
+and promoted sessions are terminal: inspect them with \code{\link[=wb_session_open]{wb_session_open()}},
+but start a new session for execution. This does not discard the workspace
+or finalize a recipient bundle; \code{\link[=wb_finalize_recipient_bundle]{wb_finalize_recipient_bundle()}} is separate.
 }

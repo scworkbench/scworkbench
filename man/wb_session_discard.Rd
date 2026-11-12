@@ -2,17 +2,22 @@
 % Please edit documentation in R/session_staging.R
 \name{wb_session_discard}
 \alias{wb_session_discard}
-\title{Discard an ephemeral session staging workspace}
+\title{Discard a session staging workspace}
 \usage{
 wb_session_discard(session)
 }
 \arguments{
-\item{session}{A \code{wb_session}.}
+\item{session}{The current \code{wb_session} handle.}
 }
 \value{
-The session with its staging fields cleared.
+The session with staging fields cleared. Retire this handle and its
+staged references; the returned object is not a fresh analysis session.
+Continue committed results in a new session using retained IDs.
 }
 \description{
 Removes unpromoted staged payloads and closes the private staging bundle.
-This never removes committed bundle state.
+This never removes committed bundle state. Durable discard removes the owned
+workspace and requires its current handle. After durable promotion use the
+promotion receipt's \code{session}; for in-memory promotion keep the successful
+operation's session because that promotion has no returned \code{session} field.
 }

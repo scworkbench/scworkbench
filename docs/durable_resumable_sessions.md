@@ -70,3 +70,29 @@ Source it and call `public_getters_and_continuation(new_bundle_dir,
 new_workspace_root)`. It promotes a metadata vector, starts a fresh durable
 session, selects from that retained vector, promotes a derived set, and reads
 its manifest table through the public API.
+
+## Cleanup and process boundaries
+
+`wb_session_cleanup(session)` retains the current/complete checkpoints and stage;
+it is retention housekeeping, not discard or a reset for another analysis.
+`wb_session_discard(session)` removes that owned workspace. After promotion use
+`promoted$session` for either call; the successful operation's earlier handle is
+stale. Neither function removes committed source-bundle results. Finalizing a
+session seals it without publication; finalizing a recipient bundle is separate.
+
+To continue an active checkpoint in another R process, retain its workspace path
+and keep the source/workspace at the same machine-persistent paths and container
+bindings. Do not serialize a live session/SQLite handle as the resume protocol.
+After the successful operation is checkpointed, a clean process boundary can close
+`wb_close_bundle(wb_session_view(result$session))` and the source bundle without
+calling discard. In the next process open the source bundle and call
+`session <- wb_session_resume(b, workspace)`, then keep each new operation's
+returned handle. Resume validates active source and payload state. To inspect a
+promoted/finalized checkpoint use `wb_session_open(workspace)` instead; it cannot
+turn terminal state back into an active analysis.
+
+The existing `public_getters_and_continuation()` example deliberately returns
+terminal promotion receipts and leaves their workspaces for inspection. After
+inspection, explicitly discard `example$first$session` and
+`example$second$session`. The [paired lifecycle examples](../inst/examples/public_session_lifecycles.R)
+perform their own cleanup and return retained IDs/tables rather than live handles.

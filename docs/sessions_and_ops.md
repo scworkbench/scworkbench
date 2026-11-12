@@ -41,6 +41,38 @@ a direct mutating `wb_op_*` call or pack runner. For authoring, see the
 recorded run or constructing a sibling. It preserves symbolic references and
 reports historical ambiguity or installed-contract incompatibility explicitly.
 
+## Keep the current handle; distinguish promotion returns
+
+After **every successful** `wb_session_run_op()`, keep `result$session` before
+chaining, inspecting, promoting or cleaning up. `result$run` is a structured
+`wb_run`; inspect its named outputs rather than coercing the whole run to a table.
+
+| Action | In-memory (`wb_session_new`) | Durable (`wb_session_create`) |
+|---|---|---|
+| Successful operation | `session <- result$session` | `session <- result$session` |
+| Successful promotion | Keep the operation's current `session`; promotion has no `$session` | `session <- saved$session`; this new handle is terminal |
+| Cleanup after inspection | `session <- wb_session_discard(session)` | Discard the current terminal handle, not the pre-promotion one |
+| Next chain | Start a new session using retained IDs | Start a new session using retained IDs; do not resume a terminal checkpoint |
+
+Both promotion forms return `saved$promoted`, a publication table. Use its exact
+`run_id`/`output`/`artifact_id` columns to select a retained result. A run reference
+belongs to its session; use retained artifact IDs across sessions. After discard,
+retire the handle and staged references. Discarding a workspace does not delete
+committed outputs. For example, in-memory cleanup is:
+
+```r
+session <- result$session
+saved <- wb_session_promote_current(b, session, outputs = "vector")
+session <- wb_session_discard(session)  # not saved$session, which is NULL here
+```
+
+For a durable session, replace the last line with
+`session <- wb_session_discard(saved$session)`. Before discard, the returned
+terminal handle can be inspected; the old handle gives a stale-generation error.
+See [durable lifecycle details](durable_resumable_sessions.md) and the separate
+[core-only executable examples](../inst/examples/public_session_lifecycles.R)
+for both forms, staged chaining, retained continuation and cleanup.
+
 ## Scientific RNG and administrative identity
 
 Operation parameters such as `seed`, `random_seed`, `bootstrap_seed`, and

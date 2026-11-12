@@ -252,13 +252,18 @@
   list(session = session, bundle = stage_bundle)
 }
 
-#' Discard an ephemeral session staging workspace
+#' Discard a session staging workspace
 #'
 #' Removes unpromoted staged payloads and closes the private staging bundle.
-#' This never removes committed bundle state.
+#' This never removes committed bundle state. Durable discard removes the owned
+#' workspace and requires its current handle. After durable promotion use the
+#' promotion receipt's `session`; for in-memory promotion keep the successful
+#' operation's session because that promotion has no returned `session` field.
 #'
-#' @param session A `wb_session`.
-#' @return The session with its staging fields cleared.
+#' @param session The current `wb_session` handle.
+#' @return The session with staging fields cleared. Retire this handle and its
+#'   staged references; the returned object is not a fresh analysis session.
+#'   Continue committed results in a new session using retained IDs.
 #' @export
 wb_session_discard <- function(session) {
   .wb_assert(wb_is_session(session), "session must be wb_session")

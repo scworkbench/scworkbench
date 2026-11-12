@@ -37,7 +37,14 @@ selected when it provides that output; otherwise the name must resolve
 uniquely within the session.}
 }
 \value{
-The result of wb_promote_analysis(): list(artifact_pool=..., promoted=...)
+A publication receipt containing \code{promoted} (the publication table),
+\code{artifact_pool} and provenance/verification fields from \code{\link[=wb_promote_analysis]{wb_promote_analysis()}}.
+For an in-memory session from \code{\link[=wb_session_new]{wb_session_new()}}, no \code{session} field is
+returned: keep the current operation-returned handle for inspection/discard.
+For a durable session from \code{\link[=wb_session_create]{wb_session_create()}}, \code{session} is the refreshed
+terminal handle; use it instead of the now-stale pre-promotion handle.
+Promotion is terminal for durable execution. Start a new session and use
+retained IDs from \code{promoted} for the next chain.
 }
 \description{
 Promotes all saveable outputs reachable from the session head run id, in dependency order.

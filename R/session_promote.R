@@ -29,7 +29,14 @@
 #'   When an output name occurs in multiple session runs, the active head run is
 #'   selected when it provides that output; otherwise the name must resolve
 #'   uniquely within the session.
-#' @return The result of wb_promote_analysis(): list(artifact_pool=..., promoted=...)
+#' @return A publication receipt containing `promoted` (the publication table),
+#'   `artifact_pool` and provenance/verification fields from [wb_promote_analysis()].
+#'   For an in-memory session from [wb_session_new()], no `session` field is
+#'   returned: keep the current operation-returned handle for inspection/discard.
+#'   For a durable session from [wb_session_create()], `session` is the refreshed
+#'   terminal handle; use it instead of the now-stale pre-promotion handle.
+#'   Promotion is terminal for durable execution. Start a new session and use
+#'   retained IDs from `promoted` for the next chain.
 #'
 #' @section Long-running operation safety:
 #' Promote expensive staged results immediately after [wb_session_run_op()] and

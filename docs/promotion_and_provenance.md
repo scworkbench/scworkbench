@@ -9,6 +9,9 @@ receipt <- wb_session_promote_current(
   bundle = b, session = s, outputs = terminal_names,
   name_prefix = "analysis", created_by = "operator"
 )
+# Durable promotion returns a new terminal handle; in-memory promotion does not.
+if (!is.null(receipt$session)) s <- receipt$session
+s <- wb_session_discard(s)
 wb_close_bundle(b)
 reopened <- wb_open_bundle("path/to/bundle", read_only = TRUE)
 wb_prov_artifact_lineage(reopened, receipt$promoted$artifact_id[[1]])
@@ -18,7 +21,18 @@ wb_close_bundle(reopened)
 Choose `terminal_names` from the active operation interface's directly
 promotable outputs; the promotion result contains a `promoted` table.
 
-Use `wb_session_discard()` for staged work that should not be published.
+Promotion does not return the same shape for both session forms. An in-memory
+promotion has no `$session`: discard the current operation-returned handle after
+inspection. A durable promotion adds `receipt$session`, a refreshed terminal
+handle; the pre-promotion handle is stale. Use that returned terminal handle for
+inspection/cleanup. See the [handle table](sessions_and_ops.md#keep-the-current-handle-distinguish-promotion-returns).
+
+`wb_session_discard()` removes owned staging/workspace data, including cleanup
+after successful promotion; it never deletes committed bundle outputs. Retire
+discarded handles and start a new session for continuation. `wb_session_finalize()`
+only seals a durable checkpoint; it neither promotes results nor finalizes a
+recipient bundle. `wb_finalize_recipient_bundle(b)` is the separate transfer-readiness
+operation after publication and session cleanup.
 
 Pack outputs use the same core promotion authority. A model and linked
 space/terminals, or a terminal and registry effects, may require one complete
