@@ -4,6 +4,11 @@ Use `wb_operation_pack_scaffold(path, package, namespace, author, email)` to cre
 
 Edit `inst/scworkbench/operation-pack.json` and the callback together. Declare named scientific inputs and outputs, parameter constraints, selected or reference participation, source axes and any mandatory promotion closure. The installed `protocol/operation-contract.schema.json` is the declaration authority. `wb_operation_pack_capabilities()` inventories all twelve primitive kinds; it does not grant execution authority. The example implements matrix scaling; support for other kinds does not imply additional scaffold templates.
 
+For a first extension, see [declaration and execution checks](FIRST_OPERATION.md):
+matrix-derived vector axes, self-inclusive output closures, exact input names,
+registered fixtures and assertions that distinguish a successful process from a
+successful dispatch.
+
 Callbacks have the signature `function(readers, writers, params, context)`. Use only the issued named readers and writers. Parameters are the validated effective values. Return values do not publish outputs. Core owns input binding, bounded native access, output allocation, source checks, publication, provenance and rollback. Authors do not construct requests, receipts, hashes, storage paths or SQL updates.
 
 Run `wb_operation_pack_check(project, "static")` first. Static checks execute no package code. `wb_operation_pack_check(project, "contract", trusted=TRUE)` installs into a private library and runs the package's declared contract tests. Installation, entry points, tests and model deserialization require trusted code. Loading a namespace is inert; use `wb_operation_pack_load(package, lib.loc=...)` for explicit process activation. `wb_operation_pack_validate()` authenticates the installed package without activating it.
