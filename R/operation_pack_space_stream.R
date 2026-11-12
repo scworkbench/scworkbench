@@ -21,9 +21,7 @@
 }
 
 .wb_operation_pack_space_stream_elements <- function(plan = NULL) {
-  limit <- as.double(getOption("scworkbench.max_dense_materialize_mb", 256)) * 1024^2
-  if (!is.finite(limit) || limit <= 8192) stop("Typed-space identity block budget is invalid.", call. = FALSE)
-  elements <- max(1L, floor((min(limit, 32*1024^2) - 8192) / 256))
+  elements <- floor((32*1024^2 - 8192) / 256)
   if (!is.null(plan) && is.function(plan$block_elements)) elements <- min(elements,plan$block_elements())
   elements
 }

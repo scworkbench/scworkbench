@@ -1347,10 +1347,11 @@
   if (!any(vapply(c(operation$inputs, operation$outputs), function(x) x$kind == "model_ref", logical(1)))) return(request)
   records <- stats::setNames(lapply(request$inputs, `[[`, "descriptor"), vapply(request$inputs, `[[`, character(1), "name"))
   plans <- list()
+  memory_budget <- .wb_operation_pack_v3_broker_projection_budget(bundle)
   on.exit(for (plan in plans) plan$close(), add = TRUE)
   for (input in operation$inputs) if (input$kind %in% c("space", "space_2d")) {
     value <- inputs[[input$name]]
-    plan <- .wb_space_payload_reader(bundle, value$space_id)
+    plan <- .wb_space_payload_reader(bundle, value$space_id, .budget=memory_budget)
     plan$cells <- value$cell_id; plan$dimensions <- value$dimensions
     plans[[input$name]] <- plan
     records[[input$name]] <- .wb_operation_pack_v2_input_descriptor(input$name, value,
@@ -1575,9 +1576,12 @@
     outputs[[name]]$descriptor$grant_identity <- outputs[[name]]$descriptor$grant_identity %||%
       .wb_operation_pack_v2_identity_plain("scworkbench.output.binding", list(run_id = request$transition$run_id, output = name))
   }
-  plans <- lapply(Filter(function(value) value$kind %in% c("space", "space_2d"), inputs),
-    function(value) .wb_space_payload_reader(bundle, value$space_id))
+  plans <- list()
+  memory_budget <- .wb_operation_pack_v3_broker_projection_budget(bundle)
   on.exit(for (plan in plans) plan$close(), add = TRUE)
+  for (name in names(inputs)) if (inputs[[name]]$kind %in% c("space", "space_2d"))
+    plans[[name]] <- .wb_space_payload_reader(bundle, inputs[[name]]$space_id,
+      .budget=memory_budget)
   attr(inputs, "operation_pack_v3_space_plans") <- plans
   fitted <- .wb_operation_pack_v3_dfa_prepare(bundle, operation, inputs, records, params,
     outputs, request$transition$transition_identity)

@@ -318,14 +318,127 @@ test_engine_typed_space_shared_metadata_admission_contract <- function() {
   on.exit(second$close(),add=TRUE)
   stopifnot(budget$used==2*charged-budget$space_hdf_bytes)
   second$close(); stopifnot(budget$used==charged)
-  maximum <- budget$memory; budget$memory <- budget$used+8192+63
+  maximum <- budget$limit; budget$limit <- budget$used+8192+63
   stopifnot(inherits(try(first$read(cells[1],1L),silent=TRUE),"try-error"))
-  budget$memory <- maximum
+  budget$limit <- maximum
   stopifnot(identical(as.numeric(first$read(cells[1],1L)),as.numeric(values[1,1])))
   first$close(); stopifnot(budget$used==0,
     inherits(try(first$read(cells[1],1L),silent=TRUE),"try-error"))
+  first <- scworkbench:::.wb_space_payload_reader(b,"source",.budget=budget)
+  second <- scworkbench:::.wb_space_payload_reader(b,"source",.budget=budget)
+  first$close();stopifnot(budget$space_hdf_users==1L,budget$used==charged)
+  second$close();stopifnot(budget$space_hdf_users==0L,budget$used==0)
   budget$limit <- 1
   stopifnot(inherits(try(scworkbench:::.wb_space_payload_reader(b,"source",.budget=budget),silent=TRUE),"try-error"),
     budget$used==0)
+  TRUE
+}
+
+# Replace the retired implicit dense/graph-derived quota with explicit policy
+# coverage. These are live getter owners; no retired broker transport is used.
+test_engine_typed_space_optional_budget_contract <- function() {
+  old_chunk <- options("scworkbench.feature_plan_chunk_size")
+  on.exit(options(old_chunk),add=TRUE)
+  saved <- options(scworkbench.memory_budget_mb=NULL,
+    scworkbench.max_dense_materialize_mb=.001)
+  on.exit(options(saved), add=TRUE)
+  make <- scworkbench:::.wb_operation_pack_v3_broker_projection_budget
+  check <- scworkbench:::.wb_operation_pack_memory_check
+  block <- scworkbench:::.wb_operation_pack_memory_block
+  budget <- make(list(con=NULL),scworkbench:::.wb_graph_budgets())
+  stopifnot(is.null(budget$limit),block(budget)==32*1024^2)
+  budget$used <- 2^40
+  check(budget,2^40,'large valid metadata')
+  stopifnot(block(budget)==32*1024^2)
+  for (bad in list(Inf,NA_real_,-1,numeric(),c(1,2),2^53))
+    stopifnot(inherits(try(check(budget,bad,'invalid reservation'),silent=TRUE),'try-error'))
+  for (bad in list(Inf,NA_real_,-1,0,numeric(),c(1,2),'32',2^53)) {
+    options(scworkbench.memory_budget_mb=bad)
+    stopifnot(inherits(try(make(list(con=NULL)),silent=TRUE),'try-error'))
+  }
+  options(scworkbench.memory_budget_mb=1)
+  budget<-make(list(con=NULL));stopifnot(budget$limit==1024^2)
+  check(budget,1024^2,'exact boundary')
+  error<-tryCatch(check(budget,1024^2+1,'explicit rejection'),error=identity)
+  stopifnot(inherits(error,'error'),grepl('scworkbench.memory_budget_mb',conditionMessage(error),fixed=TRUE),
+    grepl('budget=1048576',conditionMessage(error),fixed=TRUE),
+    grepl('requested=1048577',conditionMessage(error),fixed=TRUE))
+  wb_compute_profile('local');stopifnot(getOption('scworkbench.memory_budget_mb')==1)
+  options(scworkbench.memory_budget_mb=NULL)
+  root<-tempfile('space_optional_');b<-wb_init_bundle(root,overwrite=TRUE)
+  on.exit({try(wb_close_bundle(b),silent=TRUE);unlink(root,recursive=TRUE)},add=TRUE)
+  cells<-paste0('cell_',1:25);wb_define_cells(b,cells)
+  values<-matrix(as.double(1:75),25L,dimnames=list(cells,paste0('d',1:3)))
+  wb_add_space(b,'source',values,source='optional budget contract')
+  options(scworkbench.max_dense_materialize_mb=.001)
+  budget<-make(b);reader<-scworkbench:::.wb_space_payload_reader(b,'source',.budget=budget)
+  on.exit(reader$close(),add=TRUE)
+  stopifnot(is.null(budget$limit),budget$used>8*1024^2)
+  # Prove dense refusal occurs before the physical coordinate callback.
+  original_read<-reader$read
+  read_environment<-new.env(parent=environment(original_read))
+  read_environment$physical_called<-FALSE
+  read_environment$.wb_space_payload_read<-function(...) {
+    read_environment$physical_called<-TRUE
+    stop("unexpected physical allocation")
+  }
+  environment(reader$read)<-read_environment
+  options(scworkbench.max_dense_materialize_mb=.0001)
+  error<-tryCatch(reader$read(cells),error=identity)
+  stopifnot(inherits(error,'error'),grepl('Refusing dense materialization',conditionMessage(error),fixed=TRUE),
+    !read_environment$physical_called)
+  reader$read<-original_read
+  before<-budget$used
+  for(bytes in list(-1,Inf,NA_real_,numeric(),c(1,2)))
+    stopifnot(inherits(try(reader$hold_memory(bytes),silent=TRUE),'try-error'),budget$used==before)
+  restore<-reader$hold_memory(2048);stopifnot(budget$used==before+2048)
+  reader$close();restore();reader$close();stopifnot(budget$used==0)
+  options(scworkbench.memory_budget_mb=1/1024^2)
+  calls<-list(
+    function() scworkbench:::.wb_operation_pack_v3_dfa_parent_snapshot(b,list(space_id='source'),list()),
+    function() scworkbench:::.wb_operation_pack_v3_phase5_primitive_identity(b,wb_prim_space('source')))
+  for (call in calls) {
+    error<-tryCatch(call(),error=identity)
+    stopifnot(inherits(error,'error'),identical(error$memory_budget_source,'option scworkbench.memory_budget_mb'),
+      grepl('budget=1 bytes',conditionMessage(error),fixed=TRUE))
+  }
+  TRUE
+}
+
+test_engine_typed_space_sparse_matrix_graph_policy_contract <- function() {
+  saved<-options(scworkbench.memory_budget_mb=NULL,
+    scworkbench.max_dense_materialize_mb=256)
+  on.exit(options(saved),add=TRUE)
+  root<-tempfile('mixed_reader_budget_');b<-wb_init_bundle(root,overwrite=TRUE)
+  on.exit({try(wb_close_bundle(b),silent=TRUE);unlink(root,recursive=TRUE)},add=TRUE)
+  cells<-paste0('cell_',seq_len(1024L));features<-paste0('feature_',seq_len(5000L))
+  wb_define_cells(b,cells)
+  sparse<-Matrix::sparseMatrix(i=seq_len(20L),j=seq_len(20L),x=as.double(seq_len(20L)),
+    dims=c(5000L,1024L),dimnames=list(features,cells))
+  wb_attach_matrix(b,'sparse',sparse)
+  coordinates<-cbind(x=as.double(seq_along(cells)),y=-as.double(seq_along(cells)))
+  rownames(coordinates)<-cells;wb_add_space(b,'space',coordinates,source='mixed contract')
+  options(scworkbench.max_dense_materialize_mb=.01)
+  policy<-scworkbench:::.wb_graph_budgets()
+  restore<-scworkbench:::.wb_graph_scoped_connection_budget(b$con,policy)
+  on.exit(restore(),add=TRUE)
+  budget<-scworkbench:::.wb_operation_pack_v3_broker_projection_budget(b)
+  space<-scworkbench:::.wb_space_payload_reader(b,'space',.budget=budget)
+  on.exit(space$close(),add=TRUE)
+  stopifnot(is.null(budget$limit),identical(as.numeric(space$read(cells[c(1024L,1L)])),
+    as.numeric(coordinates[c(1024L,1L),,drop=FALSE])))
+  matrix<-scworkbench:::.wb_matrix_stream_reader(b,'sparse','cells')
+  on.exit(matrix$close(),add=TRUE)
+  block<-matrix$read(features,cells)
+  stopifnot(inherits(block,'sparseMatrix'),identical(dim(block),c(5000L,1024L)),
+    identical(as.numeric(block[cbind(seq_len(20L),seq_len(20L))]),as.double(seq_len(20L))),
+    Matrix::nnzero(block)==20L)
+  stopifnot(inherits(try(scworkbench:::.wb_matrix_read_dense_guard(5000L,1024L),silent=TRUE),'try-error'))
+  # Large unrelated metadata estimates cannot consume a graph work-unit policy.
+  reserved<-new.env(parent=emptyenv());reserved$used<-2^40;reserved$disk<-0
+  restore_graph<-scworkbench:::.wb_operation_pack_v3_broker_graph_reservation(b,reserved,policy)
+  stopifnot(identical(as.character(b$con@ref$wb_graph_policy$memory_bytes),policy$memory_bytes))
+  restore_graph()
+  matrix$close();space$close();stopifnot(budget$used==0)
   TRUE
 }

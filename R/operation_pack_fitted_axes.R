@@ -118,6 +118,7 @@
     .plan <- tryCatch(.wb_space_payload_reader(bundle, space_id), error=identity)
     if (!inherits(.plan,"error")) on.exit(.plan$close(),add=TRUE)
   }
+  if (inherits(.plan,"error") && !is.null(.plan$memory_budget_source)) stop(.plan)
   if (inherits(.plan, "error") || !length(.plan$cells) ||
       anyDuplicated(.plan$cells))
     .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
@@ -176,6 +177,7 @@
     code = "PYBENCH_INPUT_IDENTITY_MISMATCH", phase = "audit") {
   plan <- tryCatch(.wb_space_payload_reader(bundle,
     parent$source_space_id), error = identity)
+  if (inherits(plan,"error") && !is.null(plan$memory_budget_source)) stop(plan)
   if (inherits(plan, "error")) .wb_operation_pack_v3_error(code,
     "Derived fitted-cell parent space disappeared.", phase)
   on.exit(plan$close(),add=TRUE)
@@ -605,6 +607,7 @@
       "Derived fitted-axis evidence contradicts model linkage.", phase)
   plan <- tryCatch(.wb_space_payload_reader(bundle,
     linkage$source_space_id), error = identity)
+  if (inherits(plan,"error") && !is.null(plan$memory_budget_source)) stop(plan)
   if (inherits(plan, "error")) .wb_operation_pack_v3_error(code,
     "Derived fitted-axis parent space disappeared.", phase)
   on.exit(plan$close(),add=TRUE)

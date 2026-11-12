@@ -49,7 +49,7 @@ wb_matrices <- function(bundle, include_history = FALSE) {
 }
 
 
-.wb_matrix_read_dense_guard <- function(n_features, n_cells) {
+.wb_matrix_read_dense_guard <- function(n_features, n_cells, .purpose = "missing='NA'") {
   limit <- getOption("scworkbench.max_dense_materialize_mb", 256)
   .wb_assert(is.numeric(limit) && length(limit) == 1L &&
     is.finite(limit) && limit > 0,
@@ -60,7 +60,7 @@ wb_matrices <- function(bundle, include_history = FALSE) {
   est_mb <- (as.double(n_features) / 1024) * (as.double(n_cells) / 1024) * 8
   if (!is.finite(est_mb) || est_mb > limit) stop(paste0(
     "Refusing dense materialization of ~", round(est_mb, 1),
-    " MB (limit=", limit, " MB) for missing='NA'. ",
+    " MB (limit=", limit, " MB) for ", .purpose, ". ",
     "Reduce features/cells or increase scworkbench.max_dense_materialize_mb."),
     call. = FALSE)
   invisible(est_mb)
