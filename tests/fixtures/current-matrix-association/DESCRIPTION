@@ -1,0 +1,8 @@
+Package: scwbMatrixAssociationTest
+Version: 0.0.1
+Title: Matrix Producer Context Fixture
+Description: Generic native matrix and sibling table provenance context fixture.
+Authors@R: person("Test", "Fixture", role=c("aut", "cre"), email="test@example.org")
+License: MIT
+Encoding: UTF-8
+Imports: scworkbench

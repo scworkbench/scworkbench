@@ -772,7 +772,14 @@
     .wb_operation_pack_matrix_light_guard(bundle, value$matrix_id))
   request <- .wb_pack_model_prepare(bundle, request, operation, inputs, params, stage_root)
   request <- .wb_pack_scientific_prepare(bundle, request, operation, inputs, params, stage_root)
-  .wb_pack_graph_prepare(bundle, request, operation, inputs, params, stage_root, source_refs)
+  request <- .wb_pack_graph_prepare(bundle, request, operation, inputs, params, stage_root, source_refs)
+  # Read-only context facts use the existing provenance metadata owner. Keep
+  # them ephemeral: they do not alter source descriptors or invocation records.
+  matrix_records <- Filter(function(record) identical(record$descriptor$kind,
+    "matrix"), request$inputs)
+  attr(request, "matrix_producer_associations") <-
+    .wb_prov_native_source_occurrences(bundle, matrix_records)
+  request
 }
 
 .wb_pack_sources_current <- function(bundle, request) {
@@ -879,7 +886,10 @@
     value <- inputs[[name]]
     contract <- Filter(function(x) identical(x$name, name), request$input_contracts)[[1L]]
     declaration <- Filter(function(x) identical(x$name, name), attr(request, "current_operation")$inputs)[[1L]]
-    list(kind = value$kind, reference = contract$reference, features = if (value$kind %in% c("matrix", "feature_table"))
+    list(kind = value$kind, reference = contract$reference,
+      producer_association = if (identical(value$kind, "matrix"))
+        attr(request, "matrix_producer_associations")[[name]] else NULL,
+      features = if (value$kind %in% c("matrix", "feature_table"))
       .wb_operation_pack_v2_primitive_features(value) else NULL, cells = value$cell_id,
       max_block_cells = contract$max_block_cells,
       chunk_axis = if (value$kind == "matrix") if (identical(declaration$read_mode, "ordered_features")) "features" else "cells" else NULL,

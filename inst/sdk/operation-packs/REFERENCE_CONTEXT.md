@@ -4,6 +4,26 @@
 
 A selected input follows the effective selected axis; a reference input retains its declared source frame. Matrix callbacks use the supplied ordered axes, never fragment ordinals or storage membership. Ordinary tables are read through their named reader. Metadata-only declarations provide metadata without numerical reads. Additional scientific roles require explicit declarations and their issued named callbacks.
 
+Matrix inputs additionally expose `producer_association`, a read-only fact from
+the existing native provenance metadata owner. It contains `kind`, `entity_id`,
+`content_identity`, and `status` (`recorded` or `unknown`). A recorded occurrence
+contains its actual `run_id` and `output`; a retained metadata-derived occurrence
+may also contain `snapshot_id` and a recorded `producer_run_identity`. A promoted
+native invocation can retain its issued run/output without a snapshot in this
+fact. Retained location alone does not imply those optional fields. An unknown fact may have a
+`reason` and must not establish a sibling association. Owned numerical intake
+without a native matrix reference can have no association fact.
+
+This field reports existing metadata, not a new independent verification of a
+recorded run hash. It does not contain paths, readers, grants, or numerical
+values. Existing source-currentness and table-reference checks remain in force.
+For a matrix and sibling table, require a recorded matrix occurrence, compare
+the actual run (and retained snapshot when present) with the table's separately
+authenticated reference, and check both exact output roles. Equal values,
+caller-supplied IDs, or an unknown/ambiguous producer do not establish pairing.
+The fact is ephemeral callback context and does not change source descriptors,
+retained invocation records, or scientific content identities.
+
 For a matrix-derived cell vector, declare the matrix `axis_source` and
 `cell_axis: "distinct_input_cells"`; a shared axis is not inferred solely from
 the callback's returned value. See [first-operation checks](FIRST_OPERATION.md)

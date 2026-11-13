@@ -1,0 +1,94 @@
+{
+  "schema_version": "scworkbench.operation_pack.current",
+  "namespace": "matrixassociationtest",
+  "package": {
+    "name": "scwbMatrixAssociationTest",
+    "version": "0.0.1"
+  },
+  "backend": "R",
+  "entry_point": "scwbMatrixAssociationTest::register_operation_pack",
+  "operations": [
+    {
+      "name": "emit",
+      "qualified_name": "matrixassociationtest::emit",
+      "runner": ".emit",
+      "title": "emit",
+      "description": "Generic producer association context fixture.",
+      "inputs": [
+        {
+          "name": "matrix",
+          "kind": "matrix",
+          "participation": "selected",
+          "read_mode": "ordered_cells"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "matrix",
+          "kind": "matrix",
+          "axis_source": "matrix",
+          "matrix_id_parameter": "output_matrix_id",
+          "layer": "copy"
+        },
+        {
+          "name": "evidence",
+          "kind": "obs_table",
+          "table_type": "matrix_association_evidence",
+          "entity_kind": "generic"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "output_matrix_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "output_matrix_id"
+        ]
+      }
+    },
+    {
+      "name": "observe",
+      "qualified_name": "matrixassociationtest::observe",
+      "runner": ".observe",
+      "title": "observe",
+      "description": "Generic producer association context fixture.",
+      "inputs": [
+        {
+          "name": "matrix",
+          "kind": "matrix",
+          "participation": "selected",
+          "read_mode": "metadata_only"
+        },
+        {
+          "name": "evidence",
+          "kind": "obs_table",
+          "participation": "reference",
+          "reference_policy": "completed_producer_bound_v1"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "observation",
+          "kind": "obs_table",
+          "table_type": "matrix_association_observation",
+          "entity_kind": "generic"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "require_pair": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      }
+    }
+  ]
+}
