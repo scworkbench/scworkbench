@@ -1,0 +1,222 @@
+{
+  "schema_version": "scworkbench.operation_pack.current",
+  "namespace": "matrixmodeltest",
+  "package": {
+    "name": "scwbMatrixModelTest",
+    "version": "0.0.1"
+  },
+  "backend": "R",
+  "entry_point": "scwbMatrixModelTest::register_operation_pack",
+  "operations": [
+    {
+      "name": "scale_matrix",
+      "qualified_name": "matrixmodeltest::scale_matrix",
+      "runner": ".scale_matrix",
+      "title": "Scale a logical matrix",
+      "description": "Finite per-block scaling through core primitive readers and writers.",
+      "inputs": [
+        {
+          "name": "matrix",
+          "kind": "matrix",
+          "participation": "selected",
+          "block_size_parameter": "chunk_size",
+          "feature_selection_parameter": "features"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "matrix",
+          "kind": "matrix",
+          "axis_source": "matrix",
+          "matrix_id_parameter": "output_matrix_id",
+          "layer": "scaled"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "chunk_size": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 128
+          },
+          "output_matrix_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "output_mode": {
+            "type": "string",
+            "enum": [
+              "stream",
+              "owned"
+            ],
+            "default": "stream"
+          },
+          "factor": {
+            "type": "number",
+            "default": 2
+          },
+          "offset": {
+            "type": "number",
+            "default": 1
+          },
+          "features": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": [
+          "output_matrix_id",
+          "features"
+        ]
+      }
+    },
+    {
+      "name": "fit_basis",
+      "qualified_name": "matrixmodeltest::fit_basis",
+      "runner": ".fit_basis",
+      "title": "Fit an identity basis",
+      "description": "A deterministic generic model fixture with genuine matrix-derived paired coordinates.",
+      "inputs": [
+        {
+          "name": "matrix",
+          "kind": "matrix",
+          "participation": "selected",
+          "reader_name": "chunks",
+          "block_size_parameter": "chunk_size",
+          "read_mode": "ordered_cells"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "space",
+          "kind": "space",
+          "axis_source": "matrix"
+        },
+        {
+          "name": "model",
+          "kind": "model_ref",
+          "matrix_trained_contained_model_closure_policy": {
+            "policy": "matrix_trained_contained_model_closure.v1",
+            "engine": "matrixmodeltest",
+            "model_type": "identity_basis",
+            "primary_path": "state.json",
+            "source_matrix_input": "matrix",
+            "paired_space_output": "space",
+            "latent_dimensions_parameter": "n_latent",
+            "required_sibling_terminals": [
+              "space",
+              "fit_summary"
+            ],
+            "file_order": "utf8_path_lexicographic_v1",
+            "maximum_file_count": 4,
+            "maximum_total_bytes": 1048576
+          }
+        },
+        {
+          "name": "fit_summary",
+          "kind": "obs_table",
+          "table_type": "matrix_model_fit_summary",
+          "entity_kind": "generic"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "chunk_size": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 2
+          },
+          "n_latent": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 2
+          }
+        }
+      },
+      "promotion_closure": {
+        "space": [
+          "space",
+          "model",
+          "fit_summary"
+        ],
+        "model": [
+          "space",
+          "model",
+          "fit_summary"
+        ],
+        "fit_summary": [
+          "space",
+          "model",
+          "fit_summary"
+        ]
+      }
+    },
+    {
+      "name": "inspect_basis",
+      "qualified_name": "matrixmodeltest::inspect_basis",
+      "runner": ".inspect_basis",
+      "title": "Inspect generic identity basis",
+      "description": "Authenticate contained state and apply its declared identity basis.",
+      "inputs": [
+        {
+          "name": "model",
+          "kind": "model_ref",
+          "participation": "reference"
+        },
+        {
+          "name": "query",
+          "kind": "matrix",
+          "participation": "selected",
+          "reader_name": "query_chunks",
+          "block_size_parameter": "chunk_size",
+          "read_mode": "ordered_cells"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "projection",
+          "kind": "obs_table",
+          "table_type": "matrix_model_projection",
+          "entity_kind": "generic"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "chunk_size": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 2
+          }
+        }
+      },
+      "self_linked_contained_model_reads": [
+        {
+          "name": "fitted_model",
+          "input": "model",
+          "reader": "read_self_linked_contained_model_payload",
+          "allowed_models": [
+            {
+              "engine": "matrixmodeltest",
+              "model_type": "identity_basis"
+            }
+          ],
+          "linkage_policy": "authenticated_existing_source_and_cell_linkage_v1",
+          "maximum_file_count": 4,
+          "maximum_total_bytes": 1048576,
+          "call_discipline": "exactly_once"
+        }
+      ]
+    }
+  ]
+}

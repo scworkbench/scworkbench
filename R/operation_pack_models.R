@@ -1060,7 +1060,9 @@
     engine = as.character(policy$engine)[1],
     model_type = as.character(policy$model_type)[1],
     source_matrix_id = as.character(source$matrix_id %||% "")[1],
-    source_matrix_content_identity = source_record$content_identity,
+    # Model reopen checks the whole logical matrix, not one staged fragment.
+    # Keep its verified snapshot distinct from the native input descriptor.
+    source_matrix_content_identity = snapshot,
     source_matrix_descriptor_identity =
       .wb_operation_pack_v3_unscoped_identity(
         source_record$descriptor_identity),
