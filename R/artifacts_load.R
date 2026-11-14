@@ -394,11 +394,13 @@ wb_art_load <- function(bundle, artifact_id, expected_kind = NULL,
       linkage_json <- as.character(df$linkage_json[[1]] %||% "")[1]
       if (!is.na(linkage_json) && nzchar(linkage_json)) {
         linkage <- jsonlite::fromJSON(linkage_json, simplifyVector = FALSE)
-        if (all(c("source_space_id", "fitted_cell_order_identity") %in%
+        if (identical(as.character(linkage$schema %||% "")[1],
+            "scworkbench.operation_pack.matrix_model_source_linkage.v1") ||
+            (all(c("source_space_id", "fitted_cell_order_identity") %in%
             names(linkage)) && (all(c("source_space_content_identity",
               "source_snapshot_id") %in% names(linkage)) || identical(
                 as.character(linkage$schema %||% "")[1],
-                "scworkbench.operation_pack.model_source_linkage.v3")))
+                "scworkbench.operation_pack.model_source_linkage.v3"))))
           p$model_source_linkage <- linkage else
           p$model_linkage <- linkage
       }
