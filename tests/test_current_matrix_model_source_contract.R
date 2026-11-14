@@ -171,7 +171,7 @@ test_current_matrix_model_changed_source_and_payload_contract <- function() {
 # Both staged and committed representations must use the same canonical source
 # field so strict retained-output comparison remains meaningful on reselection.
 test_current_matrix_model_selective_reselection_contract <- function() {
-  for(mode in c('all_once','select_then_reselect_all','select_then_remaining'))local({
+  for(mode in c('all_once','select_then_retry_closure_then_remaining','select_then_remaining'))local({
     f<-.matrix_model_case('attached');current<-f$fit$session
     on.exit(.matrix_model_close(f,current))
     inspected<-.matrix_model_inspect(f);current<-inspected$session
@@ -188,7 +188,14 @@ test_current_matrix_model_selective_reselection_contract <- function() {
         identical(state,wb_operation_pack_sdk_state(f$bundle)),
         identical(rows,DBI::dbGetQuery(f$bundle$con,'SELECT * FROM artifact_model_ref WHERE artifact_id=?;',params=list(id))))
     }
-    targets<-if(mode=='select_then_remaining')list(projection)else c(fit_targets,list(projection))
+    if(mode=='select_then_retry_closure_then_remaining') {
+      retry<-wb_session_promote_current(f$bundle,current,outputs=fit_targets)
+      stopifnot(all(retry$promoted$status=='skipped'))
+      a<-first$promoted[order(first$promoted$output),c('output','artifact_id','snapshot_id')]
+      z<-retry$promoted[order(retry$promoted$output),c('output','artifact_id','snapshot_id')]
+      rownames(a)<-NULL;rownames(z)<-NULL;stopifnot(identical(a,z))
+    }
+    targets<-if(mode=='all_once')c(fit_targets,list(projection))else list(projection)
     kept<-wb_session_promote_current(f$bundle,current,outputs=targets)
     stopifnot(all(kept$promoted$status%in%c('ok','skipped')))
     if(!is.null(first))stopifnot(identical(rows,DBI::dbGetQuery(f$bundle$con,'SELECT * FROM artifact_model_ref WHERE artifact_id=?;',params=list(id))))
