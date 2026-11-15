@@ -448,6 +448,9 @@ wb_promote_analysis <- function(bundle,
   runtime_fingerprint <- .wb_promotion_runtime_fingerprint()
   .wb_migrate_provenance_tables(bundle$con)
   workspace <- .wb_promotion_workspace_new(bundle, commit_id)
+  prior_payload_workspace <- bundle$con@ref$wb_payload_workspace
+  bundle$con@ref$wb_payload_workspace <- workspace
+  on.exit({ bundle$con@ref$wb_payload_workspace <- prior_payload_workspace }, add = TRUE)
   workspace$graph_connections <- graph_connections
   workspace$target_reproduction_atomicity <-
     !is.null(target_reproduction_receipts)
@@ -1030,6 +1033,8 @@ wb_promote_analysis <- function(bundle,
   con <- bundle$con
   .wb_promotion_artifacts_schema(bundle)
 
+  if (.wb_family_rectangular(prim)) return(.wb_promote_rectangular_family(
+    bundle, run, out_name, prim, name, description, created_by, parent_artifacts, workspace))
   .wb_assert(prim$kind == "cell_vector_family", "Expected kind=cell_vector_family")
   .wb_assert(!is.null(prim$key) && !is.null(prim$cell_id) && !is.null(prim$value), "cell_vector_family missing fields")
   .wb_assert(length(prim$key) == length(prim$cell_id) && length(prim$key) == length(prim$value),

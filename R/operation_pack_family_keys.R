@@ -78,6 +78,13 @@
 .wb_operation_pack_v3_rfk_assert_value <- function(value, seal, cells,
     code = "PYBENCH_OUTPUT_INVALID", phase = "execution") {
   keys <- as.character(unlist(seal$ordered_keys, use.names = FALSE))
+  if (.wb_family_rectangular(value)) {
+    .wb_family_validate(value)
+    .wb_operation_pack_assert(identical(value$key, keys) && identical(value$cell_id, cells) &&
+      identical(value$rectangular$row_order, "cell_major"), code,
+      "Rectangular family differs from its exact ordered runtime-key seal.")
+    return(invisible(TRUE))
+  }
   expected_cells <- rep(cells, each = length(keys))
   expected_keys <- rep(keys, times = length(cells))
   issues <- c(if (!.wb_is_primitive(value)) "primitive",

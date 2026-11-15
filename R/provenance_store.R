@@ -532,6 +532,18 @@
       mapping <- workspace$mappings[[rel]]
       source <- normalizePath(as.character(mapping$source %||% "")[1], winslash = "/", mustWork = FALSE)
       final <- normalizePath(as.character(mapping$final %||% "")[1], winslash = "/", mustWork = FALSE)
+      if (startsWith(raw, paste0(rel, "/")) && dir.exists(mapping$pending)) {
+        status <- .wb_path_status(mapping$pending, substring(raw, nchar(rel) + 2L),
+          expected_type = "either", must_exist = TRUE, purpose = kind)
+        .wb_assert(isTRUE(status$ok), "Pending payload subpath is missing or not contained.")
+        return(status$absolute)
+      }
+      if (startsWith(raw, paste0(rel, "/")) && mapping$final %in% workspace$published) {
+        status <- .wb_path_status(mapping$final, substring(raw, nchar(rel) + 2L),
+          expected_type = "either", must_exist = TRUE, purpose = kind)
+        .wb_assert(isTRUE(status$ok), "Published payload subpath is missing or not contained.")
+        return(status$absolute)
+      }
       if (identical(raw, rel) || identical(raw_norm, source) || identical(raw_norm, final)) {
         pending <- as.character(mapping$pending %||% "")[1]
         .wb_assert(file.exists(pending) || dir.exists(pending), paste0(
@@ -650,6 +662,11 @@
   }
   if (kind %in% c("feature_table", "obs_table")) {
     return(list(structural_fingerprint = structural, content_sha256 = .wb_prov_table_content_sha256(prim), content_identity_scheme = .wb_table_identity_scheme(.wb_table_storage(prim)), verification_level = "content", verification_status = "content_verified"))
+  }
+  if (.wb_family_rectangular(prim)) {
+    return(list(structural_fingerprint = structural, content_sha256 = .wb_family_hash(bundle, prim, verify = !.wb_family_owned(prim)),
+      content_identity_scheme = unname(.wb_content_identity_schemes()[["object"]]),
+      verification_level = "content", verification_status = "content_verified"))
   }
   if (kind %in% c("cell_vector", "cell_vector_family", "relation_family", "path_2d_family", "space_path_family")) {
     return(list(structural_fingerprint = structural, content_sha256 = .wb_prov_sha256_object(unclass(prim)), content_identity_scheme = unname(.wb_content_identity_schemes()[["object"]]), verification_level = "content", verification_status = "content_verified"))

@@ -527,6 +527,16 @@
           if (!is.null(value[[field]])) value[[field]] <- value[[field]][index]
         return(value)
       }
+      if (input$kind == "cell_vector_family" && .wb_family_rectangular(value)) {
+        .wb_family_validate(value)
+        selected <- effective_cells[effective_cells %in% value$cell_id]
+        .wb_operation_pack_assert(length(selected) > 0L, "PRIMITIVE_INPUT_AXIS_INVALID", "No family cells remain.")
+        if (.wb_family_owned(value)) value$value <- value$value[, match(selected, value$cell_id), drop = FALSE] else
+          attr(value, "family_source_axes") <- .wb_family_source_axes(value)
+        value$cell_id <- selected
+        value$rectangular$row_order <- "key_major"
+        return(value)
+      }
       if (input$kind %in% c("cell_vector", "cell_vector_family")) {
         ids <- value$cell_id
         .wb_operation_pack_assert(is.character(ids) && !anyNA(ids) &&
@@ -647,7 +657,7 @@
       .wb_pack_primitive_source(bundle, input$name, value)
     list(name = input$name, descriptor = list(kind = input$kind,
       content_identity = source$content_identity, source_reference = source,
-      dimensions = as.list(if (input$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) length(value$cell_id) else if (input$kind == "path_2d_family") length(value$key) else if (input$kind == "space_path_family") length(value$path_id) else dim(value$table))))
+      dimensions = as.list(if (.wb_family_rectangular(value)) as.double(length(value$key)) * length(value$cell_id) else if (input$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) length(value$cell_id) else if (input$kind == "path_2d_family") length(value$key) else if (input$kind == "space_path_family") length(value$path_id) else dim(value$table))))
   })
   request$execution_capability <- list(source_state_identity =
     .wb_operation_pack_v2_identity_plain("scworkbench.invocation.sources",
@@ -891,6 +901,7 @@
         attr(request, "matrix_producer_associations")[[name]] else NULL,
       features = if (value$kind %in% c("matrix", "feature_table"))
       .wb_operation_pack_v2_primitive_features(value) else NULL, cells = value$cell_id,
+      keys = if (value$kind == "cell_vector_family") unique(value$key) else NULL,
       max_block_cells = contract$max_block_cells,
       chunk_axis = if (value$kind == "matrix") if (identical(declaration$read_mode, "ordered_features")) "features" else "cells" else NULL,
       requested_chunk_size = if (value$kind == "matrix") if (is.null(declaration$block_size_parameter)) length(value$cell_id) else as.integer(request$params[[declaration$block_size_parameter]]) else NULL,
@@ -962,7 +973,8 @@
     declaration <- operation$outputs[[match(name, expected)]]
     if (value$kind %in% c("cell_vector", "cell_vector_family")) .wb_operation_pack_assert(
       identical(value$value_type, declaration$value_kind), "PRIMITIVE_OUTPUT_INVALID", "Vector semantics differ from the declaration.")
-    if (value$kind == "cell_vector_family") .wb_operation_pack_assert(
+    if (.wb_family_rectangular(value)) .wb_family_validate(value)
+    if (value$kind == "cell_vector_family" && !.wb_family_rectangular(value)) .wb_operation_pack_assert(
       is.double(value$value) && !any(is.nan(value$value) | is.infinite(value$value)),
       "PRIMITIVE_OUTPUT_INVALID", "Family values must retain double precision and admit only NA_real_ as missing.")
     if (value$kind %in% c("feature_table", "obs_table")) {
@@ -1264,7 +1276,11 @@
       "PRIMITIVE_OUTPUT_INVALID", "Projected model differs from its exact native artifact anchor.")
     getter_source <- native_owner
     value <- retained$value
-  } else value <- wb_art_load(source, ids[[1L]], expected_kind = rows$primitive_kind[[1L]])
+  } else {
+    value <- if (rows$primitive_kind[[1L]] == "cell_vector_family")
+      .wb_family_artifact_reference(source, ids[[1L]]) else NULL
+    if (is.null(value)) value <- wb_art_load(source, ids[[1L]], expected_kind = rows$primitive_kind[[1L]])
+  }
   if (value$kind == "space_path_family") .wb_pack_space_path_validate(value, source)
   owner <- DBI::dbGetQuery(source$con, "SELECT provenance_json,source_op FROM artifacts WHERE artifact_id=?;", params = list(ids[[1L]]))
   fact <- if (nrow(owner) == 1L) jsonlite::fromJSON(owner$provenance_json[[1L]], simplifyVector = FALSE) else NULL

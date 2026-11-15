@@ -269,7 +269,9 @@ wb_session_add_run <- function(session, run) {
         artifact_bundle <- bundle
         if (is.null(artifact_bundle$staging_source_dir))
           artifact_bundle$staging_source_dir <- session$staging_source_dir
-        val <- wb_art_load(artifact_bundle, artifact_id = ref$artifact_id,
+        val <- if (identical(expected_kind, "cell_vector_family"))
+          .wb_family_artifact_reference(artifact_bundle, ref$artifact_id) else NULL
+        if (is.null(val)) val <- wb_art_load(artifact_bundle, artifact_id = ref$artifact_id,
           expected_kind = expected_kind)
         prov_refs[[name]] <- ref
       } else {

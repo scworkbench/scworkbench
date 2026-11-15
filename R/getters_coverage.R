@@ -215,6 +215,10 @@ wb_cells_with_matrix <- function(bundle, matrix_id) {
   } else if (kind == "cell_vector") {
     .wb_assert(length(primitive$cell_id) == length(primitive$value), paste0("Resolved cell_vector input '", name, "' has inconsistent row lengths."))
     cells <- .wb_coverage_validate_ids(primitive$cell_id, canonical, paste0("Resolved cell_vector input '", name, "'"))
+  } else if (kind == "cell_vector_family" && .wb_family_rectangular(primitive)) {
+    .wb_family_validate(primitive)
+    cells <- .wb_coverage_validate_ids(primitive$cell_id, canonical,
+      paste0("Resolved rectangular family input '", name, "'"))
   } else if (kind %in% c("cell_vector_family", "relation_family")) {
     .wb_assert(length(primitive$key) == length(primitive$cell_id), paste0("Resolved ", kind, " input '", name, "' has inconsistent row lengths."))
     cells <- .wb_coverage_validate_ids(primitive$cell_id, canonical, paste0("Resolved ", kind, " input '", name, "'"), allow_duplicates = TRUE)

@@ -11,21 +11,37 @@
 
 #' Create a `cell_vector_family` Primitive
 #'
-#' Construct a long-form cell-by-key numeric primitive. Typical uses include
+#' Construct a cell-by-key numeric primitive from long vectors or a key-by-cell
+#' double matrix with intrinsic ordered axes. Typical uses include
 #' pseudotime, lineage weights, and per-cell signature families.
 #'
-#' @param key Family-member key for each row.
-#' @param cell_id Canonical cell id for each row.
-#' @param value Numeric value for each row. Finite values and `NA_real_` are
+#' @param key Family-member key for each row, or ordered matrix row keys.
+#' @param cell_id Canonical cell id for each row, or ordered matrix column cells.
+#' @param value Numeric value for each row, or a key-by-cell numeric matrix.
+#'   Finite values and `NA_real_` are
 #'   durably supported; `NaN` and infinite values are rejected at promotion.
 #' @param value_type Semantic value type, usually `"continuous"`.
 #' @param meta Optional named list of identity-bearing contract metadata. Its
 #'   exact R representation is restored after durable promotion.
 #'
+#' @param row_order Logical row order for matrix carriers: `"cell_major"` or
+#'   `"key_major"`. This preserves the existing long-family scientific identity.
 #' @return A `wb_primitive` of kind `cell_vector_family`.
 #' @export
-wb_prim_cell_vector_family <- function(key, cell_id, value, value_type = "continuous", meta = list()) {
+wb_prim_cell_vector_family <- function(key, cell_id, value, value_type = "continuous", meta = list(),
+    row_order = "cell_major") {
   if (is.null(meta)) meta <- list()
+  if (is.matrix(value)) {
+    .wb_assert(is.numeric(value) && !is.complex(value), "Family matrix must contain real numeric scores.")
+    if (typeof(value) != "double") storage.mode(value) <- "double"
+    out <- structure(list(kind = "cell_vector_family", key = as.character(key),
+      cell_id = as.character(cell_id), value = value,
+      value_type = as.character(value_type), meta = meta,
+      rectangular = list(schema = "scworkbench.family.rectangular.v1", row_order = row_order)),
+      class = "wb_primitive")
+    .wb_family_validate(out, scan = TRUE)
+    return(out)
+  }
 
   structure(
     list(

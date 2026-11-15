@@ -16,7 +16,7 @@
     return(list(
       kind = "cell_vector_family",
       value_type = p$value_type %||% NA_character_,
-      n = length(p$cell_id %||% character(0)),
+      n = if (.wb_family_rectangular(p)) as.double(length(p$key)) * length(p$cell_id) else length(p$cell_id %||% character(0)),
       n_keys = length(unique(p$key %||% character(0)))
     ))
   }

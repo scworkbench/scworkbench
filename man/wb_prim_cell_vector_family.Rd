@@ -9,18 +9,22 @@ wb_prim_cell_vector_family(
   cell_id,
   value,
   value_type = "continuous",
-  meta = list()
+  meta = list(),
+  row_order = "cell_major"
 )
 }
 \arguments{
-\item{key}{Family-member key for each row.}
+\item{key}{Family-member key for each row, or ordered matrix row keys.}
 
-\item{cell_id}{Canonical cell id for each row.}
+\item{cell_id}{Canonical cell id for each row, or ordered matrix column cells.}
 
-\item{value}{Numeric value for each row. Finite values and \code{NA_real_} are
+\item{value}{Numeric value for each row, or a key-by-cell numeric matrix.
+Finite values and \code{NA_real_} are
 durably supported; \code{NaN} and infinite values are rejected at promotion.}
 
 \item{value_type}{Semantic value type, usually \code{"continuous"}.}
+
+\item{row_order}{Logical row order for matrix carriers: \code{"cell_major"} or \code{"key_major"}; preserves the existing long-family scientific identity.}
 
 \item{meta}{Optional named list of identity-bearing contract metadata. Its
 exact R representation is restored after durable promotion.}
@@ -29,6 +33,7 @@ exact R representation is restored after durable promotion.}
 A \code{wb_primitive} of kind \code{cell_vector_family}.
 }
 \description{
-Construct a long-form cell-by-key numeric primitive. Typical uses include
+Construct a cell-by-key numeric primitive from long vectors or a key-by-cell
+double matrix with intrinsic ordered axes. Typical uses include
 pseudotime, lineage weights, and per-cell signature families.
 }

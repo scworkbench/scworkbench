@@ -444,6 +444,9 @@
         row <- .wb_certificate_query(con, "artifact_model_ref", "SELECT model_path FROM artifact_model_ref WHERE artifact_id = ?;", list(id))
         path <- .wb_bundle_path_require(bundle, as.character(row$model_path[[1L]]), expected_type = "either", must_exist = TRUE, purpose = "certificate artifact model payload")
         .wb_prov_path_identity(path)
+      } else if (identical(atype, "cell_vector_family") &&
+          !is.null(compact <- .wb_family_artifact_reference(bundle, id))) {
+        .wb_prov_payload_identity(bundle, compact)
       } else if(atype %in% c("cell_vector","cell_vector_family") && !is.null(con@ref$wb_graph_policy)) {
         .wb_getter_legacy_object_identity(bundle,id)
       } else {

@@ -149,6 +149,13 @@ wb_art_load <- function(bundle, artifact_id, expected_kind = NULL,
   .wb_assert(nrow(art) == 1, paste0("wb_art_load(): artifact not found: ", artifact_id))
 
   type <- as.character(art$type[[1]])
+  if (type == "cell_vector_family") {
+    compact <- .wb_family_artifact_reference(bundle, artifact_id)
+    if (!is.null(compact)) {
+      if (!is.null(expected_kind)) .wb_assert_kind(compact, expected_kind)
+      return(.wb_family_materialize(bundle, compact))
+    }
+  }
   legacy_object_identity_required <- FALSE
 
   # Reconstruct primitive by type

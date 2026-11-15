@@ -23,6 +23,9 @@ wb_family_keys <- function(bundle, x, runs = NULL) {
     }
   }
 
+  compact <- .wb_family_reference_from_spec(bundle, x, runs)
+  if (!is.null(compact)) return(data.frame(key = sort(compact$key),
+    kind = "cell_vector_family", n = rep(length(compact$cell_id), length(compact$key)), stringsAsFactors = FALSE))
   prim <- wb_resolve_primitive(bundle, x, runs = runs, expected_kind = NULL)
   .wb_assert(.wb_is_primitive(prim), "wb_family_keys(): resolved object is not a wb_primitive")
   .wb_assert(prim$kind %in% c("cell_vector_family", "relation_family", "path_2d_family", "space_path_family"),

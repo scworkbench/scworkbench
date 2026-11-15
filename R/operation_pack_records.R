@@ -169,6 +169,7 @@
     sum(vapply(value$sets %||% list(), function(x) length(x$cells %||% character()), integer(1)))
   )))
   if (.wb_is_primitive(value)) {
+    if (.wb_family_rectangular(value)) return(as.integer(c(as.double(length(value$key)) * length(value$cell_id), 3L)))
     if (!is.null(value$values) && length(dim(value$values)) == 2L) return(as.integer(dim(value$values)))
     if (kind %in% c("cell_vector")) return(as.integer(length(value$cell_id %||% value$value)))
     if (kind %in% c("cell_vector_family", "relation_family", "path_2d_family", "space_path_family")) {
@@ -477,6 +478,28 @@
                     list()), class = "wb_primitive")
             }
         }
+        else if (identical(inputs[[name]]$kind, "cell_vector_family")) {
+            function(keys = NULL, cells = NULL) {
+                if (isTRUE(state$used)) .wb_operation_pack_v2_error("PRIMITIVE_READER_CLOSED", "Family reader is closed.", "execution")
+                value <- inputs[[name]]
+                state$reader_calls[[length(state$reader_calls) + 1L]] <- list(category = "input", input = name,
+                  key_count = if (is.null(keys)) length(unique(value$key)) else length(keys),
+                  cell_count = if (is.null(cells)) length(unique(value$cell_id)) else length(cells))
+                if (.wb_family_rectangular(value)) {
+                    if (is.null(keys) && is.null(cells)) return(.wb_family_materialize(bundle, value))
+                    return(.wb_family_subset(bundle, value, keys %||% value$key, cells %||% value$cell_id))
+                }
+                if (is.null(keys) && is.null(cells)) return(.wb_operation_pack_v2_deep_copy(value))
+                keys <- keys %||% unique(value$key); cells <- cells %||% unique(value$cell_id)
+                .wb_family_validate_axes(keys, cells)
+                .wb_assert(all(keys %in% value$key) && all(cells %in% value$cell_id), "Typed family selection exceeds its source.")
+                index <- unlist(lapply(keys, function(key) {
+                  at <- which(value$key == key); at[match(cells[cells %in% value$cell_id[at]], value$cell_id[at])]
+                }), use.names = FALSE)
+                for (field in c("key", "cell_id", "value")) value[[field]] <- value[[field]][index]
+                value
+            }
+        }
         else {
             function(...) {
                 if (isTRUE(state$used))
@@ -551,6 +574,10 @@
             .wb_pack_space_path_validate(value)
         }
         value <- .wb_operation_pack_v2_writer_value(declaration, value, bundle = bundle)
+        if (.wb_family_rectangular(value)) {
+            .wb_family_output_axes_assert(value, name, declaration, request, operation, inputs)
+            value <- .wb_family_write(bundle, value, stage_root, name)
+        }
         if (computed && declaration$kind == "space_path_family")
             .wb_pack_space_path_validate(value, bundle)
         if (identical(declaration$kind, "feature_table") && !is.null(declaration$feature_associations))
@@ -573,7 +600,7 @@
         sparse <- attr(request, "sparse_axes")[[name]]
         if (!is.null(sparse))
             .wb_operation_pack_v3_sparse_ledger(value, sparse)
-        if (!computed && is.null(sparse) && !name %in% vapply(.wb_operation_pack_v3_rfk_policies(operation), `[[`, character(1),
+        if (!.wb_family_rectangular(value) && !computed && is.null(sparse) && !name %in% vapply(.wb_operation_pack_v3_rfk_policies(operation), `[[`, character(1),
             "output") && declaration$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) {
             source <- inputs[[declaration$axis_source]] %||% attr(request, "registry_values")[[declaration$axis_source]]
             axis <- source$cell_id
@@ -623,7 +650,8 @@
         output_dir <- file.path(stage_root, "outputs", name)
         dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
         payload <- file.path(output_dir, "payload.rds")
-        saveRDS(value, payload, version = 3L, compress = FALSE)
+        saveRDS(if (.wb_family_rectangular(value)) .wb_family_stored_value(value) else value,
+          payload, version = 3L, compress = FALSE)
         state$writes[[name]] <- list(value = value, payload = payload, semantic_metadata = semantic_metadata %||% list(),
             writer = writer)
         invisible(list(name = name, allocated_id = grant$allocated_id, grant_identity = grant$descriptor$grant_identity))
@@ -759,6 +787,8 @@
             next
         }
         value <- tryCatch(readRDS(payload), error = identity)
+        if (!inherits(value, "error") && .wb_family_rectangular(value))
+            value <- .wb_family_bind_file(value, file.path(dirname(payload), "values.h5"))
         if (inherits(value, "error") || !identical(value$kind, output$kind))
             return(fail("invalid_output_kind"))
         if (output$kind == "cell_set_family_admission") {
@@ -809,6 +839,10 @@
                   .wb_path_2d_family_validate(value)
                 else if (output$kind == "space_path_family")
                   .wb_pack_space_path_validate(value)
+                else if (.wb_family_rectangular(value)) {
+                  .wb_family_validate(value)
+                  .wb_family_payload_file(bundle, value, TRUE)
+                }
                 else if (output$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) {
                   stopifnot(is.character(value$cell_id), !anyNA(value$cell_id), all(nzchar(value$cell_id)), output$kind ==
                     "relation_family" || length(value$cell_id) == length(value$value))

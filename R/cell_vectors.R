@@ -160,6 +160,12 @@ wb_read_cell_vector_family <- function(bundle, vector_id, key, cell_ids) {
              "wb_read_cell_vector_family(): only supports artifact-backed families: vector_id='artifact:<artifact_id>'")
   artifact_id <- sub("^artifact:", "", vector_id)
 
+  compact <- .wb_family_artifact_reference(bundle, artifact_id)
+  if (!is.null(compact)) {
+    out <- as.double(.wb_family_read_block(bundle, compact, key, cell_ids))
+    names(out) <- cell_ids
+    return(out)
+  }
   prim <- wb_art_load(bundle, artifact_id = artifact_id, expected_kind = "cell_vector_family")
 
   # prim: (key, cell_id, value) triplets

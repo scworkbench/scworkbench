@@ -13,6 +13,13 @@
 #' @export
 wb_primitive_to_table <- function(prim, key = NULL, include_context = TRUE) {
   .wb_assert(.wb_is_primitive(prim), "prim must be a wb_primitive")
+  if (.wb_family_rectangular(prim)) {
+    selected <- if (is.null(key)) NULL else as.character(key)[1L]
+    if (!is.null(selected) && !is.na(selected)) {
+      prim <- .wb_family_subset(NULL, prim,
+        if (selected %in% prim$key) selected else prim$key[[1L]], prim$cell_id)
+    } else prim <- .wb_family_materialize(NULL, prim)
+  }
   k <- as.character(prim$kind %||% "")
 
   df <- switch(

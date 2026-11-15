@@ -55,6 +55,23 @@ core owns authentication, alignment and atomic publication.
 - **Semantic catalogs and KG export**: machine-readable records for ops,
   getters, wranglers, artifacts, primitives, recipes, and compatibility edges.
 
+Rectangular continuous families can use the existing constructor with ordered
+key/cell axes and a key-by-cell double matrix:
+
+```r
+scores <- wb_prim_cell_vector_family(keys, cells, score_matrix,
+  row_order = "key_major")
+```
+
+Core owns float64 storage and atomic publication. `row_order` preserves the
+scientific identity of the corresponding legacy long vectors; NA and negative
+zero remain distinct. Existing irregular families keep their long-vector route.
+Use `wb_read_cell_vector_family()` or `wb_resolve_cell_vector()` for selected
+values. Typed pack family readers accept `keys` and `cells` and return ordinary
+bounded family blocks; their authenticated context includes both axes.
+`wb_art_load()` and unselected `wb_primitive_to_table()` explicitly materialize
+the full family under `scworkbench.max_dense_materialize_mb` (default 256 MiB).
+
 ## Repository Layout
 
 ```text

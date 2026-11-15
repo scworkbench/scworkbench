@@ -69,6 +69,11 @@
 }
 
 .wb_graph_object_closure <- function(con, artifact_id, budgets = .wb_graph_budgets()) {
+  if (.wb_family_artifact_marker(con, artifact_id)) {
+    compact_bundle <- .wb_family_connection_bundle(con)
+    compact <- .wb_family_artifact_reference(compact_bundle, artifact_id)
+    return(.wb_family_physical_closure(compact_bundle, compact))
+  }
   budgets <- .wb_graph_effective_budgets(con, budgets)
   oversized <- DBI::dbGetQuery(con, paste0("SELECT 1 FROM artifact_object_payload_meta WHERE artifact_id=? ",
     "AND (COALESCE(octet_length(kind),0)+COALESCE(octet_length(value_type),0)+",

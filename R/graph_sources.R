@@ -91,6 +91,17 @@
     .wb_graph_require(nrow(row) == 1L && row$type[[1]] %in%
       c("cell_vector", "cell_vector_family") && axis_kind == "cell",
       "GRAPH_SOURCE_UNAVAILABLE", "Unsupported or absent retained cell-axis source.")
+    compact <- if (row$type[[1]] == "cell_vector_family")
+      .wb_family_artifact_reference(bundle, source_ref$source_id) else NULL
+    if (!is.null(compact)) {
+      # The retained intrinsic axis is small metadata, never the score tuples.
+      # json_each supplies the same first-occurrence ordinals as the legacy
+      # rectangular long rows under either supported row layout.
+      stride <- if (compact$rectangular$row_order == "cell_major") length(compact$key) else 1L
+      return(list(sql = paste0("SELECT value axis_id, CAST(key AS INTEGER)*",
+        stride, "+1 axis_ordinal FROM json_each(?)"),
+        params = list(jsonlite::toJSON(compact$cell_id, auto_unbox = FALSE))))
+    }
     table <- if (row$type[[1]] == "cell_vector") "artifact_labels" else "artifact_pseudotime"
     return(list(sql = paste0("SELECT cell_id axis_id,MIN(payload_ordinal) axis_ordinal FROM ",
       table, " WHERE artifact_id=? GROUP BY cell_id"), params = list(source_ref$source_id)))

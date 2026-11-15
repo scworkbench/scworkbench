@@ -97,6 +97,8 @@ wb_open_bundle <- function(bundle_dir, validate = FALSE, read_only = FALSE) {
     # a live source handle. Install its recorded path before payload recovery.
     bundle$staging_source_dir <- normalizePath(staging_source_dir, winslash = "/", mustWork = TRUE)
   }
+  if (!is.null(bundle$staging_source_dir)) con@ref$wb_staging_source_dir <- bundle$staging_source_dir
+
 
   if (!isTRUE(read_only)) {
     # Opening a verified-current bundle is observation, not a forced migration

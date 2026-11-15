@@ -91,6 +91,13 @@ wb_resolve_cell_vector <- function(bundle, x, runs = NULL, cell_ids = NULL, key 
   if (is.null(cell_ids)) cell_ids <- wb_cells(bundle, cell_set = "all")
   cell_ids <- as.character(cell_ids)
 
+  compact <- .wb_family_reference_from_spec(bundle, x, runs)
+  if (!is.null(compact)) {
+    if (!is.null(expected_kind)) .wb_assert_kind(compact, expected_kind)
+    .wb_assert(is.character(key) && length(key) == 1L && nzchar(key), "Family key is required.")
+    out <- as.double(.wb_family_read_block(bundle, compact, key, cell_ids)); names(out) <- cell_ids
+    return(out)
+  }
   prim <- wb_resolve_primitive(bundle, x, runs = runs, expected_kind = expected_kind)
 
   .wb_assert(.wb_is_primitive(prim), "wb_resolve_cell_vector(): resolved object is not a wb_primitive")

@@ -984,6 +984,15 @@ wb_bundle_validation_report <- function(bundle_dir,
               message = "space_2d artifact does not reference one durable file-backed space payload."
             )
           }
+          compact <- if (type == "cell_vector_family") tryCatch(
+            .wb_family_artifact_reference(bundle, id, verify = TRUE), error = function(e) NULL) else NULL
+          if (!is.null(compact)) {
+            identity <- tryCatch(.wb_family_hash(bundle, compact, TRUE), error = function(e) NULL)
+            if (is.null(identity)) add("ARTIFACT_PAYLOAD_MISSING", check_class = "artifacts",
+              entity_kind = "artifact", entity_id = id, observed = "invalid rectangular payload",
+              message = "Rectangular family payload failed content validation.")
+            table <- NA_character_
+          }
           if (!is.na(table)) {
             n <- if (.wb_table_exists(con, table)) DBI::dbGetQuery(con, paste0("SELECT COUNT(*) n FROM ", table, " WHERE artifact_id=?;"), params = list(id))$n[1] else 0L
             # Empty tabular artifacts are legitimate but still require their header row.
