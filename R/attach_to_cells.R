@@ -9,7 +9,7 @@
 #' @param bundle scworkbench_bundle
 #' @param matrices Named list. Each entry name is the `matrix_id`. Each entry can be:
 #'   - a Matrix-like object (sparse ok) with colnames=cell_id and rownames=feature_id
-#'   - OR a list(mat=..., layer=..., feature_type=..., description=...)
+#'   - OR a declaration as documented in [wb_attach_validate()].
 #' @param spaces Named list (space_id -> data.frame). Each object must be a data.frame:
 #'   - 2D: first col=cell_id, plus x,y
 #'   - long: first col=cell_id, plus dim,value
@@ -178,6 +178,7 @@ wb_attach_to_cells <- function(
 
     for (matrix_id in names(matrices)) {
       x <- matrices[[matrix_id]]
+      declaration <- .wb_attach_matrix_declaration(bundle, matrix_id, x)
       mat <- if (is.list(x) && !is.null(x$mat)) x$mat else x
 
       layer <- if (is.list(x) && !is.null(x$layer)) x$layer else "counts"
@@ -226,12 +227,12 @@ wb_attach_to_cells <- function(
       }
 
       # write BPCells fragment
-      frag_dirname <- paste0("mat_frag_", .wb_matrix_id_path_safe(matrix_id), "_", format(Sys.time(), "%Y%m%d_%H%M%S"))
+      frag_dirname <- basename(tempfile(paste0("mat_frag_",
+        .wb_matrix_id_path_safe(matrix_id), "_"), tmpdir = file.path(bundle$dir, "mat")))
       rel_path <- file.path("mat", frag_dirname)
       abs_path <- .wb_bundle_path_require(bundle, rel_path, expected_type="directory", must_exist=FALSE,
                                           purpose="attached matrix output")
 
-      if (dir.exists(abs_path)) unlink(abs_path, recursive = TRUE, force = TRUE)
       BPCells::write_matrix_dir(mat2, abs_path)
 
       # register fragment (your existing registry is the authority)
@@ -264,7 +265,8 @@ wb_attach_to_cells <- function(
       )
 
       feats_df <- if (identical(feature_type, "peak")) {
-        peak_df <- .wb_parse_peak_ids(feature_ids)
+        peak_df <- if (!is.null(declaration$intervals)) declaration$intervals else
+          .wb_parse_peak_ids(feature_ids)
         data.frame(
           matrix_id = matrix_id,
           feature_id = feature_ids,
@@ -299,6 +301,10 @@ wb_attach_to_cells <- function(
       }
       DBI::dbExecute(con, "DELETE FROM features WHERE matrix_id = ?;", params = list(matrix_id))
       DBI::dbWriteTable(con, "features", feats_df, append = TRUE)
+
+      if (!is.null(declaration)) wb_matrix_set_genome(bundle, matrix_id,
+        organism = declaration$organism, genome_build = declaration$genome_build,
+        genome_provider = declaration$genome_provider)
 
       # Recipient validation and matrix coverage use the normalized logical
       # matrix membership, not only the fragment's ordered cell list.

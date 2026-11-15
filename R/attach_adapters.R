@@ -1,3 +1,102 @@
+# Validate a matrix attachment declaration without writing. Explicit intervals
+# use the existing feature registry's one-based closed coordinate contract.
+.wb_attach_matrix_declaration <- function(bundle, matrix_id, x) {
+  if (!is.list(x)) return(NULL)
+  allowed <- c("mat", "layer", "feature_type", "description", "organism",
+    "genome_build", "genome_provider", "feature_intervals", "coordinate_system")
+  .wb_assert(!is.null(names(x)) && !anyDuplicated(names(x)) &&
+    all(names(x) %in% allowed), paste0("matrix '", matrix_id,
+      "' contains unknown or duplicated declaration fields."))
+  .wb_assert(!is.null(x$mat), "Matrix declaration requires mat.")
+  genome_fields <- c("organism", "genome_build", "genome_provider")
+  declared <- any(c(genome_fields, "feature_intervals", "coordinate_system") %in% names(x))
+  if (!declared) return(NULL)
+  scalar <- function(value) is.character(value) && length(value) == 1L &&
+    !is.na(value) && nzchar(trimws(value))
+  .wb_assert(scalar(x$organism) && scalar(x$genome_build),
+    "Genome declaration requires explicit non-empty organism and genome_build.")
+  .wb_assert(is.null(x$genome_provider) || scalar(x$genome_provider),
+    "genome_provider must be NULL or a non-empty scalar string.")
+  ids <- rownames(x$mat)
+  .wb_assert(length(ids) > 0L && !anyNA(ids) && all(nzchar(ids)) &&
+    !anyDuplicated(ids), "Genome declaration requires unique non-empty feature IDs.")
+  intervals <- x$feature_intervals
+  .wb_assert(!identical(x$feature_type, "peak") || !is.null(intervals),
+    "A peak genome declaration requires explicit feature_intervals and coordinate_system.")
+  .wb_assert(is.null(intervals) == is.null(x$coordinate_system),
+    "feature_intervals and coordinate_system must be declared together.")
+  if (!is.null(intervals)) {
+    .wb_assert(identical(x$feature_type, "peak"),
+      "feature_intervals currently requires feature_type='peak'.")
+    .wb_assert(scalar(x$coordinate_system) && x$coordinate_system %in%
+      c("1-based-closed", "0-based-half-open"), "Unsupported coordinate_system.")
+    .wb_assert(is.data.frame(intervals) && identical(sort(names(intervals)),
+      sort(c("feature_id", "chr", "start", "end"))),
+      "feature_intervals requires exactly feature_id, chr, start, end columns.")
+    .wb_assert(is.character(intervals$feature_id) && !anyNA(intervals$feature_id) &&
+      !anyDuplicated(intervals$feature_id) && length(ids) == nrow(intervals) &&
+      setequal(ids, intervals$feature_id), "feature_intervals must cover the exact matrix feature axis once.")
+    intervals <- intervals[match(ids, intervals$feature_id), , drop = FALSE]
+    .wb_assert(is.character(intervals$chr) && !anyNA(intervals$chr) &&
+      all(nzchar(trimws(intervals$chr))), "feature_intervals has invalid chromosomes.")
+    for (field in c("start", "end")) .wb_assert(is.numeric(intervals[[field]]) &&
+      all(is.finite(intervals[[field]])) &&
+      all(intervals[[field]] == floor(intervals[[field]])) &&
+      all(intervals[[field]] <= .Machine$integer.max), "feature_intervals requires finite integer coordinates.")
+    zero <- identical(x$coordinate_system, "0-based-half-open")
+    .wb_assert(all(intervals$start >= if (zero) 0 else 1) &&
+      all(intervals$end >= intervals$start + if (zero) 1 else 0),
+      "feature_intervals has invalid interval boundaries.")
+    intervals$start <- as.integer(intervals$start + as.integer(zero))
+    intervals$end <- as.integer(intervals$end)
+  }
+  prior <- wb_matrices(bundle)
+  prior <- prior[prior$matrix_id == matrix_id, , drop = FALSE]
+  if (nrow(prior)) {
+    for (field in genome_fields) {
+      old <- prior[[field]][1L]
+      new <- x[[field]]
+      .wb_assert(is.na(old) || identical(as.character(old), new),
+        paste0("Genome declaration cannot replace existing ", field, "."))
+    }
+    .wb_assert(identical(as.character(prior$layer), x$layer %||% "counts") &&
+      identical(as.character(prior$feature_type), x$feature_type %||% "feature"),
+      "Matrix declaration cannot replace existing layer or feature_type.")
+    if (!is.null(intervals)) {
+      old <- wb_features(bundle, matrix_id)
+      .wb_assert(setequal(old$feature_id, ids),
+        "Explicit intervals on an existing matrix require its exact feature axis.")
+      old <- old[match(ids, old$feature_id), , drop = FALSE]
+      for (field in c("chr", "start", "end")) .wb_assert(
+        all(is.na(old[[field]]) | old[[field]] == intervals[[field]]),
+        "Explicit intervals cannot replace existing feature coordinates.")
+    }
+  }
+  list(organism = x$organism, genome_build = x$genome_build,
+    genome_provider = x$genome_provider, intervals = intervals)
+}
+
+# Record the caller's declared coordinate convention alongside the normalized
+# registry, so the original declaration remains inspectable in ingestion lineage.
+.wb_attach_genome_outputs <- function(matrices) {
+  rows <- lapply(names(matrices), function(id) {
+    x <- matrices[[id]]
+    if (!is.list(x) || is.null(x$genome_build)) return(NULL)
+    z <- x$feature_intervals
+    if (is.null(z)) z <- data.frame(feature_id = NA_character_,
+      chr = NA_character_, start = NA_integer_, end = NA_integer_)
+    data.frame(matrix_id = id, organism = x$organism,
+      genome_build = x$genome_build,
+      genome_provider = x$genome_provider %||% NA_character_,
+      coordinate_system = x$coordinate_system %||% NA_character_,
+      z, stringsAsFactors = FALSE)
+  })
+  rows <- Filter(Negate(is.null), rows)
+  if (!length(rows)) return(list())
+  list(genome_declarations = wb_prim_obs_table(do.call(rbind, rows),
+    table_type = "matrix_genome_declarations", entity_kind = "matrix"))
+}
+
 # Attach adapter layer (non-breaking wrappers)
 
 .wb_att_or <- function(x, y) if (is.null(x)) y else x
@@ -112,7 +211,13 @@
 #' @param cell_ids Optional explicit cell IDs. If NULL, inferred from payloads.
 #' @param metadata Optional metadata data.frame (first col = cell_id)
 #' @param spaces Optional named list of space payloads
-#' @param matrices Optional named list of matrix payloads
+#' @param matrices Named matrix payloads or declarations with `mat`, `layer`,
+#'   `feature_type`, `description`, and optional `organism`, `genome_build`,
+#'   `genome_provider`. A peak genome declaration requires `feature_intervals`
+#'   (exactly `feature_id`, `chr`, `start`, `end`, exact axis coverage) and
+#'   `coordinate_system` (`1-based-closed` or `0-based-half-open`). Coordinates
+#'   are stored one-based closed; feature IDs remain unchanged. Genome
+#'   declarations require atomic apply and cannot replace known metadata.
 #' @param strict If TRUE, stop on errors
 #' @return list(valid, errors, warnings, inferred_cell_ids, n_target, n_existing, n_missing, details)
 #' @export
@@ -196,8 +301,14 @@ wb_attach_validate <- function(bundle,
   }
 
   if (length(matrices %||% list())) {
+    if (is.null(names(matrices)) || anyNA(names(matrices)) ||
+        any(!nzchar(names(matrices))) || anyDuplicated(names(matrices)))
+      errors <- c(errors, "matrices requires unique non-empty matrix IDs.")
     for (mid in names(matrices)) {
       x <- matrices[[mid]]
+      declaration <- tryCatch(.wb_attach_matrix_declaration(bundle, mid, x), error = identity)
+      if (inherits(declaration, "error")) errors <- c(errors,
+        paste0("matrix '", mid, "': ", conditionMessage(declaration)))
       mat <- if (is.list(x) && !is.null(x$mat)) x$mat else x
       cn <- colnames(mat) %||% character(0)
       rn <- rownames(mat) %||% character(0)
@@ -382,6 +493,11 @@ wb_attach_apply <- function(bundle,
   apply_mode <- match.arg(apply_mode)
   .wb_assert(is.null(metadata) || identical(apply_mode, "atomic"),
              "Metadata attachment requires apply_mode='atomic' so values, identity, and provenance publish together.")
+  genome_declared <- any(vapply(matrices, function(x) is.list(x) &&
+    any(c("organism", "genome_build", "genome_provider", "feature_intervals",
+      "coordinate_system") %in% names(x)), logical(1)))
+  .wb_assert(!genome_declared || identical(apply_mode, "atomic"),
+    "Genome attachment requires apply_mode='atomic'.")
   chk <- wb_attach_validate(
     bundle = bundle,
     cell_ids = cell_ids,
@@ -440,7 +556,8 @@ wb_attach_apply <- function(bundle,
       matrix_ids = names(norm$matrices %||% list()),
       space_ids = names(norm$spaces %||% list()),
       source = source, created_by = created_by,
-      metadata_fields = res$metadata$fields %||% NULL
+      metadata_fields = res$metadata$fields %||% NULL,
+      additional_outputs = .wb_attach_genome_outputs(norm$matrices)
     )
   } else {
     con <- bundle$con
@@ -471,7 +588,8 @@ wb_attach_apply <- function(bundle,
           space_ids = names(norm$spaces %||% list()),
           source = source, created_by = created_by,
           transaction_open = TRUE,
-          metadata_fields = r0$metadata$fields %||% NULL
+          metadata_fields = r0$metadata$fields %||% NULL,
+          additional_outputs = .wb_attach_genome_outputs(norm$matrices)
         )
         list(result = r0, artifact_id = a0)
       }),

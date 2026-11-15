@@ -21,7 +21,13 @@ wb_attach_normalize(
 
 \item{spaces}{Optional named list of space payloads}
 
-\item{matrices}{Optional named list of matrix payloads}
+\item{matrices}{Named matrix payloads or declarations with \code{mat}, \code{layer},
+\code{feature_type}, \code{description}, and optional \code{organism}, \code{genome_build},
+\code{genome_provider}. A peak genome declaration requires \code{feature_intervals}
+(exactly \code{feature_id}, \code{chr}, \code{start}, \code{end}, exact axis coverage) and
+\code{coordinate_system} (\code{1-based-closed} or \code{0-based-half-open}). Coordinates
+are stored one-based closed; feature IDs remain unchanged. Genome
+declarations require atomic apply and cannot replace known metadata.}
 }
 \value{
 list(cell_ids, metadata, spaces, matrices, report)

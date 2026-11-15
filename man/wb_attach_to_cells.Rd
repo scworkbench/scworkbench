@@ -21,7 +21,7 @@ wb_attach_to_cells(
 \item{matrices}{Named list. Each entry name is the \code{matrix_id}. Each entry can be:
 \itemize{
 \item a Matrix-like object (sparse ok) with colnames=cell_id and rownames=feature_id
-\item OR a list(mat=..., layer=..., feature_type=..., description=...)
+\item OR a declaration as documented in \code{\link[=wb_attach_validate]{wb_attach_validate()}}.
 }}
 
 \item{spaces}{Named list (space_id -> data.frame). Each object must be a data.frame:

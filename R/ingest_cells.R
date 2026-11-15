@@ -167,7 +167,8 @@ wb_ingest_cells <- function(
       bundle, transaction_name = "ingest_cells_payloads",
       matrix_ids = names(matrices), space_ids = names(spaces),
       source = source, created_by = created_by,
-      transaction_open = transaction_open
+      transaction_open = transaction_open,
+      additional_outputs = .wb_attach_genome_outputs(matrices)
     )
   }
 

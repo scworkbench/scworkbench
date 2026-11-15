@@ -228,6 +228,9 @@ wb_ingest_validate <- function(bundle,
   if (length(matrices %||% list())) {
     for (mid in names(matrices)) {
       x <- matrices[[mid]]
+      declaration <- tryCatch(.wb_attach_matrix_declaration(bundle, mid, x), error = identity)
+      if (inherits(declaration, "error")) errors <- c(errors,
+        paste0("matrix '", mid, "': ", conditionMessage(declaration)))
       mat <- if (is.list(x) && !is.null(x$mat)) x$mat else x
       cn <- colnames(mat) %||% character(0)
       rn <- rownames(mat) %||% character(0)
@@ -411,6 +414,11 @@ wb_ingest_apply <- function(bundle,
   if (!is.null(source_identity)) source_identity <- wb_source_preflight(source_identity, verify_files=TRUE, strict=TRUE)$source_identity
   .wb_assert_bundle_writable(bundle, "ingestion")
   apply_mode <- match.arg(apply_mode)
+  genome_declared <- any(vapply(matrices, function(x) is.list(x) &&
+    any(c("organism", "genome_build", "genome_provider", "feature_intervals",
+      "coordinate_system") %in% names(x)), logical(1)))
+  .wb_assert(!genome_declared || identical(apply_mode, "atomic"),
+    "Genome ingestion requires apply_mode='atomic'.")
   .wb_assert(is.null(metadata) || identical(apply_mode, "atomic"),
              "Metadata ingestion requires apply_mode='atomic' so values, identity, and provenance publish together.")
   chk <- wb_ingest_validate(
