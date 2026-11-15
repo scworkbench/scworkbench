@@ -1,3 +1,12 @@
+# scworkbench 0.1.9
+
+- Installed JASPAR import supports scalar species and/or taxonomic-group queries,
+  explicit version selection, and optional engine-key namespaces. Original
+  profile IDs, matrices and source annotations are retained with query provenance;
+  cross-library key collisions reject atomically.
+- Complete runtime-key family declarations permit a finite 2^25 rows per output.
+  Exact ordered axes and coverage remain mandatory; this is not a memory grant.
+
 # scworkbench 0.1.1
 
 ## Computed matrix publication

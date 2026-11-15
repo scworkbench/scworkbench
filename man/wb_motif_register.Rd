@@ -44,3 +44,5 @@ Writes one motif definition row into the motif registry. \code{payload_json} is
 the canonical place for the serialized motif definition until a dedicated motif
 primitive or loader surface is introduced.
 }
+
+\details{A motif key already owned by another library is rejected. Choose a distinct engine key; JASPAR imports can declare key_namespace while preserving external motif IDs.}

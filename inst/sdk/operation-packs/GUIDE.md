@@ -25,3 +25,20 @@ that handle with a durable-only promotion idiom. See the separate
 [executable lifecycle examples](../../examples/public_session_lifecycles.R) and
 repository `docs/sessions_and_ops.md` and `?wb_session_promote_current` for both forms, cleanup and
 continuation from retained IDs. No pack callback owns this lifecycle.
+
+## Complete runtime-key family capacity
+
+The existing `runtime_ordered_cell_family_v1` policy requires a finite
+`maximum_rows` for each of its two continuous families. The declaration ceiling
+is 33,554,432 (2^25) rows per family. Both policies must agree; the actual
+ordered cell/key axes still seal the exact product, with at most 10,000 keys.
+The row count remains safely below the signed 32-bit integer representation.
+This is an output capacity declaration, not an input cell cap or a memory grant.
+
+These complete families are materialized. Key/cell/value vectors alone use
+roughly 24 bytes per row on a 64-bit R build, before string contents, scientific
+matrices, validation copies, staging serialization and publication. Two families
+at the ceiling therefore need about 1.5 GiB for these base vectors alone.
+Publication binds database rows in bounded batches, but the incoming primitive
+and its publication data frame are complete. Qualify actual memory and I/O for
+large workloads; schema admission does not establish physical capacity.

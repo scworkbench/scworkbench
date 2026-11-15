@@ -314,7 +314,8 @@ wb_motifs <- function(bundle,
 #'
 #' Writes one motif definition row into the motif registry. `payload_json` is the
 #' canonical place for the serialized motif definition until a dedicated motif
-#' primitive/loader surface is introduced.
+#' primitive/loader surface is introduced. A key owned by another library is
+#' rejected; choose a distinct engine key to retain overlapping libraries.
 #'
 #' @param bundle Open `scworkbench_bundle`.
 #' @param motif_library Existing motif-library key.
@@ -350,6 +351,11 @@ wb_motif_register <- function(bundle,
   .wb_ensure_motif_registry_tables(con)
   hit <- DBI::dbGetQuery(con, "SELECT motif_library FROM motif_libraries WHERE motif_library = ?;", params = list(motif_library))
   .wb_assert(nrow(hit) == 1L, paste0("Unknown motif_library: ", motif_library))
+
+  existing <- wb_motifs(bundle, motif_keys = motif_key)
+  .wb_assert(!nrow(existing) || all(existing$motif_library == motif_library),
+    paste0("motif_key is already owned by another library: ", motif_key,
+      ". Use an explicit key_namespace for an overlapping JASPAR import."))
 
   meta_json <- if (is.null(metadata)) {
     NULL
@@ -410,7 +416,15 @@ wb_motif_register <- function(bundle,
 #' @param bundle Open `scworkbench_bundle`.
 #' @param motif_library Canonical engine key for the library.
 #' @param jaspar_pkg Installed JASPAR data package name.
-#' @param species JASPAR species filter.
+#' @param species Optional JASPAR species filter (taxon IDs or species names).
+#' @param tax_group Optional JASPAR taxonomic group filter, e.g. `"vertebrates"`.
+#'   Supplied scalar species and tax_group filters intersect.
+#'   At least one of species or tax_group is required.
+#' @param key_namespace Optional nonempty engine-key namespace. Keys become
+#'   `namespace::ID_name`; external JASPAR IDs and profile payloads stay unchanged.
+#'   Use distinct namespaces to retain overlapping libraries independently.
+#' @param all_versions Logical scalar. FALSE selects JASPAR's globally latest
+#'   profile versions; TRUE retains all versions matching the filters.
 #' @param collection JASPAR collection filter.
 #' @param motif_ids Optional exact JASPAR motif ids to retain.
 #' @param motif_names Optional motif names to retain.
@@ -424,27 +438,57 @@ wb_motif_register <- function(bundle,
 wb_motif_library_import_jaspar <- function(bundle,
                                            motif_library,
                                            jaspar_pkg = "JASPAR2020",
-                                           species,
+                                           species = NULL,
                                            collection = "CORE",
                                            motif_ids = NULL,
                                            motif_names = NULL,
                                            organism = NULL,
                                            genome_build = NULL,
                                            description = NULL,
-                                           created_by = NULL) {
+                                           created_by = NULL,
+                                           tax_group = NULL,
+                                           all_versions = FALSE,
+                                           key_namespace = NULL) {
   .wb_assert(inherits(bundle, "scworkbench_bundle"), "bundle must be scworkbench_bundle")
   .wb_assert(is.character(motif_library) && length(motif_library) == 1 && nzchar(motif_library), "motif_library invalid")
   .wb_assert(is.character(jaspar_pkg) && length(jaspar_pkg) == 1 && nzchar(jaspar_pkg), "jaspar_pkg invalid")
-  .wb_assert(!missing(species) && length(species) >= 1 && nzchar(as.character(species)[1]), "species is required")
+  selector <- function(value, name) {
+    if (is.null(value)) return(NULL)
+    .wb_assert((is.character(value) || is.numeric(value)) && length(value) == 1L &&
+      !anyNA(value), paste0(name, " must be one nonempty species/taxonomic filter."))
+    value <- as.character(value)
+    .wb_assert(all(nzchar(trimws(value))) && !anyDuplicated(value) &&
+      all(grepl("^[A-Za-z0-9][A-Za-z0-9 ._-]*$", value)),
+      paste0(name, " contains empty, duplicate or invalid filter values."))
+    value
+  }
+  .wb_assert(is.null(key_namespace) || (is.character(key_namespace) &&
+    length(key_namespace) == 1L && !is.na(key_namespace) &&
+    grepl("^[A-Za-z0-9][A-Za-z0-9_.-]*$", key_namespace)),
+    "key_namespace must be NULL or one nonempty alphanumeric/dot/underscore/hyphen key.")
+  species <- selector(species, "species")
+  tax_group <- selector(tax_group, "tax_group")
+  .wb_assert(!is.null(species) || !is.null(tax_group),
+    "At least one of species or tax_group is required.")
+  .wb_assert(is.character(collection) && length(collection) == 1L &&
+    !is.na(collection) && nzchar(collection), "collection must be one JASPAR collection.")
+  .wb_assert(is.logical(all_versions) && length(all_versions) == 1L &&
+    !is.na(all_versions), "all_versions must be TRUE or FALSE.")
+  for (filter in list(motif_ids = motif_ids, motif_names = motif_names))
+    .wb_assert(is.null(filter) || (is.character(filter) && length(filter) > 0L &&
+      !anyNA(filter) && all(nzchar(filter)) && !anyDuplicated(filter)),
+      "motif_ids/motif_names must be NULL or nonempty unique character values.")
   .wb_with_mutation_context(bundle = bundle, route = "ingestion", code = {
   .wb_require_pkg("TFBSTools", "JASPAR motif import")
   .wb_require_pkg(as.character(jaspar_pkg)[1], "JASPAR motif import")
 
   jaspar_obj <- .wb_motif_registry_exported_singleton(jaspar_pkg)
-  opts <- list(species = as.character(species)[1], collection = as.character(collection)[1])
+  opts <- list(collection = collection, all_versions = all_versions)
+  if (!is.null(species)) opts$species <- species
+  if (!is.null(tax_group)) opts$tax_group <- tax_group
   motifs <- TFBSTools::getMatrixSet(jaspar_obj, opts)
   .wb_assert(length(motifs) > 0L,
-             paste0("No motifs returned from ", jaspar_pkg, " for species='", species, "' collection='", collection, "'."))
+             paste0("No motifs returned from ", jaspar_pkg, " for the declared JASPAR filters."))
 
   ids <- vapply(motifs, TFBSTools::ID, character(1))
   names0 <- vapply(motifs, TFBSTools::name, character(1))
@@ -453,6 +497,12 @@ wb_motif_library_import_jaspar <- function(bundle,
   if (!is.null(motif_names)) keep <- keep & names0 %in% unique(as.character(motif_names))
   motifs <- motifs[keep]
   .wb_assert(length(motifs) > 0L, "No motifs remained after motif_ids/motif_names filtering.")
+  query <- list(options = opts, motif_ids = motif_ids, motif_names = motif_names,
+    key_namespace = key_namespace,
+    jaspar_pkg = jaspar_pkg,
+    jaspar_package_version = as.character(utils::packageVersion(jaspar_pkg)),
+    TFBSTools_version = as.character(utils::packageVersion("TFBSTools")),
+    version_selection = if (all_versions) "all_matching_versions" else "globally_latest_versions")
 
   DBI::dbWithTransaction(bundle$con, {
   wb_motif_library_register(
@@ -471,6 +521,7 @@ wb_motif_library_import_jaspar <- function(bundle,
   for (i in seq_along(motifs)) {
     m <- motifs[[i]]
     key <- paste(TFBSTools::ID(m), TFBSTools::name(m), sep = "_")
+    if (!is.null(key_namespace)) key <- paste(key_namespace, key, sep = "::")
     wb_motif_register(
       bundle = bundle,
       motif_library = motif_library,
@@ -496,9 +547,12 @@ wb_motif_library_import_jaspar <- function(bundle,
     source = jaspar_pkg, created_by = created_by,
     additional_outputs = list(registry_manifest = wb_prim_obs_table(
       data.frame(motif_library = result$motif_library, n_motifs = result$n_motifs,
+        query_json = as.character(jsonlite::toJSON(query, auto_unbox = TRUE, null = "null")),
+        selected_motif_ids_json = as.character(jsonlite::toJSON(
+          unname(vapply(motifs, TFBSTools::ID, character(1))), auto_unbox = FALSE)),
         stringsAsFactors = FALSE),
       table_type = "motif_library_import_manifest", entity_kind = "motif_library"
-    )), transaction_open = TRUE
+    )), transaction_open = TRUE, retain_outputs = "registry_manifest"
   )
   invisible(result)
   })

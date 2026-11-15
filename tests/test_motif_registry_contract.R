@@ -66,6 +66,7 @@ test_motif_registry_contract <- function(bundle_dir) {
     wb_motif_library_import_jaspar(
       b,
       motif_library = "jaspar_roundtrip_mouse",
+      key_namespace = "jaspar_roundtrip_mouse",
       jaspar_pkg = "JASPAR2020",
       species = "10090",
       collection = "CORE",
@@ -76,7 +77,7 @@ test_motif_registry_contract <- function(bundle_dir) {
     )
     roundtrip <- .wb_motifs_load_tfbstools(b, motif_library = "jaspar_roundtrip_mouse")
     stopifnot(length(roundtrip) == 1L)
-    stopifnot(identical(names(roundtrip), "MA0004.1_Arnt"))
+    stopifnot(identical(names(roundtrip), "jaspar_roundtrip_mouse::MA0004.1_Arnt"))
   }
 
   TRUE
