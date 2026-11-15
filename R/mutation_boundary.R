@@ -214,7 +214,9 @@
                                           source_identity = NULL,
                                           additional_outputs = list(),
                                           transaction_open = FALSE,
-                                          metadata_fields = NULL) {
+                                          metadata_fields = NULL,
+                                          matrix_metadata_inputs = list(),
+                                          retain_outputs = character()) {
   matrix_ids <- unique(as.character(matrix_ids %||% character(0)))
   matrix_ids <- matrix_ids[nzchar(matrix_ids)]
   space_ids <- unique(as.character(space_ids %||% character(0)))
@@ -227,7 +229,11 @@
     op_name = as.character(transaction_name)[1],
     inputs = list(
       cell_set = "all", parents = character(0), provenance_refs = list(),
-      user_inputs = list(source = as.character(source %||% "ingestion")[1])
+      user_inputs = c(list(source = as.character(source %||% "ingestion")[1]),
+        if (length(matrix_metadata_inputs)) list(matrix_genome_sources =
+          stats::setNames(lapply(names(matrix_metadata_inputs), function(id) list(
+            matrix = wb_prim_matrix(id), count_identity = matrix_metadata_inputs[[id]])),
+            names(matrix_metadata_inputs))) else list())
     ),
     params = list(route = "declared_ingestion_transaction"),
     outputs = outputs,
@@ -245,9 +251,25 @@
       ))
     )
   }
-  .wb_prov_record_ingestion(
+  retained <- lapply(retain_outputs, function(name) {
+    prim <- outputs[[name]]
+    .wb_assert(!is.null(prim) && identical(prim$kind, "obs_table"),
+      "Declared ingestion retention requires a named observation-table output.")
+    id <- .wb_promote_obs_table(bundle, run, name, prim,
+      name = name, created_by = created_by)
+    data.frame(run_id = run$run_id, output = name, artifact_id = id,
+      status = "ok", stringsAsFactors = FALSE)
+  })
+  sid <- .wb_prov_record_ingestion(
     bundle = bundle, run = run, matrix_ids = matrix_ids,
     created_by = created_by, transaction_open = transaction_open,
-    source_identity = source_identity, metadata_fields = metadata_fields
+    source_identity = source_identity, metadata_fields = metadata_fields,
+    additional_promoted = if (length(retained)) do.call(rbind, retained) else NULL
   )
+  if (length(retained)) {
+    promoted <- do.call(rbind, retained)
+    .wb_artifacts_apply_lineage_status(bundle,
+      .wb_artifact_lineage_statuses(bundle, promoted, sid), sid)
+  }
+  sid
 }

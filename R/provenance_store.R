@@ -1101,7 +1101,8 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
                                       matrix_ids = character(0), created_by = NULL,
                                       transaction_open = FALSE, source_identity = NULL,
                                       authoritative_entity_outputs = TRUE,
-                                      metadata_fields = NULL) {
+                                      metadata_fields = NULL,
+                                      additional_promoted = NULL) {
   .wb_assert(wb_is_run(run), "run must be a wb_run")
   matrix_ids <- unique(as.character(matrix_ids %||% character(0)))
   matrix_ids <- matrix_ids[nzchar(matrix_ids)]
@@ -1116,6 +1117,7 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
     status = if (nzchar(as.character(artifact_id %||% "")[1])) "ok" else "skipped",
     stringsAsFactors = FALSE
   )
+  if (!is.null(additional_promoted)) promoted <- rbind(promoted, additional_promoted)
   sid <- .wb_prov_write_snapshot(
     bundle = bundle, runs = stats::setNames(list(run), run$run_id), topo = run$run_id,
     heads = run$run_id, promoted_df = promoted, name_prefix = "ingestion",

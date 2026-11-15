@@ -228,6 +228,10 @@ wb_ingest_validate <- function(bundle,
   if (length(matrices %||% list())) {
     for (mid in names(matrices)) {
       x <- matrices[[mid]]
+      if (.wb_attach_genome_only(x)) {
+        errors <- c(errors, "Metadata-only existing-matrix genome bindings use wb_attach_apply(), not new-cell ingestion.")
+        next
+      }
       declaration <- tryCatch(.wb_attach_matrix_declaration(bundle, mid, x), error = identity)
       if (inherits(declaration, "error")) errors <- c(errors,
         paste0("matrix '", mid, "': ", conditionMessage(declaration)))

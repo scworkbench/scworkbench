@@ -163,12 +163,14 @@ wb_ingest_cells <- function(
   }
 
   if (length(matrices) || length(spaces)) {
+    genome_outputs <- .wb_attach_genome_outputs(matrices)
     .wb_record_declared_ingestion(
       bundle, transaction_name = "ingest_cells_payloads",
       matrix_ids = names(matrices), space_ids = names(spaces),
       source = source, created_by = created_by,
       transaction_open = transaction_open,
-      additional_outputs = .wb_attach_genome_outputs(matrices)
+      additional_outputs = genome_outputs,
+      retain_outputs = names(genome_outputs)
     )
   }
 

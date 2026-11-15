@@ -55,3 +55,49 @@ This change uses the existing schema and getters, with no ABI or schema floor
 change. Matrix numerical identity remains separate from genomic-source snapshot
 identity; coordinate and genome declarations are authenticated by the existing
 source-bound genomic reader.
+
+## Bind an already ingested matrix without supplying counts
+
+For an existing current matrix, omit `mat` from the same declaration. No count
+getter, copy, reattachment or new bundle is required:
+
+```r
+existing <- list(
+  organism = "Mus musculus", genome_build = "mm10",
+  genome_provider = "BSgenome.Mmusculus.UCSC.mm10",
+  feature_intervals = data.frame(
+    feature_id = original_feature_ids, chr = chromosomes,
+    start = starts, end = ends
+  ),
+  coordinate_system = "1-based-closed"
+)
+wb_attach_apply(b, matrices = list(ATAC_counts = existing), validate_only = TRUE)
+wb_attach_apply(b, matrices = list(ATAC_counts = existing), source = "my interval declaration")
+wb_matrices(b)
+wb_features(b, "ATAC_counts")
+```
+
+The target must already exist and have a content-verified count/matrix producer.
+Publication verifies its existing payload certificate and fragment feature
+membership. `validate_only` checks declaration/axis compatibility; the payload
+certificate is rechecked under the writer lock during actual publication.
+The complete feature axis must be covered exactly once. `layer` and
+`feature_type` may be omitted to use the existing values; supplied values must
+match. Existing known genome/coordinate metadata cannot be replaced. Missing
+fields may be filled. Unspecified `genome_provider=NULL` cannot clear a known
+provider. Description changes and new-cell ingestion are not part of this route.
+
+A metadata-only declaration applies to the entire matrix. Omit `cell_ids`, or
+include every intrinsic matrix cell; a subset cannot define a partial genome
+association. This does not pad missing coverage or register another fragment.
+Counts, payload paths/files, feature and cell identities/order, existing source
+identity and the original count producer/history remain intact.
+
+The metadata transaction consumes the existing matrix with its verified content
+identity and retains the original declaration as the typed `genome_declarations`
+artifact. It does not emit the matrix as a new output or replace its producer.
+The artifact is discoverable through `wb_art_list()`/`wb_art_load()` and the
+annotation event through ordinary provenance getters. Identical reapplication
+records another annotation event with the same values, not another count import.
+Both metadata updates and retained declaration/provenance roll back together.
+The guarded low-level setter remains unavailable as a standalone bypass.

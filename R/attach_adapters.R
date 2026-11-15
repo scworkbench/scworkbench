@@ -1,3 +1,9 @@
+.wb_attach_genome_only <- function(x) {
+  is.list(x) && is.null(x$mat) &&
+    any(c("organism", "genome_build", "genome_provider", "feature_intervals",
+      "coordinate_system") %in% names(x))
+}
+
 # Validate a matrix attachment declaration without writing. Explicit intervals
 # use the existing feature registry's one-based closed coordinate contract.
 .wb_attach_matrix_declaration <- function(bundle, matrix_id, x) {
@@ -7,7 +13,15 @@
   .wb_assert(!is.null(names(x)) && !anyDuplicated(names(x)) &&
     all(names(x) %in% allowed), paste0("matrix '", matrix_id,
       "' contains unknown or duplicated declaration fields."))
-  .wb_assert(!is.null(x$mat), "Matrix declaration requires mat.")
+  metadata_only <- .wb_attach_genome_only(x)
+  prior <- wb_matrices(bundle)
+  prior <- prior[prior$matrix_id == matrix_id, , drop = FALSE]
+  if (metadata_only) {
+    .wb_assert(nrow(prior) == 1L, "Metadata-only genome declaration requires an existing current matrix.")
+    .wb_assert(is.null(x$description), "Metadata-only genome declarations cannot change description.")
+    x$layer <- x$layer %||% as.character(prior$layer)
+    x$feature_type <- x$feature_type %||% as.character(prior$feature_type)
+  } else .wb_assert(!is.null(x$mat), "Matrix declaration requires mat.")
   genome_fields <- c("organism", "genome_build", "genome_provider")
   declared <- any(c(genome_fields, "feature_intervals", "coordinate_system") %in% names(x))
   if (!declared) return(NULL)
@@ -17,9 +31,11 @@
     "Genome declaration requires explicit non-empty organism and genome_build.")
   .wb_assert(is.null(x$genome_provider) || scalar(x$genome_provider),
     "genome_provider must be NULL or a non-empty scalar string.")
-  ids <- rownames(x$mat)
+  ids <- if (metadata_only) wb_feature_ids(bundle, matrix_id) else rownames(x$mat)
   .wb_assert(length(ids) > 0L && !anyNA(ids) && all(nzchar(ids)) &&
     !anyDuplicated(ids), "Genome declaration requires unique non-empty feature IDs.")
+  if (metadata_only) .wb_assert(isTRUE(prior$n_features[[1L]] == length(ids)),
+    "Existing matrix feature cardinality differs from its registered feature axis.")
   intervals <- x$feature_intervals
   .wb_assert(!identical(x$feature_type, "peak") || !is.null(intervals),
     "A peak genome declaration requires explicit feature_intervals and coordinate_system.")
@@ -50,8 +66,6 @@
     intervals$start <- as.integer(intervals$start + as.integer(zero))
     intervals$end <- as.integer(intervals$end)
   }
-  prior <- wb_matrices(bundle)
-  prior <- prior[prior$matrix_id == matrix_id, , drop = FALSE]
   if (nrow(prior)) {
     for (field in genome_fields) {
       old <- prior[[field]][1L]
@@ -73,7 +87,8 @@
     }
   }
   list(organism = x$organism, genome_build = x$genome_build,
-    genome_provider = x$genome_provider, intervals = intervals)
+    genome_provider = x$genome_provider, intervals = intervals,
+    metadata_only = metadata_only)
 }
 
 # Record the caller's declared coordinate convention alongside the normalized
@@ -229,7 +244,11 @@
 #'   `coordinate_system` (`1-based-closed` or `0-based-half-open`). Coordinates
 #'   are stored one-based closed; feature IDs remain unchanged. Genome
 #'   declarations cannot replace known metadata. Genome-bearing attachments,
-#'   including existing genome-associated matrices, require atomic apply.
+#'   including existing genome-associated matrices, require atomic apply. Omit
+#'   `mat` to bind metadata to an existing current matrix without reattaching
+#'   counts. Its complete stored feature/cell axes are retained, its count
+#'   identity is verified at publication, and its original producer is preserved.
+#'   Any explicit `cell_ids` must include every existing matrix cell.
 #' @param strict If TRUE, stop on errors
 #' @return list(valid, errors, warnings, inferred_cell_ids, n_target, n_existing, n_missing, details)
 #' @export
@@ -321,6 +340,18 @@ wb_attach_validate <- function(bundle,
       declaration <- tryCatch(.wb_attach_matrix_declaration(bundle, mid, x), error = identity)
       if (inherits(declaration, "error")) errors <- c(errors,
         paste0("matrix '", mid, "': ", conditionMessage(declaration)))
+      if (.wb_attach_genome_only(x)) {
+        if (!inherits(declaration, "error")) {
+          stored_cells <- wb_cells_with_matrix(bundle, mid)
+          if (!is.null(cell_ids) && !all(stored_cells %in% cell_ids))
+            errors <- c(errors, paste0("matrix '", mid,
+              "': metadata-only genome binding covers the entire matrix cell axis."))
+          infer <- c(infer, stored_cells)
+          detail_mats[[mid]] <- list(n_features = length(wb_feature_ids(bundle, mid)),
+            n_cells = length(stored_cells), metadata_only = TRUE, status = "ok")
+        }
+        next
+      }
       mat <- if (is.list(x) && !is.null(x$mat)) x$mat else x
       cn <- colnames(mat) %||% character(0)
       rn <- rownames(mat) %||% character(0)
@@ -532,6 +563,7 @@ wb_attach_apply <- function(bundle,
     return(invisible(list(validated = TRUE, validation = chk, normalized = norm)))
   }
 
+  genome_outputs <- .wb_attach_genome_outputs(norm$matrices)
   .wb_with_mutation_context(bundle = bundle, route = "ingestion", code = {
   run_attach <- function() {
     wb_attach_to_cells(
@@ -563,11 +595,12 @@ wb_attach_apply <- function(bundle,
     }
     .wb_record_declared_ingestion(
       bundle = bundle, transaction_name = "attach_apply",
-      matrix_ids = names(norm$matrices %||% list()),
+      matrix_ids = names(Filter(function(x) !.wb_attach_genome_only(x), norm$matrices)),
       space_ids = names(norm$spaces %||% list()),
       source = source, created_by = created_by,
       metadata_fields = res$metadata$fields %||% NULL,
-      additional_outputs = .wb_attach_genome_outputs(norm$matrices)
+      additional_outputs = genome_outputs,
+      retain_outputs = names(genome_outputs)
     )
   } else {
     con <- bundle$con
@@ -594,12 +627,15 @@ wb_attach_apply <- function(bundle,
         }
         .wb_record_declared_ingestion(
           bundle = bundle, transaction_name = "attach_apply",
-          matrix_ids = names(norm$matrices %||% list()),
+          matrix_ids = names(Filter(function(x) !.wb_attach_genome_only(x), norm$matrices)),
           space_ids = names(norm$spaces %||% list()),
           source = source, created_by = created_by,
           transaction_open = TRUE,
           metadata_fields = r0$metadata$fields %||% NULL,
-          additional_outputs = .wb_attach_genome_outputs(norm$matrices)
+          additional_outputs = genome_outputs,
+          matrix_metadata_inputs = lapply(Filter(function(x) isTRUE(x$metadata_only),
+            r0$matrices), function(x) x$count_identity),
+          retain_outputs = names(genome_outputs)
         )
         list(result = r0, artifact_id = a0)
       }),

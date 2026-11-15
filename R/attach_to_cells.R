@@ -70,6 +70,10 @@ wb_attach_to_cells <- function(
     if (!is.null(matrices) && length(matrices)) {
       for (nm in names(matrices)) {
         x <- matrices[[nm]]
+        if (.wb_attach_genome_only(x)) {
+          cands <- c(cands, wb_cells_with_matrix(bundle, nm))
+          next
+        }
         mat <- if (is.list(x) && !is.null(x$mat)) x$mat else x
         if (!is.null(colnames(mat))) cands <- c(cands, as_chr(colnames(mat)))
       }
@@ -173,12 +177,46 @@ wb_attach_to_cells <- function(
   # 3) MATRICES ATTACH (BPCells fragments + registry)
   # ============================================================
   if (!is.null(matrices) && length(matrices)) {
-    .wb_require_pkg("BPCells", "matrix attach")
-    .wb_require_pkg("Matrix", "matrix attach")
+    if (any(vapply(matrices, function(x) !.wb_attach_genome_only(x), logical(1)))) {
+      .wb_require_pkg("BPCells", "matrix attach")
+      .wb_require_pkg("Matrix", "matrix attach")
+    }
 
     for (matrix_id in names(matrices)) {
       x <- matrices[[matrix_id]]
       declaration <- .wb_attach_matrix_declaration(bundle, matrix_id, x)
+      if (isTRUE(declaration$metadata_only)) {
+        .wb_assert(all(wb_cells_with_matrix(bundle, matrix_id) %in% keep),
+          "Metadata-only genome binding cannot restrict the existing matrix cell axis.")
+        certificate <- wb_entity_certificate(bundle, "matrix", matrix_id)
+        .wb_assert(identical(certificate$identity$verification_status, "content_verified"),
+          "Metadata-only genome binding requires a content-verified existing count producer; payload identity is absent or altered.")
+        fragments <- wb_matrix_fragments(bundle, matrix_id)
+        registered <- wb_feature_ids(bundle, matrix_id)
+        observed <- rep(FALSE, length(registered))
+        for (axis_json in fragments$feature_ids_json) {
+          positions <- match(as.character(jsonlite::fromJSON(axis_json)), registered)
+          .wb_assert(!anyNA(positions),
+            "Existing matrix feature registry differs from its authenticated fragment axis.")
+          observed[positions] <- TRUE
+        }
+        .wb_assert(all(observed),
+          "Existing matrix feature registry differs from its authenticated fragment axis.")
+        intervals <- declaration$intervals
+        if (!is.null(intervals)) {
+          stmt <- DBI::dbSendStatement(con,
+            "UPDATE features SET chr=?, start=?, end=? WHERE matrix_id=? AND feature_id=?;")
+          tryCatch(DBI::dbBind(stmt, list(intervals$chr, intervals$start, intervals$end,
+            rep(matrix_id, nrow(intervals)), intervals$feature_id)),
+            finally = DBI::dbClearResult(stmt))
+        }
+        wb_matrix_set_genome(bundle, matrix_id, declaration$organism,
+          declaration$genome_build, declaration$genome_provider)
+        report$matrices[[matrix_id]] <- list(metadata_only = TRUE,
+          n_features = length(registered), n_cells = length(wb_cells_with_matrix(bundle, matrix_id)),
+          count_identity = certificate$identity[c("content_sha256", "content_identity_scheme")])
+        next
+      }
       mat <- if (is.list(x) && !is.null(x$mat)) x$mat else x
 
       layer <- if (is.list(x) && !is.null(x$layer)) x$layer else "counts"
