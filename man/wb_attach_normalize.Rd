@@ -27,7 +27,8 @@ wb_attach_normalize(
 (exactly \code{feature_id}, \code{chr}, \code{start}, \code{end}, exact axis coverage) and
 \code{coordinate_system} (\code{1-based-closed} or \code{0-based-half-open}). Coordinates
 are stored one-based closed; feature IDs remain unchanged. Genome
-declarations require atomic apply and cannot replace known metadata.}
+declarations cannot replace known metadata. Genome-bearing attachments,
+including existing genome-associated matrices, require atomic apply.}
 }
 \value{
 list(cell_ids, metadata, spaces, matrices, report)

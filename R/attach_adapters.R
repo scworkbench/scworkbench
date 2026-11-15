@@ -97,6 +97,17 @@
     table_type = "matrix_genome_declarations", entity_kind = "matrix"))
 }
 
+.wb_attach_requires_genome_transaction <- function(bundle, matrices) {
+  declared <- any(vapply(matrices, function(x) is.list(x) &&
+    any(c("organism", "genome_build", "genome_provider", "feature_intervals",
+      "coordinate_system") %in% names(x)), logical(1)))
+  if (declared || !length(matrices)) return(declared)
+  existing <- wb_matrices(bundle, include_history = TRUE)
+  existing <- existing[existing$matrix_id %in% names(matrices), , drop = FALSE]
+  any(vapply(existing[c("organism", "genome_build", "genome_provider")],
+    function(values) any(!is.na(values) & nzchar(values)), logical(1)))
+}
+
 # Attach adapter layer (non-breaking wrappers)
 
 .wb_att_or <- function(x, y) if (is.null(x)) y else x
@@ -217,7 +228,8 @@
 #'   (exactly `feature_id`, `chr`, `start`, `end`, exact axis coverage) and
 #'   `coordinate_system` (`1-based-closed` or `0-based-half-open`). Coordinates
 #'   are stored one-based closed; feature IDs remain unchanged. Genome
-#'   declarations require atomic apply and cannot replace known metadata.
+#'   declarations cannot replace known metadata. Genome-bearing attachments,
+#'   including existing genome-associated matrices, require atomic apply.
 #' @param strict If TRUE, stop on errors
 #' @return list(valid, errors, warnings, inferred_cell_ids, n_target, n_existing, n_missing, details)
 #' @export
@@ -493,9 +505,7 @@ wb_attach_apply <- function(bundle,
   apply_mode <- match.arg(apply_mode)
   .wb_assert(is.null(metadata) || identical(apply_mode, "atomic"),
              "Metadata attachment requires apply_mode='atomic' so values, identity, and provenance publish together.")
-  genome_declared <- any(vapply(matrices, function(x) is.list(x) &&
-    any(c("organism", "genome_build", "genome_provider", "feature_intervals",
-      "coordinate_system") %in% names(x)), logical(1)))
+  genome_declared <- .wb_attach_requires_genome_transaction(bundle, matrices)
   .wb_assert(!genome_declared || identical(apply_mode, "atomic"),
     "Genome attachment requires apply_mode='atomic'.")
   chk <- wb_attach_validate(

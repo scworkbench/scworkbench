@@ -64,6 +64,18 @@ test_attach_genome_contract <- function(bundle_dir = NULL) {
   rejects(wb_matrix_set_genome(b, 'peaks', 'mouse', 'hg38')) # guard retained
   stopifnot(identical(as.matrix(wb_matrix_read_features(b, 'peaks', ids,
     colnames(counts))), as.matrix(counts)))
+  # Genome-bearing existing matrices require atomic attachment even when the
+  # caller supplies a raw count fragment without repeating genome metadata.
+  one <- counts[1, 1, drop = FALSE]; colnames(one) <- 'c2'
+  before_fragments <- wb_matrix_fragments(b, 'peaks')
+  before_matrices <- wb_matrices(b)
+  rejects(wb_attach_apply(b, matrices = list(peaks = one), apply_mode = 'best_effort'))
+  stopifnot(identical(wb_features(b, 'peaks'), peaks),
+    identical(wb_matrix_fragments(b, 'peaks'), before_fragments),
+    identical(wb_matrices(b), before_matrices))
+  rejects(wb_attach_apply(b, matrices = list(peaks = one)))
+  stopifnot(identical(wb_features(b, 'peaks'), peaks),
+    identical(wb_matrix_fragments(b, 'peaks'), before_fragments))
   wb_close_bundle(b)
   moved <- paste0(root, '_relocated'); stopifnot(file.rename(root, moved))
   b <- wb_open_bundle(moved, read_only = TRUE)

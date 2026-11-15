@@ -42,7 +42,11 @@ an existing declared matrix must preserve its layer/type and existing metadata;
 explicit intervals must describe its exact feature axis. Matrix fragments still
 require disjoint cell identities: attachment cannot replace counts. Uncovered
 cells remain uncovered. `missing="NA"` distinguishes coverage from observed zeros.
-Genome-bearing plans require `apply_mode="atomic"`; failed publication rolls
+Genome-bearing plans require `apply_mode="atomic"`, including raw count
+fragments targeting a matrix with an existing genome association. Existing
+immutable source identity may also reject an append even when fragment cell
+identities are disjoint; use a new matrix ID for new scientific content.
+Failed publication rolls
 back registry, provenance and newly written payloads. `wb_ingest_apply()` shares
 these declaration checks for new cells. The low-level genome setter retains its
 assembly/ingestion guard.

@@ -414,9 +414,7 @@ wb_ingest_apply <- function(bundle,
   if (!is.null(source_identity)) source_identity <- wb_source_preflight(source_identity, verify_files=TRUE, strict=TRUE)$source_identity
   .wb_assert_bundle_writable(bundle, "ingestion")
   apply_mode <- match.arg(apply_mode)
-  genome_declared <- any(vapply(matrices, function(x) is.list(x) &&
-    any(c("organism", "genome_build", "genome_provider", "feature_intervals",
-      "coordinate_system") %in% names(x)), logical(1)))
+  genome_declared <- .wb_attach_requires_genome_transaction(bundle, matrices)
   .wb_assert(!genome_declared || identical(apply_mode, "atomic"),
     "Genome ingestion requires apply_mode='atomic'.")
   .wb_assert(is.null(metadata) || identical(apply_mode, "atomic"),
