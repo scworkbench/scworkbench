@@ -50,6 +50,8 @@
     if (!output$name %in% result$published_outputs) next
     if (!identical(output, .wb_promotion_retirement_reference(output)) ||
         present(file.path(call, "outputs", output$name, "payload.rds"))) return(TRUE)
+    if (output$kind == "cell_vector_family" &&
+        present(file.path(call, "outputs", output$name, "values.h5"))) return(TRUE)
     if (all_published && output$kind == "graph" &&
         any(vapply(file.path(call, "outputs", output$name,
           c("graph.parts.ndjson", "payload.json")), present, logical(1)))) return(TRUE)
@@ -107,6 +109,26 @@
     checked <- .wb_operation_pack_record_validate(call, bundle = workspace$bundle,
         .read_connection = read_connection)
     .wb_operation_pack_assert(isTRUE(checked$ok), "PRIMITIVE_OUTPUT_INVALID", "Committed retirement changed invocation validity.")
+    # Numerical staging copies retire only here, after exact invocation/output
+    # publication has been authenticated by the ordinary receipt owner. A
+    # retained source path supplied to another promotion is never a candidate.
+    for (output in checked$ledger$outputs) if (output$kind == "cell_vector_family" &&
+        output$name %in% checked$published_outputs) {
+      candidate <- file.path(call, "outputs", output$name, "values.h5")
+      if (!file.exists(candidate)) next
+      native <- .wb_pack_published_primitive(workspace$bundle, checked$ledger$run_id,
+        output$name, .read_connection = read_connection)$value
+      .wb_operation_pack_assert(.wb_family_rectangular(native) && !.wb_family_owned(native),
+        "PRIMITIVE_OUTPUT_INVALID", "Family staging copy has no exact retained compact primary.")
+      primary <- .wb_family_payload_file(workspace$bundle, native, verify = TRUE)
+      primary <- normalizePath(primary, winslash = "/", mustWork = TRUE)
+      .wb_operation_pack_assert(!.wb_path_inside(primary, call) &&
+        identical(.wb_prov_sha256_file(candidate), native$rectangular$payload$sha256),
+        "PRIMITIVE_OUTPUT_INVALID", "Family staging copy differs from its authenticated retained primary.")
+      .wb_promotion_transaction_fault("before_retire_payload", workspace = workspace, path = candidate)
+      unlink(candidate, force = TRUE)
+      .wb_promotion_transaction_fault("after_retire_payload", workspace = workspace, path = candidate)
+    }
     # A matrix may keep its sole primary fragments in the invocation. That
     # does not make an authenticated duplicate input-model tree primary.
     reads <- file.path(call, "model_payload_reads")

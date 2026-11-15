@@ -60,15 +60,20 @@
   if (verify) {
     .wb_assert(identical(.wb_prov_sha256_file(path), descriptor$sha256),
       "Rectangular family payload bytes differ from their retained integrity identity.")
-    header <- rhdf5::h5ls(path, all = TRUE, recursive = FALSE)
-    .wb_assert(nrow(header) == 1L && identical(header$name, "values") &&
-      identical(header$otype, "H5I_DATASET") && identical(header$dclass, "FLOAT") &&
-      header$dtype %in% c("H5T_IEEE_F64LE", "H5T_IEEE_F64BE") &&
-      identical(as.integer(header$rank), 2L) &&
-      identical(as.integer(strsplit(header$dim, " x ", fixed = TRUE)[[1L]]), descriptor$dimensions),
-      "Rectangular family payload must retain its exact float64 dataset dimensions.")
+    .wb_family_payload_header(path, descriptor$dimensions)
   }
   path
+}
+
+.wb_family_payload_header <- function(path, dimensions) {
+  header <- rhdf5::h5ls(path, all = TRUE, recursive = FALSE)
+  .wb_assert(nrow(header) == 1L && identical(header$name, "values") &&
+    identical(header$otype, "H5I_DATASET") && identical(header$dclass, "FLOAT") &&
+    header$dtype %in% c("H5T_IEEE_F64LE", "H5T_IEEE_F64BE") &&
+    identical(as.integer(header$rank), 2L) &&
+    identical(as.integer(strsplit(header$dim, " x ", fixed = TRUE)[[1L]]), dimensions),
+    "Rectangular family payload must retain its exact float64 dataset dimensions.")
+  invisible(TRUE)
 }
 
 .wb_family_source_axes <- function(x) attr(x, "family_source_axes", exact = TRUE) %||%
@@ -91,12 +96,15 @@
     ki <- match(admitted_keys, axes$keys); ci <- match(admitted_cells, axes$cells)
     .wb_assert(!anyNA(ki) && !anyNA(ci), "Selected family axes exceed their payload.")
     path <- .wb_family_payload_file(bundle, x, verify)
+    .wb_family_payload_header(path, x$rectangular$payload$dimensions)
     # rhdf5 expects sorted unique physical indices. Restore requested order only
     # after the bounded hyperslab has been read.
     ks <- sort(ki); cs <- sort(ci)
     block <- matrix(rhdf5::h5read(path, "values", index = list(ks, cs)), length(ks), length(cs))
     block <- block[match(ki, ks), match(ci, cs), drop = FALSE]
   }
+  .wb_assert(is.double(block) && !any(is.nan(block) | is.infinite(block)),
+    "Selected family values must be finite doubles or NA_real_.")
   rr <- which(keys %in% admitted_keys); cc <- which(cells %in% admitted_cells)
   out[rr, cc] <- block[match(keys[rr], admitted_keys), match(cells[cc], admitted_cells), drop = FALSE]
   out
@@ -272,7 +280,6 @@
   relative <- file.path("artifact_payloads", artifact_id)
   pending <- .wb_promotion_workspace_path(workspace, relative)
   dir.create(pending, recursive = TRUE, showWarnings = FALSE)
-  original_path <- NULL
   if (.wb_family_owned(prim)) {
     .wb_family_write_values(prim, file.path(pending, "values.h5"))
     prim["value"] <- list(NULL)
@@ -282,14 +289,12 @@
   } else {
     original <- .wb_family_payload_file(bundle, prim, TRUE, workspace)
     .wb_assert(file.copy(original, file.path(pending, "values.h5")), "Could not retain family numerical payload.")
-    original_path <- prim$rectangular$payload$path
   }
   prim$rectangular$payload$path <- file.path(relative, "values.h5")
   prim$rectangular$payload$manifest_path <- file.path(relative, "payload.rds")
   prim <- .wb_family_bind_file(prim, file.path(pending, "values.h5"))
   saveRDS(.wb_family_stored_value(prim), file.path(pending, "payload.rds"), version = 3L, compress = FALSE)
   descriptor <- .wb_family_descriptor(bundle, prim, workspace)
-  if (!is.null(original_path)) .wb_promotion_workspace_retire_after_commit(workspace, original_path)
   prov <- .wb_prov_json(run, parent_artifacts, output_name = out_name,
     primitive_payload = descriptor)
   DBI::dbExecute(bundle$con, paste0("INSERT INTO artifacts(artifact_id,type,name,description,created_at,created_by,",

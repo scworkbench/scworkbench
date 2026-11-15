@@ -67,7 +67,14 @@ Core owns float64 storage and atomic publication. `row_order` preserves the
 scientific identity of the corresponding legacy long vectors; NA and negative
 zero remain distinct. Existing irregular families keep their long-vector route.
 Use `wb_read_cell_vector_family()` or `wb_resolve_cell_vector()` for selected
-values. Typed pack family readers accept `keys` and `cells` and return ordinary
+values. Legacy SQL family getters authenticate the complete retained payload
+before returning. Compact selected getters instead verify retained metadata,
+dataset shape/type, and selected value validity, then read only the requested
+hyperslab. A finite numerical alteration can therefore be returned by a direct
+compact slice until an explicit certificate, deep validation, or authenticated
+operation input binding verifies the complete physical payload and scientific
+identity. This validation timing difference keeps selected reads bounded.
+Typed pack family readers accept `keys` and `cells` and return ordinary
 bounded family blocks; their authenticated context includes both axes.
 `wb_art_load()` and unselected `wb_primitive_to_table()` explicitly materialize
 the full family under `scworkbench.max_dense_materialize_mb` (default 256 MiB).

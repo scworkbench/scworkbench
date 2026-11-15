@@ -25,6 +25,16 @@ test_rectangular_family_identity_and_selection_contract <- function() {
     id <- promoted$promoted$artifact_id[[1L]]
     stopifnot(identical(scworkbench::wb_art_load(bundle, id), plain),
       DBI::dbGetQuery(bundle$con, "SELECT COUNT(*) n FROM artifact_pseudotime;")$n == 0L)
+    retained <- scworkbench:::.wb_family_artifact_reference(bundle, id)
+    source_path <- attr(retained, "family_payload_file", exact = TRUE)
+    clone_run <- scworkbench::wb_new_run("slingshot_adopt",
+      inputs = list(parents = character(), cell_set = "all"),
+      outputs = list(pseudotime = retained))
+    clone_session <- scworkbench::wb_session_add_run(scworkbench::wb_session_new(), clone_run)
+    cloned <- scworkbench::wb_session_promote_current(bundle, clone_session, outputs = "pseudotime")
+    stopifnot(file.exists(source_path), identical(scworkbench::wb_art_load(bundle, id), plain),
+      identical(scworkbench::wb_art_load(bundle, cloned$promoted$artifact_id[[1L]]), plain),
+      scworkbench::wb_entity_certificate(bundle, 'artifact', id)$identity$verification_status == 'content_verified')
     stage <- file.path(root, paste0("stage-", layout)); dir.create(stage)
     backed <- scworkbench:::.wb_family_write(bundle, primitive, stage, "scores")
     stopifnot(identical(identity, scworkbench:::.wb_prov_payload_identity(bundle, backed)),
