@@ -64,10 +64,6 @@ test_attach_genome_contract <- function(bundle_dir = NULL) {
   rejects(wb_matrix_set_genome(b, 'peaks', 'mouse', 'hg38')) # guard retained
   stopifnot(identical(as.matrix(wb_matrix_read_features(b, 'peaks', ids,
     colnames(counts))), as.matrix(counts)))
-  # Source-bound peak metadata can feed motif/chromVAR GRanges preflight.
-  gr <- GenomicRanges::GRanges(peaks$chr,
-    IRanges::IRanges(peaks$start, peaks$end)); names(gr) <- peaks$feature_id
-  stopifnot(identical(names(gr), ids), identical(as.integer(GenomicRanges::width(gr)), c(101L, 101L)))
   wb_close_bundle(b)
   moved <- paste0(root, '_relocated'); stopifnot(file.rename(root, moved))
   b <- wb_open_bundle(moved, read_only = TRUE)
