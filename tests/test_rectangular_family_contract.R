@@ -93,3 +93,44 @@ test_rectangular_family_identity_and_selection_contract <- function() {
   }
   TRUE
 }
+
+# Intrinsic rectangular axes must prove the same explicit selection order as
+# long tuples, including when key and cell counts differ.
+test_rectangular_family_explicit_selection_retention <- function() {
+  operation <- "proof::shape"
+  source <- list(distribution_identity = list(id = "source"),
+    operation_definition_identities = setNames(list(list(id = "definition")), operation))
+  cells <- c("c8", "c2", "c5", "c1")
+  keys <- c("k3", "k1", "k2")
+  inputs <- list(execution_inputs = list(resolved = list(matrix = list(kind = "matrix", matrix_id = "m"))),
+    primitive_source_occurrences = list(matrix = list(kind = "matrix", entity_id = "m", content_identity = list(id = "content"))),
+    user_inputs = list(matrix = "m", cell_ids = cells),
+    coverage = list(per_input = list(matrix = list(coverage_mode = "cell_indexed"))), effective_n = 4L)
+  ledger <- list(operation = operation, parameters = list(), source = list(
+    distribution = source$distribution_identity, definition = source$operation_definition_identities[[operation]]),
+    inputs = list(list(name = "matrix", kind = "matrix", matrix_id = "m", source = list(
+      reference = "matrix:m", content_identity = list(id = "content"), producer_occurrence = NULL))))
+  matches <- function(cell_ids, cell_keys, rectangular = FALSE, bound_inputs = inputs)
+    scworkbench:::.wb_pack_call_matches(ledger, operation, list(), source, bound_inputs,
+      cell_ids, cell_keys, rectangular_family = rectangular)
+  stopifnot(matches(cells, keys, TRUE), !matches(rev(cells), keys, TRUE),
+    !matches(cells[-1], keys, TRUE), !matches(c(cells[-1], "foreign"), keys, TRUE))
+  for (cell_major in c(TRUE, FALSE)) {
+    long_cells <- if (cell_major) rep(cells, each = length(keys)) else rep(cells, times = length(keys))
+    long_keys <- if (cell_major) rep(keys, times = length(cells)) else rep(keys, each = length(cells))
+    stopifnot(matches(long_cells, long_keys), !matches(rev(long_cells), long_keys))
+  }
+  # Sparse family inputs may legitimately reduce the cell axis after selecting
+  # keys, but still must retain exact membership and order.
+  family_inputs <- inputs
+  family_inputs$execution_inputs$resolved$matrix$kind <- "cell_vector_family"
+  family_inputs$primitive_source_occurrences$matrix$entity_id <- "artifact:a"
+  family_ledger <- ledger
+  family_ledger$inputs[[1]] <- list(name = "matrix", kind = "cell_vector_family", matrix_id = NULL,
+    source = list(reference = "artifact:a", content_identity = list(id = "content"), producer_occurrence = NULL))
+  ledger <- family_ledger
+  stopifnot(matches(cells[c(1, 3)], keys, TRUE, family_inputs),
+    !matches(cells[c(3, 1)], keys, TRUE, family_inputs),
+    !matches(c("c8", "foreign"), keys, TRUE, family_inputs))
+  TRUE
+}

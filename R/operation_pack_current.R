@@ -1057,7 +1057,8 @@
     .wb_operation_pack_assert(isTRUE(checked$ok) && identical(checked$ledger$completion, "complete") &&
       .wb_pack_call_matches(checked$ledger, run$op_name, run$params, run$operation_pack, run$inputs,
         if (primitive$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) primitive$cell_id else NULL,
-        if (primitive$kind %in% c("cell_vector_family", "relation_family")) primitive$key else NULL) &&
+        if (primitive$kind %in% c("cell_vector_family", "relation_family")) primitive$key else NULL,
+        rectangular_family = .wb_family_rectangular(primitive)) &&
       (if (primitive$kind == "graph") all(vapply(c("content_identity", "binding_identity", "descriptor_identity"),
         function(field) identical(checked$retained_payloads[[output]][[field]], primitive[[field]]), logical(1))) else
       if (primitive$kind == "model_ref") all(vapply(c(
@@ -1090,7 +1091,8 @@
 }
 
 # Compare actual call facts, without another persisted hash/witness layer.
-.wb_pack_call_matches <- function(ledger, operation, params, source, inputs, cell_ids = NULL, cell_keys = NULL) {
+.wb_pack_call_matches <- function(ledger, operation, params, source, inputs, cell_ids = NULL, cell_keys = NULL,
+    rectangular_family = FALSE) {
   same <- function(x, y) identical(.wb_operation_pack_canonical_json(x),
     .wb_operation_pack_canonical_json(y))
   # Canonical run params include engine controls as well as scientific params.
@@ -1155,6 +1157,17 @@
   if (!is.null(cell_ids) && length(coverage) == 1L &&
       identical(coverage[[1L]]$coverage_mode, "cell_indexed")) {
     selected <- unlist(inputs$user_inputs$cell_ids, use.names = FALSE)
+    # Rectangular families store intrinsic axes, rather than parallel tuples.
+    # Every key has the same ordered cell axis, so prove its exact selected
+    # order once without expanding the Cartesian product.
+    selected_order_matches <- function() {
+      if (isTRUE(rectangular_family))
+        return(identical(cell_ids, selected[selected %in% cell_ids]))
+      all(vapply(unique(cell_keys), function(key) {
+        member <- cell_ids[cell_keys == key]
+        identical(member, selected[selected %in% member])
+      }, logical(1)))
+    }
     if (length(resolved) == 1L && identical(resolved[[1L]]$kind, "relation_family")) {
       if (length(unique(cell_ids)) != inputs$effective_n ||
           (length(selected) && !all(cell_ids %in% selected))) return(FALSE)
@@ -1165,18 +1178,12 @@
       n <- length(unique(cell_ids))
       if (n < 1L || n > inputs$effective_n ||
           (length(selected) && !all(cell_ids %in% selected))) return(FALSE)
-      if (!is.null(cell_keys) && length(selected) && !all(vapply(unique(cell_keys), function(key) {
-        member <- cell_ids[cell_keys == key]
-        identical(member, selected[selected %in% member])
-      }, logical(1)))) return(FALSE)
+      if (!is.null(cell_keys) && length(selected) && !selected_order_matches()) return(FALSE)
     } else if (is.null(cell_keys)) {
       if (length(cell_ids) != inputs$effective_n ||
           (length(selected) && !identical(cell_ids, selected[selected %in% cell_ids]))) return(FALSE)
     } else if (length(unique(cell_ids)) != inputs$effective_n ||
-      (length(selected) && !all(vapply(unique(cell_keys), function(key) {
-        member <- cell_ids[cell_keys == key]
-        identical(member, selected[selected %in% member])
-      }, logical(1))))) return(FALSE)
+      (length(selected) && !selected_order_matches())) return(FALSE)
   }
   TRUE
 }
