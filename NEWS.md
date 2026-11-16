@@ -1,5 +1,7 @@
 # scworkbench 0.1.11
 
+- Adopt scwbATAC 0.1.3 in the seven-pack standard profile: 71 packed and five core operations, including managed chromVAR fit/apply.
+
 - Matrix-trained contained models can declare an explicit non-embedding form,
   retaining fitted matrix/axes, native model and summary closure without a space.
   Existing paired-space linkage and identity paths remain unchanged.

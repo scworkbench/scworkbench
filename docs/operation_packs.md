@@ -1,6 +1,6 @@
 # Operation packs
 
-Core exposes five operations. Installed packs contribute methods only after explicit process-local activation. The seven source-pinned standard-profile packs contribute 69 methods, for 74 including core. Optional `scwbNetworks` contributes nine methods separately. Test fixtures are not production profile members. Counts describe the declared catalog; exact source locks, installed receipts and scoped qualification establish the distribution's provenance.
+Core exposes five operations. Installed packs contribute methods only after explicit process-local activation. The seven source-pinned standard-profile packs contribute 71 methods, for 76 including core. Optional `scwbNetworks` contributes nine methods separately. Test fixtures are not production profile members. Counts describe the declared catalog; exact source locks, installed receipts and scoped qualification establish the distribution's provenance.
 
 The sole executable declaration is `scworkbench.operation_pack.current`, validated against installed `protocol/operation-contract.schema.json`. Packs use R entry points and callbacks of the form `function(readers, writers, params, context)`. An R-owned scientific method may invoke its own declared Python dependencies; native Python operation-pack distribution activation and historical operation ABI routing are retired. The standalone Python bridge remains separate.
 

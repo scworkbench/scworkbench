@@ -30,7 +30,7 @@ wb_operation_pack_capabilities()
 Core alone exposes five operations: `feature_set_import`,
 `feature_set_namespace_transfer`, `cell_set_derive`, `metadata_cell_vector`,
 and `slingshot_adopt`. The seven source-pinned standard-profile packs contain
-69 methods, for 74 with core after explicit process-local activation. Optional
+71 methods, for 76 with core after explicit process-local activation. Optional
 `scwbNetworks` adds nine methods separately and is not a standard-profile member.
 Exact source locks and installation receipts identify the qualified distribution;
 a count or package version alone does not establish compatibility.
@@ -43,7 +43,7 @@ a count or package version alone does not establish compatibility.
 | scwbRepresentation | Representations and neighbours | 7 | current |
 | scwbTrajectory | Trajectory analysis | 26 | current |
 | scwbLatent | Model-bound latent spaces | 6 | current |
-| scwbATAC | Motif activity | 1 | current |
+| scwbATAC | Motif activity and reusable healthy-reference fit/apply | 3 | current |
 
 For an explicitly installed compatible current R pack, activation is:
 

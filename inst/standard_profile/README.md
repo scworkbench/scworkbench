@@ -8,12 +8,12 @@ or ambient discovery mechanism.
 The profile lock names the exact source commits, package versions, original
 manifest bytes and canonical manifest identities for scwbStatistics,
 scwbGenePrograms, scwbRNA, scwbRepresentation, scwbTrajectory, scwbLatent and
-scwbATAC. Those packs contribute 69 normal scientific operations; core
+scwbATAC. Those packs contribute 71 normal scientific operations; core
 contributes five. Protocol/conformance fixtures are not part of the profile.
 
 The source lock is the exact current tuple; this README does not maintain a
 parallel set of abbreviated Git pins. Core contributes five operations and the
-seven packs contribute 69, for 74 after explicit activation. Declaration help
+seven packs contribute 71, for 76 after explicit activation. Declaration help
 text changes can change manifest/definition identities even when scientific
 parameters and computations stay unchanged; regenerate locks and receipts from
 the reviewed sources rather than reusing an older installed-instance receipt.
