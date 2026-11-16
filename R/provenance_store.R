@@ -1533,6 +1533,9 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
     for (rid in topo) {
       run <- runs[[rid]]
       if (is.null(run) || !wb_is_run(run)) next
+      # Observe prior membership before inserting this snapshot's run row.
+      # Our new uncommitted row is not an earlier published occurrence.
+      prior_run <- .wb_run_is_committed(bundle, rid)
 
       params_json <- .wb_execution_settings_json(.wb_json_sanitize(run$params %||% list()))
       inputs_json <- .wb_execution_settings_json(.wb_json_sanitize(run$inputs %||% list()))
@@ -1693,7 +1696,7 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
         for (nm in names(outs)) {
           prim <- outs[[nm]]
           art_id <- artifact_map[[paste0(rid, "::", nm)]] %||% NA_character_
-          if ((is.na(art_id) || !nzchar(art_id)) && .wb_run_is_committed(bundle, rid)) {
+          if ((is.na(art_id) || !nzchar(art_id)) && prior_run) {
             prior <- .wb_pack_published_primitive(bundle, rid, nm)
             if (isTRUE(prior$published)) { prim <- prior$value; art_id <- prior$artifact_id }
           }
