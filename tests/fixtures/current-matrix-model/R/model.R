@@ -37,3 +37,21 @@
     basis_sum = as.numeric(colSums(values)), stringsAsFactors = FALSE))
   invisible(NULL)
 }
+
+.fit_reference_impl <- function(readers, writers, params, context, emit_summary) {
+  values <- .collect(readers$chunks, context$inputs$matrix, params$chunk_size)
+  if (emit_summary) .table(writers, "fit_summary", data.frame(engine = "matrixmodeltest",
+    n_features = nrow(values), n_cells = ncol(values), stringsAsFactors = FALSE))
+  tree <- writers$open_model_tree("model")
+  jsonlite::write_json(list(features = as.list(rownames(values)),
+    totals = as.list(rowSums(values))), tree$path("state.json"), auto_unbox = TRUE)
+  model <- scworkbench::wb_prim_model_ref(params$model_id_out, "", engine = "matrixmodeltest")
+  model$model_type <- "reference_totals"
+  tree$finish(model)
+  invisible(NULL)
+}
+
+.fit_reference <- function(readers, writers, params, context)
+  .fit_reference_impl(readers, writers, params, context, TRUE)
+.fit_reference_only <- function(readers, writers, params, context)
+  .fit_reference_impl(readers, writers, params, context, FALSE)

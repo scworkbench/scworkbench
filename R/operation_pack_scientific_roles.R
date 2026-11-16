@@ -898,7 +898,7 @@
             .wb_operation_pack_v3_dfa_reopen(bundle, list(), linkage, file.path(stage, grant$relative_root), phase = "audit")
             next
         }
-        if (identical(as.character(linkage$schema %||% "")[1], "scworkbench.operation_pack.matrix_model_source_linkage.v1")) {
+        if (as.character(linkage$schema %||% "")[1] %in% c("scworkbench.operation_pack.matrix_model_source_linkage.v1", "scworkbench.operation_pack.matrix_model_source_linkage.v2")) {
             matrix_id <- as.character(linkage$source_matrix_id)[1]
             snapshot <- .wb_operation_pack_v3_phase5_primitive_identity(.wb_operation_pack_v3_matrix_identity_bundle(bundle,
                 matrix_id), wb_prim_matrix(matrix_id))

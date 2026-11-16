@@ -1,3 +1,12 @@
+# scworkbench 0.1.11
+
+- Matrix-trained contained models can declare an explicit non-embedding form,
+  retaining fitted matrix/axes, native model and summary closure without a space.
+  Existing paired-space linkage and identity paths remain unchanged.
+- Ingestion snapshot writes observe prior run membership before inserting the
+  current row, avoiding an unnecessary published-output reader during new-run
+  atomic attachment.
+
 # scworkbench 0.1.9
 
 - Installed JASPAR import supports scalar species and/or taxonomic-group queries,

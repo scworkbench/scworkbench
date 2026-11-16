@@ -209,6 +209,10 @@
             {
               "engine": "matrixmodeltest",
               "model_type": "identity_basis"
+            },
+            {
+              "engine": "matrixmodeltest",
+              "model_type": "reference_totals"
             }
           ],
           "linkage_policy": "authenticated_existing_source_and_cell_linkage_v1",
@@ -217,6 +221,139 @@
           "call_discipline": "exactly_once"
         }
       ]
+    },
+    {
+      "name": "fit_reference",
+      "qualified_name": "matrixmodeltest::fit_reference",
+      "runner": ".fit_reference",
+      "title": "Fit a matrix reference without an embedding",
+      "description": "Generic contained model and summary from an authenticated matrix.",
+      "inputs": [
+        {
+          "name": "matrix",
+          "kind": "matrix",
+          "participation": "selected",
+          "reader_name": "chunks",
+          "block_size_parameter": "chunk_size",
+          "read_mode": "ordered_cells"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "model",
+          "kind": "model_ref",
+          "matrix_trained_contained_model_closure_policy": {
+            "policy": "matrix_trained_contained_model_closure.v1",
+            "engine": "matrixmodeltest",
+            "model_type": "reference_totals",
+            "primary_path": "state.json",
+            "source_matrix_input": "matrix",
+            "paired_space_output": null,
+            "latent_dimensions_parameter": null,
+            "required_sibling_terminals": [
+              "fit_summary"
+            ],
+            "file_order": "utf8_path_lexicographic_v1",
+            "maximum_file_count": 4,
+            "maximum_total_bytes": 1048576,
+            "model_id_parameter": "model_id_out"
+          }
+        },
+        {
+          "name": "fit_summary",
+          "kind": "obs_table",
+          "table_type": "matrix_model_fit_summary",
+          "entity_kind": "generic"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "chunk_size": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 2
+          },
+          "model_id_out": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "model_id_out"
+        ]
+      },
+      "promotion_closure": {
+        "model": [
+          "model",
+          "fit_summary"
+        ],
+        "fit_summary": [
+          "model",
+          "fit_summary"
+        ]
+      }
+    },
+    {
+      "name": "fit_reference_only",
+      "qualified_name": "matrixmodeltest::fit_reference_only",
+      "runner": ".fit_reference_only",
+      "title": "Fit a matrix reference without an embedding",
+      "description": "Generic contained model and summary from an authenticated matrix.",
+      "inputs": [
+        {
+          "name": "matrix",
+          "kind": "matrix",
+          "participation": "selected",
+          "reader_name": "chunks",
+          "block_size_parameter": "chunk_size",
+          "read_mode": "ordered_cells"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "model",
+          "kind": "model_ref",
+          "matrix_trained_contained_model_closure_policy": {
+            "policy": "matrix_trained_contained_model_closure.v1",
+            "engine": "matrixmodeltest",
+            "model_type": "reference_totals",
+            "primary_path": "state.json",
+            "source_matrix_input": "matrix",
+            "paired_space_output": null,
+            "latent_dimensions_parameter": null,
+            "required_sibling_terminals": [],
+            "file_order": "utf8_path_lexicographic_v1",
+            "maximum_file_count": 4,
+            "maximum_total_bytes": 1048576,
+            "model_id_parameter": "model_id_out"
+          }
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "chunk_size": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 2
+          },
+          "model_id_out": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "model_id_out"
+        ]
+      },
+      "promotion_closure": {
+        "model": [
+          "model"
+        ]
+      }
     }
   ]
 }

@@ -42,3 +42,23 @@ at the ceiling therefore need about 1.5 GiB for these base vectors alone.
 Publication binds database rows in bounded batches, but the incoming primitive
 and its publication data frame are complete. Qualify actual memory and I/O for
 large workloads; schema admission does not establish physical capacity.
+
+## Matrix-trained models without an embedding
+
+A matrix reference model can use the existing
+`matrix_trained_contained_model_closure_policy` with both
+`paired_space_output` and `latent_dimensions_parameter` explicitly `null`.
+Declare `model_id_parameter` as the name of a nonempty string parameter. Only
+model and summary-table outputs belong to this form; `required_sibling_terminals`
+may be empty or name those summaries. Existing paired-space declarations retain
+their original behavior.
+
+Use `writers$open_model_tree()` and finish a `model_ref` whose `model_space_id`
+is the declared operational model ID and whose `in_space_id` is empty. This
+creates no space. Core binds the matrix content, full feature order, selected
+fitted cell order and completed producer closure through the existing retained
+model owner. Consumers use the existing self-linked contained-model reader and
+its exact engine/model-type allowlist. The reader exposes authenticated fitted
+features and cells, without a latent-dimension or fitted-space claim. Payload
+containment, resource bounds, tamper checks, source revalidation and mandatory
+summary closure remain enforced.

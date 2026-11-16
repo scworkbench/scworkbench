@@ -358,8 +358,9 @@
 
 .wb_operation_pack_v3_assert_model_source_linkage <- function(value,
     code = "PYBENCH_INPUT_IDENTITY_MISMATCH", phase = "resolution") {
-  if (identical(as.character(value$schema %||% "")[1],
-      "scworkbench.operation_pack.matrix_model_source_linkage.v1"))
+  if (as.character(value$schema %||% "")[1] %in% c(
+      "scworkbench.operation_pack.matrix_model_source_linkage.v1",
+      "scworkbench.operation_pack.matrix_model_source_linkage.v2"))
     .wb_operation_pack_v3_assert_matrix_model_linkage(value, code, phase)
   else if (identical(as.character(value$schema %||% "")[1],
       "scworkbench.operation_pack.model_source_linkage.v3"))
@@ -531,8 +532,9 @@
       "Self-linked model engine/type is outside its exact allowlist.",
       "resolution")
     linkage <- model$model_source_linkage %||% model$model_linkage %||% list()
-    matrix_trained <- identical(as.character(linkage$schema %||% "")[1],
-      "scworkbench.operation_pack.matrix_model_source_linkage.v1")
+    matrix_trained <- as.character(linkage$schema %||% "")[1] %in% c(
+      "scworkbench.operation_pack.matrix_model_source_linkage.v1",
+      "scworkbench.operation_pack.matrix_model_source_linkage.v2")
     derived_fitted <- identical(as.character(linkage$schema %||% "")[1],
       "scworkbench.operation_pack.model_source_linkage.v3")
     .wb_operation_pack_v3_assert_model_source_linkage(linkage)
@@ -560,7 +562,26 @@
     source_tree_for_linkage <- .wb_operation_pack_v3_model_tree_source(bundle,
       model, engine, model_type)
     fitted_space <- NULL
-    if (matrix_trained) {
+    if (matrix_trained && identical(linkage$schema,
+        "scworkbench.operation_pack.matrix_model_source_linkage.v2")) {
+      matrix_id <- as.character(linkage$source_matrix_id)[1]
+      snapshot <- .wb_operation_pack_v3_phase5_primitive_identity(
+        .wb_operation_pack_v3_matrix_identity_bundle(bundle, matrix_id), wb_prim_matrix(matrix_id))
+      features <- wb_features(bundle, matrix_id)$feature_id
+      available_cells <- wb_cells_with_matrix(bundle, matrix_id)
+      fitted_cells <- as.character(unlist(linkage$fitted_cell_ids, use.names = FALSE))
+      if (!identical(as.character(model$model_space_id), linkage$model_id) ||
+          !identical(as.character(model$in_space_id %||% ""), "") ||
+          !identical(snapshot$sha256, linkage$source_matrix_snapshot_id) ||
+          !identical(snapshot, linkage$source_matrix_content_identity) ||
+          !identical(.wb_operation_pack_v2_identity_plain("scworkbench.feature_order.v1",
+            unname(as.list(features))), linkage$feature_order_identity) ||
+          !all(fitted_cells %in% available_cells))
+        .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
+          "Non-embedding matrix model source, fitted axis or model identity changed.", "resolution")
+      .wb_operation_pack_v3_matrix_model_fitted_space_recheck(bundle,
+        artifact_id, linkage, input_name = input_name, model = model)
+    } else if (matrix_trained) {
       matrix_id <- as.character(linkage$source_matrix_id)[1]
       matrix <- wb_prim_matrix(matrix_id)
       snapshot <- .wb_operation_pack_v3_phase5_primitive_identity(
@@ -894,11 +915,11 @@
             NULL
           if (!is.null(matrix_features)) result$fitted_features <-
             unname(as.character(matrix_features))
-          if (identical(as.character(grant$model_source_linkage$schema %||%
-              "")[1],
-              "scworkbench.operation_pack.matrix_model_source_linkage.v1")) {
-            result$latent_dimension_count <- as.integer(
-              grant$model_source_linkage$latent_dimension_count)
+          if (as.character(grant$model_source_linkage$schema %||% "")[1] %in% c(
+              "scworkbench.operation_pack.matrix_model_source_linkage.v1",
+              "scworkbench.operation_pack.matrix_model_source_linkage.v2")) {
+            if (!is.null(grant$model_source_linkage$latent_dimension_count))
+              result$latent_dimension_count <- as.integer(grant$model_source_linkage$latent_dimension_count)
             result$model_source_linkage <-
               .wb_operation_pack_v2_deep_copy(
                 grant$model_source_linkage)
@@ -958,7 +979,11 @@
         "scworkbench.operation_pack.contained_matrix_model_sibling_write_grant.v1")
       derived <- identical(as.character(grant$schema)[1],
         "scworkbench.operation_pack.sealed_model_sibling_grant.v1")
-      if (matrix_trained && nzchar(as.character(value$in_space_id %||% "")[1]) &&
+      non_embedding <- matrix_trained && is.null(grant$paired_space_output)
+      if (non_embedding && (!identical(as.character(value$in_space_id %||% ""), "") ||
+          !identical(as.character(value$model_space_id), grant$operational_model_id)))
+        .wb_operation_pack_v3_error("PYBENCH_OUTPUT_INVALID", "Non-embedding model must retain its declared model ID without a space claim.", "audit")
+      if (matrix_trained && !non_embedding && nzchar(as.character(value$in_space_id %||% "")[1]) &&
           !identical(as.character(value$in_space_id)[1],
             as.character(grant$paired_space_output$allocated_id)[1]))
         .wb_operation_pack_v3_error("PYBENCH_OUTPUT_INVALID",
@@ -980,9 +1005,8 @@
       if (sibling) value$model_source_linkage <- linkage else
         value$model_linkage <- linkage
       if (matrix_trained) {
-        value$in_space_id <- as.character(
-          grant$paired_space_output$allocated_id)[1]
-        value$model_space_id <- value$in_space_id
+        value$in_space_id <- if (non_embedding) "" else as.character(grant$paired_space_output$allocated_id)[1]
+        value$model_space_id <- if (non_embedding) grant$operational_model_id else value$in_space_id
       }
       value$model_payload_entry <- grant$primary_path
       payload <- file.path(stage_root, "outputs", output, "payload.rds")
@@ -1047,7 +1071,7 @@
 
 .wb_operation_pack_v3_matrix_model_linkage <- function(bundle, policy,
     source, source_record, axis_grant, latent_count, transition_state,
-    paired_fitted_space_id) {
+    paired_fitted_space_id, model_id = NULL) {
   cells <- attr(axis_grant, "operation_pack_v3_cells")
   features <- attr(axis_grant, "operation_pack_v3_features")
   source_bundle <- if (nzchar(as.character(source$matrix_id %||% "")[1]))
@@ -1074,6 +1098,12 @@
     latent_dimension_count = as.integer(latent_count),
     source_matrix_snapshot_id = snapshot$sha256,
     transition_source_state_identity = transition_state)
+  if (is.null(paired_fitted_space_id)) {
+    value$schema <- "scworkbench.operation_pack.matrix_model_source_linkage.v2"
+    value[c("paired_fitted_space_id", "latent_dimension_count")] <- NULL
+    value$model_id <- as.character(model_id)[1]
+    value$fitted_cell_ids <- unname(as.list(cells))
+  }
   value$linkage_identity <- .wb_operation_pack_v2_identity_scoped(
     value$schema, "linkage excluding linkage_identity", value)
   value
@@ -1087,12 +1117,25 @@
     "paired_fitted_space_id",
     "latent_dimension_count", "source_matrix_snapshot_id",
     "transition_source_state_identity", "linkage_identity")
+  non_embedding <- identical(as.character(value$schema %||% "")[1],
+    "scworkbench.operation_pack.matrix_model_source_linkage.v2")
+  if (non_embedding) required <- c(setdiff(required,
+    c("paired_fitted_space_id", "latent_dimension_count")), "model_id", "fitted_cell_ids")
+  cells <- if (non_embedding) as.character(unlist(value$fitted_cell_ids, use.names = FALSE)) else NULL
+  valid_role <- if (non_embedding) {
+    is.list(value$fitted_cell_ids) && all(vapply(value$fitted_cell_ids,
+      function(x) is.character(x) && length(x) == 1L && !is.na(x), logical(1))) &&
+    length(cells) > 0L && !anyNA(cells) && all(nzchar(cells)) && !anyDuplicated(cells) &&
+      is.character(value$model_id) && length(value$model_id) == 1L && !is.na(value$model_id) && nzchar(value$model_id) &&
+      identical(.wb_operation_pack_v2_identity_plain("scworkbench.cell_order.v1", unname(as.list(cells))),
+        value$fitted_cell_order_identity)
+  } else identical(as.character(value$schema %||% "")[1],
+      "scworkbench.operation_pack.matrix_model_source_linkage.v1") &&
+    is.character(value$paired_fitted_space_id) && length(value$paired_fitted_space_id) == 1L &&
+    !is.na(value$paired_fitted_space_id) && nzchar(value$paired_fitted_space_id) &&
+    length(value$latent_dimension_count) == 1L && !is.na(value$latent_dimension_count) && value$latent_dimension_count >= 1L
   if (!is.list(value) || !setequal(names(value), required) ||
-      !identical(as.character(value$schema)[1],
-        "scworkbench.operation_pack.matrix_model_source_linkage.v1") ||
-      !nzchar(as.character(value$source_matrix_id)[1]) ||
-      !nzchar(as.character(value$paired_fitted_space_id)[1]) ||
-      as.integer(value$latent_dimension_count)[1] < 1L)
+      !nzchar(as.character(value$source_matrix_id)[1]) || !isTRUE(valid_role))
     .wb_operation_pack_v3_error(code,
       "Matrix-trained model has incomplete source linkage.", phase)
   .wb_operation_pack_v3_assert_self_identity(value, "linkage_identity",
@@ -1108,10 +1151,12 @@
 .wb_operation_pack_v3_matrix_model_fitted_space_recheck <- function(bundle,
     artifact_id, linkage, fitted_values = NULL, .plan = NULL,
     input_name = NULL, model = NULL) {
+  non_embedding <- identical(linkage$schema, "scworkbench.operation_pack.matrix_model_source_linkage.v2")
   if (!nzchar(as.character(artifact_id)[1]) && !is.null(input_name)) {
     source <- .wb_completed_invocation_source(bundle, input_name, model)
     if (is.null(source)) .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
       "Matrix-trained model lacks its actual completed native producer.", "resolution")
+    if (non_embedding) return(invisible(TRUE)) # completed selected model and its whole closure were authenticated above
     siblings <- Filter(function(x) identical(x$kind, "space") &&
       identical(x$space_id, linkage$paired_fitted_space_id), source$values)
     if (length(siblings) != 1L) .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
@@ -1142,6 +1187,12 @@
     ledger <- checked$ledger
     model <- Filter(function(x) identical(x$name, bindings$output_name[[1L]]) &&
       identical(x$kind, "model_ref"), ledger$outputs %||% list())
+    if (non_embedding) {
+      if (!isTRUE(checked$ok) || !identical(ledger$completion, "complete") || length(model) != 1L)
+        .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
+          "Matrix-trained model differs from its actual completed native producer and sibling closure.", "resolution")
+      return(invisible(TRUE))
+    }
     space <- Filter(function(x) identical(x$kind, "space") &&
       identical(x$space_id, linkage$paired_fitted_space_id), ledger$outputs %||% list())
     rows <- unique(DBI::dbGetQuery(bundle$con, paste0(
@@ -1193,15 +1244,19 @@
     .wb_operation_pack_v3_error("PYBENCH_CAPABILITY_MISMATCH",
       "Matrix-trained model requires the complete authenticated feature axis.",
       "resolution")
-  latent_count <- as.integer(params[[as.character(
+  non_embedding <- is.null(policy$paired_space_output)
+  model_id <- if (non_embedding) as.character(params[[policy$model_id_parameter]] %||% "")[1] else NULL
+  if (non_embedding && (is.na(model_id) || !nzchar(model_id)))
+    .wb_operation_pack_v3_error("PYBENCH_CAPABILITY_MISMATCH", "Non-embedding model requires its explicit operational model ID.", "resolution")
+  latent_count <- if (non_embedding) NULL else as.integer(params[[as.character(
     policy$latent_dimensions_parameter)[1]]])[1]
-  if (is.na(latent_count) || latent_count < 1L || latent_count > 4096L)
+  if (!non_embedding && (is.na(latent_count) || latent_count < 1L || latent_count > 4096L))
     .wb_operation_pack_v3_error("PYBENCH_CAPABILITY_MISMATCH",
       "Matrix-trained latent dimension is outside its bound.", "resolution")
-  paired <- output_records[[as.character(policy$paired_space_output)[1]]]
+  paired <- if (non_embedding) NULL else output_records[[as.character(policy$paired_space_output)[1]]]
   linkage <- .wb_operation_pack_v3_matrix_model_linkage(bundle, policy,
     source, source_record, axis_grant, latent_count, transition_state,
-    as.character(paired$allocated_id)[1])
+    if (non_embedding) NULL else as.character(paired$allocated_id)[1], model_id)
   sibling_names <- as.character(unlist(policy$required_sibling_terminals,
     use.names = FALSE))
   definitions <- stats::setNames(operation$outputs,
@@ -1240,7 +1295,7 @@
       feature_order_identity = linkage$feature_order_identity,
       dimensions = unname(as.list(as.integer(source$dimensions)))),
     model_source_linkage = linkage,
-    paired_space_output = list(name = as.character(
+    paired_space_output = if (non_embedding) NULL else list(name = as.character(
       policy$paired_space_output)[1],
       allocated_id = as.character(paired$allocated_id)[1],
       expected_dimensions = list(as.integer(length(cells)), latent_count),
@@ -1249,6 +1304,7 @@
     model_sibling_closure_identity = closure,
     limits = list(maximum_file_count = as.integer(policy$maximum_file_count),
       maximum_total_bytes = as.integer(policy$maximum_total_bytes)))
+  if (non_embedding) grant$operational_model_id <- model_id
   grant$write_grant_identity <- .wb_operation_pack_v2_identity_scoped(
     grant$schema, "grant excluding write_grant_identity", grant)
   grant

@@ -263,6 +263,17 @@
         if (!is.null(output$matrix_trained_contained_model_closure_policy)) {
           policy <- output$matrix_trained_contained_model_closure_policy
           source <- op$inputs[[match(policy$source_matrix_input, ins)]]
+          non_embedding <- is.null(policy$paired_space_output) && is.null(policy$latent_dimensions_parameter)
+          if (non_embedding) {
+            .wb_operation_pack_assert(identical(source$kind, "matrix") &&
+              policy$model_id_parameter %in% names(op$params_schema$properties) &&
+              identical(op$params_schema$properties[[policy$model_id_parameter]]$type, "string") &&
+              all(unlist(policy$required_sibling_terminals, use.names = FALSE) %in% setdiff(outs, output$name)) &&
+              all(vapply(op$outputs, function(x) x$kind %in% c("model_ref", "obs_table", "feature_table"), logical(1))) &&
+              is.null(output$contained_model_sibling_closure_policy),
+              "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Non-embedding matrix models require their matrix, explicit model ID and native summary closure.")
+            next
+          }
           paired <- op$outputs[[match(policy$paired_space_output, outs)]]
           .wb_operation_pack_assert(identical(source$kind, "matrix") &&
             identical(paired$kind, "space") && identical(paired$axis_source, source$name) &&

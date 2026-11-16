@@ -446,7 +446,7 @@
   for (model_name in names(grants)) {
     matrix_grant <- grants[[model_name]]$descriptor$
       contained_matrix_model_sibling_write_grant %||% NULL
-    if (is.null(matrix_grant)) next
+    if (is.null(matrix_grant) || is.null(matrix_grant$paired_space_output)) next
     paired <- as.character(matrix_grant$paired_space_output$name)[1]
     target <- as.character(matrix_grant$paired_space_output$allocated_id)[1]
     value <- result$outputs[[paired]]
@@ -520,10 +520,14 @@
     if (!is.null(matrix_grant)) {
       result$outputs[[name]]$model_source_linkage <-
         matrix_grant$model_source_linkage
-      paired_space_id <- as.character(
-        matrix_grant$paired_space_output$allocated_id)[1]
-      result$outputs[[name]]$model_space_id <- paired_space_id
-      result$outputs[[name]]$in_space_id <- paired_space_id
+      if (is.null(matrix_grant$paired_space_output)) {
+        result$outputs[[name]]$model_space_id <- matrix_grant$operational_model_id
+        result$outputs[[name]]$in_space_id <- ""
+      } else {
+        paired_space_id <- as.character(matrix_grant$paired_space_output$allocated_id)[1]
+        result$outputs[[name]]$model_space_id <- paired_space_id
+        result$outputs[[name]]$in_space_id <- paired_space_id
+      }
     }
     if (!is.null(sibling_grant)) {
       source_space_id <- as.character(
