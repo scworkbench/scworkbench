@@ -250,3 +250,85 @@
     "scworkbench.input.binding", reference)
   list(reference = reference, value = value, binding_key = key, source_ref = ref)
 }
+
+# One selected artifact producer's declared consumed-space binding. No caller
+# supplied ancestry record, arbitrary producer-input map or storage path escapes.
+.wb_completed_producer_input_binding <- function(bundle, declaration, inputs,
+    source_refs, input_records, source_state_identity) {
+  artifact_name <- declaration$artifact_input; space_name <- declaration$space_input
+  artifact <- inputs[[artifact_name]]; space <- inputs[[space_name]]
+  fail <- .wb_operation_pack_v3_lineage_fail
+  source <- .wb_selected_completed_source(bundle, artifact_name, artifact,
+    source_refs[[artifact_name]], input_records[[artifact_name]])
+  expected <- source$values[[source$output$name]]
+  if (is.null(expected) || !identical(expected$kind, artifact$kind))
+    fail("Selected artifact differs from its completed native producer output.")
+  content <- function(value) {
+    identity <- .wb_prov_payload_identity(bundle, value,
+      staging_bundle = bundle$staging_source_bundle)
+    list(scheme = identity$content_identity_scheme, sha256 = identity$content_sha256)
+  }
+  artifact_content <- content(artifact)
+  if (!identical(artifact_content, content(expected)))
+    fail("Selected artifact content differs from its completed native output.")
+  facts <- Filter(function(x) identical(x$name, declaration$producer_input),
+    source$ledger$inputs %||% list())
+  if (length(facts) != 1L || !identical(facts[[1L]]$kind, "space"))
+    fail("Producer lacks one declared consumed-space input binding.")
+  fact <- facts[[1L]]
+  if (!identical(fact$source$reference, paste0("space:", space$space_id)))
+    fail("Selected reference space differs from the producer's consumed input.")
+  original <- fact$source$content_identity
+  if (!is.list(original) || !is.character(original$scheme) || length(original$scheme) != 1L ||
+      !nzchar(original$scheme) || !is.character(original$sha256) ||
+      length(original$sha256) != 1L || !grepl("^[0-9a-f]{64}$", original$sha256))
+    fail("Producer consumed-space binding lacks its original full content identity.")
+  plan <- .wb_space_payload_reader(bundle, space$space_id)
+  on.exit(plan$close(), add = TRUE)
+  plan$guard()
+  current <- .wb_space_payload_native_source(bundle, space$space_id)$source$content_identity
+  if (!identical(original, current))
+    fail("Producer's consumed-space content differs from the selected current space.")
+  authority <- plan$.authority()
+  labels <- as.character(jsonlite::fromJSON(authority$registry$dim_labels_json[[1L]]))
+  if (length(labels) != plan$dimensions[[2L]] || anyNA(labels) || anyDuplicated(labels))
+    fail("Consumed-space ordered physical dimension axis is invalid.")
+  # Old native ledgers retain the complete input fact, not a separate historical
+  # descriptor/axis certificate. Exact full-file content matching establishes
+  # the old axis; never manufacture an unavailable historical descriptor.
+  input_identity <- .wb_operation_pack_v2_identity_plain(
+    "scworkbench.operation_pack.native_consumed_input.v1", fact)
+  dimension_identity <- .wb_operation_pack_v2_identity_plain(
+    "scworkbench.space_dimension_order.v1", unname(as.list(labels)))
+  occurrence <- list(run_id = source$ledger$run_id, output = source$output$name,
+    snapshot_id = source$ancestry$source_snapshot_id %||% NULL,
+    session_id = source$binding$session_id %||% NULL)
+  grant <- list(schema = "scworkbench.operation_pack.producer_input_binding_grant.v1",
+    name = declaration$name, reader = declaration$reader,
+    source_mode = "completed_staged_or_retained_producer_v1",
+    source_run_id = source$ledger$run_id,
+    source_snapshot_id = source$ancestry$source_snapshot_id %||% NULL,
+    source_op_name = source$ledger$operation,
+    source_run_identity = source$ancestry$source_run_identity %||% NULL,
+    source_definition_identity = source$ledger$source$definition,
+    source_receipt_identity = source$receipt_identity,
+    artifact = list(artifact_id = source$ancestry$artifact_id %||% NULL,
+      output_name = source$output$name, kind = artifact$kind,
+      input_descriptor_identity = .wb_operation_pack_v3_unscoped_identity(
+        input_records[[artifact_name]]$descriptor_identity),
+      content_identity = artifact_content, producer_occurrence = occurrence),
+    consumed_input = list(name = fact$name, kind = "space", space_id = space$space_id,
+      content_identity = original, native_input_record_identity = input_identity,
+      producer_occurrence = fact$source$producer_occurrence %||% NULL),
+    reference_space = list(space_id = space$space_id,
+      input_descriptor_identity = .wb_operation_pack_v3_unscoped_identity(
+        input_records[[space_name]]$descriptor_identity),
+      content_identity = current, dimension_labels = labels,
+      dimension_order_identity = dimension_identity,
+      dimension_count = as.integer(plan$dimensions[[2L]]), status = "current_exact_match"),
+    source_state_identity = source_state_identity)
+  plan$guard()
+  grant$grant_identity <- .wb_operation_pack_v2_identity_scoped(grant$schema,
+    "grant excluding grant_identity", grant)
+  grant
+}

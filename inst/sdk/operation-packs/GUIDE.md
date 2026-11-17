@@ -62,3 +62,49 @@ its exact engine/model-type allowlist. The reader exposes authenticated fitted
 features and cells, without a latent-dimension or fitted-space claim. Payload
 containment, resource bounds, tamper checks, source revalidation and mandatory
 summary closure remain enforced.
+
+### Scoped artifact producer consumed-space binding
+
+Core 0.1.12 admits this additional entry in the existing `producer_lineage_reads`
+array, using the same exactly-once reader and publication-audit lifecycle:
+
+```json
+{
+  "name": "source_binding",
+  "reader": "read_artifact_producer_input_binding",
+  "artifact_input": "artifact",
+  "space_input": "reference_space",
+  "producer_input": "space",
+  "source_policy": "accepted_staged_or_retained_v1",
+  "call_discipline": "exactly_once"
+}
+```
+
+`artifact_input` names a declared native artifact input. `space_input` names a
+reference `space` input. `producer_input` is one static input slot of that
+artifact's actual completed producer, required to be a space. The runner calls
+`readers$source_binding()` once. Core verifies the selected staged or retained
+artifact/output and complete native closure, the original consumed-space input
+fact, and the selected current space's exact full content. It repeats the check
+at the existing final source-current check before transition publication.
+
+The issued value exposes the artifact content/descriptor identity and producer
+occurrence, native receipt/definition identity, the declared consumed input's
+space ID and original content identity, and the matched current reference-space
+content, descriptor, physical ordered dimension labels/identity and count.
+`reference_space$status` is `current_exact_match`. Missing/ambiguous native
+producers, inline artifacts, a wrong source slot/kind or reference, replaced
+content/axes, and inconsistent output closure fail closed. No raw ledger,
+other input map, database handle or storage path is exposed.
+
+Historical native ledgers retain a complete consumed-input fact; they do not
+necessarily retain a separate historical descriptor or dimension-axis
+certificate. `consumed_input$native_input_record_identity` identifies that
+actual recorded fact. The descriptor and dimension-axis identity under
+`reference_space` describe the current authenticated space. Exact full-content
+matching establishes its equality to the consumed source; these fields must
+not be presented as independently recorded historical descriptor/axis fields.
+
+A scientific pack must still validate its own geometry and method semantics.
+This capability proves one declared producer/input association; it does not
+supply an arbitrary transitive coordinate-frame or method-correctness claim.

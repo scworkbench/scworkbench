@@ -12,6 +12,9 @@
     inputs, source_refs, input_records, source_state_identity) {
   if (!identical(declaration$source_policy, "accepted_staged_or_retained_v1"))
     .wb_operation_pack_v3_lineage_fail("Unsupported completed producer lineage source policy.")
+  if (identical(declaration$reader, "read_artifact_producer_input_binding"))
+    return(.wb_completed_producer_input_binding(bundle, declaration, inputs,
+      source_refs, input_records, source_state_identity))
   .wb_completed_producer_lineage(bundle, declaration, inputs,
     source_refs, input_records, source_state_identity)
 }

@@ -1,3 +1,7 @@
+# scworkbench 0.1.12
+
+- Extend the existing producer-lineage capability with a scoped artifact-producer consumed-space binding. Exact completed output, original native input content, current full space and ordered physical dimensions are verified and rechecked before publication. No arbitrary ledger access is granted.
+
 # scworkbench 0.1.11
 
 - Adopt scwbATAC 0.1.3 in the seven-pack standard profile: 71 packed and five core operations, including managed chromVAR fit/apply.

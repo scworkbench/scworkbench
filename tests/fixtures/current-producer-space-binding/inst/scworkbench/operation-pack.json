@@ -1,0 +1,144 @@
+{
+  "schema_version": "scworkbench.operation_pack.current",
+  "namespace": "producerspacetest",
+  "package": {
+    "name": "scwbProducerSpaceTest",
+    "version": "0.0.1"
+  },
+  "backend": "R",
+  "entry_point": "scwbProducerSpaceTest::register_operation_pack",
+  "operations": [
+    {
+      "name": "emit",
+      "qualified_name": "producerspacetest::emit",
+      "runner": ".emit",
+      "title": "Emit generic evidence",
+      "description": "Consumes a registered space and emits an atomic native artifact closure.",
+      "inputs": [
+        {
+          "name": "reference_space",
+          "kind": "space",
+          "participation": "reference"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "artifact",
+          "kind": "obs_table",
+          "table_type": "producer_space_evidence",
+          "entity_kind": "generic"
+        },
+        {
+          "name": "sibling",
+          "kind": "obs_table",
+          "table_type": "producer_space_evidence",
+          "entity_kind": "generic"
+        }
+      ],
+      "promotion_closure": {
+        "artifact": [
+          "artifact",
+          "sibling"
+        ],
+        "sibling": [
+          "artifact",
+          "sibling"
+        ]
+      },
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "dependencies": []
+    },
+    {
+      "name": "inspect",
+      "qualified_name": "producerspacetest::inspect",
+      "runner": ".inspect",
+      "title": "Inspect scoped binding",
+      "description": "Consumes one scoped artifact producer input binding.",
+      "inputs": [
+        {
+          "name": "artifact",
+          "kind": "obs_table",
+          "participation": "reference"
+        },
+        {
+          "name": "reference_space",
+          "kind": "space",
+          "participation": "reference"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "observation",
+          "kind": "obs_table",
+          "table_type": "producer_space_binding",
+          "entity_kind": "generic"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "dependencies": [],
+      "producer_lineage_reads": [
+        {
+          "name": "binding",
+          "reader": "read_artifact_producer_input_binding",
+          "artifact_input": "artifact",
+          "space_input": "reference_space",
+          "producer_input": "reference_space",
+          "source_policy": "accepted_staged_or_retained_v1",
+          "call_discipline": "exactly_once"
+        }
+      ]
+    },
+    {
+      "name": "wrong_slot",
+      "qualified_name": "producerspacetest::wrong_slot",
+      "runner": ".inspect",
+      "title": "Inspect scoped binding",
+      "description": "Consumes one scoped artifact producer input binding.",
+      "inputs": [
+        {
+          "name": "artifact",
+          "kind": "obs_table",
+          "participation": "reference"
+        },
+        {
+          "name": "reference_space",
+          "kind": "space",
+          "participation": "reference"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "observation",
+          "kind": "obs_table",
+          "table_type": "producer_space_binding",
+          "entity_kind": "generic"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "dependencies": [],
+      "producer_lineage_reads": [
+        {
+          "name": "binding",
+          "reader": "read_artifact_producer_input_binding",
+          "artifact_input": "artifact",
+          "space_input": "reference_space",
+          "producer_input": "absent",
+          "source_policy": "accepted_staged_or_retained_v1",
+          "call_discipline": "exactly_once"
+        }
+      ]
+    }
+  ]
+}

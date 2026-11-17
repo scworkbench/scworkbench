@@ -3471,7 +3471,14 @@
           "minItems": 1,
           "uniqueItems": true,
           "items": {
-            "$ref": "#/$defs/scientific_producer_lineage_read"
+            "oneOf": [
+              {
+                "$ref": "#/$defs/scientific_producer_lineage_read"
+              },
+              {
+                "$ref": "#/$defs/scientific_producer_input_binding_read"
+              }
+            ]
           }
         },
         "retained_parameters": {
@@ -4398,6 +4405,46 @@
           "enum": [
             "core_device_availability_v1"
           ]
+        }
+      }
+    },
+    "scientific_producer_input_binding_read": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "reader",
+        "artifact_input",
+        "space_input",
+        "producer_input",
+        "source_policy",
+        "call_discipline"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "reader": {
+          "const": "read_artifact_producer_input_binding"
+        },
+        "artifact_input": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "space_input": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "producer_input": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "source_policy": {
+          "const": "accepted_staged_or_retained_v1"
+        },
+        "call_discipline": {
+          "const": "exactly_once"
         }
       }
     }

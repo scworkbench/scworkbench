@@ -164,6 +164,22 @@
         .wb_operation_pack_assert(!is.null(input$block_size_parameter),
           "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Ordered feature reads require a declared block parameter.")
     }
+    bindings <- Filter(function(x) identical(x$reader, "read_artifact_producer_input_binding"),
+      op$producer_lineage_reads %||% list())
+    for (read in bindings) {
+      .wb_operation_pack_assert(read$artifact_input %in% ins && read$space_input %in% ins &&
+        op$inputs[[match(read$space_input, ins)]]$kind == "space" &&
+        op$inputs[[match(read$space_input, ins)]]$participation == "reference" &&
+        op$inputs[[match(read$artifact_input, ins)]]$kind %in% c("cell_vector", "cell_vector_family",
+          "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph"),
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Producer input binding requires declared artifact and space inputs.")
+    }
+    if (length(bindings)) .wb_operation_pack_assert(!anyDuplicated(vapply(op$producer_lineage_reads, `[[`, character(1), "name")) &&
+      !any(vapply(bindings, `[[`, character(1), "name") %in% c(ins, outs, vapply(registry, `[[`, character(1), "name"),
+        vapply(op$space_reads %||% list(), `[[`, character(1), "name"),
+        vapply(op$contained_model_reads %||% list(), `[[`, character(1), "name"),
+        vapply(op$self_linked_contained_model_reads %||% list(), `[[`, character(1), "name"))),
+      "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Producer input binding reader names must be distinct.")
     for (read in registry) {
       if (read$kind == "artifact_ancestry") .wb_operation_pack_assert(read$input %in% ins &&
         all(unlist(read$parameter_assertions, use.names = FALSE) %in% names(op$params_schema$properties)),
@@ -1388,7 +1404,8 @@
 # Versioned request/receipt envelopes are neither built nor persisted here.
 .wb_pack_model_prepare <- function(bundle, request, operation, inputs, params, stage_root) {
   attr(request, "current_stage_root") <- stage_root
-  if (!any(vapply(c(operation$inputs, operation$outputs), function(x) x$kind == "model_ref", logical(1)))) return(request)
+  if (!any(vapply(c(operation$inputs, operation$outputs), function(x) x$kind == "model_ref", logical(1))) &&
+      !length(operation$producer_lineage_reads)) return(request)
   records <- stats::setNames(lapply(request$inputs, `[[`, "descriptor"), vapply(request$inputs, `[[`, character(1), "name"))
   plans <- list()
   memory_budget <- .wb_operation_pack_v3_broker_projection_budget(bundle)
@@ -1402,7 +1419,7 @@
       list(kind = "space", alignment = "cell_ordered"), space_plan = plan)$descriptor
   }
   attr(inputs, "operation_pack_v3_space_plans") <- plans
-  # Keep the authenticated fitted-view metadata for the publication recheck.
+  # Keep authenticated space-view metadata for the publication recheck.
   attr(request, "current_model_space_metadata") <- lapply(plans, function(plan)
     list(cells = plan$cells, dimensions = plan$dimensions, labels = plan$labels))
   output_records <- stats::setNames(request$outputs, vapply(request$outputs, `[[`, character(1), "name"))
@@ -1607,7 +1624,15 @@
         reference = paste0("parameter:", source$selected$selector$parameter_path),
         count = as.integer(count), content_identity = source$descriptor$selection_identity)
     }))
-  facts <- c(facts, lapply(request$producer_lineage_grants %||% list(), function(x)
+  facts <- c(facts, lapply(Filter(function(x) identical(x$reader,
+      "read_artifact_producer_input_binding"), request$producer_lineage_grants %||% list()), function(x)
+    list(name = x$name, kind = "producer_input_binding", reference = paste0("run:", x$source_run_id),
+      count = 1L, producer_occurrence = x$artifact$producer_occurrence,
+      artifact_content_identity = x$artifact$content_identity,
+      consumed_space_id = x$consumed_input$space_id,
+      consumed_content_identity = x$consumed_input$content_identity)))
+  facts <- c(facts, lapply(Filter(function(x) !identical(x$reader,
+      "read_artifact_producer_input_binding"), request$producer_lineage_grants %||% list()), function(x)
     list(name = x$name, kind = "producer_lineage", reference = paste0("run:", x$source_run_id),
       count = 1L, producer_occurrence = list(snapshot_id = x$source_snapshot_id, run_id = x$source_run_id),
       query_space_id = x$query_space$space_id, summary_artifact_id = x$projection_summary$artifact_id,
