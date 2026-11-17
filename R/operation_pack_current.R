@@ -820,8 +820,8 @@
   request
 }
 
-.wb_pack_sources_current <- function(bundle, request) {
-  .wb_family_reference_sources_current(bundle, request)
+.wb_pack_sources_current <- function(bundle, request, final_publication = FALSE) {
+  if (isTRUE(final_publication)) .wb_family_reference_sources_current(bundle, request)
   for (input in attr(request, "current_operation")$inputs) if (input$kind == "model_ref" &&
       !is.null(bundle$pybench_session_binding$source_runs[[input$name]]))
     .wb_completed_invocation_source(bundle, input$name, attr(request, "registry_inputs")[[input$name]])
