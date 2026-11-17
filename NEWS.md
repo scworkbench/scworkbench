@@ -1,3 +1,7 @@
+# scworkbench 0.1.14
+
+- Let matrix consumers declare a feature-tiled access pattern for the existing private read plan. Reuse invariant fragment-axis joins and compiled exact canonical string escaping.
+
 # scworkbench 0.1.13
 
 - Admit independent reference cell-vector families through existing scoped typed slices, preserving long and compact source axes without changing selected-family behavior. A final publication pass reuses the existing payload integrity verifier once per distinct backed reference-family source.

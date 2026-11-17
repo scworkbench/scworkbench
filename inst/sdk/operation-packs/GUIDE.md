@@ -123,3 +123,13 @@ full logical family; reference participation supplies no unbounded-memory waiver
 Missing sparse family tuples are absent, not numeric zeros. Final publication
 rechecks each distinct backed reference payload once through the existing
 integrity verifier; this is invocation-local validation, not a persistent cache.
+
+### Matrix traversal hint (core 0.1.14)
+
+Numeric matrix inputs may declare `access_pattern: "feature_tiled"` when the
+runner revisits the admitted cell axis in feature tiles. Core reuses its existing
+feature-oriented private physical plan, including selected-axis projection,
+temporary index construction and close/failure cleanup. The hint does not change
+authenticated axes, `read_mode`, logical block limits or completion checks.
+Omission (or `cell_tiled`) preserves the existing cell-oriented plan. Storage
+paths and index details remain core-owned and are never supplied to the pack.

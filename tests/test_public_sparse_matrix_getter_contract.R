@@ -114,6 +114,7 @@ test_private_sparse_matrix_disjoint_assembly_contract <- function() {
   add_fragment(values[, 1, drop = FALSE], "three")
   for (axis in c("cells", "features")) {
     plan <- scworkbench:::.wb_matrix_stream_reader(b, "m", axis)
+    if (axis == "features") stopifnot(length(list.dirs(plan$root, recursive = FALSE)) == 1L)
     tryCatch({
       for (f in list(features, rev(features), features[1]))
         for (c in list(cells, rev(cells), cells[c(2, 1, 3)], cells[1])) {
