@@ -7,7 +7,7 @@
     "metadata_cell_vector",
     "slingshot_adopt"
   ],
-  "packed_operation_count": 71,
+  "packed_operation_count": 72,
   "pybench_source_commit": "f3100248ff48b07cfcf8b35652534c91958a65ac",
   "core_start_commit": "e5622ddb4983e61ca0c9470dd1ea352a67f77cd3",
   "packs": [
@@ -50,11 +50,11 @@
     {
       "package": "scwbTrajectory",
       "namespace": "scwbtrajectory",
-      "version": "0.1.5",
-      "source_commit": "cdf673157c735dfdb4c891d7806b1da0a0068947",
-      "manifest_source_sha256": "bf0a446fd9417d58d49e48219b335d52a89f79c4a9f9c108afa89a062a060c5d",
-      "operation_count": 26,
-      "manifest_sha256": "e41be884bd8edc173f73b82f6e7ef0e0bb2cc7cf97b2edcf2cb25649bcf0fe74"
+      "version": "0.1.6",
+      "source_commit": "d6f9f51920f81669b75d0eb529cd1109a0584f49",
+      "manifest_source_sha256": "64969d824f69b7c73d48382375d04109b7384acd94550eaa340f358ad377304f",
+      "operation_count": 27,
+      "manifest_sha256": "ba09064918edc53d949dde436ce7017b3250b61566a4f2e2008062c38486d436"
     },
     {
       "package": "scwbLatent",

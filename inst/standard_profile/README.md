@@ -8,12 +8,12 @@ or ambient discovery mechanism.
 The profile lock names the exact source commits, package versions, original
 manifest bytes and canonical manifest identities for scwbStatistics,
 scwbGenePrograms, scwbRNA, scwbRepresentation, scwbTrajectory, scwbLatent and
-scwbATAC. Those packs contribute 71 normal scientific operations; core
+scwbATAC. Those packs contribute 72 normal scientific operations; core
 contributes five. Protocol/conformance fixtures are not part of the profile.
 
 The source lock is the exact current tuple; this README does not maintain a
 parallel set of abbreviated Git pins. Core contributes five operations and the
-seven packs contribute 71, for 76 after explicit activation. Declaration help
+seven packs contribute 72, for 77 after explicit activation. Declaration help
 text changes can change manifest/definition identities even when scientific
 parameters and computations stay unchanged; regenerate locks and receipts from
 the reviewed sources rather than reusing an older installed-instance receipt.
@@ -23,7 +23,7 @@ not part of standard activation, the standard profile lock or its receipt.
 Build with `SCWB_OPTIONAL_NETWORKS=1` to include its source-verified installation
 and `/opt/optional_networks_installation_receipt.json`. Explicitly activate it
 with `scworkbench::wb_operation_pack_load("scwbNetworks")`; core plus Networks
-has 14 operations, or standard activation plus Networks has 83. Installation
+has 14 operations, or standard activation plus Networks has 86. Installation
 alone activates nothing. Optional source locks and installed instance receipts
 remain separate from the seven-pack profile.
 
@@ -81,7 +81,7 @@ Sys.setenv(SCWB_LATENT_PYTHON = "/path/to/cpu-python")
 profile <- scwb_standard_profile_activate(
   "/path/to/standard-profile-receipt.json",
   lib.loc = "/path/to/clean-r-library")
-stopifnot(nrow(wb_operation_packs()) == 7L, length(wb_list_ops()) == 74L)
+stopifnot(nrow(wb_operation_packs()) == 7L, length(wb_list_ops()) == 77L)
 ```
 
 Before registration, activation checks the installed core instance, all seven
