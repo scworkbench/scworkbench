@@ -1,5 +1,7 @@
 # scworkbench 0.1.12
 
+- Accept compact matrix families under the existing authenticated Cartesian output-axis policy. The mandatory validator checks the same exact ordered axes, coverage and missingness as long families, and emits identical observation identities using bounded Cartesian identity tokens.
+
 - Extend the existing producer-lineage capability with a scoped artifact-producer consumed-space binding. Exact completed output, original native input content, current full space and ordered physical dimensions are verified and rechecked before publication. No arbitrary ledger access is granted.
 
 # scworkbench 0.1.11

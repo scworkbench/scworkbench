@@ -139,6 +139,90 @@
           "call_discipline": "exactly_once"
         }
       ]
+    },
+    {
+      "name": "compact",
+      "qualified_name": "producerspacetest::compact",
+      "runner": ".compact",
+      "title": "Computed compact family",
+      "description": "Exercises the existing authenticated computed Cartesian output axes.",
+      "inputs": [
+        {
+          "name": "space",
+          "kind": "space",
+          "participation": "selected"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "scores",
+          "kind": "cell_vector_family",
+          "value_kind": "continuous"
+        },
+        {
+          "name": "summary",
+          "kind": "obs_table",
+          "table_type": "computed_family_evidence",
+          "entity_kind": "generic"
+        }
+      ],
+      "promotion_closure": {
+        "scores": [
+          "scores",
+          "summary"
+        ],
+        "summary": [
+          "scores",
+          "summary"
+        ]
+      },
+      "dimension_policies": [
+        {
+          "output": "scores",
+          "policy": "authenticated_output_axes_v1",
+          "shape": "cell_key_cartesian",
+          "cell_axis": {
+            "source": "effective_cells_v1",
+            "input": "space"
+          },
+          "key_axis": {
+            "source": "declared_keys_with_optional_prefix_v1",
+            "keys": [
+              "a",
+              "b"
+            ],
+            "prefix_parameter": "score_prefix"
+          },
+          "row_order": "key_major_then_cell_v1",
+          "missing_values": "forbidden"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "fault": {
+            "type": "string",
+            "enum": [
+              "none",
+              "keys",
+              "cell_order",
+              "dimension",
+              "coverage",
+              "missing"
+            ],
+            "default": "none"
+          },
+          "score_prefix": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        }
+      },
+      "dependencies": []
     }
   ]
 }

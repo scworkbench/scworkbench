@@ -317,6 +317,11 @@
   runtime <- attr(request, "runtime_axes")[[name]]
   rfk <- name %in% vapply(.wb_operation_pack_v3_rfk_policies(operation), `[[`, "", "output")
   if (rfk) return(invisible(TRUE)) # the existing outer sealed writer checks both axes
+  # Computed Cartesian outputs have no inherited axis_source. Their exact
+  # intrinsic axes are checked by the mandatory scientific-complete owner.
+  cardinality <- attr(request, "current_cardinality")[[name]]
+  if (!is.null(cardinality) && identical(cardinality$shape, "cell_key_cartesian"))
+    return(invisible(TRUE))
   source <- inputs[[declaration$axis_source]] %||% attr(request, "registry_values")[[declaration$axis_source]]
   cells <- runtime$cells %||% source$cell_id
   keys <- runtime$keys %||% source$key

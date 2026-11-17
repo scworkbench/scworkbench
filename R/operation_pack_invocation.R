@@ -193,6 +193,26 @@
   list(keys = keys, resolution = resolution)
 }
 
+.wb_operation_pack_v3_cartesian_order_identity <- function(keys, cells) {
+  # Same canonical list-of-pairs preimage as the historical long owner, emitted
+  # in bounded cell partitions instead of constructing K*N strings/lists.
+  sha <- .wb_graph_token_hash(function(emit) {
+    emit("["); first <- TRUE
+    for (key in keys) {
+      key_token <- .wb_operation_pack_canonical_json(key)
+      if (length(cells)) for (start in seq.int(1L, length(cells), by = 1024L)) {
+        selected <- cells[seq.int(start, min(length(cells), start + 1023L))]
+        tokens <- .wb_operation_pack_canonical_string_tokens(selected)
+        if (!first) emit(",")
+        emit(paste0('{"cell_id":', tokens, ',"key":', key_token, '}', collapse = ","))
+        first <- FALSE
+      }
+    }
+    emit("]")
+  }, .wb_graph_budgets())
+  list(scheme = "scworkbench.row_order.v1", sha256 = sha)
+}
+
 .wb_operation_pack_v3_cardinality_grant <- function(policy, output,
                                                       inputs, params,
                                                       input_records,
@@ -246,8 +266,6 @@
       .wb_operation_pack_v3_error("PYBENCH_CAPABILITY_MISMATCH",
         "Authenticated output cardinality overflows the integer boundary.",
         "resolution")
-    pairs <- unlist(lapply(keys, function(key) lapply(cell_axis$cells,
-      function(cell) list(key = key, cell_id = cell))), recursive = FALSE)
     if (bounded) {
       required <- as.character(unlist(spec$required_keys, use.names = FALSE))
       optional <- unlist(lapply(spec$optional_groups, function(x)
@@ -265,8 +283,7 @@
       value$key_axis_order_identity <- .wb_operation_pack_v2_identity_plain(
         "scworkbench.row_order.v1", unname(as.list(keys)))
       value$expected_row_count <- as.integer(length(keys) * length(cell_axis$cells))
-      value$row_order_identity <- .wb_operation_pack_v2_identity_plain(
-        "scworkbench.row_order.v1", pairs)
+      value$row_order_identity <- .wb_operation_pack_v3_cartesian_order_identity(keys, cell_axis$cells)
     }
   } else {
     value$expected_row_count <- as.integer(length(cell_axis$cells))
@@ -287,6 +304,40 @@
 
 .wb_operation_pack_v3_observe_cardinality <- function(value, grant) {
   shape <- as.character(grant$shape)[1]
+  if (.wb_family_rectangular(value) && identical(shape, "cell_key_cartesian")) {
+    .wb_family_validate(value, scan = TRUE)
+    cells <- attr(grant, "operation_pack_v3_cells")
+    keys <- as.character(unlist(grant$key_axis, use.names = FALSE))
+    dimensions <- if (.wb_family_owned(value)) as.integer(dim(value$value)) else
+      value$rectangular$payload$dimensions
+    if (!.wb_family_owned(value)) .wb_family_payload_file(NULL, value, verify = TRUE)
+    missing <- 0
+    for (ks in wb_partition_axis(value$key, 128L))
+      for (cs in wb_partition_axis(value$cell_id, 128L))
+        missing <- missing + sum(is.na(.wb_family_read_block(NULL, value, ks, cs)))
+    if (is.null(cells) || !identical(value$key, keys) ||
+        !identical(value$cell_id, cells) ||
+        !identical(value$rectangular$row_order, "key_major") ||
+        !identical(dimensions, c(length(keys), length(cells))) ||
+        (identical(grant$missing_values, "forbidden") && missing > 0L))
+      .wb_operation_pack_v3_error("PYBENCH_OUTPUT_INVALID",
+        "Compact family differs from the exact granted Cartesian axes, coverage, order, or missing-value policy.", "audit")
+    out <- list(schema = "scworkbench.operation_pack.observed_output_cardinality.v1",
+      cardinality_grant_identity = grant$cardinality_grant_identity,
+      shape = shape, observed_row_count = as.integer(length(keys) * length(cells)),
+      observed_cell_axis_count = as.integer(length(cells)),
+      observed_cell_axis_order_identity = .wb_operation_pack_v2_identity_plain(
+        "scworkbench.cell_order.v1", unname(as.list(cells))),
+      observed_key_axis_count = as.integer(length(keys)),
+      observed_key_axis_order_identity = .wb_operation_pack_v2_identity_plain(
+        "scworkbench.row_order.v1", unname(as.list(keys))),
+      observed_row_order_identity = .wb_operation_pack_v3_cartesian_order_identity(keys, cells),
+      missing_count = as.integer(missing), semantic_validation = "passed")
+    out$observed_cardinality_identity <- .wb_operation_pack_v2_identity_scoped(
+      "scworkbench.operation_pack.observed_output_cardinality.v1",
+      "observation excluding observed_cardinality_identity", out)
+    return(out)
+  }
   cell_id <- as.character(value$cell_id %||% character())
   missing <- .wb_operation_pack_v3_missing_count(value$value %||% list())
   if (identical(grant$missing_values, "forbidden") && missing > 0L)
