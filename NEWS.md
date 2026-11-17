@@ -1,3 +1,7 @@
+# scworkbench 0.1.13
+
+- Admit independent reference cell-vector families through existing scoped typed slices, preserving long and compact source axes without changing selected-family behavior. A final publication pass reuses the existing payload integrity verifier once per distinct backed reference-family source.
+
 # scworkbench 0.1.12
 
 - Adopt scwbTrajectory 0.1.6 with authenticated frozen path apply in the seven-pack standard profile: 72 packed and five core operations.

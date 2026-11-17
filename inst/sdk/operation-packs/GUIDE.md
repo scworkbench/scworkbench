@@ -108,3 +108,18 @@ not be presented as independently recorded historical descriptor/axis fields.
 A scientific pack must still validate its own geometry and method semantics.
 This capability proves one declared producer/input association; it does not
 supply an arbitrary transitive coordinate-frame or method-correctness claim.
+
+## Independent reference score families
+
+A `cell_vector_family` input may declare `participation: "reference"`. Its
+complete ordered source axes remain available independently of the selected
+query/session cells; this does not change selected-family behavior or admit
+reference `cell_vector` inputs. Declare the scientific domain explicitly and
+use `context$inputs[[name]]$keys`/`$cells` with
+`readers[[name]](keys = selected_keys, cells = bounded_cells)`. Reference access
+still rejects out-of-source slices and uses the existing source/currentness
+and publication owners. A no-argument family read explicitly materializes the
+full logical family; reference participation supplies no unbounded-memory waiver.
+Missing sparse family tuples are absent, not numeric zeros. Final publication
+rechecks each distinct backed reference payload once through the existing
+integrity verifier; this is invocation-local validation, not a persistent cache.

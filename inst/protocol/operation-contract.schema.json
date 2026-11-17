@@ -151,13 +151,36 @@
               "type": "string"
             },
             "kind": {
-              "enum": [
-                "cell_vector",
-                "cell_vector_family"
-              ]
+              "const": "cell_vector"
             },
             "participation": {
               "const": "selected"
+            },
+            "required": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind",
+            "participation"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "cell_vector_family"
+            },
+            "participation": {
+              "enum": [
+                "selected",
+                "reference"
+              ]
             },
             "required": {
               "type": "boolean"
