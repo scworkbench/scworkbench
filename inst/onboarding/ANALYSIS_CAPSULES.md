@@ -140,6 +140,27 @@ defaults, ranges, identity and determinism/equivalence behavior, resource
 guards, transactional materialization, and generalized tests. A terminal
 capsule remains valid evidence even if it never becomes an op.
 
+## Retain decision notes
+
+The provenance graph records what ran. Use a short Markdown note to record
+judgments the graph cannot explain, such as why you excluded a cell population
+from a reference trajectory or chose one branch as primary. Record the decision,
+author, date, evidence, alternatives and uncertainty. Label retrospective notes
+as such; separate what was known when the decision was made from later checks.
+
+To share the note in a bundle, use the documentary registration pattern below:
+bind the affected accepted outputs with `wb_ref_entity()` and register the note
+as a report with `purpose="dataset_specific_reporting"`. Use a descriptive name
+and, by convention, `family_hint="decision_note"` so a recipient can find it
+with `wb_capsules()`. An ordinary decision note does not need a correction or
+dispute relationship. In a read-only review, write the note outside the bundle
+and leave publication to the bundle owner.
+
+Share conversation excerpts only if they add useful context and are appropriate
+for the recipients. Leave private or unrelated discussion out. A decision note
+is documentary evidence, not a replacement for a registered operation or proof
+that the interpretation is correct.
+
 ## Append-only corrections and disputes
 
 Use a new documentary capsule for a correction or dispute about retained evidence.

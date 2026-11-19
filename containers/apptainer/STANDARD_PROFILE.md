@@ -11,11 +11,12 @@ the allocated node. The helper deliberately does not replace Torch. `--nv` expos
 NVIDIA drivers/devices but cannot turn CPU-only Torch into a CUDA build. A build
 and activation smoke on CPU are not GPU qualification.
 
-Update the source repositories first:
+For a release freeze, use the accepted source revisions and verify them before
+building. A moving branch alone is not a release identity:
 
 ```bash
-git -C /path/to/scworkbench pull --ff-only origin master
-git -C /path/to/pybench pull --ff-only origin main
+git -C /path/to/scworkbench rev-parse HEAD
+git -C /path/to/pybench rev-parse HEAD
 ```
 
 Keep the seven pack repositories under one parent directory. The helper reads
@@ -58,7 +59,7 @@ output images remain protected by the fresh-output guard.
 The installer generates a fresh receipt **inside the image at final paths**;
 do not copy a host receipt. Builds run dependency import checks, and the helper
 then runs the focused profile activation/provenance/rollback/idempotence smoke
-test. This is not ARM64 scientific/performance qualification. Existing timings
+test. This is not scientific/performance qualification for either architecture. Existing timings
 belong to their documented host runtime; fast-path eligibility can differ with
 R, jsonlite and backend versions. No full scientific benchmark is run by this helper.
 
@@ -68,7 +69,7 @@ Activate explicitly in each analysis R process:
 library(scworkbench)
 source(system.file("standard_profile", "activate.R", package = "scworkbench"))
 scwb_standard_profile_activate("/opt/standard_profile_installation_receipt.json")
-stopifnot(nrow(wb_operation_packs()) == 7L, length(wb_list_ops()) == 74L)
+stopifnot(nrow(wb_operation_packs()) == 7L, length(wb_list_ops()) == 77L)
 ```
 
 Before launching Honeybee, run the retained synthetic GPU gate inside the new
@@ -84,31 +85,48 @@ Use the site's actual container executable and scheduler-provided device setup.
 Do not seize a GPU from the Council model server. The script must end with
 `SCVI_GPU_SMOKE_PASS`; CPU fallback or an unavailable-GPU stop is not a pass.
 
-The November 11 collaborator refresh packages accepted runtime core
-`a5b12596f13abb07c5dd1948af4af83eeb94b038` without changing production R/src
-or scientific Python bytes. Statistics is pinned to accepted 0d42 (version 0.1.7,
-12 operations). The other six standard packs retain their published accepted
-pins, including Representation a94, the successor to stale local 918ae.
-The standard profile remains exactly seven packs: 69 packed plus five core,
-74 total. PyBench remains 608066e77583a37d9187a7bb5c8a5c49c082b17d.
+The current seven-pack lock is `inst/standard_profile/profile.json`. It pins
+PyBench `f3100248ff48b07cfcf8b35652534c91958a65ac` and the following pack sources:
 
-Networks e540 is a separately installed OPTIONAL pack with nine operations.
-It is not part of standard activation, the standard profile lock or its receipt.
-Build with SCWB_OPTIONAL_NETWORKS=1 to include the source-verified optional
-installation and /opt/optional_networks_installation_receipt.json. Explicitly
-activate it with scworkbench::wb_operation_pack_load("scwbNetworks"); core alone
-then has 14 operations, or the activated standard profile plus Networks has 83.
-Installing it never activates it. Its lock and receipt record exact source and
-installed instance identities separately from the seven-pack standard profile.
+| Package | Version | Commit | Operations |
+| --- | --- | --- | ---: |
+| scwbStatistics | 0.1.7 | 8f77737e200c7adc162c2d6718ba0b5d6221eda1 | 12 |
+| scwbGenePrograms | 0.1.2 | 4aa4523aa6758db9268e3e382484e711e2ccc416 | 12 |
+| scwbRNA | 0.1.0 | b53f84b604ca6435540549ff1567cd2340249f41 | 5 |
+| scwbRepresentation | 0.1.1 | a94e0cf30d94c5b5b3bb07bae60342d16c6e4f2b | 7 |
+| scwbTrajectory | 0.1.6 | d6f9f51920f81669b75d0eb529cd1109a0584f49 | 27 |
+| scwbLatent | 0.1.6 | 86f7a3e846658b51e5539cecfe3fb761a6a2914a | 6 |
+| scwbATAC | 0.1.3 | 04e0a3a0702acceee50a09d330ae8e696fdf91b7 | 3 |
 
-Reuse the November 8 AMD64 CUDA-capable dependency base, SHA256
-`4d9058632f53193297952c77fca551f91b4a25f6446b3b26ca5445a2ac05d197`.
-Choose fresh 20261111-networks-table-batching image/context paths and generate
-new final-path receipts. Preserve all prior images/evidence. No scientific
-dependency upgrade, new fit, biological rerun, full-suite pass or new physical
-GPU qualification is implied. Existing accepted scVI/PeakVI/query-decode and
-ruptures paths remain. The inherited model-payload atomicity fixture baseline
-failure remains disclosed; ordinary open is readiness, not a deep audit.
+This is 72 packed operations plus five core operations, 77 total. The lock's
+SHA-256 is `e7fdbc6463983560d1c298ba35739e9f6798c729a52a487287a606889084679b`.
+Core version is 0.1.12; the builder records the actual accepted core HEAD,
+including documentation-only release commits. It does not substitute the
+profile's historical `core_start_commit` for the release revision.
+
+Networks is a separately installed optional pack with nine operations. Its
+source is pinned by `optional_networks.json`; it is outside the standard lock
+and receipt. Only an explicitly scoped build with `SCWB_OPTIONAL_NETWORKS=1`
+includes its source-verified installation and
+`/opt/optional_networks_installation_receipt.json`. Explicit activation with
+`scworkbench::wb_operation_pack_load("scwbNetworks")` gives 14 operations with
+core alone, or 86 with the standard profile. Installing never activates it.
+The narrow paper release uses the seven-pack profile without optional packs.
+Private analysis runtimes and unmerged pack candidates are separate release
+choices and are not pulled in by this lock.
+
+For a native AMD64 collaborator refresh, the latest qualified local dependency
+base is `scworkbench-generic-collaborator-amd64-20261116-chromvar-fit-apply.sif`,
+recorded SHA-256
+`ada501d32c57785309a8aa665ede9d7e3e94520b27bdad560f1b4e9bda80ef01`.
+Verify the actual base bytes before building. Choose fresh image/context paths,
+reserve space for the unpacked base, compression temporary files and the new
+image, and generate new final-path receipts. Preserve prior images and evidence.
+This AMD64 artifact is separate from the historical Arrhenius ARM64/CUDA runtime;
+an ARM64 refresh requires a native ARM64 builder and same-architecture base.
+No scientific dependency upgrade, fit, biological rerun, full-suite pass or
+physical GPU qualification is implied. Ordinary bundle open is readiness,
+not a deep physical audit.
 
 For packaging-only checks, run `tests/profile/run_standard_profile_matrix.R` with
 `SCWB_PROFILE_CATALOG_ONLY=1`. This retains installer/identity/activation/negative/

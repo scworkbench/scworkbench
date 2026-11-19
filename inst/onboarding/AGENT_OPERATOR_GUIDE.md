@@ -350,6 +350,13 @@ trajectory endpoint, or other upstream assumption, preserve the original
 analysis and construct a named sibling branch. The provenance graph should
 make the common ancestor and changed decision visible.
 
+Record **why** you branched, not just what changed. Operators can write a short
+decision note (for example, `DECISIONS.md`) during analysis. Name who decided,
+what prompted the change, which alternatives were kept, and what is still
+uncertain. Include the relevant artifact or run IDs so the next operator can
+find the evidence. See [Retain decision notes](ANALYSIS_CAPSULES.md#retain-decision-notes)
+to make the note discoverable from the bundle.
+
 ## Reporting Standard
 
 Every substantial analysis should produce a report that allows another person
