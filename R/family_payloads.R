@@ -394,3 +394,25 @@
     workspace = workspace, kind = purpose))
   .wb_bundle_path_require(bundle, path, expected_type = "file", purpose = purpose)
 }
+
+# One final-pass integrity check per distinct declared reference payload. This
+# local set is discarded with the publication pass; it is never a read cache.
+.wb_family_reference_sources_current <- function(bundle, request) {
+  inputs <- attr(request, "registry_inputs")
+  seen <- list(); bytes <- 0
+  for (declaration in attr(request, "current_operation")$inputs) {
+    if (!identical(declaration$kind, "cell_vector_family") ||
+        !identical(declaration$participation, "reference")) next
+    value <- inputs[[declaration$name]]
+    if (!.wb_family_rectangular(value) || .wb_family_owned(value)) next
+    path <- .wb_family_payload_file(bundle, value, verify = FALSE)
+    key <- list(path = normalizePath(path, winslash = "/", mustWork = TRUE),
+      sha256 = value$rectangular$payload$sha256,
+      dimensions = value$rectangular$payload$dimensions)
+    if (any(vapply(seen, identical, logical(1), y = key))) next
+    .wb_family_payload_file(bundle, value, verify = TRUE)
+    seen[[length(seen) + 1L]] <- key
+    bytes <- bytes + file.info(path)$size
+  }
+  invisible(list(verified_sources = length(seen), verified_bytes = bytes))
+}

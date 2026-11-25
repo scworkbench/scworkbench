@@ -556,7 +556,8 @@
       }
       if (input$kind == "cell_vector_family" && .wb_family_rectangular(value)) {
         .wb_family_validate(value)
-        selected <- effective_cells[effective_cells %in% value$cell_id]
+        selected <- if (input$participation == "reference") value$cell_id else
+          effective_cells[effective_cells %in% value$cell_id]
         .wb_operation_pack_assert(length(selected) > 0L, "PRIMITIVE_INPUT_AXIS_INVALID", "No family cells remain.")
         if (.wb_family_owned(value)) value$value <- value$value[, match(selected, value$cell_id), drop = FALSE] else
           attr(value, "family_source_axes") <- .wb_family_source_axes(value)
@@ -574,7 +575,7 @@
             !anyNA(value$key) && all(nzchar(value$key)) &&
             !anyDuplicated(data.frame(key = value$key, cell_id = ids)) && is.numeric(value$value),
             "PRIMITIVE_INPUT_AXIS_INVALID", "Families require unique nonmissing key/cell tuples and numeric values.")
-          index <- unlist(lapply(unique(value$key), function(key) {
+          index <- if (input$participation == "reference") seq_along(ids) else unlist(lapply(unique(value$key), function(key) {
             rows <- which(value$key == key)
             rows[match(effective_cells[effective_cells %in% ids[rows]], ids[rows])]
           }), use.names = FALSE)
@@ -819,7 +820,8 @@
   request
 }
 
-.wb_pack_sources_current <- function(bundle, request) {
+.wb_pack_sources_current <- function(bundle, request, final_publication = FALSE) {
+  if (isTRUE(final_publication)) .wb_family_reference_sources_current(bundle, request)
   for (input in attr(request, "current_operation")$inputs) if (input$kind == "model_ref" &&
       !is.null(bundle$pybench_session_binding$source_runs[[input$name]]))
     .wb_completed_invocation_source(bundle, input$name, attr(request, "registry_inputs")[[input$name]])

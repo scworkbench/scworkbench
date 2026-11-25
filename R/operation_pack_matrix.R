@@ -133,7 +133,9 @@
             next
         }
         plan <- if (is.null(value$values))
-            .wb_matrix_stream_reader(bundle, value$matrix_id, "cells", features = value$feature_id, cells = value$cell_id)
+            .wb_matrix_stream_reader(bundle, value$matrix_id,
+              if (identical(declaration$access_pattern, "feature_tiled")) "features" else "cells",
+              features = value$feature_id, cells = value$cell_id)
         else NULL
         if (!is.null(plan))
             adapter$state$matrix_reader_plans[[name]] <- plan

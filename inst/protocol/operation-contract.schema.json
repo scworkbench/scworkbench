@@ -79,6 +79,10 @@
             "feature_selection_parameter": {
               "type": "string"
             },
+            "access_pattern": {
+              "description": "Optional logical traversal hint for the existing private physical matrix read plan. It does not change granted axes, read mode or block bounds. Omission preserves the cell-oriented plan.",
+              "enum": ["cell_tiled", "feature_tiled"]
+            },
             "read_mode": {
               "enum": [
                 "ordered_cells",
@@ -151,13 +155,36 @@
               "type": "string"
             },
             "kind": {
-              "enum": [
-                "cell_vector",
-                "cell_vector_family"
-              ]
+              "const": "cell_vector"
             },
             "participation": {
               "const": "selected"
+            },
+            "required": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "kind",
+            "participation"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "cell_vector_family"
+            },
+            "participation": {
+              "enum": [
+                "selected",
+                "reference"
+              ]
             },
             "required": {
               "type": "boolean"

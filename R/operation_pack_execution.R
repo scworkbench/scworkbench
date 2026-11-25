@@ -81,7 +81,7 @@
     .wb_pack_write_ledger(receipt$ledger, stage)
     .wb_operation_pack_v2_fault("audited", transition_id = transition_id)
     .wb_operation_pack_v3_genomic_provider_assert_current(bundle, operation, inputs, preflight)
-    .wb_pack_sources_current(bundle, request)
+    .wb_pack_sources_current(bundle, request, final_publication = TRUE)
     .wb_operation_pack_v2_fault("before_publication", transition_id = transition_id)
     moved <- try(file.rename(stage, final), silent = TRUE)
     if (!isTRUE(moved) || !dir.exists(final))
