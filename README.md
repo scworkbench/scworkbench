@@ -253,7 +253,7 @@ The no-pack core exposes exactly five operations: `feature_set_import`,
 `feature_set_namespace_transfer`, `cell_set_derive`, `metadata_cell_vector`,
 and `slingshot_adopt`. The explicitly activated
 [standard profile](inst/standard_profile/README.md) installs seven pinned R
-packs and exposes 77 operations (five core and 72 packed). The optional
+packs and exposes 79 operations (five core and 74 packed). The optional
 `scwbNetworks` pack adds nine operations and is installed and activated
 separately; it is not an eighth standard-profile member. Inspect the actual
 process catalog with `wb_list_ops()` after activation.

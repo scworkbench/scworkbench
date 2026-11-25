@@ -69,7 +69,7 @@ Activate explicitly in each analysis R process:
 library(scworkbench)
 source(system.file("standard_profile", "activate.R", package = "scworkbench"))
 scwb_standard_profile_activate("/opt/standard_profile_installation_receipt.json")
-stopifnot(nrow(wb_operation_packs()) == 7L, length(wb_list_ops()) == 77L)
+stopifnot(nrow(wb_operation_packs()) == 7L, length(wb_list_ops()) == 79L)
 ```
 
 Before launching Honeybee, run the retained synthetic GPU gate inside the new
@@ -90,7 +90,7 @@ PyBench `f3100248ff48b07cfcf8b35652534c91958a65ac` and the following pack source
 
 | Package | Version | Commit | Operations |
 | --- | --- | --- | ---: |
-| scwbStatistics | 0.1.7 | 8f77737e200c7adc162c2d6718ba0b5d6221eda1 | 12 |
+| scwbStatistics | 0.1.10 | 8d572629770cf7285937ed333dfff2c0d0f6af7e | 14 |
 | scwbGenePrograms | 0.1.2 | 4aa4523aa6758db9268e3e382484e711e2ccc416 | 12 |
 | scwbRNA | 0.1.0 | b53f84b604ca6435540549ff1567cd2340249f41 | 5 |
 | scwbRepresentation | 0.1.1 | a94e0cf30d94c5b5b3bb07bae60342d16c6e4f2b | 7 |
@@ -98,9 +98,9 @@ PyBench `f3100248ff48b07cfcf8b35652534c91958a65ac` and the following pack source
 | scwbLatent | 0.1.6 | 86f7a3e846658b51e5539cecfe3fb761a6a2914a | 6 |
 | scwbATAC | 0.1.3 | 04e0a3a0702acceee50a09d330ae8e696fdf91b7 | 3 |
 
-This is 72 packed operations plus five core operations, 77 total. The lock's
-SHA-256 is `e7fdbc6463983560d1c298ba35739e9f6798c729a52a487287a606889084679b`.
-Core version is 0.1.12; the builder records the actual accepted core HEAD,
+This is 74 packed operations plus five core operations, 79 total. The lock's
+SHA-256 is `2e2001bec399c3c4f49c1cdfb59fc4265ddc256e605a626772be06123b315f0e`.
+Core version is 0.1.14; the builder records the actual accepted core HEAD,
 including documentation-only release commits. It does not substitute the
 profile's historical `core_start_commit` for the release revision.
 
@@ -110,15 +110,15 @@ and receipt. Only an explicitly scoped build with `SCWB_OPTIONAL_NETWORKS=1`
 includes its source-verified installation and
 `/opt/optional_networks_installation_receipt.json`. Explicit activation with
 `scworkbench::wb_operation_pack_load("scwbNetworks")` gives 14 operations with
-core alone, or 86 with the standard profile. Installing never activates it.
+core alone, or 88 with the standard profile. Installing never activates it.
 The narrow paper release uses the seven-pack profile without optional packs.
 Private analysis runtimes and unmerged pack candidates are separate release
 choices and are not pulled in by this lock.
 
 For a native AMD64 collaborator refresh, the latest qualified local dependency
-base is `scworkbench-generic-collaborator-amd64-20261116-chromvar-fit-apply.sif`,
+base is `scworkbench-paper-release-amd64-20261119.sif`,
 recorded SHA-256
-`ada501d32c57785309a8aa665ede9d7e3e94520b27bdad560f1b4e9bda80ef01`.
+`8e7425e732f6de635ca188c9e41b63ccd0ead28cc931103eb9ab7730ca2acd2a`.
 Verify the actual base bytes before building. Choose fresh image/context paths,
 reserve space for the unpacked base, compression temporary files and the new
 image, and generate new final-path receipts. Preserve prior images and evidence.
@@ -132,3 +132,11 @@ For packaging-only checks, run `tests/profile/run_standard_profile_matrix.R` wit
 `SCWB_PROFILE_CATALOG_ONLY=1`. This retains installer/identity/activation/negative/
 rollback/idempotence checks while skipping scientific dispatch and lifecycle runs.
 The default matrix still selects its scientific lifecycle checks.
+
+## Local Statistics update, 25 November 2026
+
+This isolated 79-operation tuple adds the reviewed membership-contrast and
+grouped detection operations. It retains the paper operator/capsule guidance,
+but is a new local AMD64 build rather than a replacement for the frozen
+November 19 paper image or its reviewer kit. The other six packs and PyBench
+are unchanged. Local source pins do not imply canonical integration or upload.

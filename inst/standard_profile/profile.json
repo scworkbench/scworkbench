@@ -7,18 +7,18 @@
     "metadata_cell_vector",
     "slingshot_adopt"
   ],
-  "packed_operation_count": 72,
+  "packed_operation_count": 74,
   "pybench_source_commit": "f3100248ff48b07cfcf8b35652534c91958a65ac",
   "core_start_commit": "e5622ddb4983e61ca0c9470dd1ea352a67f77cd3",
   "packs": [
     {
       "package": "scwbStatistics",
       "namespace": "scwbstatistics",
-      "version": "0.1.7",
-      "source_commit": "8f77737e200c7adc162c2d6718ba0b5d6221eda1",
-      "manifest_source_sha256": "dd6b020170998b38a26aebfe100a591b472dd9ed05da5a6c1425dc186f570233",
-      "manifest_sha256": "46c0729fc0a5d0d468814cc4af97bf3d1b86758c4eb43ce8d5a814952d14bc75",
-      "operation_count": 12
+      "version": "0.1.10",
+      "source_commit": "8d572629770cf7285937ed333dfff2c0d0f6af7e",
+      "manifest_source_sha256": "0abc16cf63bba5698bc439ca607dad6fb501437f91d843a69d930a322a96d4e9",
+      "manifest_sha256": "39a0bffe81041a86155e580bc411812e11b9fb3a7f0f76a1f3eac32588c0e4a8",
+      "operation_count": 14
     },
     {
       "package": "scwbGenePrograms",

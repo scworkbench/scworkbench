@@ -7,10 +7,10 @@ PyBenchRepository: git@gitlab.liu.se:hende58/pybench.git
 ProtocolVersion: 2
 ProtocolSHA256: d5e80b58e4f18b37d0e906e7dac127fd17fbb88ea56dd83926406691303b655b
 StandardProfileSchemaVersion: scworkbench.standard_profile.v1
-StandardProfileSHA256: e7fdbc6463983560d1c298ba35739e9f6798c729a52a487287a606889084679b
+StandardProfileSHA256: 2e2001bec399c3c4f49c1cdfb59fc4265ddc256e605a626772be06123b315f0e
 StandardProfilePackCount: 7
-StandardProfilePackedOperationCount: 72
-StandardProfileTotalOperationCount: 77
+StandardProfilePackedOperationCount: 74
+StandardProfileTotalOperationCount: 79
 BaseImage: docker.io/bioconductor/bioconductor_docker
 BaseImageDigestAMD64: sha256:41ed449aa2181f330cdc8d0499a11a7435b04827ff926dc141584a34f65a12cb
 RVersion: 4.5.2
