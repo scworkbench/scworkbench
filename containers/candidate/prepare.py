@@ -35,6 +35,10 @@ def lockfile():
     lock = json.loads((HERE / "sources.json").read_text())
     assert lock["schema"] == "scworkbench.image-sources.v1"
     assert lock["platform"] == "linux/amd64"
+    accelerator = lock["accelerator"]
+    assert accelerator["kind"] == "cuda"
+    assert re.fullmatch(r"\d+\.\d+", accelerator["runtime"])
+    assert accelerator["torch"].endswith("+cu" + accelerator["runtime"].replace(".", ""))
     assert re.fullmatch(r"[^@\s]+@sha256:[0-9a-f]{64}", lock["base"])
     assert {"scworkbench", "pybench", "scwbReferenceMap"} <= lock["components"].keys()
     for name, pin in lock["components"].items():
@@ -107,12 +111,12 @@ def write_recipe(context, lock):
     subprocess.run(["tar", "-xf", "-", "-C", tools], input=archive, check=True)
     docker = ROOT / "containers/docker"
     apptainer = tools / "containers/apptainer"
-    cpu_lock = tools / "containers/docker/fullstack_python_requirements.cpu.lock"
-    subprocess.run(["python3", docker / "derive_cpu_lock.py",
-                    apptainer / "fullstack_python_requirements.lock", cpu_lock], check=True)
+    python_lock = apptainer / "fullstack_python_requirements.lock"
+    if f"torch=={lock['accelerator']['torch']}" not in python_lock.read_text().splitlines():
+        raise SystemExit("CUDA Torch version differs from the Python lock")
     installer = fullstack / "install_fullstack.sh"
     subprocess.run(["python3", docker / "render_install_script.py",
-                    apptainer / "scworkbench_fullstack.def", installer], check=True)
+                    apptainer / "scworkbench_fullstack.def", installer, "--cuda"], check=True)
     # The upstream definition runs with /bin/sh semantics. Its Docker renderer
     # uses Bash, so keep pipe failures visible in the derived installer.
     body = installer.read_text()
@@ -146,7 +150,7 @@ def write_recipe(context, lock):
         if sha(tarball.read_bytes()) != pin["sha256"]:
             raise SystemExit(f"{name}: R overlay source archive checksum mismatch")
     return {"r_versions_sha256": sha(r_lock.read_bytes()),
-            "python_versions_sha256": sha(cpu_lock.read_bytes())}
+            "python_versions_sha256": sha(python_lock.read_bytes())}
 
 
 def main():
@@ -172,7 +176,7 @@ def main():
         if sha((context / relative).read_bytes()) != lock["protocol_sha256"]:
             raise SystemExit(f"Source protocol checksum mismatch: {relative}")
     dependencies = write_recipe(context, lock)
-    for file in ("Dockerfile", "sources.json", "activate.R", "installed.py", "smoke.R", "install.sh"):
+    for file in ("Dockerfile", "sources.json", "activate.R", "installed.py", "smoke.R", "gpu-smoke.R", "install.sh"):
         shutil.copy2(HERE / file, context)
     if (context / "Dockerfile").read_text().splitlines()[0] != f"ARG BASE_IMAGE={lock['base']}":
         raise SystemExit("Dockerfile default base differs from sources.json")

@@ -1,6 +1,6 @@
 .image_candidate_runner:
-  tags: [scworkbench-image-amd64]
-  resource_group: scworkbench-image-amd64
+  tags: [scworkbench-image-amd64-cuda]
+  resource_group: scworkbench-image-amd64-cuda
   interruptible: false
   before_script:
     - 'test -n "$CI_REGISTRY_IMAGE" && test -n "$SCWB_IMAGE_SCRATCH"'
@@ -22,7 +22,7 @@ image_candidate_amd64:
         - .gitlab/ci/image-candidate.yml
         - containers/candidate/*.{json,py,R,sh}
         - containers/candidate/Dockerfile
-        - containers/docker/{Makevars,derive_cpu_lock.py,render_install_script.py}
+        - containers/docker/{Makevars,render_install_script.py}
         - containers/licenses/**/*
         - containers/apptainer/{scworkbench_fullstack.def,fullstack_python_requirements.lock,fullstack_r_dependencies.dcf,fullstack_r_versions.lock.csv}
         - scripts/prepare_bpcells_python_fork.sh

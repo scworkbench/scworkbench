@@ -6,6 +6,9 @@ cd "$root"
 
 docker_cmd=(docker)
 sif_engine=apptainer
+gpu_device=${SCWB_GPU_DEVICE:-${CUDA_VISIBLE_DEVICES:-0}}
+[[ $gpu_device =~ ^([0-9]+|GPU-[a-fA-F0-9-]+|MIG-[a-fA-F0-9-]+)$ ]] ||
+    { echo 'Set SCWB_GPU_DEVICE to one allocated NVIDIA GPU index or UUID.' >&2; exit 2; }
 if [[ ${1:-} == *-local ]]; then
     case ${SCWB_DOCKER_SUDO:-0} in
         0) ;;
@@ -24,10 +27,10 @@ preflight() {
     shift
     [[ $(uname -m) == x86_64 && $(id -u) != 0 ]] ||
         { echo 'A native AMD64 Linux runner with an ordinary user is required.' >&2; return 1; }
-    local failed=0 tool path blocks required=34
-    local -a required_tools=(docker "$sif_engine" python3 git jq curl flock tar sha256sum)
+    local failed=0 tool path blocks required=55
+    local -a required_tools=(docker "$sif_engine" python3 git jq curl flock tar sha256sum nvidia-smi)
     if [[ $mode == local ]]; then
-        required=42
+        required=60
         if [[ ${docker_cmd[0]} == sudo ]]; then required_tools+=(sudo); fi
     else
         required_tools+=(crane oras)
@@ -35,6 +38,7 @@ preflight() {
     for tool in "${required_tools[@]}"; do
         command -v "$tool" >/dev/null || { echo "Missing tool: $tool" >&2; failed=1; }
     done
+    (( failed == 0 )) || return "$failed"
     for path in "$@"; do
         blocks=$(df -B1 --output=avail "$path" | tail -n 1) || return 1
         printf 'Available bytes on %s: %s\n' "$path" "$blocks"
@@ -43,6 +47,7 @@ preflight() {
             failed=1
         fi
     done
+    (( failed == 0 )) || return "$failed"
     local endpoint storage
     if command -v docker >/dev/null; then
         endpoint=$("${docker_cmd[@]}" context inspect --format '{{.Endpoints.docker.Host}}') || return 1
@@ -53,7 +58,10 @@ preflight() {
                 { echo 'A native AMD64 Docker daemon is required.' >&2; return 1; }
             blocks=$(df -B1 --output=avail "$storage" | tail -n 1) || return 1
             printf 'Available bytes on Docker storage %s: %s\n' "$storage" "$blocks"
-            (( blocks >= required * 1024 ** 3 )) || failed=1
+            if (( blocks < required * 1024 ** 3 )); then
+                echo "$required GiB required before build: $storage" >&2
+                return 1
+            fi
             local builder
             builder=$("${docker_cmd[@]}" buildx inspect default) || return 1
             [[ $builder =~ Driver:[[:space:]]+docker[[:space:]] ]] ||
@@ -62,7 +70,16 @@ preflight() {
             failed=1
         fi
     fi
-    return "$failed"
+    (( failed == 0 )) && gpu_preflight
+}
+
+gpu_preflight() {
+    local base
+    nvidia-smi -L || return 1
+    base=$(jq -er .base "$here/sources.json")
+    "${docker_cmd[@]}" run --rm --network none --runtime=nvidia --gpus "device=$gpu_device" \
+        -e NVIDIA_DRIVER_CAPABILITIES=compute,utility --entrypoint nvidia-smi "$base" -L ||
+        { echo 'Docker cannot expose the selected NVIDIA GPU to the build qualification.' >&2; return 1; }
 }
 
 assert_digest() { [[ $1 =~ ^sha256:[0-9a-f]{64}$ ]]; }
@@ -130,9 +147,10 @@ candidate() {
     jq -n --arg commit "$commit" --arg platform "$plat" --arg oci "$oci_ref" \
         --arg sif "$sif_ref" --arg sha "$sif_sha" \
         --arg tuple "$(sha256sum "$output/oci-installed.json" | cut -d ' ' -f 1)" \
-        '{status:"passed",pipeline_commit:$commit,platform:$platform,oci:$oci,
+        '{status:"passed",pipeline_commit:$commit,platform:$platform,accelerator:"cuda",oci:$oci,
           sif:$sif,sif_sha256:$sha,installed_receipt_sha256:$tuple,
-          smoke:{oci:"passed",sif:"passed",graph:"passed",umap:"passed"}}' > "$output/qualified.json"
+          smoke:{oci:"passed",sif:"passed",graph:"passed",umap:"passed",
+            oci_cuda:"passed",sif_cuda:"passed"}}' > "$output/qualified.json"
 }
 
 candidate_local() {
@@ -177,9 +195,10 @@ qualify_local_image() {
     jq -n --arg commit "$commit" --arg id "$image_id" --arg engine "$sif_engine" \
         --arg archive_sha "$(sha256sum "$archive" | cut -d ' ' -f 1)" \
         --arg sif_sha "$(sha256sum "$scratch/scworkbench.sif" | cut -d ' ' -f 1)" \
-        '{status:"passed",scope:"local",pipeline_commit:$commit,docker_image_id:$id,
+        '{status:"passed",scope:"local",pipeline_commit:$commit,accelerator:"cuda",docker_image_id:$id,
           docker_archive_sha256:$archive_sha,sif_sha256:$sif_sha,sif_engine:$engine,
-          smoke:{docker:"passed",sif:"passed",graph:"passed",umap:"passed"}}' > "$output/local-qualified.json"
+          smoke:{docker:"passed",sif:"passed",graph:"passed",umap:"passed",
+            docker_cuda:"passed",sif_cuda:"passed"}}' > "$output/local-qualified.json"
 }
 
 sdk_smoke() {
@@ -209,6 +228,11 @@ docker_smoke() {
             tee "$output/oci-$mode.log"
     done
     sdk_smoke "$image" "$output" oci "${run[@]}" --mount "type=bind,src=$work,dst=/work"
+    "${run[@]}" --runtime=nvidia --gpus "device=$gpu_device" -e NVIDIA_DRIVER_CAPABILITIES=compute,utility \
+        --mount "type=bind,src=$work,dst=/work" "$image" \
+        Rscript --vanilla "$image_dir/gpu-smoke.R" write /work/gpu-smoke 2>&1 | tee "$output/oci-cuda.log"
+    "${run[@]}" --mount "type=bind,src=$work,dst=/work,readonly" "$image" \
+        Rscript --vanilla "$image_dir/gpu-smoke.R" read /work/gpu-smoke | tee "$output/oci-cuda-read.log"
 }
 
 sif_smoke() {
@@ -224,9 +248,16 @@ sif_smoke() {
             tee "$output/sif-$mode.log"
     done
     sdk_smoke "$image" "$output" sif "${run[@]}" --bind "$work:/work"
+    "${run[@]}" --nv --env "CUDA_VISIBLE_DEVICES=$gpu_device" --bind "$work:/work" "$image" \
+        Rscript --vanilla "$image_dir/gpu-smoke.R" write /work/gpu-smoke 2>&1 | tee "$output/sif-cuda.log"
+    "${run[@]}" --bind "$work:/work:ro" "$image" \
+        Rscript --vanilla "$image_dir/gpu-smoke.R" read /work/gpu-smoke | tee "$output/sif-cuda-read.log"
 }
 
 case ${1:-} in
+    gpu-preflight-local)
+        gpu_preflight
+        ;;
     preflight|preflight-local)
         mode=registry
         if [[ $1 == preflight-local ]]; then mode=local; fi
@@ -279,7 +310,7 @@ case ${1:-} in
             tee "$output/build.log"
         ;;
     *)
-        echo "Usage: $0 preflight[-local] [SCRATCH_PARENT] | build-local EVIDENCE NEW_SCRATCH | resume-local EVIDENCE NEW_SCRATCH PREVIOUS_JOB | build EVIDENCE NEW_SCRATCH PRIVATE_OCI_REPO UNIQUE_TAG" >&2
+        echo "Usage: $0 preflight[-local] [SCRATCH_PARENT] | gpu-preflight-local | build-local EVIDENCE NEW_SCRATCH | resume-local EVIDENCE NEW_SCRATCH PREVIOUS_JOB | build EVIDENCE NEW_SCRATCH PRIVATE_OCI_REPO UNIQUE_TAG" >&2
         exit 2
         ;;
 esac

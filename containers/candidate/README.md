@@ -1,4 +1,4 @@
-# AMD64 CPU image candidates
+# AMD64 CUDA image candidates
 
 The OCI image and Apptainer SIF share one build. The recipe stages exact Git
 commits, builds and tests an OCI image, then converts its registry digest to
@@ -6,15 +6,19 @@ SIF and repeats the same smoke. The smoke uses twelve synthetic cells. It
 explicitly activates packs, promotes a score vector, opens the bundle again,
 uses the retained vector to select cells for an RNA operation, promotes the
 results, finalizes the bundle, and inspects it in a fresh read-only process.
+A separate synthetic CUDA smoke trains scVI and PeakVI, runs scVI query
+encoding and decoding and PeakVI projection, and checks observed device and
+batch records. Both formats then reopen those outputs read-only without a GPU.
 
 [sources.json](sources.json) starts with the November 26 published tuple and
 adds Networks at its separately published pin. Its igraph 2.3.3 dependency is
 already in the shared R lock and the retained November SIF. Pack activation
 derives the catalog through the installed manifests and stays explicit.
 SCENIC+ uses a separate, qualified Python 3.11 environment, separately supplied
-genomic resources and backend terms. It remains outside this image. The CPU
-environment uses the existing Linux AMD64 R and Python fullstack locks and
-CPU Torch, excluding CUDA runtime wheels and Triton. Shiny and agent clients
+genomic resources and backend terms. It remains outside this image. The CUDA
+environment uses the existing Linux AMD64 R and fullstack CUDA 12.4 Python
+locks, including PyTorch 2.6.0+cu124. There is no CPU-only release profile in
+this recipe. Shiny and agent clients
 are separate projects. Workflow-specific references and external datasets are
 user inputs.
 
@@ -24,6 +28,12 @@ Use a native AMD64 Linux machine under an ordinary account with local Docker
 Engine and the default Buildx Docker driver, Apptainer, crane, ORAS 1.3,
 Python 3, Git, jq, curl and util-linux. The local daemon needs to see the same
 scratch paths and its storage path must be accessible to the disk preflight.
+Use a compatible NVIDIA driver and a Docker daemon with the NVIDIA runtime
+configured. See the [NVIDIA Container Toolkit setup guide](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html)
+or [Docker Snap GPU notes](https://github.com/canonical/docker-snap#nvidia-support)
+for the relevant installation. Use one allocated device for both smoke runs.
+Set `SCWB_GPU_DEVICE` to its index or GPU UUID when necessary; the script
+otherwise uses the single device in `CUDA_VISIBLE_DEVICES`, or defaults to 0.
 Use an approved private registry and existing read/write access. For Apptainer
 with a Docker credential helper, supply authentication through its documented
 environment or authfile mechanism. Git source staging uses existing SSH access
@@ -38,7 +48,7 @@ containers/candidate/build.sh build /path/to/build-volume/evidence \
 jq . /path/to/build-volume/evidence/qualified.json
 ```
 
-Use a unique candidate tag for each attempt. Start with at least 34 GiB free
+Use a unique candidate tag for each attempt. Start with at least 55 GiB free
 on each monitored filesystem. The guard records disk headroom and stops the
 candidate process group below 10 GiB. Use a dedicated local Docker daemon or a
 dedicated runner to control competing storage use. A scratch job retains its
@@ -64,12 +74,13 @@ write access. The build still pulls the pinned base and fetches its pinned
 sources and dependencies. It loads the Docker image into the local daemon,
 tests it by image ID, and converts a saved archive of that image to SIF.
 SingularityCE supports this [Docker archive input](https://docs.sylabs.io/guides/4.1/user-guide/appendix.html#docker-archive-bootstrap-agent).
-Keep at least 42 GiB free on the monitored filesystems before starting.
+Keep at least 60 GiB free on the monitored filesystems before starting.
 
 ```sh
 # In the same terminal, when Docker access requires sudo:
 sudo -v
 export SCWB_DOCKER_SUDO=1 SCWB_SIF_ENGINE=singularity
+containers/candidate/build.sh gpu-preflight-local
 containers/candidate/build.sh preflight-local /path/to/build-volume
 containers/candidate/build.sh build-local /path/to/build-volume/local-evidence \
   /path/to/build-volume/local-scratch
@@ -112,8 +123,9 @@ not schedule the image jobs. The older source/package/research gates keep
 their own schedules and evidence.
 
 1. Assign a protected, project-locked shell runner tagged
-   `scworkbench-image-amd64`. Set the runner's native AMD64 Docker, Buildx,
-   unprivileged Apptainer conversion and execution, crane and ORAS versions.
+   `scworkbench-image-amd64-cuda`. Set the runner's native AMD64 Docker, Buildx,
+   NVIDIA GPU configuration, unprivileged Apptainer conversion and execution
+   with `--nv`, crane and ORAS versions.
    Set `SCWB_IMAGE_SCRATCH` to an existing absolute path on adequate local
    storage. Run the preflight as the runner account. Verify the runner timeout
    allows a cold build and do a small approved private OCI push, digest pull,
@@ -154,12 +166,12 @@ fresh download directory and check `sha256sum "$SIF_PATH"` against the receipt.
 ```sh
 mkdir -p inputs outputs
 
-docker run --rm -it --read-only --tmpfs /tmp:rw,mode=1777 \
+docker run --rm -it --runtime=nvidia --gpus device=0 --read-only --tmpfs /tmp:rw,mode=1777 \
   --user "$(id -u):$(id -g)" -e HOME=/tmp --workdir /work \
   --mount "type=bind,src=$PWD/inputs,dst=/input,readonly" \
   --mount "type=bind,src=$PWD/outputs,dst=/work" "$OCI_REF"
 
-apptainer exec --containall --cleanenv --no-mount cwd,home --pwd /work \
+apptainer exec --nv --containall --cleanenv --no-mount cwd,home --pwd /work \
   --bind "$PWD/inputs:/input:ro" --bind "$PWD/outputs:/work" \
   "$SIF_PATH" R --vanilla
 ```
@@ -173,6 +185,9 @@ profile <- scwb_image_activate()
 profile$operations
 ```
 
+For scVI and PeakVI GPU operations, set `use_gpu = TRUE`. The image has CUDA
+libraries, but it does not replace the host driver or change operation defaults.
+
 The image also provides `/opt/scworkbench-image/smoke.R`. Run it with
 `Rscript --vanilla` and arguments `write /work/smoke.bundle` in a fresh
 writable output mount. Start a second process with the output directory
@@ -182,7 +197,4 @@ mounted read-only and arguments `read /work/smoke.bundle`.
 
 ARM64 requires a native runner, its own verified base digest, R and Python
 dependency and wheel resolution, native BPCells/compiled library builds,
-and the same digest conversion and smoke on actual ARM64 hardware. GPU
-qualification needs a separate accelerator lock and an NVIDIA runner with a
-compatible driver and Docker/Apptainer GPU passthrough. Run the real scVI and
-PeakVI gates and check that accelerator use is observed in both products.
+and the same digest conversion and CUDA smoke on actual ARM64 hardware.

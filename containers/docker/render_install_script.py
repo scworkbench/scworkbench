@@ -31,10 +31,14 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("definition", type=pathlib.Path)
     parser.add_argument("output", type=pathlib.Path)
+    parser.add_argument("--cuda", action="store_true", help="Keep the CUDA Python lock")
     args = parser.parse_args()
 
-    body = post_section(args.definition).replace(SOURCE_LOCK, CPU_LOCK)
-    if SOURCE_LOCK in body or CPU_LOCK not in body:
+    body = post_section(args.definition)
+    if not args.cuda:
+        body = body.replace(SOURCE_LOCK, CPU_LOCK)
+    selected, replaced = (SOURCE_LOCK, CPU_LOCK) if args.cuda else (CPU_LOCK, SOURCE_LOCK)
+    if selected not in body or replaced in body:
         raise SystemExit("Python lock path substitution failed")
     rendered = "#!/usr/bin/env bash\n# Generated from the Apptainer %post section.\n" + body
     args.output.write_text(rendered, encoding="utf-8")

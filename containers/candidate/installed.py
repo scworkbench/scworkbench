@@ -33,6 +33,10 @@ if sha(lock_path) != receipt["source_lock_sha256"]:
     raise SystemExit("Source lock and build receipt differ")
 if platform.machine() != "x86_64" or platform.python_version() != lock["python"]:
     raise SystemExit("Platform or Python version differs from the lock")
+accelerator = lock["accelerator"]
+if accelerator["kind"] != "cuda" or metadata.version("torch") != accelerator["torch"]:
+    raise SystemExit("Expected the pinned CUDA build of PyTorch")
+metadata.distribution("nvidia-cuda-runtime-cu12")
 
 r_metadata = subprocess.check_output([
     "Rscript", "--vanilla", "-e", """
@@ -85,6 +89,7 @@ for name, pin in lock["components"].items():
 
 report = {
     "platform": lock["platform"],
+    "accelerator": accelerator,
     "pipeline_commit": receipt["pipeline_commit"],
     "base": lock["base"],
     "source_lock_sha256": receipt["source_lock_sha256"],

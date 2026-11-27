@@ -89,6 +89,17 @@ test_docker_release_engineering_contract <- function() {
     identical(system2("bash", tail_script, env = "SCWORKBENCH_RUNTIME_KIND=docker"), 0L),
     identical(system2("bash", tail_script, env = "SCWORKBENCH_RUNTIME_KIND=apptainer"), 1L)
   )
+  stopifnot(identical(system2("python3", c(
+    file.path(docker_root, "render_install_script.py"),
+    file.path(root, "containers", "apptainer", "scworkbench_fullstack.def"),
+    install_script, "--cuda"
+  )), 0L))
+  cuda_install <- paste(readLines(install_script, warn = FALSE), collapse = "\n")
+  stopifnot(
+    grepl("containers/apptainer/fullstack_python_requirements.lock", cuda_install, fixed = TRUE),
+    !grepl("containers/docker/fullstack_python_requirements.cpu.lock", cuda_install, fixed = TRUE),
+    identical(system2("bash", c("-n", install_script)), 0L)
+  )
 
   run_local <- paste(readLines(file.path(docker_root, "run_local.sh"), warn = FALSE), collapse = "\n")
   stopifnot(
