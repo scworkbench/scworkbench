@@ -84,6 +84,22 @@ archive and SIF stay in `local-scratch`. The Docker image ID is not an OCI
 registry digest. Neither the local image nor its receipt is submitted to the
 registry approval workflow.
 
+If Buildx finished loading the image but qualification did not finish (for
+example, the sudo ticket expired), renew it in your terminal and qualify the
+already built Docker image:
+
+```sh
+sudo -v
+containers/candidate/build.sh resume-local /path/to/new-evidence \
+  /path/to/new-scratch /path/to/previous-job
+```
+
+The previous job must contain `evidence/buildx.json` and
+`scratch/source/context/source-receipt.json`. Resume checks the loaded image
+ID, revision and source lock before conversion. It does not rebuild, fetch
+sources, or reuse partial smoke outputs. Use a checkout with the original
+source lock and the same local backend settings as for `build-local`.
+
 ## GitLab activation
 
 The image jobs are opt-in and run for image-relevant changes pushed to the

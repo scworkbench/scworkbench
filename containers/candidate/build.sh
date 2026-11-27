@@ -67,14 +67,18 @@ preflight() {
 
 assert_digest() { [[ $1 =~ ^sha256:[0-9a-f]{64}$ ]]; }
 
-prepare_candidate() {
+prepare_runtime_dirs() {
     local scratch=$1
     mkdir "$scratch/tmp" "$scratch/oci-work" "$scratch/sif-work"
     export APPTAINER_TMPDIR="$scratch/tmp" APPTAINER_DISABLE_CACHE=1
     if [[ $sif_engine == singularity ]]; then
         export SINGULARITY_TMPDIR="$scratch/tmp" SINGULARITY_DISABLE_CACHE=1
     fi
-    python3 "$here/prepare.py" "$scratch/source"
+}
+
+prepare_candidate() {
+    prepare_runtime_dirs "$1"
+    python3 "$here/prepare.py" "$1/source"
 }
 
 build_oci() {
@@ -132,22 +136,44 @@ candidate() {
 }
 
 candidate_local() {
-    local output=$1 scratch=$2 commit tag image_id archive
+    local output=$1 scratch=$2 commit tag image_id
     commit=$(git rev-parse HEAD)
     tag="scworkbench-local:$(printf '%s' "$scratch" | sha256sum | cut -c 1-24)"
     prepare_candidate "$scratch"
     build_oci "$output" "$scratch" --load --tag "$tag"
     image_id=$("${docker_cmd[@]}" image inspect --format '{{.Id}}' "$tag")
+    qualify_local_image "$output" "$scratch" "$image_id" "$commit"
+}
+
+resume_local() {
+    local output=$1 scratch=$2 prior=$3 commit image_id lock_sha
+    commit=$(jq -er '.pipeline_commit | select(test("^[0-9a-f]{40}$"))' \
+        "$prior/scratch/source/context/source-receipt.json")
+    git merge-base --is-ancestor "$commit" HEAD
+    lock_sha=$(sha256sum "$here/sources.json" | cut -d ' ' -f 1)
+    jq -e --arg sha "$lock_sha" '.source_lock_sha256 == $sha' \
+        "$prior/scratch/source/context/source-receipt.json" >/dev/null ||
+        { echo 'Resume from a pipeline checkout with the same source lock as the built image.' >&2; return 1; }
+    image_id=$(jq -er '."containerimage.config.digest"' "$prior/evidence/buildx.json")
+    prepare_runtime_dirs "$scratch"
+    qualify_local_image "$output" "$scratch" "$image_id" "$commit"
+}
+
+qualify_local_image() {
+    local output=$1 scratch=$2 image_id=$3 commit=$4 archive lock_sha
     assert_digest "$image_id"
     [[ $("${docker_cmd[@]}" image inspect --format '{{.Os}}/{{.Architecture}}' "$image_id") == linux/amd64 ]]
+    [[ $("${docker_cmd[@]}" image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image_id") == "$commit" ]]
 
     docker_smoke "$image_id" "$scratch/oci-work" "$output"
+    lock_sha=$(sha256sum "$here/sources.json" | cut -d ' ' -f 1)
+    jq -e --arg commit "$commit" --arg sha "$lock_sha" \
+        '.pipeline_commit == $commit and .source_lock_sha256 == $sha' "$output/oci-installed.json" >/dev/null
     archive="$scratch/scworkbench.docker.tar"
     "${docker_cmd[@]}" image save "$image_id" > "$archive"
     "$sif_engine" build "$scratch/scworkbench.sif" "docker-archive:$archive"
     sif_smoke "$scratch/scworkbench.sif" "$scratch/sif-work" "$output"
     cmp "$output/oci-installed.json" "$output/sif-installed.json"
-    jq -e --arg commit "$commit" '.pipeline_commit == $commit' "$output/oci-installed.json" >/dev/null
     jq -n --arg commit "$commit" --arg id "$image_id" --arg engine "$sif_engine" \
         --arg archive_sha "$(sha256sum "$archive" | cut -d ' ' -f 1)" \
         --arg sif_sha "$(sha256sum "$scratch/scworkbench.sif" | cut -d ' ' -f 1)" \
@@ -214,12 +240,23 @@ case ${1:-} in
         shift
         candidate_local "$@"
         ;;
-    build|build-local)
+    guarded-resume-local)
+        shift
+        resume_local "$@"
+        ;;
+    build|build-local|resume-local)
         mode=registry next=guarded
         args=()
         if [[ $1 == build-local ]]; then
             [[ $# == 3 ]] || { echo "Usage: $0 build-local EVIDENCE NEW_SCRATCH" >&2; exit 2; }
             mode=local next=guarded-local
+        elif [[ $1 == resume-local ]]; then
+            [[ $# == 4 ]] || { echo "Usage: $0 resume-local EVIDENCE NEW_SCRATCH PREVIOUS_JOB" >&2; exit 2; }
+            mode=local next=guarded-resume-local
+            prior=$(realpath -e -- "$4")
+            [[ -f $prior/evidence/buildx.json && -f $prior/scratch/source/context/source-receipt.json ]] ||
+                { echo 'Previous job lacks its Buildx metadata or source receipt.' >&2; exit 1; }
+            args=("$prior")
         else
             [[ $# == 5 ]] || { echo "Usage: $0 build EVIDENCE NEW_SCRATCH PRIVATE_OCI_REPO UNIQUE_TAG" >&2; exit 2; }
             [[ $4 =~ ^[a-zA-Z0-9.:_-]+/[a-zA-Z0-9_./-]+$ && $5 =~ ^ci-[A-Za-z0-9_.-]+$ ]]
@@ -242,7 +279,7 @@ case ${1:-} in
             tee "$output/build.log"
         ;;
     *)
-        echo "Usage: $0 preflight[-local] [SCRATCH_PARENT] | build-local EVIDENCE NEW_SCRATCH | build EVIDENCE NEW_SCRATCH PRIVATE_OCI_REPO UNIQUE_TAG" >&2
+        echo "Usage: $0 preflight[-local] [SCRATCH_PARENT] | build-local EVIDENCE NEW_SCRATCH | resume-local EVIDENCE NEW_SCRATCH PREVIOUS_JOB | build EVIDENCE NEW_SCRATCH PRIVATE_OCI_REPO UNIQUE_TAG" >&2
         exit 2
         ;;
 esac
