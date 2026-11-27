@@ -48,6 +48,9 @@ versions, both registry digests and the SIF SHA-256. The base is pinned by
 digest. Additional OS packages are selected from the base distribution's APT
 repositories and recorded at build time. Rebuilds can resolve updated OS
 packages. Release approval uses the already tested digests.
+The fullstack installer has its own Docker layer so a failed pack install or
+smoke can be retried without recompiling unchanged dependencies if the
+builder retains its cache. A failed fullstack install does not cache that layer.
 
 The lightweight source check is
 `python3 containers/candidate/prepare.py /path/to/new-staging-directory`.

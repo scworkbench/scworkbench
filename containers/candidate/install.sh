@@ -1,11 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-base=$1
-[[ $2 == amd64 && $(uname -m) == x86_64 ]]
-export SCWORKBENCH_BASE_IMAGE_DIGEST="${base##*@}"
 export R_MAKEVARS_USER=/opt/build-tools/containers/docker/Makevars
-cp -a /build/{scworkbench,pybench,build-tools} /opt/
-bash /build/install_fullstack.sh
 cp -a /build/packs /tmp/candidate-packs
 Rscript --vanilla -e '
   lock <- jsonlite::fromJSON("/opt/scworkbench-image/sources.json")

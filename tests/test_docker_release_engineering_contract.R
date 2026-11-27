@@ -76,6 +76,19 @@ test_docker_release_engineering_contract <- function() {
     !grepl("containers/apptainer/fullstack_python_requirements.lock", install, fixed = TRUE),
     grepl("runtime_kind", install, fixed = TRUE)
   )
+  stopifnot(identical(system2("bash", c("-n", install_script)), 0L))
+  lines <- readLines(install_script, warn = FALSE)
+  labels <- grep("<<'PYLABELS'", lines, fixed = TRUE)
+  stopifnot(length(labels) == 1L, identical(lines[length(lines) - 1L], "PYLABELS"))
+  tail_script <- tempfile(fileext = ".sh")
+  on.exit(unlink(tail_script), add = TRUE)
+  tail <- lines[seq.int(labels - 1L, length(lines))]
+  tail[2L] <- sub("/opt/pyenv/bin/python", "false", tail[2L], fixed = TRUE)
+  writeLines(tail, tail_script)
+  stopifnot(
+    identical(system2("bash", tail_script, env = "SCWORKBENCH_RUNTIME_KIND=docker"), 0L),
+    identical(system2("bash", tail_script, env = "SCWORKBENCH_RUNTIME_KIND=apptainer"), 1L)
+  )
 
   run_local <- paste(readLines(file.path(docker_root, "run_local.sh"), warn = FALSE), collapse = "\n")
   stopifnot(

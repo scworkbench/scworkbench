@@ -400,7 +400,8 @@ EOF
 
     # Presentation metadata follows the installed/source package versions,
     # rather than a stale literal version in the definition's label section.
-    /opt/pyenv/bin/python - <<'PYLABELS'
+    if [ "${SCWORKBENCH_RUNTIME_KIND}" = apptainer ]; then
+        /opt/pyenv/bin/python - <<'PYLABELS'
 import importlib.metadata
 import json
 import re
@@ -412,6 +413,7 @@ labels["ScworkbenchVersion"] = re.search(r"^Version:\s*(\S+)", source, re.M)[1]
 labels["PyBenchVersion"] = importlib.metadata.version("pybench")
 path.write_text(json.dumps(labels))
 PYLABELS
+    fi
 
 %runscript
     exec /bin/bash "$@"

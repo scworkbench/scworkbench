@@ -99,7 +99,8 @@ def stage(repo, name, pin, dest):
 
 
 def write_recipe(context, lock):
-    tools = context / "build-tools"
+    fullstack = context / "fullstack"
+    tools = fullstack / "build-tools"
     # Stage build tools from the reviewed pipeline checkout independently of core.
     tools.mkdir()
     archive = git(ROOT, "archive", "HEAD", "--", *RECIPE_PATHS)
@@ -109,7 +110,7 @@ def write_recipe(context, lock):
     cpu_lock = tools / "containers/docker/fullstack_python_requirements.cpu.lock"
     subprocess.run(["python3", docker / "derive_cpu_lock.py",
                     apptainer / "fullstack_python_requirements.lock", cpu_lock], check=True)
-    installer = context / "install_fullstack.sh"
+    installer = fullstack / "install_fullstack.sh"
     subprocess.run(["python3", docker / "render_install_script.py",
                     apptainer / "scworkbench_fullstack.def", installer], check=True)
     # The upstream definition runs with /bin/sh semantics. Its Docker renderer
@@ -159,19 +160,22 @@ def main():
     context = args.output / "context"
     context.mkdir()
     (context / "packs").mkdir()
+    (context / "fullstack").mkdir()
     receipts = {}
     for name, pin in lock["components"].items():
         repo = fetch(name, pin, workspace)
-        dest = context / (name if name in {"scworkbench", "pybench"} else f"packs/{name}")
+        dest = context / (f"fullstack/{name}" if name in {"scworkbench", "pybench"} else f"packs/{name}")
         receipts[name] = stage(repo, name, pin, dest)
         print(f"{name} {pin['commit']} {receipts[name]['archive_sha256']}", flush=True)
-    for relative in ("pybench/protocol/pybench-op-v2.schema.json",
-                     "scworkbench/inst/protocol/pybench-op-v2.schema.json"):
+    for relative in ("fullstack/pybench/protocol/pybench-op-v2.schema.json",
+                     "fullstack/scworkbench/inst/protocol/pybench-op-v2.schema.json"):
         if sha((context / relative).read_bytes()) != lock["protocol_sha256"]:
             raise SystemExit(f"Source protocol checksum mismatch: {relative}")
     dependencies = write_recipe(context, lock)
     for file in ("Dockerfile", "sources.json", "activate.R", "installed.py", "smoke.R", "install.sh"):
         shutil.copy2(HERE / file, context)
+    if (context / "Dockerfile").read_text().splitlines()[0] != f"ARG BASE_IMAGE={lock['base']}":
+        raise SystemExit("Dockerfile default base differs from sources.json")
     (context / "source-receipt.json").write_text(json.dumps({
         "pipeline_commit": git(ROOT, "rev-parse", "HEAD").decode().strip(),
         "source_lock_sha256": sha((HERE / "sources.json").read_bytes()),
