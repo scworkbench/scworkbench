@@ -1,0 +1,97 @@
+{
+  "schema": "scworkbench.image-sources.v1",
+  "platform": "linux/amd64",
+  "base": "docker.io/bioconductor/bioconductor_docker@sha256:41ed449aa2181f330cdc8d0499a11a7435b04827ff926dc141584a34f65a12cb",
+  "r": "4.5.2",
+  "python": "3.12.3",
+  "protocol_sha256": "d5e80b58e4f18b37d0e906e7dac127fd17fbb88ea56dd83926406691303b655b",
+  "r_overlay": {
+    "fastmatch": {
+      "version": "1.1.8",
+      "source": "https://cloud.r-project.org/src/contrib/fastmatch_1.1-8.tar.gz",
+      "sha256": "2661c01bdc2383f4a30bf940e6bc3b68f1329db5f0e837df8160eb893f748d54"
+    },
+    "fgsea": {
+      "version": "1.34.2",
+      "source": "https://bioconductor.org/packages/3.21/bioc/src/contrib/fgsea_1.34.2.tar.gz",
+      "sha256": "aee075a834c46de3edda4762534c8cc4d5f2fd9cae4886e4478e5589efb003f3"
+    }
+  },
+  "components": {
+    "scworkbench": {
+      "version": "0.1.14",
+      "commit": "a4458e31666b93059cfda2c2e664ab7c428b17f5",
+      "project": "hende58/scworkbench",
+      "ref": "refs/heads/release/eight-pack-20261126"
+    },
+    "pybench": {
+      "version": "0.1.0",
+      "commit": "f3100248ff48b07cfcf8b35652534c91958a65ac",
+      "project": "hende58/pybench",
+      "ref": "refs/heads/main"
+    },
+    "scwbStatistics": {
+      "version": "0.1.10",
+      "commit": "8d572629770cf7285937ed333dfff2c0d0f6af7e",
+      "manifest_file_sha256": "0abc16cf63bba5698bc439ca607dad6fb501437f91d843a69d930a322a96d4e9",
+      "project": "hende58/scwbStatistics",
+      "ref": "refs/heads/release/eight-pack-20261126"
+    },
+    "scwbGenePrograms": {
+      "version": "0.1.2",
+      "commit": "4aa4523aa6758db9268e3e382484e711e2ccc416",
+      "manifest_file_sha256": "7c6c3c97656cf2c70c3d6e3ddf2fc1a94442bbf1cb390af0c3836f01249ba130",
+      "project": "hende58/scwbGenePrograms",
+      "ref": "refs/heads/main"
+    },
+    "scwbRNA": {
+      "version": "0.1.0",
+      "commit": "b53f84b604ca6435540549ff1567cd2340249f41",
+      "manifest_file_sha256": "dcbfa1a0e94ee702b640fe37229134a3ba594d74fcc37dc6b0eef28592d41490",
+      "project": "hende58/scwbRNA",
+      "ref": "refs/heads/main"
+    },
+    "scwbLatent": {
+      "version": "0.1.6",
+      "commit": "86f7a3e846658b51e5539cecfe3fb761a6a2914a",
+      "manifest_file_sha256": "46482393fb5087837402458d4a3f5517375a4b44d1754aa7afb2b5a78ecfdbcc",
+      "project": "hende58/scwbLatent",
+      "ref": "refs/heads/main"
+    },
+    "scwbATAC": {
+      "version": "0.1.4",
+      "commit": "1645477cf25d11c3cb7c408982f7e4f045e5c354",
+      "manifest_file_sha256": "a98cc77bb7fdc83fa58081e795a7064e910e24f242de3152f21e9752f89f19f8",
+      "project": "hende58/scwbATAC",
+      "ref": "refs/heads/release/eight-pack-20261126"
+    },
+    "scwbRepresentation": {
+      "version": "0.1.2",
+      "commit": "1bd30bd721d5d9a9c0646ae999b778e442d53250",
+      "manifest_file_sha256": "01b6dbed25fdb37ae09eb287201f07830e7bd9e5584297e1b50ca1a7f66fd28d",
+      "project": "hende58/scwbRepresentation",
+      "ref": "refs/heads/release/eight-pack-20261126"
+    },
+    "scwbReferenceMap": {
+      "version": "0.2.0",
+      "commit": "fa1fc20ec7b6d5dbc283331c891601f380e38885",
+      "manifest_file_sha256": "571eb27854a0abe448b4e07654e6b5ce2ae20b5208710f1482b9580521546f1f",
+      "project": "hende58/scwbReferenceMap",
+      "ref": "refs/heads/release/eight-pack-20261126"
+    },
+    "scwbTrajectory": {
+      "version": "0.1.9",
+      "commit": "a58fd6ad4fe780f6b24806a50f23acb629685803",
+      "manifest_file_sha256": "464e79a416f28bba786d416f1c82b8962acf00de38d1fdce0a71212184ace42b",
+      "project": "hende58/scwbTrajectory",
+      "ref": "refs/heads/release/eight-pack-20261126"
+    },
+    "scwbNetworks": {
+      "version": "0.2.0",
+      "commit": "f5736e9bad1b44b69054528519cf84839c73f704",
+      "manifest_file_sha256": "89763a51fbdbc88b11b2625523aaab3c7c3176e4e984b4ad09c4675fc5f6312b",
+      "project": "hende58/scwbNetworks",
+      "ref": "refs/heads/master"
+    }
+  }
+}

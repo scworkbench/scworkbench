@@ -70,3 +70,9 @@ The wrapper returns the command status and publishes the same status
 atomically in the sidecar. It rejects malformed invocations and existing log
 or sidecar paths. `--force` before the two paths is the explicit, deliberate
 overwrite option; retained evidence must not otherwise be replaced.
+
+## AMD64 CPU OCI and SIF candidates
+
+The [image candidate guide](../containers/candidate/README.md) covers the
+shared source lock, digest-to-SIF conversion, GitLab activation and approval,
+and the Docker and Apptainer quick start.

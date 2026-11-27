@@ -1,0 +1,62 @@
+.image_candidate_runner:
+  tags: [scworkbench-image-amd64]
+  resource_group: scworkbench-image-amd64
+  interruptible: false
+  before_script:
+    - 'test -n "$CI_REGISTRY_IMAGE" && test -n "$SCWB_IMAGE_SCRATCH"'
+    - export DOCKER_CONFIG="$(mktemp -d "$SCWB_IMAGE_SCRATCH/docker-auth.XXXXXXXX")"
+    - 'trap ''rm -rf -- "$DOCKER_CONFIG"'' EXIT'
+    - 'printf "%s\n" "$CI_REGISTRY_PASSWORD" | docker login --username "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"'
+    - export APPTAINER_DOCKER_USERNAME="$CI_REGISTRY_USER" APPTAINER_DOCKER_PASSWORD="$CI_REGISTRY_PASSWORD"
+    - export CANDIDATE_REPO="$CI_REGISTRY_IMAGE/candidates"
+
+image_candidate_amd64:
+  extends: .image_candidate_runner
+  stage: image_candidate
+  needs: []
+  rules:
+    - &reviewed_image_change
+      if: '$SCWB_IMAGE_CI_ENABLED == "1" && $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_PROTECTED == "true" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      changes:
+        - .gitlab-ci.yml
+        - .gitlab/ci/image-candidate.yml
+        - containers/candidate/*.{json,py,R,sh}
+        - containers/candidate/Dockerfile
+        - containers/docker/{Makevars,derive_cpu_lock.py,render_install_script.py}
+        - containers/licenses/**/*
+        - containers/apptainer/{scworkbench_fullstack.def,fullstack_python_requirements.lock,fullstack_r_dependencies.dcf,fullstack_r_versions.lock.csv}
+        - scripts/prepare_bpcells_python_fork.sh
+        - third_party/patches/bpcells-python-noninteger-read.patch
+        - .Rbuildignore
+        - DESCRIPTION
+        - NAMESPACE
+        - LICENSE
+        - '{cleanup,configure,cleanup.win,configure.win}'
+        - '{R,src,data,exec,po,tools}/**/*'
+        - inst/**/*.{R,r,py,sh,json,sql,yaml,yml,dcf,csv,tsv,html,js,css,schema}
+  timeout: 6h
+  script:
+    - 'containers/candidate/build.sh build image-evidence "$SCWB_IMAGE_SCRATCH/$CI_PIPELINE_ID-$CI_JOB_ID" "$CANDIDATE_REPO" "ci-$CI_PIPELINE_ID-$CI_JOB_ID"'
+  artifacts:
+    when: always
+    expire_in: 30 days
+    paths: [image-evidence/]
+
+approve_image_candidate:
+  extends: .image_candidate_runner
+  stage: image_approval
+  timeout: 30m
+  needs:
+    - job: image_candidate_amd64
+      artifacts: true
+  rules:
+    - <<: *reviewed_image_change
+      when: manual
+      allow_failure: true
+  environment:
+    name: scworkbench-image-release
+  script:
+    - 'containers/candidate/promote.sh image-evidence "$CANDIDATE_REPO" "$CI_COMMIT_SHA"'
+  artifacts:
+    expire_in: never
+    paths: [image-evidence/approved.json, image-evidence/oci-installed.json, image-evidence/sif-installed.json]

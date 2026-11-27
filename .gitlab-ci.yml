@@ -1,9 +1,14 @@
+include:
+  - local: .gitlab/ci/image-candidate.yml
+
 stages:
   - validate
   - test
   - package
   - integration
   - release
+  - image_candidate
+  - image_approval
 
 default:
   tags:
