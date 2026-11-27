@@ -505,8 +505,9 @@
                 if (isTRUE(state$used))
                   .wb_operation_pack_v2_error("PRIMITIVE_READER_CLOSED", "Primitive reader is closed.", "execution")
                 if (length(list(...)))
-                  .wb_operation_pack_v2_error("PYBENCH_CAPABILITY_MISMATCH", "Only read_matrix accepts a typed selection.",
-                    "execution")
+                  .wb_operation_pack_v2_error("PYBENCH_CAPABILITY_MISMATCH",
+                    sprintf("The %s reader '%s' accepts no arguments. Call readers[[%s]]().",
+                      inputs[[name]]$kind, name, encodeString(name, quote = '"')), "execution")
                 state$reader_calls[[length(state$reader_calls) + 1L]] <- list(category = "input", input = name)
                 .wb_operation_pack_v2_deep_copy(inputs[[name]])
             }
