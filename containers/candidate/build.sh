@@ -128,7 +128,7 @@ candidate() {
         --arg tuple "$(sha256sum "$output/oci-installed.json" | cut -d ' ' -f 1)" \
         '{status:"passed",pipeline_commit:$commit,platform:$platform,oci:$oci,
           sif:$sif,sif_sha256:$sha,installed_receipt_sha256:$tuple,
-          smoke:{oci:"passed",sif:"passed"}}' > "$output/qualified.json"
+          smoke:{oci:"passed",sif:"passed",graph:"passed",umap:"passed"}}' > "$output/qualified.json"
 }
 
 candidate_local() {
@@ -153,7 +153,20 @@ candidate_local() {
         --arg sif_sha "$(sha256sum "$scratch/scworkbench.sif" | cut -d ' ' -f 1)" \
         '{status:"passed",scope:"local",pipeline_commit:$commit,docker_image_id:$id,
           docker_archive_sha256:$archive_sha,sif_sha256:$sif_sha,sif_engine:$engine,
-          smoke:{docker:"passed",sif:"passed"}}' > "$output/local-qualified.json"
+          smoke:{docker:"passed",sif:"passed",graph:"passed",umap:"passed"}}' > "$output/local-qualified.json"
+}
+
+sdk_smoke() {
+    local image=$1 output=$2 prefix=$3
+    shift 3
+    "$@" "$image" Rscript --vanilla -e '
+      source(system.file("sdk", "operation-packs", "scripts", "current_graph_tutorial.R",
+        package = "scworkbench", mustWork = TRUE))
+    ' /work/sdk-graph | tee "$output/$prefix-sdk-graph.log"
+    "$@" "$image" Rscript --vanilla -e '
+      source(system.file("examples", "umap_fit_transform.R",
+        package = "scwbRepresentation", mustWork = TRUE))
+    ' | tee "$output/$prefix-sdk-umap.log"
 }
 
 docker_smoke() {
@@ -169,6 +182,7 @@ docker_smoke() {
             Rscript --vanilla "$image_dir/smoke.R" "$mode" /work/smoke.bundle |
             tee "$output/oci-$mode.log"
     done
+    sdk_smoke "$image" "$output" oci "${run[@]}" --mount "type=bind,src=$work,dst=/work"
 }
 
 sif_smoke() {
@@ -183,6 +197,7 @@ sif_smoke() {
             Rscript --vanilla "$image_dir/smoke.R" "$mode" /work/smoke.bundle |
             tee "$output/sif-$mode.log"
     done
+    sdk_smoke "$image" "$output" sif "${run[@]}" --bind "$work:/work"
 }
 
 case ${1:-} in
