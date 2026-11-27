@@ -54,6 +54,33 @@ The lightweight source check is
 It stages sources and verifies component manifests, the shared protocol and
 the fastmatch and fgsea archives without starting a container build.
 
+### Local workstation without a candidate registry
+
+Use `build-local` to test both products without crane, ORAS or registry
+write access. The build still pulls the pinned base and fetches its pinned
+sources and dependencies. It loads the Docker image into the local daemon,
+tests it by image ID, and converts a saved archive of that image to SIF.
+SingularityCE supports this [Docker archive input](https://docs.sylabs.io/guides/4.1/user-guide/appendix.html#docker-archive-bootstrap-agent).
+Keep at least 42 GiB free on the monitored filesystems before starting.
+
+```sh
+# In the same terminal, when Docker access requires sudo:
+sudo -v
+export SCWB_DOCKER_SUDO=1 SCWB_SIF_ENGINE=singularity
+containers/candidate/build.sh preflight-local /path/to/build-volume
+containers/candidate/build.sh build-local /path/to/build-volume/local-evidence \
+  /path/to/build-volume/local-scratch
+```
+
+Leave `SCWB_DOCKER_SUDO` unset if your account can use Docker directly.
+Only Docker commands use `sudo -n`; never run the whole script as root.
+If credentials expire during a long build, refresh them in the same
+terminal. Set `SCWB_SIF_ENGINE=apptainer` or leave it unset to use Apptainer.
+The local receipt is `local-evidence/local-qualified.json`. The Docker
+archive and SIF stay in `local-scratch`. The Docker image ID is not an OCI
+registry digest. Neither the local image nor its receipt is submitted to the
+registry approval workflow.
+
 ## GitLab activation
 
 The image jobs are opt-in and run for image-relevant changes pushed to the

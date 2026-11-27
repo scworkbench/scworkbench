@@ -12,6 +12,9 @@ import time
 
 GIB = 1024**3
 record, scratch, docker_storage, *command = sys.argv[1:]
+keep_tty = command[0] == "--keep-tty"
+if keep_tty:
+    command.pop(0)
 record = Path(record)
 paths = (scratch, docker_storage, str(record.parent))
 minimum = {path: shutil.disk_usage(path).free for path in paths}
@@ -29,7 +32,10 @@ signal.signal(signal.SIGINT, request_stop)
 if min(minimum.values()) < 34 * GIB:
     raise SystemExit(f"Preflight requires 34 GiB free on every build filesystem: {minimum}")
 
-child = subprocess.Popen(command, start_new_session=True)
+# Keep the sudo ticket's controlling terminal for local builds, but retain
+# a separate process group so the guard can stop only its own child.
+isolation = {"preexec_fn": os.setpgrp} if keep_tty else {"start_new_session": True}
+child = subprocess.Popen(command, **isolation)
 breach = None
 
 
