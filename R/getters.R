@@ -416,8 +416,16 @@ wb_space_info <- function(bundle, space_id = NULL) {
 #' @param bundle Bundle handle from `wb_open_bundle()`
 #' @param space_id Space identifier
 #' @param cells Optional cell_ids to subset/align (order preserved)
-#' @param dims Optional integer vector of dims (only for long storage)
-#' @return If 2D: data.frame with columns cell_id,x,y. If >2D: numeric matrix (cells x dims).
+#' @param dims Optional 1-based dimension indices. For canonical file-backed
+#'   spaces, `NULL` selects all registered dimensions and explicit indices
+#'   select dimensions in the requested order. Legacy long storage also
+#'   supports dimension selection.
+#' @return For a canonical file-backed space, a numeric matrix (cells by
+#'   dimensions) with cell IDs and physical dimension labels as dimnames.
+#'   An intrinsically 2D space returns a data frame with columns `cell_id`,
+#'   `x`, and `y` when `dims` is omitted or is `1:2`. Other 2D slices
+#'   return a matrix, including reordered `2:1` and one-column slices.
+#'   Legacy wide 2D storage returns a data frame with `cell_id`, `x`, and `y`.
 # pybench-parity: yes
 # pybench-counterpart: pybench.getters.space
 # contract-note: unified storage read + alignment to requested cells order is contract-critical

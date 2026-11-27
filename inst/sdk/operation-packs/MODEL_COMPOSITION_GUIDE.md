@@ -1,40 +1,167 @@
 # Current contained models and fitted axes
 
-Declare model inputs, outputs, source axes, contained model reads and any mandatory sibling closure in the current manifest. Use the issued model readers/writers and declared scientific roles. Models retain their existing intrinsic tree manifests, payload identities and source linkage formats, including `model_source_linkage.v2`; these are native scientific formats.
+## Fit and project with the installed Representation pack
 
-A fitted model and its paired space must agree with the actual native producer output and source linkage. Query, fitted, reference and display axes have separate declared roles. Matrix-trained, derived-fitted and ordinary space models retain their existing native validators. Metadata-only model reads do not deserialize numerical payloads. Optional display axes do not silently replace fitted or query axes.
+Install scwbRepresentation and its declared dependencies, including uwot and
+rnndescent. The example activates the pack with
+`wb_operation_pack_load("scwbRepresentation")`.
 
-The author supplies model bytes through the granted writer, never a fabricated invocation or receipt. Core verifies containment, source currentness, sibling closure and native provenance. Retained model inspection is producer-independent. New method execution requires its compatible activated pack/runtime. Trusted model deserialization follows the model backend and trust policy; it does not itself activate a producer pack. Model recipes depend on the declared scientific backend and model format; the matrix scaffold is not a generic training implementation.
-# Completed producers and durability (core 0.1.6)
+```sh
+Rscript --vanilla -e 'source(system.file("examples", "umap_fit_transform.R", package = "scwbRepresentation"))'
+```
 
-A model and its declared fitted-space sibling may be consumed from the exact
-completed native invocation before promotion. Core resolves the selected
-session run/output, verifies the invocation and intrinsic model tree/linkage,
-and compares the actual sibling space with the sealed emitted coordinates.
-Retained inputs continue to use their genuine artifact and completed durable
-producer associations. Equal bytes from another producer are not authority.
-Promotion remains an explicit durability boundary, not permission to compute.
+The example registers a six-cell space with three labelled dimensions, selects
+five fitted cells, and fits with `dims = c(3L, 1L)`. The transform uses three
+query cells and must pass the same dimensions in that exact order. In both
+operations, omission means all the corresponding source-space dimensions in
+registered order. A fit with `c(3L, 1L)` therefore rejects an omitted or
+reversed selection at transform. These dimension indices are in the source
+frame. The projected coordinate columns are `x` and `y`.
 
-## Matrix-trained models and paired coordinates
+The first transform consumes `wb_ref_run(fit$run$run_id, "model")` in the
+fit's returned session. Promotion retains the `model` and its mandatory
+`space_2d` sibling together. Read the model artifact ID from the promotion
+row named `model`. The sibling is a native space identified by space ID.
+Discard the working session and transform in a new one with
+`wb_ref_artifact(model_id, "model")`. Use `wb_art_load()` to inspect the
+retained descriptor and `wb_space_model()` to inspect its fitted dimensions.
 
-For a matrix-trained model, declare its authenticated matrix source, exact
-ordered fitted cells and features, fitted-space materialization, latent
-dimensions and mandatory sibling outputs in the current operation declaration.
-Use the issued matrix reader and contained-model writer. Core binds the source
-and producer occurrence to the allocated fitted-space identity, model tree and
-complete output closure; a pack does not manufacture these identities.
+## Fit declaration and callback
 
-A retained model read resolves one genuine durable producer association and
-checks its matrix/fitted axes and paired native space against the actual
-producer output and current coordinates. A self-updated registry checksum,
-matching dimensions or equal bytes from another producer do not replace that
-authority. Missing, ambiguous or changed evidence rejects. Optional display
-axes never replace fitted or query axes, and model-bound unions preserve their
-declared complete ordered reference/query axes without silently refitting.
+In the installed Representation manifest, `umap_fit` declares a selected
+`space` input named `space`. These are its output and promotion declarations.
+The same operation declares the source dimension selector `dims`, target ID
+`space_id_out`, and authenticated 2D publication bound to its sibling model.
 
-Inspection, model deserialization and operation execution are different actions.
-Producer-independent retained inspection does not load a model into its numerical
-backend or recursively replay a dependency graph. Deserialization remains
-trusted code and requires the declared dependency/runtime and any explicit
-pickle-trust acknowledgement. Core hashes authenticate bytes; they do not make
-pickle safe. Promotion and rollback remain core-owned.
+```json
+{
+  "outputs": [
+    {
+      "name": "model",
+      "kind": "model_ref",
+      "contained_model_policy": {
+        "policy": "staged_contained_model_tree_v1",
+        "engine": "uwot",
+        "model_type": "uwot_umap",
+        "primary_path": "model.uwot",
+        "source_space_input": "space",
+        "paired_space_output": "space_2d",
+        "dimensions_parameter": "dims",
+        "file_order": "utf8_path_lexicographic_v1",
+        "maximum_file_count": 32,
+        "maximum_total_bytes": 1073741824
+      }
+    },
+    {
+      "name": "space_2d",
+      "kind": "space_2d",
+      "axis_source": "space",
+      "space_id_parameter": "space_id_out"
+    }
+  ],
+  "promotion_closure": {
+    "model": ["model", "space_2d"],
+    "space_2d": ["model", "space_2d"]
+  }
+}
+```
+
+This is the essential fit callback sequence. The production runner also passes
+the method's effective scientific settings and checks numerical validity.
+
+```r
+source <- readers$space()
+dims <- if (is.null(params$dims)) seq_len(ncol(source$values)) else
+  as.integer(unlist(params$dims, use.names = FALSE))
+x <- source$values[, dims, drop = FALSE]
+fitted <- uwot::umap(x, n_neighbors = params$n_neighbors,
+  nn_method = params$nn_method, ret_model = TRUE)
+xy <- fitted$embedding
+dimnames(xy) <- list(source$cell_id, c("x", "y"))
+
+tree <- writers$open_model_tree("model")
+uwot::save_uwot(fitted, tree$path(), verbose = FALSE)
+writers$write_space_2d("space_2d", wb_prim_space_2d_values(xy))
+tree$finish(wb_prim_model_ref(params$space_id_out, source$space_id,
+  engine = "uwot"))
+```
+
+The writer handle exposes `primary_path`, `path(relative = primary_path)`
+and `finish(value, semantic_metadata = list())`. Use paths under the handle
+only during the callback. `finish()` seals the model tree and takes the
+`model_ref` primitive. Successful dispatch requires the complete declared
+output closure with its actual fitted-cell axis and native sibling. Core records
+source linkage, tree identities and the producer occurrence.
+
+## Transform declaration and callback
+
+The consumer declares the reference `model` input and selected `in_space`
+input. The named grant replaces ordinary access to the model input.
+
+```json
+{
+  "contained_model_reads": [
+    {
+      "name": "fitted_model",
+      "input": "model",
+      "engine": "uwot",
+      "model_type": "uwot_umap",
+      "source_space_input": "in_space",
+      "dimensions_parameter": "dims"
+    }
+  ]
+}
+```
+
+Call `readers$fitted_model()` once. It supplies `primary_path`, `entries`,
+`read_bytes(path)` and `path(path)` for authenticated tree entries. This
+grant also supplies `source_space_id` for the linked source. Use the same
+ordered selection against `readers$in_space()$values`; the query row order
+comes from the selected input.
+
+```r
+payload <- readers$fitted_model()
+model <- uwot::load_uwot(payload$path(payload$primary_path), verbose = FALSE)
+query <- readers$in_space()
+dims <- if (is.null(params$dims)) seq_len(ncol(query$values)) else
+  as.integer(unlist(params$dims, use.names = FALSE))
+xy <- uwot::umap_transform(query$values[, dims, drop = FALSE], model)
+dimnames(xy) <- list(query$cell_id, c("x", "y"))
+writers$write_space_2d("space_2d", wb_prim_space_2d_values(xy))
+writers$write_terminal_primitive("projection_membership",
+  wb_prim_cell_vector(setNames(rep("projected", nrow(xy)), query$cell_id)))
+```
+
+Find the complete operation declarations under
+`system.file("scworkbench", "operation-pack.json", package = "scwbRepresentation")`.
+They include backend requirements, target allocation, publication modes, and the
+transform's projection-membership sibling.
+
+## Signature card for a self-linked matrix-trained model
+
+- Declare `matrix_trained_contained_model_closure_policy` with the
+  authenticated matrix input, fitted feature and cell axes, permitted tree
+  engine/type, and required siblings. The fitted features and cells are
+  ordered; preserve the authenticated matrix feature order and selected fit
+  cell order. Optional paired latent or display axes describe coordinates.
+- Use `writers$open_model_tree(output)`, `tree$path(relative = tree$primary_path)`
+  and `tree$finish(model_ref, semantic_metadata = list())`. A fit with a
+  latent space emits the declared latent sibling and complete closure.
+- Declare `self_linked_contained_model_reads` with a named grant and the
+  matching engine/model-type allowlist. Call `readers[[grant_name]]()`
+  once. For a matrix-trained grant, the result includes `primary_path`,
+  `entries`, `read_bytes(path)`, `runtime_private_path(path)`,
+  `fitted_features`, `fitted_cells` and `model_source_linkage`.
+  `latent_dimension_count` is present for a paired latent space.
+- For a model without an embedding, set `paired_space_output` and
+  `latent_dimensions_parameter` to JSON `null` and declare a nonempty
+  string `model_id_parameter`. Finish with a model reference using that
+  operational model ID as `model_space_id` and an empty `in_space_id`.
+  Emit any declared `required_sibling_terminals`, which in this form
+  are summary tables. There is no latent space to read or promote.
+
+Core authenticates payloads and producer custody. Retained descriptor
+inspection is independent of producer pack activation. Deserializing a model
+runs trusted backend code, with any explicit trust acknowledgement required
+by that backend. Keep issued entry access and paths within the callback
+lifetime. Execution requires a compatible activated pack and numerical runtime.

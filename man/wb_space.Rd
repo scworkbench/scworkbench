@@ -13,10 +13,18 @@ wb_space(bundle, space_id, cells = NULL, dims = NULL)
 
 \item{cells}{Optional cell_ids to subset/align (order preserved)}
 
-\item{dims}{Optional integer vector of dims (only for long storage)}
+\item{dims}{Optional 1-based dimension indices. For canonical file-backed
+spaces, \code{NULL} selects all registered dimensions and explicit indices
+select dimensions in the requested order. Legacy long storage also
+supports dimension selection.}
 }
 \value{
-If 2D: data.frame with columns cell_id,x,y. If >2D: numeric matrix (cells x dims).
+For a canonical file-backed space, a numeric matrix (cells by
+dimensions) with cell IDs and physical dimension labels as dimnames.
+An intrinsically 2D space returns a data frame with columns \code{cell_id},
+\code{x}, and \code{y} when \code{dims} is omitted or is \code{1:2}. Other 2D slices
+return a matrix, including reordered \code{2:1} and one-column slices.
+Legacy wide 2D storage returns a data frame with \code{cell_id}, \code{x}, and \code{y}.
 }
 \description{
 Coordinates are read from the canonical file-backed dense-space payload.
