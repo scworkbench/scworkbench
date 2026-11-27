@@ -9,7 +9,7 @@
       "kinds": [
         "cell_vector"
       ],
-      "declaration": "operation-contract.schema.json",
+      "declaration": "protocol/operation-contract.schema.json",
       "callback": "function(readers, writers, params, context)",
       "access": "Only named declared readers/writers and explicitly admitted source, selection and budget policies.",
       "runtime": "Current R invocation; native retention uses existing kind getters/materializers and provenance owners.",
@@ -24,7 +24,7 @@
       "kinds": [
         "cell_vector_family"
       ],
-      "declaration": "operation-contract.schema.json",
+      "declaration": "protocol/operation-contract.schema.json",
       "callback": "function(readers, writers, params, context)",
       "access": "Only named declared readers/writers and explicitly admitted source, selection and budget policies.",
       "runtime": "Current R invocation; native retention uses existing kind getters/materializers and provenance owners.",
@@ -39,7 +39,7 @@
       "kinds": [
         "feature_table"
       ],
-      "declaration": "operation-contract.schema.json",
+      "declaration": "protocol/operation-contract.schema.json",
       "callback": "function(readers, writers, params, context)",
       "access": "Only named declared readers/writers and explicitly admitted source, selection and budget policies.",
       "runtime": "Current R invocation; native retention uses existing kind getters/materializers and provenance owners.",
@@ -54,7 +54,7 @@
       "kinds": [
         "graph"
       ],
-      "declaration": "operation-contract.schema.json",
+      "declaration": "protocol/operation-contract.schema.json",
       "callback": "function(readers, writers, params, context)",
       "access": "Only named declared readers/writers and explicitly admitted source, selection and budget policies.",
       "runtime": "Current R invocation; native retention uses existing kind getters/materializers and provenance owners.",
@@ -69,7 +69,7 @@
       "kinds": [
         "matrix"
       ],
-      "declaration": "operation-contract.schema.json",
+      "declaration": "protocol/operation-contract.schema.json",
       "callback": "function(readers, writers, params, context)",
       "access": "Only named declared readers/writers and explicitly admitted source, selection and budget policies.",
       "runtime": "Current R invocation; native retention uses existing kind getters/materializers and provenance owners.",
@@ -84,7 +84,7 @@
       "kinds": [
         "model_ref"
       ],
-      "declaration": "operation-contract.schema.json",
+      "declaration": "protocol/operation-contract.schema.json",
       "callback": "function(readers, writers, params, context)",
       "access": "Only named declared readers/writers and explicitly admitted source, selection and budget policies.",
       "runtime": "Current R invocation; native retention uses existing kind getters/materializers and provenance owners.",
@@ -99,7 +99,7 @@
       "kinds": [
         "obs_table"
       ],
-      "declaration": "operation-contract.schema.json",
+      "declaration": "protocol/operation-contract.schema.json",
       "callback": "function(readers, writers, params, context)",
       "access": "Only named declared readers/writers and explicitly admitted source, selection and budget policies.",
       "runtime": "Current R invocation; native retention uses existing kind getters/materializers and provenance owners.",
@@ -114,7 +114,7 @@
       "kinds": [
         "path_2d_family"
       ],
-      "declaration": "operation-contract.schema.json",
+      "declaration": "protocol/operation-contract.schema.json",
       "callback": "function(readers, writers, params, context)",
       "access": "Only named declared readers/writers and explicitly admitted source, selection and budget policies.",
       "runtime": "Current R invocation; native retention uses existing kind getters/materializers and provenance owners.",
@@ -129,7 +129,7 @@
       "kinds": [
         "relation_family"
       ],
-      "declaration": "operation-contract.schema.json",
+      "declaration": "protocol/operation-contract.schema.json",
       "callback": "function(readers, writers, params, context)",
       "access": "Only named declared readers/writers and explicitly admitted source, selection and budget policies.",
       "runtime": "Current R invocation; native retention uses existing kind getters/materializers and provenance owners.",
@@ -144,7 +144,7 @@
       "kinds": [
         "space"
       ],
-      "declaration": "operation-contract.schema.json",
+      "declaration": "protocol/operation-contract.schema.json",
       "callback": "function(readers, writers, params, context)",
       "access": "Only named declared readers/writers and explicitly admitted source, selection and budget policies.",
       "runtime": "Current R invocation; native retention uses existing kind getters/materializers and provenance owners.",
@@ -159,7 +159,7 @@
       "kinds": [
         "space_2d"
       ],
-      "declaration": "operation-contract.schema.json",
+      "declaration": "protocol/operation-contract.schema.json",
       "callback": "function(readers, writers, params, context)",
       "access": "Only named declared readers/writers and explicitly admitted source, selection and budget policies.",
       "runtime": "Current R invocation; native retention uses existing kind getters/materializers and provenance owners.",
@@ -174,7 +174,7 @@
       "kinds": [
         "space_path_family"
       ],
-      "declaration": "operation-contract.schema.json",
+      "declaration": "protocol/operation-contract.schema.json",
       "callback": "function(readers, writers, params, context)",
       "access": "Only named declared readers/writers and explicitly admitted source, selection and budget policies.",
       "runtime": "Current R invocation; native retention uses existing kind getters/materializers and provenance owners.",

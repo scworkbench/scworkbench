@@ -29,10 +29,14 @@ calls preserve pre-existing/durable workspaces. Newly allocated transient
 workspaces are discarded; graph stages borrowed from existing runs survive.}
 }
 \value{
-Captured result/error, before/after source state, actual audited
-\code{read_observations}, and unchanged indicator. Failed calls additionally
-require unchanged private staging state; newly allocated transient workspaces
-are then discarded while caller-owned workspaces remain.
+A list. On success, \code{ok} is \code{TRUE}, \code{result} contains \code{session},
+\code{run} and \code{result} from dispatch, and \code{error} is \code{NULL}. On failure,
+\code{ok} is \code{FALSE}, \code{result} is \code{NULL}, and \code{error} is the captured
+condition. Use \code{\link[=wb_operation_pack_sdk_assert]{wb_operation_pack_sdk_assert()}} before accessing the
+successful dispatch fields. The list also reports \code{before}, \code{after},
+\code{unchanged}, \code{staging_unchanged} and audited read/write observations.
+Failed calls check private staging for residue and discard newly allocated
+transient workspaces. Caller-owned workspaces remain available.
 }
 \description{
 Fault injection is scoped to this call and restored on every exit. The

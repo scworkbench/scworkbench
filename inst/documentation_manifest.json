@@ -585,6 +585,17 @@
       "installed_relative_path": "protocol/pybench-op-v2.schema.json"
     },
     {
+      "path": "inst/sdk/operation-packs/FAMILY_IO.md",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/sdk/operation-packs/FAMILY_IO.md",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "sdk/operation-packs/FAMILY_IO.md"
+    },
+    {
       "path": "inst/sdk/operation-packs/FIRST_OPERATION.md",
       "class": "public_canonical",
       "audience": "public",
@@ -706,6 +717,17 @@
       "installed_relative_path": "sdk/operation-packs/scripts/recipient.R"
     },
     {
+      "path": "inst/sdk/operation-packs/scripts/space_tutorial.R",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/sdk/operation-packs/scripts/space_tutorial.R",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "sdk/operation-packs/scripts/space_tutorial.R"
+    },
+    {
       "path": "inst/sdk/operation-packs/scripts/tutorial.R",
       "class": "public_canonical",
       "audience": "public",
@@ -715,6 +737,17 @@
       "source_tarball": true,
       "installed_package": true,
       "installed_relative_path": "sdk/operation-packs/scripts/tutorial.R"
+    },
+    {
+      "path": "inst/sdk/operation-packs/SPACE_GUIDE.md",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/sdk/operation-packs/SPACE_GUIDE.md",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "sdk/operation-packs/SPACE_GUIDE.md"
     },
     {
       "path": "inst/sdk/operation-packs/templates/current-R/DESCRIPTION",

@@ -12,7 +12,7 @@ stopifnot(setequal(scientific, c("matrix", "space", "space_2d", "cell_vector",
   "model_ref", "path_2d_family", "space_path_family", "graph")))
 fields <- names(schema[["$defs"]]$operation$properties)
 entry <- function(kind) list(id = kind, backends = list("R"), kinds = list(kind),
-  declaration = "operation-contract.schema.json", callback = "function(readers, writers, params, context)",
+  declaration = "protocol/operation-contract.schema.json", callback = "function(readers, writers, params, context)",
   access = "Only named declared readers/writers and explicitly admitted source, selection and budget policies.",
   runtime = "Current R invocation; native retention uses existing kind getters/materializers and provenance owners.",
   limits = "Exact declared axes, role-specific bounds and required output closure; inventory grants no authority.",
@@ -26,6 +26,14 @@ write_json(list(contract = "scworkbench.operation_pack.current", capabilities = 
 write_json(list(contract = "scworkbench.operation_pack.current", arguments = list(
   readers = "Named invocation-scoped typed accessors.", writers = "Named primitive writers or scoped stream/tree handles.",
   params = "Effective scientific parameters resolved by core.", context = "Logical selected/reference axes and admitted role metadata."),
+  r_table_callbacks = list(
+    input_kinds = list("obs_table", "feature_table"),
+    reader = list(signature = "readers[[input_name]]()",
+      returns = "A table primitive. Use wb_primitive_to_table(value, include_context = FALSE) to extract the data frame."),
+    output_kinds = list("obs_table", "feature_table"),
+    writer = list(signature = "writers$write_terminal_primitive(name, value, semantic_metadata = list())",
+      name = "The exact output name in the operation manifest.",
+      value = "A matching primitive from wb_prim_obs_table() or wb_prim_feature_table(). Call once per declared output; the runner return value does not publish it.")),
   lifecycle = "Declare, consume admitted reads, compute, emit complete scientific outputs, return; core publishes and records actual facts."),
   "callbacks.json")
 write_json(list(contract = "scworkbench.operation_pack.current", kinds = as.list(scientific),

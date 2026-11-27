@@ -54,10 +54,14 @@ wb_operation_pack_sdk_state <- function(bundle) {
 #' @param session Optional existing session for staged-input qualification. Failed
 #'   calls preserve pre-existing/durable workspaces. Newly allocated transient
 #'   workspaces are discarded; graph stages borrowed from existing runs survive.
-#' @return Captured result/error, before/after source state, actual audited
-#'   `read_observations`, and unchanged indicator. Failed calls additionally
-#'   require unchanged private staging state; newly allocated transient workspaces
-#'   are then discarded while caller-owned workspaces remain.
+#' @return A list. On success, `ok` is `TRUE`, `result` contains `session`,
+#'   `run` and `result` from dispatch, and `error` is `NULL`. On failure,
+#'   `ok` is `FALSE`, `result` is `NULL`, and `error` is the captured
+#'   condition. Use [wb_operation_pack_sdk_assert()] before accessing the
+#'   successful dispatch fields. The list also reports `before`, `after`,
+#'   `unchanged`, `staging_unchanged` and audited read/write observations.
+#'   Failed calls check private staging for residue and discard newly allocated
+#'   transient workspaces. Caller-owned workspaces remain available.
 #' @export
 wb_operation_pack_sdk_run <- function(bundle, operation, inputs, fault = NULL, session = NULL) {
   runner_faults <- c("after_first_terminal", "skip_partition", "repeat_partition",

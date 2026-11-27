@@ -4,7 +4,13 @@ The single shipped scaffold is a real R package implementing `scale_matrix`. Run
 
 `scripts/installed_check.R <package> <private-library>` proves namespace loading is inert, validates the exact installed package and explicitly activates it. `scripts/recipient.R` supports the fresh producer-hidden recipient subprocess used by the SDK helper.
 
-`scripts/current_graph_tutorial.R <new-output-root> <private-pack-library>` requires the separately installed current GraphPilot test fixture. It demonstrates staged and retained graph chains through public dispatch. It does not scaffold that fixture.
+[Graph tutorial](GRAPH_GUIDE.md) uses the installed scwbNetworks edge-table
+example for staged graph transformation, promotion and fresh retained reuse.
+
+[Coordinate-space tutorial](SPACE_GUIDE.md) publishes spaces from ordinary and
+role-scoped reads. [Family I/O](FAMILY_IO.md) covers sparse and rectangular
+scores, relations and paths. [Model composition](MODEL_COMPOSITION_GUIDE.md)
+links to the installed Representation fit and transform example.
 
 For other current primitive kinds, declare the actual scientific IO using the canonical schema and implement the corresponding issued callbacks. Inspect `CAPABILITIES.md`, `capabilities-current.json`, `interface.json` and `callbacks.json`. These inventories describe existing owners and constraints; they do not implement a method or confer grants. See [GUIDE.md](GUIDE.md) for the complete author workflow.
 
