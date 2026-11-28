@@ -43,7 +43,7 @@ def lockfile():
     assert {"scworkbench", "pybench", "scwbReferenceMap"} <= lock["components"].keys()
     for name, pin in lock["components"].items():
         assert re.fullmatch(r"[A-Za-z][A-Za-z0-9]*", name)
-        assert pin["project"] == f"hende58/{name}"
+        assert pin["project"] == f"scworkbench/{name}"
         assert re.fullmatch(r"[0-9a-f]{40}", pin["commit"]), name
         assert re.fullmatch(r"refs/(heads|tags)/[A-Za-z0-9._/-]+", pin["ref"]), name
         if name not in {"scworkbench", "pybench"}:
@@ -53,15 +53,7 @@ def lockfile():
 
 def fetch(name, pin, workspace):
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
-    origin = f"git@gitlab.liu.se:{pin['project']}.git"
-    # CI job tokens are scoped to this HTTPS host and never written to Git config.
-    if env.get("GITLAB_CI") == "true":
-        import base64
-        token = base64.b64encode(f"gitlab-ci-token:{env['CI_JOB_TOKEN']}".encode()).decode()
-        origin = f"https://gitlab.liu.se/{pin['project']}.git"
-        env.update(GIT_CONFIG_COUNT="1",
-                   GIT_CONFIG_KEY_0="http.https://gitlab.liu.se/.extraHeader",
-                   GIT_CONFIG_VALUE_0=f"Authorization: Basic {token}")
+    origin = f"git@github.com:{pin['project']}.git"
     repo = workspace / name
     repo.mkdir()
     git(repo, "init", "--bare", "--quiet")

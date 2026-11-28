@@ -23,7 +23,7 @@ RUN --mount=type=bind,source=fullstack,target=/build \
 
 ARG PIPELINE_COMMIT
 LABEL org.opencontainers.image.title="scworkbench CUDA candidate" \
-      org.opencontainers.image.source="https://gitlab.liu.se/hende58/scworkbench" \
+      org.opencontainers.image.source="https://github.com/scworkbench/scworkbench" \
       org.opencontainers.image.revision=${PIPELINE_COMMIT}
 COPY sources.json source-receipt.json activate.R installed.py smoke.R gpu-smoke.R /opt/scworkbench-image/
 RUN --mount=type=bind,target=/build bash /build/install.sh

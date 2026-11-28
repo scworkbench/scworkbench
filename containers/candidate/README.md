@@ -36,8 +36,9 @@ Set `SCWB_GPU_DEVICE` to its index or GPU UUID when necessary; the script
 otherwise uses the single device in `CUDA_VISIBLE_DEVICES`, or defaults to 0.
 Use an approved private registry and existing read/write access. For Apptainer
 with a Docker credential helper, supply authentication through its documented
-environment or authfile mechanism. Git source staging uses existing SSH access
-outside CI.
+environment or authfile mechanism. Git source staging fetches the exact pins
+from the GitHub `scworkbench` organization. While the repositories are private,
+the build account needs SSH read access to core, PyBench and all nine packs.
 
 ```sh
 # Run in a clean checkout of the candidate branch.
@@ -111,50 +112,19 @@ ID, revision and source lock before conversion. It does not rebuild, fetch
 sources, or reuse partial smoke outputs. Use a checkout with the original
 source lock and the same local backend settings as for `build-local`.
 
-## GitLab activation
+## Source updates and publication
 
-The image jobs are opt-in and run for image-relevant changes pushed to the
-protected default branch. For a core runtime change, land the reviewed source
-commit with a corresponding update to `sources.json`. The pipeline compares
-runtime source trees before building. For a separate pack, update the
-component commit, version and manifest hash in the lock once the reviewed
-source commit is reachable from its project. Documentation-only changes do
-not schedule the image jobs. The older source/package/research gates keep
-their own schedules and evidence.
+Update the commit, package version and manifest hash in `sources.json`
+once the reviewed source commit is reachable on GitHub. For a core
+runtime change, point the lock at the reviewed commit matching the
+pipeline's package source tree. Source staging compares those trees
+before building.
 
-1. Assign a protected, project-locked shell runner tagged
-   `scworkbench-image-amd64-cuda`. Set the runner's native AMD64 Docker, Buildx,
-   NVIDIA GPU configuration, unprivileged Apptainer conversion and execution
-   with `--nv`, crane and ORAS versions.
-   Set `SCWB_IMAGE_SCRATCH` to an existing absolute path on adequate local
-   storage. Run the preflight as the runner account. Verify the runner timeout
-   allows a cold build and do a small approved private OCI push, digest pull,
-   SIF conversion and ORAS push/readback on that runner.
-2. Confirm the project registry is restricted to project members even if the
-   source project is public. Verify upload size limits, quota, OCI/ORAS
-   artifact support and retention for `$CI_REGISTRY_IMAGE/candidates` and
-   its `sif` child using the job token. Keep candidate tags and evidence for
-   the approval window. Keep approved tags and their digests under the
-   release retention policy. Quota planning should include a single SIF layer
-   of several GiB, multiple retained candidates, and transient build layers.
-3. Verify each GitLab source project grants the pipeline identity access to
-   the pinned commit. Configure its CI job-token allowlist if required,
-   including for the private ReferenceMap project. The workflow fetches
-   immutable commits and uses the built-in CI job token.
-4. Protect the `scworkbench-image-release` environment and restrict deployments
-   to authorized approvers. Set protected `SCWB_IMAGE_CI_ENABLED=1` only after
-   the runner, registry and access checks pass. The first reviewed image
-   change on the protected default branch then schedules a candidate.
-
-The approval job consumes the same pipeline's qualification evidence. It
-rechecks the two digests and the SIF blob identity before tagging them
-`approved-<pipeline commit>` in the project registry. A partial registry write
-can be retried with the same evidence. Treat the pair as approved once
-`approved.json` exists and both tags resolve to the recorded digests. A
-separate authorized distribution can copy those digests as-is. See
-[GitLab protected environments](https://docs.gitlab.com/ci/environments/protected_environments/),
-[CI job token allowlists](https://docs.gitlab.com/ci/jobs/ci_job_token/), and
-[Apptainer OCI support](https://apptainer.org/docs/user/main/docker_and_oci.html).
+Existing qualified artifacts retain their original source receipts. Do not
+relabel or rebuild an image just to move its distribution remote. The paired
+build and approval scripts are runnable from the command line. GitHub Actions
+publication is not set up by this checkout; it needs a GPU runner with read
+access to the private source repos and registry qualification.
 
 ## Quick start
 
