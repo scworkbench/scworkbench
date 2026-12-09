@@ -29,7 +29,11 @@ file.path(
 
 ## Start Here
 
-Read [SYSTEM_OVERVIEW.md](SYSTEM_OVERVIEW.md) first for the current core/pack
+Run [First analysis](FIRST_ANALYSIS.md) to create a small bundle, promote
+results and continue the analysis from a retained score.
+Then run [Make and revise an RNA map](RNA_MAP_TUTORIAL.md) with real PBMC counts.
+
+Read [SYSTEM_OVERVIEW.md](SYSTEM_OVERVIEW.md) for the current core/pack
 partition, activation, twelve primitives, centralized chunking, and backend
 limitations. For reusable scientific methods, use the installed
 [Operation Pack SDK guide](../sdk/operation-packs/GUIDE.md), not the engine

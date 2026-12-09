@@ -5,7 +5,7 @@ contracts and links only to maintained material.
 
 ## Start by Role
 
-- **Analyst or operator:** read the installed [system overview](../inst/onboarding/SYSTEM_OVERVIEW.md), then the [operator guide](../inst/onboarding/AGENT_OPERATOR_GUIDE.md). Import or open a bundle, activate the packs you need, inspect interfaces, run in a session, promote, and audit.
+- **Analyst or operator:** run [First analysis](../inst/onboarding/FIRST_ANALYSIS.md) to create and continue a small bundle, then [Make and revise an RNA map](../inst/onboarding/RNA_MAP_TUTORIAL.md) to compare two retained PCA/UMAP branches on real counts. Use the [system overview](../inst/onboarding/SYSTEM_OVERVIEW.md) and [operator guide](../inst/onboarding/AGENT_OPERATOR_GUIDE.md) when moving to your own data.
 - **Pack author:** start with the [Operation Pack SDK](operation_pack_sdk.md). Scaffold a current R pack, declare primitive exchange, implement the calculation, and test the installed lifecycle. Do not copy engine internals from an official pack.
 - **Engine developer:** read [extension engineering](extension_engineering.md) and [source ownership](source_ownership.md). Add core authority only when an existing primitive/capability cannot express the exchange.
 - **Recipient:** use [recipient audit](recipient_audit.md). Inspection is pack-free; running or replaying a method is not.
