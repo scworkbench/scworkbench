@@ -1,3 +1,6 @@
+source(if (dir.exists("tests/fixtures")) "tests/fixtures/current_pack_support.R" else
+  "fixtures/current_pack_support.R", local = TRUE)
+
 .engine_space_auth_fixture <- function() {
   root <- tempfile("engine_space_auth_"); b <- wb_init_bundle(root)
   cells <- paste0("c",seq_len(33L));wb_define_cells(b,cells)
@@ -6,39 +9,25 @@
   list(root=root,b=b,cells=cells,values=values)
 }
 
-.engine_space_auth_request <- function(plan) {
-  cells <- plan$cells[c(3L,1L)]
-  record <- list(name="source",descriptor_identity=list(sha256="descriptor"),
-    content_identity=list(sha256="content"))
-  grant <- list(name="read_source",input_name="source",source_reference=list(
-    space_id="source",selected_content_identity=list(sha256="semantic")),
-    cells_axis=list(count=length(cells)))
-  attr(grant,"operation_pack_v3_cells") <- cells
-  request <- list(inputs=list(record),typed_space_grants=list(grant))
-  attr(request,"operation_pack_v3_typed_space_values") <- list(read_source=list(
-    cells=cells,input=list(space_id="source",cell_id=plan$cells,dimensions=plan$dimensions),
-    issued_grant=grant,issued_input_record=list(record),plan=plan))
-  request
-}
-
 test_engine_space_boundary_private_issuance_contract <- function() {
-  f <- .engine_space_auth_fixture();b<-f$b
-  plan <- scworkbench:::.wb_space_payload_reader(b,"source")
-  on.exit({plan$close();wb_close_bundle(b);unlink(f$root,recursive=TRUE)},add=TRUE)
-  authenticate <- scworkbench:::.wb_operation_pack_v3_native_space_sources_authenticate
-  request <- .engine_space_auth_request(plan)
-  stopifnot(identical(authenticate(b,request),"read_source"))
-  for(field in c("source_reference","cells_axis","name")) {
-    bad<-request;bad$typed_space_grants[[1]][[field]]<-list(rehashed="substitute")
-    stopifnot(inherits(try(authenticate(b,bad),silent=TRUE),"try-error"))
+  f <- .engine_space_auth_fixture()
+  on.exit({wb_close_bundle(f$b); unlink(f$root, recursive = TRUE)}, add = TRUE)
+  plan <- .wb_space_payload_reader(f$b, "source")
+  on.exit(plan$close(), add = TRUE, after = FALSE)
+  before <- plan$.authority()
+  changed <- before
+  changed$cells <- rev(f$cells)
+  stopifnot(!identical(before, changed), identical(plan$.authority(), before),
+    isTRUE(plan$authenticate(f$b)))
+  for (table in c("spaces", "space_payloads")) {
+    DBI::dbBegin(f$b$con)
+    DBI::dbExecute(f$b$con, if (table == "spaces")
+      "UPDATE spaces SET description='substituted'" else
+      "UPDATE space_payloads SET content_sha256='substituted'")
+    failed <- try(plan$authenticate(f$b), silent = TRUE)
+    DBI::dbRollback(f$b$con)
+    stopifnot(inherits(failed, "try-error"), isTRUE(plan$authenticate(f$b)))
   }
-  bad<-request;bad$inputs[[1]]$content_identity<-list(sha256="self_rehashed")
-  stopifnot(inherits(try(authenticate(b,bad),silent=TRUE),"try-error"))
-  # No private native state means no exemption from the legacy semantic path.
-  plain<-request;attr(plain,"operation_pack_v3_typed_space_values")<-NULL
-  stopifnot(identical(authenticate(b,plain),character()),
-    inherits(try(scworkbench:::.wb_operation_pack_v3_typed_slice_sources_assert_current(b,plain),
-      silent=TRUE),"try-error"))
   TRUE
 }
 
@@ -113,14 +102,10 @@ test_engine_space_boundary_fresh_counts_and_release_contract <- function() {
     for(boundary in seq_len(2L)) stopifnot(isTRUE(plan$authenticate(b)),budget$used==held)
   }
   stopifnot(counter$n==4L)
-  request<-.engine_space_auth_request(plan)
-  second<-request$typed_space_grants[[1L]];second$name<-"other_read"
-  request$typed_space_grants[[2L]]<-second
-  map<-attr(request,"operation_pack_v3_typed_space_values")
-  map$other_read<-map$read_source;map$other_read$issued_grant<-second
-  attr(request,"operation_pack_v3_typed_space_values")<-map
-  names<-scworkbench:::.wb_operation_pack_v3_native_space_sources_authenticate(b,request)
-  stopifnot(identical(names,c("read_source","other_read")),counter$n==5L,budget$used==held)
+  second <- .wb_space_payload_reader(b, "source", .budget = budget)
+  stopifnot(counter$n == 5L, budget$used > held, budget$space_hdf_users == 2L)
+  second$close()
+  stopifnot(budget$used == held, budget$space_hdf_users == 1L)
   plan$close();stopifnot(budget$used==0,
     inherits(try(plan$authenticate(b),silent=TRUE),"try-error"))
   TRUE
@@ -128,25 +113,16 @@ test_engine_space_boundary_fresh_counts_and_release_contract <- function() {
 
 test_engine_space_boundary_lifecycle_rollback_retry_contract <- function() {
   root<-tempfile("engine_space_auth_lifecycle_");dir.create(root)
-  lib<-file.path(root,"library");dir.create(lib);old_lib<-.libPaths()
   b<-NULL;sessions<-list();ns<-asNamespace("scworkbench")
-  symbol<-".wb_operation_pack_v3_native_space_sources_authenticate"
+  symbol<-".wb_pack_sources_current"
   original<-get(symbol,ns)
   replace<-function(value) {unlockBinding(symbol,ns);assign(symbol,value,ns);lockBinding(symbol,ns)}
   on.exit({replace(original)
     for(s in sessions)try(wb_session_discard(s),silent=TRUE)
-    try(wb_operation_pack_unload("enginespacefixture"),silent=TRUE)
-    if("scwbEngineSpaceFixture" %in% loadedNamespaces())try(unloadNamespace("scwbEngineSpaceFixture"),silent=TRUE)
-    .libPaths(old_lib);if(!is.null(b))try(wb_close_bundle(b),silent=TRUE)
+    if(!is.null(b))try(wb_close_bundle(b),silent=TRUE)
     unlink(root,recursive=TRUE)},add=TRUE)
-  log<-file.path(root,"install.log")
-  status<-system2(file.path(R.home("bin"),"R"),c("CMD","INSTALL",
-    paste0("--library=",shQuote(lib)),shQuote(normalizePath("tests/fixtures/engine-typed-space"))),
-    stdout=log,stderr=log)
-  if(status!=0L)stop(paste(readLines(log),collapse="\n"))
-  .libPaths(c(lib,old_lib))
-  wb_operation_pack_activate(system.file("scworkbench","operation-pack.json",
-    package="scwbEngineSpaceFixture",lib.loc=lib),lib.loc=lib)
+  wb_operation_pack_load("scwbEngineSpaceFixture",
+    lib.loc = .current_pack_library("engine-typed-space", "scwbEngineSpaceFixture"))
   b<-wb_init_bundle(file.path(root,"bundle"));cells<-paste0("c",1:33)
   wb_define_cells(b,cells)
   values<-matrix(as.double(1:99),33L,dimnames=list(cells,c("A","B","C")))
@@ -156,25 +132,24 @@ test_engine_space_boundary_lifecycle_rollback_retry_contract <- function() {
   sessions[[1L]]<-initial
   run<-function()wb_session_run_op(initial,b,"enginespacefixture::row_sum",
     inputs=list(source="source",chunk_size=4L))
-  before<-list.files(file.path(b$dir,"operation_pack_v2"),recursive=TRUE,all.files=TRUE)
-  for(failed_boundary in c(1L,2L)) {
+  before<-list.files(file.path(b$dir,"operation_calls"),recursive=TRUE,all.files=TRUE)
+  for(failed_boundary in c(1L, 2L + ceiling(length(cells) / 4L))) {
     calls<-0L
     replace(function(bundle,request,...) {
       calls<<-calls+1L
       if(calls==failed_boundary) {
-        previous<-DBI::dbGetQuery(bundle$con,"SELECT description FROM spaces WHERE space_id='source'")
-        on.exit(DBI::dbExecute(bundle$con,"UPDATE spaces SET description=? WHERE space_id='source'",
-          params=list(previous$description[[1L]])),add=TRUE)
-        DBI::dbExecute(bundle$con,"UPDATE spaces SET description='stale association' WHERE space_id='source'")
+        previous<-DBI::dbGetQuery(bundle$con,"SELECT content_sha256 FROM space_payloads WHERE space_id='source'")
+        on.exit(DBI::dbExecute(bundle$con,"UPDATE space_payloads SET content_sha256=? WHERE space_id='source'",
+          params=list(previous$content_sha256[[1L]])),add=TRUE)
+        DBI::dbExecute(bundle$con,"UPDATE space_payloads SET content_sha256='stale association' WHERE space_id='source'")
       }
       original(bundle,request,...)
     })
     failure<-tryCatch(run(),error=identity);replace(original)
-    stopifnot(inherits(failure,"wb_operation_pack_v3_error"),
-      identical(as.character(failure$code),"PYBENCH_INPUT_IDENTITY_MISMATCH"),
-      identical(as.character(failure$phase),"audit"),
+    stopifnot(inherits(failure, "wb_operation_pack_error"),
+      identical(failure$code, "PRIMITIVE_SOURCE_STALE"),
       calls==failed_boundary,length(initial$runs)==0L,nrow(wb_art_list(b))==0L,
-      identical(before,list.files(file.path(b$dir,"operation_pack_v2"),recursive=TRUE,all.files=TRUE)))
+      identical(before,list.files(file.path(b$dir,"operation_calls"),recursive=TRUE,all.files=TRUE)))
   }
   result<-run();sessions[[2L]]<-result$session
   stopifnot(identical(result$run$outputs$sums$cell_id,cells),

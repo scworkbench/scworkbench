@@ -1,3 +1,6 @@
+source(if (dir.exists("tests/fixtures")) "tests/fixtures/matrix_model_support.R" else
+  "fixtures/matrix_model_support.R", local = TRUE)
+
 .engine_stage_ownership_fixture <- function() {
   root <- tempfile("promotion_stage_owner_")
   dir.create(root)
@@ -5,11 +8,11 @@
   cells <- paste0("cell_", seq_len(12L))
   wb_define_cells(b, cells, metadata = data.frame(cell_id = cells,
     group = rep(c("a", "b"), 6L)))
-  wb_add_space(b, "source.pca", matrix(seq_len(48L) / 10, 12L,
-    dimnames = list(cells, paste0("PC", 1:4))), source = "contract")
+  wb_attach_matrix(b, "source", matrix(seq_len(24L), 2L,
+    dimnames = list(paste0("f", 1:2), cells)))
   fit <- wb_session_run_op(wb_session_create(b, file.path(root, "sessions"),
-    "stage_ownership"), b, "scwbv3phase5::fit_sibling_model", inputs = list(
-      source = "source.pca", cell_set = "all", min_cells = 1L, dims = 1:4))
+    "stage_ownership"), b, "matrixmodeltest::fit_basis", inputs = list(
+      matrix = "source", min_cells = 1L, n_latent = 2L, chunk_size = 3L))
   list(root = root, bundle = b, session = fit$session, run = fit$run)
 }
 
@@ -100,8 +103,7 @@
 }
 
 test_engine_promotion_stage_verification_copy_ownership_contract <- function() {
-  contract_test_activate_phase5_conformance_pack()
-  on.exit(contract_test_deactivate_phase5_conformance_pack(), add = TRUE)
+  wb_operation_pack_load("scwbMatrixModelTest", lib.loc = .matrix_model_fixture_library())
   fixture <- .engine_stage_ownership_fixture()
   on.exit({ try(wb_session_discard(fixture$session), silent = TRUE)
     try(wb_close_bundle(fixture$bundle), silent = TRUE)
@@ -142,8 +144,7 @@ test_engine_promotion_stage_verification_copy_ownership_contract <- function() {
 }
 
 test_engine_promotion_stage_contention_retry_contract <- function() {
-  contract_test_activate_phase5_conformance_pack()
-  on.exit(contract_test_deactivate_phase5_conformance_pack(), add = TRUE)
+  wb_operation_pack_load("scwbMatrixModelTest", lib.loc = .matrix_model_fixture_library())
   fixture <- .engine_stage_ownership_fixture()
   worker <- NULL
   on.exit({ if (!is.null(worker) && worker$process$is_alive())

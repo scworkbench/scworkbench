@@ -60,6 +60,7 @@
     .wb_operation_pack_v2_dynamic_reread(operation, inputs, preflight)
     .wb_operation_pack_v3_genomic_provider_assert_current(bundle, operation, inputs, preflight)
     .wb_pack_sources_current(bundle, request)
+    .wb_pack_assert_space_reads(bundle, request)
     .wb_operation_pack_v2_fault("before_dispatch", transition_id = transition_id)
     adapter <- .wb_pack_adapter(request, operation, inputs, stage, bundle)
     on.exit(adapter$close_matrix_readers(), add = TRUE)
@@ -82,6 +83,7 @@
     .wb_operation_pack_v2_fault("audited", transition_id = transition_id)
     .wb_operation_pack_v3_genomic_provider_assert_current(bundle, operation, inputs, preflight)
     .wb_pack_sources_current(bundle, request)
+    .wb_pack_assert_space_reads(bundle, request, final = TRUE)
     .wb_operation_pack_v2_fault("before_publication", transition_id = transition_id)
     moved <- try(file.rename(stage, final), silent = TRUE)
     if (!isTRUE(moved) || !dir.exists(final))
@@ -98,9 +100,23 @@
             else ""), "reopen")
     graph_return_stages <- lapply(Filter(function(x) x$kind == "graph", reopen$retained_payloads), function(x) attr(x, "graph_stage",
         exact = TRUE))
+    if (length(graph_return_stages)) {
+        for (owned_stage in graph_return_stages) .wb_operation_pack_v8_stage_readonly(owned_stage)
+        guards <- lapply(graph_return_stages, .wb_pack_graph_return_guard)
+        files <- .wb_pack_graph_record_files(final, reopen$ledger$outputs)
+    }
     .wb_operation_pack_v2_fault("before_reopened", transition_id = transition_id)
     .wb_pack_write_ledger(receipt$ledger, final, "complete")
     .wb_operation_pack_v2_fault("reopened", transition_id = transition_id)
+    if (length(graph_return_stages)) {
+        expected <- reopen$ledger
+        expected$completion <- "complete"
+        actual <- jsonlite::read_json(file.path(final, "invocation.json"))
+        .wb_graph_require(identical(actual, expected) &&
+            identical(guards, lapply(graph_return_stages, .wb_pack_graph_return_guard)) &&
+            identical(files, .wb_pack_graph_record_files(final, expected$outputs)),
+            "GRAPH_PAYLOAD_INVALID", "Graph stage or invocation changed during completion.")
+    }
     values <- reopen$retained_payloads
     registry_values <- stats::setNames(lapply(receipt$registry_requests %||% list(), function(item) {
         readRDS(file.path(final, "outputs", item$name, "payload.rds"))

@@ -1,3 +1,6 @@
+source(if (dir.exists("tests/fixtures")) "tests/fixtures/current_pack_support.R" else
+  "fixtures/current_pack_support.R", local = TRUE)
+
 .typed_replay_tree_fingerprint <- function(root) {
   files <- sort(list.files(root, recursive = TRUE, all.files = TRUE,
                            full.names = TRUE, include.dirs = FALSE, no.. = TRUE))
@@ -10,8 +13,8 @@
 }
 
 test_public_typed_run_branch_inputs_contract <- function() {
-  contract_test_activate_phase5_conformance_pack()
-  on.exit(contract_test_deactivate_phase5_conformance_pack(), add = TRUE)
+  wb_operation_pack_load("scwbEngineSpaceFixture",
+    lib.loc = .current_pack_library("engine-typed-space", "scwbEngineSpaceFixture"))
   required <- c("BPCells", "Matrix")
   missing <- required[!vapply(required, requireNamespace, logical(1), quietly = TRUE)]
   if (length(missing)) return(contract_test_skip(paste("Missing runtime dependencies:", paste(missing, collapse = ", "))))
@@ -33,13 +36,14 @@ test_public_typed_run_branch_inputs_contract <- function() {
                   data.frame(cell_id = cells, coords, check.names = FALSE),
                   source = "typed-replay-fixture")
 
-  fixture_op <- "scwbv3phase5::fit_sibling_model"
+  fixture_op <- "enginespacefixture::row_sum"
   fit <- wb_session_run_op(wb_session_new(), b, fixture_op, inputs = list(
-    source = "rna.scvi.parent", dims = 1:30,
+    source = "rna.scvi.parent", dims = 1:30, chunk_size = 4L,
     cell_set = "all", min_cells = 2L
   ))
+  on.exit(wb_session_discard(fit$session), add = TRUE, after = FALSE)
   promoted <- wb_session_promote_current(
-    b, fit$session, outputs = "model", created_by = "typed-replay-contract"
+    b, fit$session, outputs = "sums", created_by = "typed-replay-contract"
   )
   stopifnot(all(promoted$promoted$status == "ok"))
   sid <- promoted$provenance_snapshot_id
@@ -75,6 +79,7 @@ test_public_typed_run_branch_inputs_contract <- function() {
   sibling_inputs <- spec$inputs
   sibling_inputs$source <- "rna.scvi.parent"
   sibling <- wb_session_run_op(wb_session_new(), b, fixture_op, inputs = sibling_inputs)
+  on.exit(wb_session_discard(sibling$session), add = TRUE, after = FALSE)
   stopifnot(identical(sibling$run$inputs$user_inputs$dims, 1:30))
 
   # The authoritative rehydrator covers every catalog shape used in persisted
@@ -85,7 +90,7 @@ test_public_typed_run_branch_inputs_contract <- function() {
   stopifnot(identical(typed$dims, 1:3),
             identical(typed$source, list("rna.scvi.parent")))
   symbolic <- scworkbench:::.wb_prov_replay_execution_inputs(
-    list(source = list(ref_type = "run", run_id = "parent", output = "space"), dims = as.list(1:3)),
+    list(source = list(ref_type = "run", run_id = "parent", output = "space"), dims = as.list(1:3), chunk_size = 4L),
     list(), run_id = "symbolic", op_name = fixture_op
   )
   stopifnot(identical(symbolic$source, wb_ref_run("parent", "space")),

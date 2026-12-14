@@ -72,19 +72,30 @@ test_native_space_original_source_guard_contract <- function() {
   TRUE
 }
 
+source(if (dir.exists("tests/fixtures")) "tests/fixtures/current_graph_support.R" else
+  "fixtures/current_graph_support.R", local = TRUE)
+
 test_native_payload_file_identity_contract <- function() {
-  # Literal preimage oracle from the unchanged ABI2 seal at core1ccc098.
-  # It includes relative role/path and byte size, never an absolute bundle path.
-  payload<-tempfile('native_payload_');copy<-tempfile('native_payload_copy_')
-  on.exit(unlink(c(payload,copy)),add=TRUE)
-  writeBin(as.raw(c(0,255,1,127)),payload)
-  expected<-list(scheme='scworkbench.operation_pack.payload_manifest.v2',
-    sha256='fb939edae2d7f5eac3ccfda1b4a68f9fa033263e4e471a89b9a50d6b9541c7d5')
-  actual<-.wb_operation_pack_v2_payload_file_identity(payload,'outputs/result/payload.rds')
-  stopifnot(identical(actual,expected),file.copy(payload,copy),
-    identical(.wb_operation_pack_v2_payload_file_identity(copy,'outputs/result/payload.rds'),expected),
-    !identical(.wb_operation_pack_v2_payload_file_identity(payload,'outputs/other/payload.rds'),expected))
-  writeBin(as.raw(c(0,255,2,127)),payload)
-  stopifnot(!identical(.wb_operation_pack_v2_payload_file_identity(payload,'outputs/result/payload.rds'),expected))
-  TRUE
+  .pg_fixture(function(x) {
+    record <- .wb_pack_call_path(wb_session_view(x$session), x$run$run_id)
+    copy <- tempfile("relocated_record_")
+    on.exit(unlink(copy, recursive = TRUE), add = TRUE)
+    fs::dir_copy(record, copy)
+    check <- function() .wb_operation_pack_record_validate(copy)
+    original <- check()
+    output <- original$ledger$outputs[[1L]]
+    payload <- file.path(copy, "outputs", "result", "payload.rds")
+    stopifnot(isTRUE(original$ok), identical(output$path, "outputs/result/payload.rds"),
+      identical(output$payload_sha256, digest::digest(file = payload, algo = "sha256")))
+    changed <- original$ledger
+    changed$outputs[[1L]]$path <- "outputs/other/payload.rds"
+    .wb_pack_write_ledger(changed, copy)
+    stopifnot(identical(check()$code, "invalid_output_reference"))
+    .wb_pack_write_ledger(original$ledger, copy)
+    stopifnot(isTRUE(check()$ok))
+    bytes <- readBin(payload, "raw", file.size(payload))
+    bytes[1L] <- as.raw(bitwXor(as.integer(bytes[1L]), 1L))
+    writeBin(bytes, payload)
+    stopifnot(identical(check()$code, "output_payload_mismatch"))
+  })
 }

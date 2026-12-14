@@ -64,6 +64,11 @@ if (any(selected %in% c("test_completed_producer_authority_contract.R",
     "test_ordinary_open_recovery_contract.R")))
   install("tests/fixtures/completed-producer")
 if (any(selected %in% c("test_ordinary_open_recovery_contract.R",
+    "test_engine_fresh_graph_handoff_contract.R",
+    "test_graph_abi4_admission_contract.R",
+    "test_graph_abi4_public_execution_contract.R",
+    "test_graph_native_matrix_public_promotion_first_contract.R",
+    "test_native_space_staged_contract.R",
     "test_graph_promotion_stream_contract.R",
     "test_graph_abi4_broker_publication_contract.R")))
   install("tests/fixtures/ordinary-open-graph")

@@ -1,0 +1,206 @@
+{
+  "schema_version": "scworkbench.operation_pack.current",
+  "namespace": "replacementtest",
+  "package": {
+    "name": "scwbReplacementTest",
+    "version": "0.1.0"
+  },
+  "backend": "R",
+  "entry_point": "scwbReplacementTest::register_operation_pack",
+  "operations": [
+    {
+      "name": "add_matrix",
+      "qualified_name": "replacementtest::add_matrix",
+      "title": "add_matrix",
+      "description": "Synthetic producer history.",
+      "runner": ".add_matrix",
+      "inputs": [
+        {
+          "name": "matrix",
+          "kind": "matrix",
+          "participation": "selected",
+          "read_mode": "ordered_cells"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "matrix",
+          "kind": "matrix",
+          "axis_source": "matrix",
+          "matrix_id_parameter": "target",
+          "layer": "scaled"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "target": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "target"
+        ]
+      }
+    },
+    {
+      "name": "replace_matrix",
+      "qualified_name": "replacementtest::replace_matrix",
+      "title": "replace_matrix",
+      "description": "Synthetic producer history.",
+      "runner": ".replace_matrix",
+      "inputs": [
+        {
+          "name": "matrix",
+          "kind": "matrix",
+          "participation": "selected",
+          "read_mode": "ordered_cells"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "matrix",
+          "kind": "matrix",
+          "axis_source": "matrix",
+          "matrix_id_parameter": "target",
+          "layer": "scaled",
+          "overwrite_parameter": "overwrite"
+        },
+        {
+          "name": "summary",
+          "kind": "obs_table",
+          "table_type": "replacement",
+          "entity_kind": "generic"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "target": {
+            "type": "string",
+            "minLength": 1
+          },
+          "overwrite": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "target"
+        ]
+      },
+      "promotion_closure": {
+        "matrix": [
+          "matrix",
+          "summary"
+        ],
+        "summary": [
+          "matrix",
+          "summary"
+        ]
+      }
+    },
+    {
+      "name": "add_space",
+      "qualified_name": "replacementtest::add_space",
+      "title": "add_space",
+      "description": "Synthetic producer history.",
+      "runner": ".add_space",
+      "inputs": [
+        {
+          "name": "x",
+          "kind": "space",
+          "participation": "selected"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "kind": "space",
+          "axis_source": "x",
+          "space_id_parameter": "target"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "target": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "target"
+        ]
+      }
+    },
+    {
+      "name": "replace_space",
+      "qualified_name": "replacementtest::replace_space",
+      "title": "replace_space",
+      "description": "Synthetic producer history.",
+      "runner": ".replace_space",
+      "inputs": [
+        {
+          "name": "x",
+          "kind": "space",
+          "participation": "selected"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "kind": "space",
+          "axis_source": "x",
+          "space_id_parameter": "target"
+        },
+        {
+          "name": "summary",
+          "kind": "obs_table",
+          "table_type": "replacement",
+          "entity_kind": "generic"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "target": {
+            "type": "string",
+            "minLength": 1
+          },
+          "overwrite": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "target"
+        ]
+      },
+      "publication_policies": [
+        {
+          "output": "result",
+          "policy": "authenticated_add_or_replace_v1",
+          "target_kind": "space",
+          "target_id_parameter": "target",
+          "overwrite_parameter": "overwrite"
+        }
+      ],
+      "promotion_closure": {
+        "result": [
+          "result",
+          "summary"
+        ],
+        "summary": [
+          "result",
+          "summary"
+        ]
+      }
+    }
+  ]
+}

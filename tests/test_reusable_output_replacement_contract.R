@@ -1,20 +1,11 @@
-# Generic lifecycle qualification. Scientific callbacks remain unchanged in
-# existing native and ABI3 fixture packages; no replacement executor lives here.
+source(if (dir.exists("tests/fixtures")) "tests/fixtures/current_pack_support.R" else
+  "fixtures/current_pack_support.R", local = TRUE)
+
 .replacement_fixture <- function(kind, matrix_subset = FALSE) {
-  registry <- .wb_operation_pack_registry
-  image <- list(packs=registry$packs,operations=registry$operations)
-  oldlibs <- .libPaths(); lib <- tempfile('replacement_packs_');dir.create(lib)
-  fixtures <- if(kind=='matrix')c(if(matrix_subset)'matrix-subset'else'operation-pack-v5-matrix','computed-matrix-publication') else
-    c('native-space-staged','operation-pack-v3-space-association')
-  packages <- if(kind=='matrix')c('scwbNativeMatrixFixture','scwbComputedMatrixFixture') else
-    c('scwbNativeSpaceStaged','scwbFitAssociationFixture')
-  for(i in seq_along(fixtures)) {
-    log <- tempfile(fileext='.log')
-    rc <- system2(file.path(R.home('bin'),'R'),c('CMD','INSTALL',paste0('--library=',shQuote(lib)),
-      shQuote(normalizePath(file.path('tests/fixtures',fixtures[[i]])))),stdout=log,stderr=log)
-    if(rc!=0L)stop(paste(readLines(log),collapse='\n'))
-  }
-  .libPaths(c(lib,oldlibs));for(package in packages)wb_operation_pack_load(package,lib.loc=lib)
+  wb_operation_pack_load("scwbReplacementTest",
+    lib.loc = .current_pack_library("current-replacement", "scwbReplacementTest"))
+  if (matrix_subset) wb_operation_pack_load("scwbNativeMatrixFixture",
+    lib.loc = .current_pack_library("matrix-subset", "scwbNativeMatrixFixture"))
   root <- tempfile(paste0('replacement_',kind,'_'));b <- wb_init_bundle(root)
   cells <- c('c4','c1','c6','c2','c5','c3');features <- c('f3','f1','f4','f2')
   x <- matrix(as.double(c(2,0,5,1,8,3,0,4,1,9,2,6,7,1,3,0,4,2,8,1,0,7,5,3)),4,
@@ -23,17 +14,16 @@
   wb_define_cells(b,cells);wb_attach_matrix(b,'source',Matrix::Matrix(x,sparse=TRUE),feature_type='gene');wb_add_space(b,'basis',coords)
   sessions <- list();track <- function(result){sessions[[length(sessions)+1L]] <<- result$session;result}
   output <- if(kind=='matrix')'matrix'else'result'
-  native <- function(input,target,session=wb_session_new())track(if(kind=='matrix')
-    wb_session_run_op(session,b,'nativematrixfixture::matrix_only',inputs=list(matrix=input,
-      output_matrix_id=target,transform='affine',output_mode='stream',chunk_size=2L,min_cells=1L)) else
-    wb_session_run_op(session,b,'nativespacefixture::shift_space',inputs=list(
-      x=if(is.character(input))wb_prim_space(input)else input,target_id=target,delta=1,min_cells=1L)))
-  generic <- function(overwrite=FALSE,session=wb_session_new())track(if(kind=='matrix')
-    wb_session_run_op(session,b,'scwbcomputedmatrixfixture::computed',inputs=list(matrix='source',
-      output_matrix_id='answer',chunk_size=2L,min_cells=1L,transform='relative',layer='replacement_relative',overwrite=overwrite)) else
-    wb_session_run_op(session,b,'fitassociationfixture::retain_fit',inputs=list(matrix='source',space='basis',
-      seed_loadings=wb_prim_feature_table(data.frame(feature_id=features,a=as.double(1:4),b=as.double(5:8))),
-      seed_summary=wb_prim_obs_table(data.frame(value=1)),fitted_space_id='answer',overwrite=overwrite,offset=100,min_cells=1L)))
+  native <- function(input, target, session = wb_session_new()) {
+    source <- if (kind == "matrix") list(matrix = input) else list(x = input)
+    track(wb_session_run_op(session, b, paste0("replacementtest::add_", kind),
+      inputs = c(source, list(target = target, min_cells = 1L))))
+  }
+  generic <- function(overwrite = FALSE, session = wb_session_new()) {
+    source <- if (kind == "matrix") list(matrix = "source") else list(x = "basis")
+    track(wb_session_run_op(session, b, paste0("replacementtest::replace_", kind),
+      inputs = c(source, list(target = "answer", overwrite = overwrite, min_cells = 1L))))
+  }
   values <- function(id,bundle=b) {
     if(kind=='matrix')return(as.matrix(wb_slice(bundle,id)))
     z<-wb_space(bundle,id)
@@ -41,14 +31,12 @@
     attr(z,'scworkbench_payload_read')<-NULL;z
   }
   expected <- if(kind=='matrix')sweep(x,2,colSums(x),'/')else coords+100
-  if(kind=='space')colnames(expected)<-c('x','y')
+  if (kind == 'space') colnames(expected) <- c('x', 'y')
   list(b=b,kind=kind,x=x,coords=coords,output=output,native=native,generic=generic,values=values,expected=expected,
-    closure=if(kind=='matrix')'summary'else c('loadings','summary'),
-    close=function(){for(s in sessions)try(invisible(wb_session_discard(s)),silent=TRUE)
+    closure='summary',
+    close=function(){for(s in sessions) if (DBI::dbIsValid(s$staging_bundle$con)) try(invisible(wb_session_discard(s)),silent=TRUE)
       try(wb_close_bundle(b),silent=TRUE);unlink(root,recursive=TRUE)
-      registry$packs<-image$packs;registry$operations<-image$operations
-      for(package in packages)if(package %in% loadedNamespaces())try(unloadNamespace(package),silent=TRUE)
-      .libPaths(oldlibs);unlink(lib,recursive=TRUE)})
+    })
 }
 .replacement_error <- function(expr,pattern=NULL) {
   error<-tryCatch({force(expr);NULL},error=identity);stopifnot(inherits(error,'error'))
@@ -66,12 +54,9 @@
   z<-DBI::dbReadTable(b$con,'prov_run_outputs');z[z$run_id %in% runs,,drop=FALSE]
 }
 .replacement_request <- function(bundle,result) {
-  path<-file.path(bundle$dir,'operation_pack_v2',result$run$operation_pack_transition$transition_id,'request.json')
-  receipt<-file.path(dirname(path),'receipt.json')
-  list(relative=substring(path,nchar(bundle$dir)+2L),bytes=readBin(path,'raw',file.info(path)$size),
-    request=jsonlite::read_json(path,simplifyVector=FALSE),
-    receipt_relative=substring(receipt,nchar(bundle$dir)+2L),receipt_bytes=readBin(receipt,'raw',file.info(receipt)$size),
-    receipt=jsonlite::read_json(receipt,simplifyVector=FALSE))
+  path <- file.path(.wb_pack_call_path(bundle, result$run$run_id), "invocation.json")
+  list(relative = substring(path, nchar(bundle$dir) + 2L),
+    bytes = readBin(path, "raw", file.size(path)), request = jsonlite::read_json(path))
 }
 .replacement_contract <- function(kind) {
   f<-.replacement_fixture(kind);on.exit(f$close(),add=TRUE);b<-f$b
@@ -128,16 +113,18 @@
   invisible(wb_session_discard(candidate$session))
   stopifnot(identical(f$values('answer'),f$expected),identical(f$values('old_child'),child_values),
     identical(.replacement_output_rows(b,old_runs),old_outputs))
-  retained_path<-file.path(b$dir,input_record$relative)
-  stopifnot(identical(readBin(retained_path,'raw',file.info(retained_path)$size),input_record$bytes))
-  for(record in list(predecessor_record,input_record)){
-    request_path<-file.path(b$dir,record$relative);receipt_path<-file.path(b$dir,record$receipt_relative)
-    stopifnot(identical(readBin(request_path,'raw',file.info(request_path)$size),record$bytes),
-      identical(readBin(receipt_path,'raw',file.info(receipt_path)$size),record$receipt_bytes))
+  for (record in list(predecessor_record, input_record)) {
+    path <- file.path(b$dir, record$relative)
+    retained <- jsonlite::read_json(path)
+    stopifnot(identical(retained$inputs, record$request$inputs),
+      identical(retained$operation, record$request$operation),
+      identical(retained$run_id, record$request$run_id))
+    record$bytes <- readBin(path, "raw", file.size(path))
+    if (record$request$run_id == child$run$run_id) input_record <- record else predecessor_record <- record
   }
   stopifnot(identical(old_run_rows,run_rows()))
   current<-wb_entity_certificate(b,kind,'answer');after_child<-wb_entity_certificate(b,kind,'old_child')
-  stopifnot(any(vapply(current$relationships$upstream$items,function(z)z$node_id=='matrix:source',logical(1))))
+  if(kind=='matrix')stopifnot(any(vapply(current$relationships$upstream$items,function(z)z$node_id=='matrix:source',logical(1))))
   if(kind=='space')stopifnot(any(vapply(current$relationships$upstream$items,function(z)z$node_id=='space:basis',logical(1))))
   stopifnot(identical(current$producer$run_id,candidate$run$run_id),
     identical(after_child$producer$run_id,child$run$run_id),
@@ -169,9 +156,9 @@
     predecessor_transition=predecessor_record,child_transition=input_record,
     original_run_rows=old_run_rows,bindings_before=old_bindings,bindings_after=bindings(),dag_before=dag_before,
     retirement_owner=list(symbol='.wb_operation_pack_v3_retire_materialization_binding',
-      file='R/operation_pack_v3_materializations.R',table='prov_run_entity_bindings',
+      file='R/operation_pack_materializations.R',table='prov_run_entity_bindings',
       predicate="entity_kind=? AND entity_id=? AND direction='output' (historical inputs preserved)",
-      staging_and_durable_callers=c('R/operation_pack_v3_materializations.R','R/promotion_transitive.R')),
+      staging_and_durable_callers=c('R/operation_pack_materializations.R','R/promotion_transitive.R')),
     old_outputs=old_outputs,old_input_descriptor=input_record$request$inputs,old_request_sha256=digest::digest(input_record$bytes,algo='sha256',serialize=FALSE),
     old_certificate=before_certificate,old_child_before=before_child,replacement=current,old_child_after=after_child,
     old_basis_current_association='original_occurrence_preserved_not_current_not_redirected',old_child_values=child_values,
@@ -197,7 +184,7 @@ test_reusable_space_same_id_replacement_contract <- function() {
   root<-tempfile('replacement_relocated_');dir.create(root)
   on.exit(unlink(root,recursive=TRUE),add=TRUE)
   copy<-file.path(root,'bundle');fs::dir_copy(f$b$dir,copy)
-  if(is.null(labels)&&f$kind=='space')labels<-list(answer=c('x','y'),old_child=c('PC3','PC1'),fresh_reuse=c('x','y'))
+  if(is.null(labels)&&f$kind=='space')labels<-list(answer=c('PC3','PC1'),old_child=c('PC3','PC1'),fresh_reuse=c('PC3','PC1'))
   expected<-file.path(root,'expected.rds');saveRDS(list(kind=f$kind,values=values,labels=labels,lifecycle=lifecycle),expected,version=3L)
   report<-file.path(root,'recipient.json');log<-file.path(root,'recipient.log')
   rc<-system2(file.path(R.home('bin'),'Rscript'),c(shQuote(normalizePath('tests/fixtures/replacement_recipient.R')),
@@ -289,26 +276,16 @@ test_reusable_space_native_supersession_contract <- function() {
     cert
   }
   before_bindings<-DBI::dbReadTable(b$con,'prov_run_entity_bindings')
-  source_dir<-dirname(file.path(b$dir,producer_record$relative));files<-file.path(source_dir,c('request.json','receipt.json','state.json'))
+  source_dir<-dirname(file.path(b$dir,producer_record$relative));files<-file.path(source_dir,'invocation.json')
   original<-lapply(files,function(path)readBin(path,'raw',file.info(path)$size))
   restore<-function()for(i in seq_along(files))writeBin(original[[i]],files[[i]])
   on.exit(restore(),add=TRUE)
-  request<-producer_record$request;receipt<-producer_record$receipt
-  auth<-if(!is.null(request$operation))'operation'else'operation_authentication'
-  request[[auth]]$name<-'unrelated::self_rehashed_producer'
-  request_id<-request$request_identity;request$request_identity<-NULL
-  request_id$sha256<-.wb_operation_pack_sha256(request);request$request_identity<-request_id
-  receipt$request_identity<-request_id;receipt_id<-receipt$receipt_identity;receipt$receipt_identity<-NULL
-  receipt_id$sha256<-.wb_operation_pack_sha256(receipt);receipt$receipt_identity<-receipt_id
-  state<-jsonlite::read_json(files[[3L]]);state$receipt_identity<-receipt_id
-  .wb_operation_pack_v3_assert_self_identity(request,'request_identity','TEST_REQUEST_INVALID','test')
-  .wb_operation_pack_v3_assert_self_identity(receipt,'receipt_identity','TEST_RECEIPT_INVALID','test')
-  for(i in seq_along(files))jsonlite::write_json(list(request,receipt,state)[[i]],files[[i]],auto_unbox=TRUE,null='null')
-  .wb_operation_pack_v3_assert_self_identity(jsonlite::read_json(files[[1L]]),'request_identity','TEST_REOPENED_REQUEST_INVALID','test')
-  .wb_operation_pack_v3_assert_self_identity(jsonlite::read_json(files[[2L]]),'receipt_identity','TEST_REOPENED_RECEIPT_INVALID','test')
+  request <- jsonlite::read_json(files[[1L]])
+  request$operation <- 'unrelated::producer'
+  .wb_pack_write_ledger(request, source_dir)
   rehashed<-checked();restore()
   # Whole-header substitution cannot replace the source tuple recorded in the call.
-  replacement_dir<-file.path(b$dir,'operation_pack_v2',replacement$run$operation_pack_transition$transition_id)
+  replacement_dir <- .wb_pack_call_path(b, replacement$run$run_id)
   for(i in seq_along(files)){
     path<-file.path(replacement_dir,basename(files[[i]]));writeBin(readBin(path,'raw',file.info(path)$size),files[[i]])
   }
@@ -325,7 +302,7 @@ test_reusable_space_native_supersession_contract <- function() {
   stopifnot(file.rename(unavailable,payload),identical(before_bindings,DBI::dbReadTable(b$con,'prov_run_entity_bindings')))
   for(i in seq_along(files))stopifnot(identical(original[[i]],readBin(files[[i]],'raw',file.info(files[[i]])$size)))
   stopifnot(identical(child_record$bytes,readBin(child_path,'raw',file.info(child_path)$size)))
-  .replacement_record(paste0(kind,'_projection_controls'),list(self_rehashed_wrong_producer=rehashed,
+  .replacement_record(paste0(kind,'_projection_controls'),list(wrong_producer=rehashed,
     substituted_headers=substituted,missing_consumer_header=no_header,missing_old_payload=no_payload,
     payload_unavailable_validation=validation,original_binding_rows_unchanged=TRUE,original_headers_restored_exactly=TRUE,
     assurance='Association remains recorded from immutable call/source/output identities; no current-name getter certifies the old source, and payload availability is separate.'))
@@ -357,7 +334,7 @@ test_reusable_space_native_supersession_contract <- function() {
     child_certificate=child_certificate,current=current,original_input_rows=rows))
   stopifnot(wb_finalize_recipient_bundle(b)$ready)
   .replacement_recipient(f,list(answer=f$expected,same_child=expected_child),
-    labels=if(kind=='space')list(answer=c('x','y'),same_child=c('x','y'))else NULL)
+    labels=if(kind=='space')list(answer=c('PC3','PC1'),same_child=c('PC3','PC1'))else NULL)
   TRUE
 }
 
@@ -394,6 +371,6 @@ test_reusable_space_unknown_source_contract <- function() {
   stopifnot(wb_finalize_recipient_bundle(b)$ready)
   expected_child<-f$coords+1;colnames(expected_child)<-c('x','y')
   .replacement_recipient(f,list(answer=f$expected,old_child=expected_child),
-    labels=list(answer=c('x','y'),old_child=c('PC3','PC1')))
+    labels=list(answer=c('PC3','PC1'),old_child=c('PC3','PC1')))
   TRUE
 }

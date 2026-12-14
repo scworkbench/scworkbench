@@ -128,44 +128,35 @@ test_engine_space_retained_template_preimage_oracle_contract <- function() {
       cell_id=c("c3","c1","c2"),dimensions=c(3L,2L),
       meta=list(label="雪\n",nested=list(a=1L))),class="wb_primitive")
     expected <- digest::digest(oracle(unclass(primitive)),algo="sha256",serialize=FALSE)
-    stopifnot(identical(.wb_operation_pack_v2_retained_space_content_sha(primitive),expected))
+    stopifnot(identical(.wb_operation_pack_sha256(unclass(primitive)),expected))
   }
   TRUE
 }
 
 test_engine_space_template_refund_lifetime_contract <- function() {
-  fixture <- new.env(parent=environment())
-  sys.source("tests/test_operation_pack_v3_matrix_model_boundary_contract.R",fixture)
-  state <- fixture$.wb_phase6_matrix_fixture();fit <- NULL
-  on.exit({if (!is.null(fit)) try(wb_session_discard(fit$session),silent=TRUE)
-    fixture$.wb_phase6_matrix_cleanup(state)},add=TRUE)
-  fit <- wb_session_run_op(wb_session_new(),state$bundle,
-    "scwbv3matrixmodel::fit_matrix_model",inputs=list(matrix="ATAC",n_latent=2L,
-      chunk_size=2L,cell_set="all",min_cells=1L))
-  promoted <- wb_session_promote_current(state$bundle,fit$session,
-    outputs=c("model","summary"),created_by="lifetime-contract")
-  id <- promoted$promoted$artifact_id[promoted$promoted$output=="model"][[1L]]
-  fit$session <- wb_session_discard(fit$session)
-  model <- wb_art_load(state$bundle,id,expected_kind="model_ref")
-  plan <- .wb_space_payload_reader(state$bundle,model$model_space_id)
-  on.exit(plan$close(),add=TRUE)
-  available <- plan$block_elements();observed <- 0L
-  wrapper <- plan
-  wrapper$hold_memory <- function(bytes) {
-    restore <- plan$hold_memory(bytes)
-    function() tryCatch({
-      found <- FALSE
-      for (frame in sys.frames()) if (exists("artifact_id",frame,inherits=FALSE) &&
-          exists("matches",frame,inherits=FALSE)) {
-        found <- TRUE
-        stopifnot(!exists("result",frame,inherits=FALSE),
-          !exists("staged",frame,inherits=FALSE))
-      }
-      stopifnot(found);observed <<- observed+1L
-    },finally=restore())
-  }
-  .wb_operation_pack_v3_matrix_model_fitted_space_recheck(state$bundle,id,
-    model$model_linkage,.plan=wrapper)
-  stopifnot(observed==1L,identical(plan$block_elements(),available))
+  source("tests/fixtures/matrix_model_support.R", local = TRUE)
+  state <- .matrix_model_case("attached")
+  fit <- state$fit
+  on.exit({
+    wb_session_discard(fit$session)
+    wb_close_bundle(state$bundle)
+    unlink(state$root, recursive = TRUE)
+  }, add = TRUE)
+  promoted <- wb_session_promote_current(state$bundle, fit$session,
+    outputs = "model", created_by = "lifetime-contract")
+  id <- promoted$promoted$artifact_id[promoted$promoted$output == "model"][[1L]]
+  model <- wb_art_load(state$bundle, id, expected_kind = "model_ref")
+  budget <- .wb_operation_pack_v3_broker_projection_budget(state$bundle)
+  initial <- budget$used
+  plan <- .wb_space_payload_reader(state$bundle, model$model_space_id, .budget = budget)
+  on.exit(plan$close(), add = TRUE, after = FALSE)
+  held <- budget$used
+  # Current producer records have no retained template. Rechecking the
+  # paired space must use the live guard without taking a second reservation.
+  recheck <- function() .wb_operation_pack_v3_matrix_model_fitted_space_recheck(
+    state$bundle, id, model$model_source_linkage, .plan = plan)
+  stopifnot(held > initial, isTRUE(recheck()), identical(budget$used, held))
+  plan$close()
+  stopifnot(identical(budget$used, initial), inherits(try(recheck(), silent = TRUE), "try-error"))
   TRUE
 }

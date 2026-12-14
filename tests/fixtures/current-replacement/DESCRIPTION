@@ -1,0 +1,8 @@
+Package: scwbReplacementTest
+Title: Synthetic Replacement Operations
+Version: 0.1.0
+Description: Test reusable matrix and space publication and producer history.
+Authors@R: person("Test", "Fixture", email="test@example.org", role=c("aut","cre"))
+License: MIT
+Encoding: UTF-8
+Imports: scworkbench

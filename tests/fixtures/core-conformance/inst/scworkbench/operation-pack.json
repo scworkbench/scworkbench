@@ -1,0 +1,321 @@
+{
+  "schema_version": "scworkbench.operation_pack.current",
+  "namespace": "scwbv2reference",
+  "backend": "R",
+  "package": {
+    "name": "scwbV2Reference",
+    "version": "0.1.0"
+  },
+  "entry_point": "scwbV2Reference::register_operation_pack",
+  "operations": [
+    {
+      "name": "two_table_terminal",
+      "qualified_name": "scwbv2reference::two_table_terminal",
+      "params_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "promotion_closure": {
+        "summary": [
+          "summary"
+        ],
+        "detail": [
+          "detail"
+        ]
+      },
+      "title": "Two table terminal",
+      "description": "Synthetic data for core conformance tests.",
+      "runner": ".two_table_terminal",
+      "inputs": [
+        {
+          "name": "a",
+          "kind": "cell_vector",
+          "participation": "selected"
+        },
+        {
+          "name": "b",
+          "kind": "cell_vector",
+          "participation": "selected"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "summary",
+          "kind": "obs_table",
+          "table_type": "synthetic_pair_summary",
+          "entity_kind": "pair"
+        },
+        {
+          "name": "detail",
+          "kind": "obs_table",
+          "table_type": "synthetic_pair_detail",
+          "entity_kind": "cell"
+        }
+      ]
+    },
+    {
+      "name": "feature_table_from_matrix",
+      "qualified_name": "scwbv2reference::feature_table_from_matrix",
+      "params_schema": {
+        "type": "object",
+        "properties": {
+          "selected_features": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "default": null,
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "result_limit": {
+            "type": "integer",
+            "default": 100,
+            "minimum": 1,
+            "maximum": 100000
+          }
+        },
+        "additionalProperties": false
+      },
+      "promotion_closure": {
+        "result": [
+          "result"
+        ]
+      },
+      "parameter_bindings": [
+        {
+          "parameter": "selected_features",
+          "policy": "feature_ids_or_all_v1",
+          "input": "matrix"
+        }
+      ],
+      "title": "Feature table from matrix",
+      "description": "Synthetic data for core conformance tests.",
+      "runner": ".feature_table_from_matrix",
+      "inputs": [
+        {
+          "name": "matrix",
+          "kind": "matrix",
+          "participation": "selected",
+          "read_mode": "indexed_selection",
+          "feature_selection_parameter": "selected_features"
+        },
+        {
+          "name": "labels",
+          "kind": "cell_vector",
+          "participation": "selected"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "kind": "feature_table",
+          "table_type": "synthetic_feature_result",
+          "feature_associations": {
+            "policy": "supplied",
+            "registry_source": "matrix"
+          }
+        }
+      ],
+      "retained_parameters": [
+        {
+          "name": "matrix_id",
+          "source": "output_meta",
+          "output": "result",
+          "field": "matrix_id"
+        },
+        {
+          "name": "selected_feature_count",
+          "source": "output_meta",
+          "output": "result",
+          "field": "selected_feature_count"
+        },
+        {
+          "name": "result_limit",
+          "source": "effective_parameter_value",
+          "parameter": "result_limit"
+        },
+        {
+          "name": "n_results",
+          "source": "output_meta",
+          "output": "result",
+          "field": "n_results"
+        }
+      ]
+    },
+    {
+      "name": "grouped_feature_table",
+      "qualified_name": "scwbv2reference::grouped_feature_table",
+      "params_schema": {
+        "type": "object",
+        "properties": {
+          "left_cells": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "default": null,
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "right_cells": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "default": null,
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "selected_features": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "default": null,
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "promotion_closure": {
+        "result": [
+          "result"
+        ]
+      },
+      "parameter_bindings": [
+        {
+          "parameter": "left_cells",
+          "policy": "cell_ids_or_set_v1",
+          "input": "matrix"
+        },
+        {
+          "parameter": "right_cells",
+          "policy": "cell_ids_or_set_v1",
+          "input": "matrix"
+        },
+        {
+          "parameter": "selected_features",
+          "policy": "feature_ids_or_all_v1",
+          "input": "matrix"
+        }
+      ],
+      "title": "Grouped feature table",
+      "description": "Synthetic data for core conformance tests.",
+      "runner": ".grouped_feature_table",
+      "inputs": [
+        {
+          "name": "matrix",
+          "kind": "matrix",
+          "participation": "selected",
+          "read_mode": "indexed_selection",
+          "feature_selection_parameter": "selected_features"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "kind": "feature_table",
+          "table_type": "synthetic_grouped_feature_result",
+          "feature_associations": {
+            "policy": "supplied",
+            "registry_source": "matrix"
+          }
+        }
+      ],
+      "public_interface": {
+        "intent": [
+          "test_conformance"
+        ],
+        "inputs": [],
+        "parameters": [
+          {
+            "name": "left_cells",
+            "type": "cell_ids_or_set",
+            "help": "First named or literal cell group."
+          },
+          {
+            "name": "right_cells",
+            "type": "cell_ids_or_set",
+            "help": "Second named or literal cell group."
+          },
+          {
+            "name": "selected_features",
+            "type": "string_vec",
+            "help": "Optional feature subset."
+          }
+        ],
+        "outputs": [
+          {
+            "name": "result",
+            "description": "Generic feature table."
+          }
+        ]
+      }
+    },
+    {
+      "name": "annotation_table",
+      "qualified_name": "scwbv2reference::annotation_table",
+      "params_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "promotion_closure": {
+        "result": [
+          "result"
+        ]
+      },
+      "title": "Read feature annotations",
+      "description": "Synthetic data for core conformance tests.",
+      "runner": ".annotation_table",
+      "inputs": [
+        {
+          "name": "matrix",
+          "kind": "matrix",
+          "participation": "selected",
+          "read_mode": "indexed_selection"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "kind": "feature_table",
+          "table_type": "annotations",
+          "feature_associations": {
+            "policy": "supplied",
+            "registry_source": "matrix"
+          }
+        }
+      ],
+      "registry_reads": [
+        {
+          "name": "annotations",
+          "kind": "matrix_feature_annotations",
+          "matrix_input": "matrix",
+          "fields": [
+            "feature_type"
+          ]
+        }
+      ]
+    }
+  ]
+}

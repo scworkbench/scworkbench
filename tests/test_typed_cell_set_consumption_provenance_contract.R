@@ -51,6 +51,11 @@ test_typed_cell_set_consumption_provenance_contract <- function() {
             identical(by_role$cell_set$effective_member_count,10L),
             identical(by_role$left_cells$effective_member_count,5L),
             identical(by_role$right_cells$effective_member_count,5L))
+  # Only an exact recorded group membership can explain a selector/ID collision.
+  stored <- jsonlite::toJSON(list(cell_set_resolutions = resolutions), auto_unbox = TRUE)
+  selector <- list(left_cells = "set:group_a")
+  wrong <- list(left_cells = c("foreign", "c2", "c3", "c4", "c5"))
+  stopifnot(identical(.wb_prov_group_replay_params(selector, wrong, stored), wrong))
   de_promoted <- wb_session_promote_current(b,de$session,outputs="result",created_by="test")
   de_sid <- as.character(de_promoted$provenance_snapshot_id)
   de_artifact <- as.character(de_promoted$promoted$artifact_id[de_promoted$promoted$output=="result"])[1]

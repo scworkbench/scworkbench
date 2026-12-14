@@ -14,7 +14,7 @@ test_typed_effective_cell_coverage_contract <- function() {
     sparse = TRUE
   )
   wb_attach_matrix(b, "partial_matrix", counts, feature_type = "gene")
-  stopifnot(identical(wb_cells_with_matrix(b, "partial_matrix"), cells[c(1, 2, 4, 5, 7, 8, 10, 11)]))
+  stopifnot(identical(wb_cells_with_matrix(b, "partial_matrix"), matrix_cells))
 
   duplicate_counts <- counts[, seq_len(4L), drop = FALSE]
   wb_attach_matrix(b, "duplicate_matrix", duplicate_counts, feature_type = "gene")

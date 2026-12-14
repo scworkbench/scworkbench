@@ -2277,6 +2277,7 @@ wb_prov_run_replay_inputs <- function(bundle, run_id, snapshot_id = NULL) {
   }
   recorded_params <- jsonlite::fromJSON(as.character(rr$params_json[[1L]] %||% "{}"),
                                         simplifyVector = FALSE)
+  recorded_params <- .wb_prov_group_replay_params(recorded_inputs, recorded_params, rr$inputs_json[[1L]])
   inputs <- .wb_prov_replay_execution_inputs(
     recorded_inputs, recorded_params, run_id = rid, op_name = op_name
   )
@@ -2468,6 +2469,27 @@ wb_prov_source_inputs <- function(bundle, run_id = NULL) {
     }
   }
   x
+}
+
+# A bound group has two representations. Keep the symbolic selector for
+# replay only when its expanded parameter matches the recorded membership.
+# Leave disagreements to the normal replay collision check.
+.wb_prov_group_replay_params <- function(inputs, params, inputs_json) {
+  if (!length(intersect(names(inputs), names(params)))) return(params)
+  stored <- jsonlite::fromJSON(as.character(inputs_json %||% "{}"), simplifyVector = FALSE)
+  for (record in .wb_cell_set_resolution_records(stored$cell_set_resolutions)) {
+    key <- record$binding_name
+    if (!identical(record$parameter_type, "cell_ids_or_set") ||
+        !is.character(key) || length(key) != 1L ||
+        !is.character(inputs[[key]]) || !identical(inputs[[key]], record$declared_value)) next
+    ids <- unlist(params[[key]], recursive = FALSE, use.names = FALSE)
+    if (!is.character(ids) || anyNA(ids) || any(!nzchar(ids)) || anyDuplicated(ids)) next
+    identity <- .wb_cell_set_membership_identity(ids)
+    if (identical(identity$count, record$effective_member_count) &&
+        identical(identity$content_identity_scheme, record$effective_membership_identity_scheme) &&
+        identical(identity$content_sha256, record$effective_membership_sha256)) params[[key]] <- NULL
+  }
+  params
 }
 
 # Merge persisted user/symbolic inputs with the recorded run parameters into
@@ -2926,6 +2948,7 @@ wb_prov_emit_r_script <- function(bundle,
       simplifyVector = TRUE,
       simplifyDataFrame = FALSE
     )
+    params_use <- .wb_prov_group_replay_params(inputs_use, params_use, runs$inputs_json[i])
     payload[[rid]] <- list(params = params_use, inputs = inputs_use)
   }
   payload

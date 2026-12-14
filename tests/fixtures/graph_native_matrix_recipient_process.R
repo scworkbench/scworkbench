@@ -14,8 +14,8 @@ fingerprint <- function() {
 }
 before <- fingerprint()
 bundle <- wb_open_bundle(root, read_only = TRUE)
-stopifnot(!any(c("scwbnativegraphfixture::matrix_to_bound_graph", "scwbnativegraphfixture::read_bound_graph",
-  "scwbrna::matrix_log_normalize") %in% wb_list_ops()))
+stopifnot(!any(c("ordinaryopenfixture::matrix_to_bound_graph", "ordinaryopenfixture::read_bound_graph",
+  "replacementtest::replace_matrix") %in% wb_list_ops()))
 policy <- list(memory_bytes = "8388608", sqlite_cache_kib = 2048L,
   partition_bytes = 262144L, partition_rows = 256L, collect_bytes = 4194304L)
 info <- wb_art_graph_info(bundle, artifact, policy)

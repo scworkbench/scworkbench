@@ -1,27 +1,18 @@
+source(if (dir.exists("tests/fixtures")) "tests/fixtures/current_pack_support.R" else
+  "fixtures/current_pack_support.R", local = TRUE)
+
 .engine_native_boundary_fixture <- function() {
   root <- tempfile("engine_native_boundary_"); dir.create(root)
   state <- new.env(parent = emptyenv())
   state$root <- root; state$b <- NULL; state$sessions <- list()
-  old_lib <- .libPaths()
   state$close <- function() {
     on.exit(unlink(root, recursive = TRUE), add = TRUE)
     for (s in state$sessions) try(wb_session_discard(s), silent = TRUE)
-    try(wb_operation_pack_unload("enginespacefixture"), silent = TRUE)
-    if ("scwbEngineSpaceFixture" %in% loadedNamespaces())
-      try(unloadNamespace("scwbEngineSpaceFixture"), silent = TRUE)
-    .libPaths(old_lib)
     if (!is.null(state$b)) try(wb_close_bundle(state$b), silent = TRUE)
   }
   ok <- FALSE; on.exit(if (!ok) state$close(), add = TRUE)
-  lib <- file.path(root, "lib"); dir.create(lib)
-  log <- file.path(root, "install.log")
-  status <- system2(file.path(R.home("bin"), "R"), c("CMD", "INSTALL",
-    paste0("--library=", shQuote(lib)),
-    shQuote(normalizePath("tests/fixtures/engine-typed-space"))), stdout = log, stderr = log)
-  if (status != 0L) stop(paste(readLines(log), collapse = "\n"))
-  .libPaths(c(lib, old_lib))
-  wb_operation_pack_activate(system.file("scworkbench", "operation-pack.json",
-    package = "scwbEngineSpaceFixture", lib.loc = lib), lib.loc = lib)
+  wb_operation_pack_load("scwbEngineSpaceFixture",
+    lib.loc = .current_pack_library("engine-typed-space", "scwbEngineSpaceFixture"))
   state$b <- wb_init_bundle(file.path(root, "bundle"))
   state$cells <- paste0("c", seq_len(65L)); wb_define_cells(state$b, state$cells)
   state$values <- matrix(as.double(seq_len(65L * 5L)), 65L,
@@ -52,17 +43,8 @@
   wb_add_space(b, "source", matrix(as.double(1:15), 5L,
     dimnames = list(cells, c("a", "b", "c"))))
   plan <- scworkbench:::.wb_space_payload_reader(b, "source")
-  record <- list(name = "source", descriptor = list(kind = "space", literal = "issued"))
-  grant <- list(name = "read_source", input_name = "source",
-    source_reference = list(space_id = "source"), selected_axis = cells)
-  attr(grant, "operation_pack_v3_cells") <- cells
-  request <- list(inputs = list(record), typed_space_grants = list(grant))
-  attr(request, "operation_pack_v3_typed_space_values") <- list(read_source = list(
-    cells = cells, input = list(space_id = "source", cell_id = cells,
-      dimensions = plan$dimensions), issued_grant = grant,
-    issued_input_record = list(record), plan = plan))
   ok <- TRUE
-  list(root = root, b = b, plan = plan, request = request,
+  list(root = root, b = b, plan = plan,
     close = function() {plan$close(); try(wb_close_bundle(b), silent = TRUE); unlink(root, recursive = TRUE)})
 }
 
@@ -91,42 +73,20 @@ test_engine_native_input_executor_two_hash_boundaries_contract <- function() {
 
 test_engine_native_input_private_binding_and_full_default_contract <- function() {
   f <- .engine_native_boundary_plan_fixture(); on.exit(f$close(), add = TRUE)
-  auth <- scworkbench:::.wb_operation_pack_v3_native_space_sources_authenticate
-  stopifnot(identical(auth(f$b, f$request, .native_middle = TRUE), "read_source"),
-    identical(auth(f$b, f$request), "read_source"))
-  for (field in c("name", "source_reference", "selected_axis")) {
-    bad <- f$request; bad$typed_space_grants[[1L]][[field]] <- "substituted"
-    stopifnot(inherits(try(auth(f$b, bad, .native_middle = TRUE), silent = TRUE), "try-error"))
-  }
-  bad <- f$request; bad$inputs[[1L]]$descriptor$literal <- "substituted"
-  stopifnot(inherits(try(auth(f$b, bad, .native_middle = TRUE), silent = TRUE), "try-error"))
-  # Both declarations share one real plan, but neither binding may be skipped.
-  shared <- f$request; second <- shared$typed_space_grants[[1L]]; second$name <- "second"
-  shared$typed_space_grants[[2L]] <- second
-  map <- attr(shared, "operation_pack_v3_typed_space_values")
-  map$second <- map$read_source; map$second$issued_grant <- second
-  attr(shared, "operation_pack_v3_typed_space_values") <- map
-  stopifnot(identical(auth(f$b, shared, .native_middle = TRUE), c("read_source", "second")))
-  for (index in 1:2) {
-    bad <- shared; bad$typed_space_grants[[index]]$selected_axis <- "substituted"
-    stopifnot(inherits(try(auth(f$b, bad, .native_middle = TRUE), silent = TRUE), "try-error"))
-  }
-  bad <- shared; bad$typed_space_grants <- bad$typed_space_grants[1L]
-  stopifnot(inherits(try(auth(f$b, bad, .native_middle = TRUE), silent = TRUE), "try-error"))
-  foreign_root <- file.path(f$root, "foreign-root"); dir.create(foreign_root)
-  retargeted <- f$b; retargeted$dir <- foreign_root
-  stopifnot(inherits(try(auth(retargeted, f$request, .native_middle = TRUE), silent = TRUE), "try-error"))
-  other <- DBI::dbConnect(RSQLite::SQLite(), DBI::dbGetQuery(f$b$con, "PRAGMA database_list;")$file[[1L]])
-  on.exit(if (DBI::dbIsValid(other)) DBI::dbDisconnect(other), add = TRUE, after = FALSE)
-  replacement <- f$b; replacement$con <- other
-  stopifnot(inherits(try(auth(replacement, f$request, .native_middle = TRUE), silent = TRUE), "try-error"))
-  plain <- f$request; attr(plain, "operation_pack_v3_typed_space_values") <- NULL
-  stopifnot(identical(auth(f$b, plain, .native_middle = TRUE), character()))
-  DBI::dbBegin(f$b$con); DBI::dbExecute(f$b$con, "UPDATE spaces SET description='changed'")
-  rejected <- inherits(try(auth(f$b, f$request, .native_middle = TRUE), silent = TRUE), "try-error")
-  DBI::dbRollback(f$b$con); stopifnot(rejected)
-  f$plan$close()
-  stopifnot(inherits(try(auth(f$b, f$request, .native_middle = TRUE), silent = TRUE), "try-error"))
+  stopifnot(isTRUE(f$plan$guard(f$b)), isTRUE(f$plan$authenticate(f$b)))
+  foreign <- f$b
+  foreign$dir <- dirname(f$b$dir)
+  stopifnot(inherits(try(f$plan$guard(foreign), silent = TRUE), "try-error"))
+  second <- f$b
+  second$con <- DBI::dbConnect(RSQLite::SQLite(), ":memory:")
+  on.exit(DBI::dbDisconnect(second$con), add = TRUE, after = FALSE)
+  stopifnot(inherits(try(f$plan$guard(second), silent = TRUE), "try-error"),
+    inherits(try(f$plan$authenticate(second), silent = TRUE), "try-error"))
+  # The default native plan must independently check a stale primitive identity.
+  value <- wb_prim_space("source")
+  attr(value, "native_space_content_identity") <- list(sha256 = strrep("0", 64L))
+  failure <- tryCatch(.wb_operation_pack_v7_bind_space(f$b, value), error = identity)
+  stopifnot(identical(failure$code, "PRIMITIVE_SOURCE_STALE"))
   TRUE
 }
 
@@ -160,14 +120,11 @@ test_engine_native_input_final_actual_bytes_with_hidden_observation_contract <- 
     function(...) {if (is.null(frozen)) frozen <<- original(...); frozen} })
   environment(reader) <- env
   plan <- reader(f$b, "source"); on.exit(plan$close(), add = TRUE, after = FALSE)
-  request <- f$request; map <- attr(request, "operation_pack_v3_typed_space_values")
-  map$read_source$plan <- plan; attr(request, "operation_pack_v3_typed_space_values") <- map
   row <- scworkbench:::.wb_space_payload_registry_row(f$b, "source")
   path <- scworkbench:::.wb_space_payload_path(f$b, row, must_exist = TRUE)
   rhdf5::h5write(12345, path, "coordinates", index = list(1L, 1L))
-  auth <- scworkbench:::.wb_operation_pack_v3_native_space_sources_authenticate
-  stopifnot(identical(auth(f$b, request, .native_middle = TRUE), "read_source"),
-    inherits(try(auth(f$b, request), silent = TRUE), "try-error"))
+  stopifnot(isTRUE(plan$guard(f$b)),
+    inherits(try(plan$authenticate(f$b), silent = TRUE), "try-error"))
   TRUE
 }
 
@@ -188,7 +145,7 @@ test_engine_native_input_executor_rollback_receipt_retry_contract <- function() 
         character(1)), substring(payloads, nchar(b$dir) + 2L)))
   }
   registry <- scworkbench:::.wb_manifest_registry_snapshot(f$b$con)
-  transition_files <- function() sort(list.files(file.path(f$b$dir, "operation_pack_v2"),
+  transition_files <- function() sort(list.files(file.path(f$b$dir, "operation_calls"),
     recursive = TRUE, all.files = TRUE, no.. = TRUE))
   before <- transition_files()
   for (event in c("staged", "receipt_received")) {
@@ -203,20 +160,20 @@ test_engine_native_input_executor_rollback_receipt_retry_contract <- function() 
   observed$before_dispatch <- FALSE; observed$middle_calls <- 0L; observed$substitute <- NULL
   saved_observed <- options(scworkbench.native_boundary_executor = observed)
   on.exit(options(saved_observed), add = TRUE)
-  trace(".wb_operation_pack_v2_execute", where = asNamespace("scworkbench"),
+  trace(".wb_operation_pack_execute", where = asNamespace("scworkbench"),
     print = FALSE, tracer = quote({.o <- getOption("scworkbench.native_boundary_executor")
       .o$bundle <- bundle}))
-  on.exit(untrace(".wb_operation_pack_v2_execute", where = asNamespace("scworkbench")),
+  on.exit(untrace(".wb_operation_pack_execute", where = asNamespace("scworkbench")),
     add = TRUE, after = FALSE)
-  trace(".wb_operation_pack_v3_native_space_sources_authenticate", where = asNamespace("scworkbench"),
+  trace(".wb_pack_assert_space_reads", where = asNamespace("scworkbench"),
     print = FALSE, tracer = quote({.o <- getOption("scworkbench.native_boundary_executor")
-      if (isTRUE(.native_middle)) {
+      if (!final) {
         .o$middle_calls <- .o$middle_calls + 1L
         if (identical(.o$substitute, "input")) request$inputs[[1L]]$descriptor$kind <- "changed"
-        if (identical(.o$substitute, "grant")) request$typed_space_grants[[1L]]$source_reference$space_id <- "changed"
-        if (identical(.o$substitute, "drop")) request$typed_space_grants <- list()
+        if (identical(.o$substitute, "grant")) attr(request, "space_reads")[[1L]]$input_name <- "changed"
+        if (identical(.o$substitute, "drop")) attr(request, "space_reads") <- list()
       }}))
-  on.exit(untrace(".wb_operation_pack_v3_native_space_sources_authenticate",
+  on.exit(untrace(".wb_pack_assert_space_reads",
     where = asNamespace("scworkbench")), add = TRUE, after = FALSE)
   original_stage <- stage_before(s$staging_bundle)
   saved <- options(scworkbench.operation_pack_v2_test_hook = function(event, ...) {
@@ -271,64 +228,46 @@ test_engine_native_input_matrix_private_and_full_fallback_contract <- function()
   on.exit(fixtures$.engine_broker_close(f), add = TRUE)
   b <- f$staged$bundle
   guard <- scworkbench:::.wb_operation_pack_matrix_light_guard(b, "counts")
-  bound <- fixtures$.engine_broker_grant(f)
-  guard()
-  grant <- bound$grant
-  record <- list(name = "matrix", descriptor = list(literal = "issued"))
-  request <- list(inputs = list(record), typed_slice_grants = list(grant))
-  attr(request, "operation_pack_stage_root") <- f$stage
-  attr(request, "operation_pack_v3_native_matrix_issuance") <- stats::setNames(list(list(
-    guard = guard, con_ref = b$con@ref, issued_grant = grant,
-    bundle_dir = normalizePath(b$dir, winslash = "/", mustWork = TRUE),
-    issued_input_record = list(record),
-    features = attr(grant, "operation_pack_v3_features"),
-    cells = attr(grant, "operation_pack_v3_cells"))), grant$name)
-  check <- scworkbench:::.wb_operation_pack_v3_typed_slice_sources_assert_current
-  calls <- new.env(parent = emptyenv()); calls$n <- 0L
-  saved <- options(scworkbench.native_matrix_hash_calls = calls)
-  on.exit(options(saved), add = TRUE)
-  trace(".wb_operation_pack_v3_matrix_consumed_identity", where = asNamespace("scworkbench"),
-    print = FALSE, tracer = quote({.o <- getOption("scworkbench.native_matrix_hash_calls"); .o$n <- .o$n + 1L}))
-  on.exit(untrace(".wb_operation_pack_v3_matrix_consumed_identity", where = asNamespace("scworkbench")),
-    add = TRUE, after = FALSE)
-  stopifnot(isTRUE(check(b, request, .native_middle = TRUE)), calls$n == 0L,
-    isTRUE(check(b, request)), calls$n == 1L)
-  plain <- request; attr(plain, "operation_pack_v3_native_matrix_issuance") <- NULL
-  stopifnot(isTRUE(check(b, plain, .native_middle = TRUE)), calls$n == 2L)
-  for (field in c("name", "source_reference", "input_content_identity")) {
-    bad <- request; bad$typed_slice_grants[[1L]][[field]] <- "changed"
-    stopifnot(inherits(try(check(b, bad, .native_middle = TRUE), silent = TRUE), "try-error"))
+  input <- .wb_operation_pack_v5_bind_matrix(b, wb_prim_matrix("counts"), f$cells, f$features)
+  record <- .wb_operation_pack_v5_matrix_input_descriptor(b, "counts", input, list(), f$stage)
+  request <- list(inputs = list(record))
+  check <- function(x) .wb_operation_pack_v5_sources_assert_current(b, x, list(counts = input))
+  stopifnot(isTRUE(check(request)), isTRUE(check(unserialize(serialize(request, NULL)))))
+  for (field in c("reference", "state_identity", "content_identity")) {
+    bad <- request
+    bad$inputs[[1L]]$descriptor$source_reference[[field]] <- "changed"
+    error <- tryCatch(check(bad), error = identity)
+    stopifnot(identical(error$code, "PRIMITIVE_SOURCE_STALE"))
   }
-  bad <- request; bad$inputs[[1L]]$descriptor$literal <- "changed"
-  stopifnot(inherits(try(check(b, bad, .native_middle = TRUE), silent = TRUE), "try-error"))
-  foreign_root <- file.path(f$root, "foreign-root"); dir.create(foreign_root)
-  retargeted <- b; retargeted$dir <- foreign_root
-  stopifnot(inherits(try(check(retargeted, request, .native_middle = TRUE), silent = TRUE), "try-error"))
-  DBI::dbBegin(b$con); DBI::dbExecute(b$con, "UPDATE matrices SET description='changed'")
-  rejected <- inherits(try(check(b, request, .native_middle = TRUE), silent = TRUE), "try-error")
-  DBI::dbRollback(b$con); stopifnot(rejected)
+  guard()
+  DBI::dbBegin(b$con)
+  DBI::dbExecute(b$con, "UPDATE matrices SET description='changed'")
+  rejected <- tryCatch(check(request), error = identity)
+  DBI::dbRollback(b$con)
+  stopifnot(identical(rejected$code, "PRIMITIVE_SOURCE_STALE"), isTRUE(check(request)))
   TRUE
 }
 
 test_engine_native_input_matrix_executor_two_boundaries_contract <- function() {
-  fixtures <- new.env(parent = asNamespace("scworkbench"))
-  sys.source("tests/test_operation_pack_v3_matrix_model_boundary_contract.R", fixtures)
-  f <- fixtures$.wb_phase6_matrix_fixture()
-  on.exit(fixtures$.wb_phase6_matrix_cleanup(f), add = TRUE)
-  count <- new.env(parent = emptyenv()); count$n <- 0L
+  source("tests/fixtures/matrix_model_support.R", local = TRUE)
+  count <- new.env(parent = emptyenv())
+  count$n <- 0L
   saved <- options(scworkbench.native_matrix_executor_count = count)
   on.exit(options(saved), add = TRUE)
-  trace(".wb_operation_pack_v3_matrix_consumed_identity", where = asNamespace("scworkbench"),
-    print = FALSE, tracer = quote({.o <- getOption("scworkbench.native_matrix_executor_count")
-      if (identical(matrix_id, "ATAC")) .o$n <- .o$n + 1L}))
-  on.exit(untrace(".wb_operation_pack_v3_matrix_consumed_identity", where = asNamespace("scworkbench")),
+  trace(".wb_operation_pack_v5_sources_assert_current", where = asNamespace("scworkbench"),
+    print = FALSE, tracer = quote({
+      .o <- getOption("scworkbench.native_matrix_executor_count")
+      if (identical(inputs$matrix$matrix_id, "source")) .o$n <- .o$n + 1L
+    }))
+  on.exit(untrace(".wb_operation_pack_v5_sources_assert_current", where = asNamespace("scworkbench")),
     add = TRUE, after = FALSE)
-  result <- wb_session_run_op(wb_session_new(), f$bundle,
-    "scwbv3matrixmodel::fit_matrix_model", inputs = list(matrix = "ATAC",
-      n_latent = 2L, chunk_size = 2L, cell_set = "all", min_cells = 1L))
-  on.exit(wb_session_discard(result$session), add = TRUE, after = FALSE)
-  stopifnot(count$n == 2L, identical(sort(names(result$run$outputs)), c("model", "space", "summary")))
-  # The existing generic fixture has literal method calculations; its output
-  # and receipt closure are validated by the unmodified executor validators.
+  f <- .matrix_model_case("attached")
+  on.exit({
+    wb_session_discard(f$fit$session)
+    wb_close_bundle(f$bundle)
+    unlink(f$root, recursive = TRUE)
+  }, add = TRUE)
+  stopifnot(count$n == 2L,
+    identical(sort(names(f$fit$run$outputs)), c("fit_summary", "model", "space")))
   TRUE
 }

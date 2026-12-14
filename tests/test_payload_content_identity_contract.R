@@ -12,23 +12,6 @@ test_payload_content_identity_contract <- function() {
     "4b41b284b7e8ce919f64a0ed31852f481d868792280af36539261d316a277a56"
   ))
 
-  # Keep both synthetic production and strict replay on the literal legacy
-  # contract. Restore the ordinary typed constructor when this case returns.
-  namespace <- asNamespace("scworkbench")
-  obs_constructor <- get("wb_prim_obs_table", namespace)
-  on.exit({
-    unlockBinding("wb_prim_obs_table", namespace)
-    assign("wb_prim_obs_table", obs_constructor, namespace)
-    lockBinding("wb_prim_obs_table", namespace)
-  }, add = TRUE)
-  unlockBinding("wb_prim_obs_table", namespace)
-  assign("wb_prim_obs_table", function(...) {
-    primitive <- obs_constructor(...)
-    primitive$table_storage <- NULL
-    primitive
-  }, namespace)
-  lockBinding("wb_prim_obs_table", namespace)
-
   left <- wb_prim_feature_table(data.frame(feature_id = c("g1", "g2"), score = c(1, 2), stringsAsFactors = FALSE), table_type = "de")
   changed <- wb_prim_feature_table(data.frame(feature_id = c("g1", "g2"), score = c(9, 2), stringsAsFactors = FALSE), table_type = "de")
   reordered <- wb_prim_feature_table(data.frame(feature_id = c("g2", "g1"), score = c(2, 1), stringsAsFactors = FALSE), table_type = "de")
@@ -80,13 +63,13 @@ test_payload_content_identity_contract <- function() {
   sid <- as.character(promoted$provenance_snapshot_id)[1]
   stored <- DBI::dbGetQuery(b$con, "SELECT output_name, output_hash, structural_fingerprint, content_sha256, content_identity_scheme, verification_level, verification_status FROM prov_run_outputs WHERE snapshot_id = ? AND run_id = ? ORDER BY output_name;", params = list(sid, a$run$run_id))
   stopifnot(nrow(stored) == 2L, all(stored$verification_level == "content"), all(stored$verification_status == "content_verified"), all(grepl("^[0-9a-f]{64}$", stored$content_sha256)),
-            all(stored$content_identity_scheme == unname(scworkbench:::.wb_content_identity_schemes()[["table"]])))
+            all(stored$content_identity_scheme == unname(scworkbench:::.wb_content_identity_schemes()[["table_typed"]])))
   verified <- wb_prov_validate_replay(b, snapshot_id = sid, profile = "strict", strict = TRUE)
   stopifnot(isTRUE(verified$summary$valid), all(verified$per_output$verification_level == "content"))
   summary_artifact <- as.character(promoted$promoted$artifact_id[promoted$promoted$output == "summary"])[1]
   recipient <- wb_entity_certificate(b, "artifact", summary_artifact)
   stopifnot(identical(as.character(recipient$identity$verification_status), "content_verified"),
-            identical(as.character(recipient$identity$content_identity_scheme), unname(scworkbench:::.wb_content_identity_schemes()[["table"]])))
+            identical(as.character(recipient$identity$content_identity_scheme), unname(scworkbench:::.wb_content_identity_schemes()[["table_typed"]])))
 
   # Same-kind/same-shape output with a changed SHA must fail strict content validation.
   DBI::dbExecute(b$con, "UPDATE prov_run_outputs SET content_sha256 = ? WHERE snapshot_id = ? AND run_id = ? AND output_name = ?;", params = list(strrep("0", 64L), sid, a$run$run_id, "summary"))

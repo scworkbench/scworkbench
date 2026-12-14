@@ -320,6 +320,19 @@
     .wb_operation_pack_v3_g7_semantic_validate(roles, imap, omap, op$params_schema$properties, "R")
     .wb_operation_pack_v3_sscf_semantic_validate(roles, imap, omap, "R")
     .wb_operation_pack_v3_rf_semantic_validate(roles, imap, omap, "R")
+    for (output in Filter(function(x) x$kind == "graph", op$outputs)) {
+      axes <- output$axis_sources
+      valid_axis <- function(axis) {
+        if (!axis$input_name %in% ins) return(FALSE)
+        kind <- op$inputs[[match(axis$input_name, ins)]]$kind
+        identical(kind, switch(axis$selection_mode, retained_input_axis = "cell_vector",
+          retained_matrix_axis = "matrix", selected_graph_binding = "graph"))
+      }
+      .wb_operation_pack_assert((output$binding_policy != "required" || length(axes) > 0L) &&
+        !anyDuplicated(vapply(axes, .wb_operation_pack_canonical_json, character(1))) &&
+        all(vapply(axes, valid_axis, logical(1))),
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Graph axes require distinct sources of the declared input kind.")
+    }
     if (graph_route) .wb_operation_pack_assert(
       sum(vapply(op$inputs, function(x) x$kind == "graph", logical(1))) <= 1L &&
       sum(vapply(op$outputs, function(x) x$kind == "graph", logical(1))) <= 1L &&
@@ -616,6 +629,9 @@
     }), vapply(op$inputs, `[[`, character(1), "name"))
     for (input in op$inputs) if (!is.null(input$feature_associations))
       .wb_pack_feature_associations(bound[[input$name]], input, bound, bundle)
+    # Graph axes must retain the exact matrix producer selected before staging.
+    attr(bound, "operation_pack_v4_matrix_source_selections") <-
+      attr(resolved, "operation_pack_v4_matrix_source_selections", exact = TRUE)
     attr(bound, "current_sources") <- stats::setNames(lapply(op$inputs, function(input)
       if (input$kind %in% c("matrix", "space", "space_2d")) NULL else .wb_pack_primitive_source(bundle, input$name, resolved[[input$name]])),
       vapply(op$inputs, `[[`, character(1), "name"))
@@ -1707,6 +1723,15 @@
       operation$outputs[[match(policy$output, vapply(operation$outputs, `[[`, character(1), "name"))]],
       inputs, params, records, attr(request, "effective_cells"))), vapply(cardinality, `[[`, character(1), "output"))
   for (name in names(records)) request$inputs[[match(name, vapply(request$inputs, `[[`, character(1), "name"))]]$descriptor <- records[[name]]
+  # Keep only the issued selection and logical rows after closing the plans.
+  # These facts are private to the invocation and never enter its ledger.
+  reads <- attr(request, "space_reads")
+  if (length(reads)) {
+    selected <- unique(vapply(reads, `[[`, character(1), "input_name"))
+    attr(request, "space_read_issuance") <- list(reads = reads,
+      inputs = Filter(function(x) x$name %in% selected, request$inputs),
+      logical = lapply(plans[selected], function(plan) plan$.authority()$logical))
+  }
   request$outputs <- unname(outputs)
   request
 }

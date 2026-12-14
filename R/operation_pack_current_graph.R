@@ -113,6 +113,26 @@
   writes
 }
 
+# Keep the original observation outside the stage environment. A later
+# mutation of that environment cannot replace the expected evidence.
+.wb_pack_graph_return_guard <- function(stage) {
+  guard <- .wb_operation_pack_v4_graph_stage_guard(stage)
+  .wb_graph_require(!is.null(guard) && isTRUE(stage$finished),
+    "GRAPH_PAYLOAD_INVALID", "Reopened graph stage is no longer immutable.")
+  list(bytes = guard, budgets = stage$budgets, seal = stage$seal, observations = stage$observations)
+}
+
+.wb_pack_graph_record_files <- function(path, outputs) {
+  files <- unlist(lapply(outputs, function(output) {
+    c(output$path, if (output$kind == "graph")
+      file.path("outputs", output$name, c("payload.json", "graph.parts.ndjson")))
+  }), use.names = FALSE)
+  paths <- file.path(path, files)
+  .wb_graph_require(all(file.exists(paths) & !nzchar(Sys.readlink(paths))),
+    "GRAPH_PAYLOAD_INVALID", "Reopened graph invocation lost a payload.")
+  vapply(paths, .wb_operation_pack_v2_file_sha256, character(1))
+}
+
 .wb_pack_graph_record_value <- function(path, output, .compare_stage = NULL,
   .connections = list()) {
   value <- readRDS(file.path(path, output$path))

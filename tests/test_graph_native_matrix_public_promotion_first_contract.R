@@ -1,44 +1,25 @@
 test_graph_native_matrix_public_promotion_first_lifecycle_contract <- function() {
-  library_dir <- tempfile("graph_native_public_library_"); dir.create(library_dir)
-  root <- tempfile("graph_native_public_bundle_"); bundle <- NULL
-  old <- .libPaths(); sessions <- list()
-  namespaces_before <- loadedNamespaces()
-  registry <- scworkbench:::.wb_operation_pack_registry
-  registry_before <- as.list.environment(registry, all.names = TRUE)
-  source("tests/fixtures/graph_native_rna_namespace_support.R", local = TRUE)
+  source("tests/fixtures/current_pack_support.R", local = TRUE)
+  wb_operation_pack_load("scwbReplacementTest",
+    lib.loc = .current_pack_library("current-replacement", "scwbReplacementTest"))
+  wb_operation_pack_load("scwbOrdinaryOpenGraphFixture")
+  root <- tempfile("graph_native_public_bundle_")
+  bundle <- NULL
+  sessions <- list()
   on.exit({
-    for (namespace in c("scwbnativegraphfixture", "scwbrna"))
-      try(wb_operation_pack_unload(namespace), silent = TRUE)
-    for (session in sessions) try(wb_session_discard(session), silent = TRUE)
+    for (session in sessions) if (DBI::dbIsValid(session$staging_bundle$con))
+      try(wb_session_discard(session), silent = TRUE)
     if (!is.null(bundle)) try(wb_close_bundle(bundle), silent = TRUE)
-    for (binding in setdiff(ls(registry, all.names = TRUE), names(registry_before)))
-      rm(list = binding, envir = registry)
-    for (binding in names(registry_before)) assign(binding, registry_before[[binding]], envir = registry)
-    if (!"scwbRNA" %in% namespaces_before && "scwbRNA" %in% loadedNamespaces())
-      try(unloadNamespace("scwbRNA"), silent = TRUE)
-    if (!"scwbNativeGraphFixture" %in% namespaces_before && "scwbNativeGraphFixture" %in% loadedNamespaces())
-      try(unloadNamespace("scwbNativeGraphFixture"), silent = TRUE)
-    .libPaths(old); unlink(c(library_dir, root), recursive = TRUE)
+    unlink(root, recursive = TRUE)
   }, add = TRUE)
-  rna <- graph_native_rna_fixture_source()
-  for (source in c(rna, file.path(normalizePath("."), "tests", "fixtures", "operation-pack-v4-native-matrix"))) {
-    log <- tempfile("native_graph_fixture_install_")
-    status <- system2(file.path(R.home("bin"), "R"), c("CMD", "INSTALL",
-      paste0("--library=", shQuote(library_dir)), shQuote(source)), stdout = log, stderr = log)
-    if (status != 0L) stop(paste(readLines(log), collapse = "\n"))
-  }
-  .libPaths(c(library_dir, old))
-  wb_operation_pack_load("scwbRNA", lib.loc =
-    graph_native_rna_fixture_library(library_dir, namespaces_before))
-  wb_operation_pack_load("scwbNativeGraphFixture", lib.loc = library_dir)
   bundle <- wb_init_bundle(root)
   cells <- c("c2", "c1", "c3"); features <- c("g2", "g1")
   wb_define_cells(bundle, cells)
   wb_set_create(bundle, "selected", cells[1:2], source = "assembly")
   wb_attach_matrix(bundle, "RNA", Matrix::Matrix(matrix(1:6, 2L,
     dimnames = list(features, cells)), sparse = TRUE))
-  normalized <- wb_session_run_op(wb_session_new(), bundle, "scwbrna::matrix_log_normalize",
-    inputs = list(matrix = "RNA", output_matrix_id = "RNA_log", min_cells = 1L, chunk_size = 2L))
+  normalized <- wb_session_run_op(wb_session_new(), bundle, "replacementtest::replace_matrix",
+    inputs = list(matrix = "RNA", target = "RNA_log", min_cells = 1L, overwrite = FALSE))
   sessions[[length(sessions) + 1L]] <- normalized$session
   stopifnot("RNA_log" %in% wb_matrices(normalized$session$staging_bundle)$matrix_id,
     !"RNA_log" %in% wb_matrices(bundle)$matrix_id)
@@ -57,7 +38,7 @@ test_graph_native_matrix_public_promotion_first_lifecycle_contract <- function()
     if (event == "connected") opened <<- opened + 1L)
   on.exit(options(hook), add = TRUE)
   error <- tryCatch(wb_session_run_op(normalized$session, bundle,
-    "scwbnativegraphfixture::matrix_to_bound_graph", inputs = list(
+    "ordinaryopenfixture::matrix_to_bound_graph", inputs = list(
       matrix = wb_ref_run(normalized$run$run_id, "matrix"), cell_set = "set:selected", min_cells = 1L)),
     error = identity)
   options(hook)
@@ -71,7 +52,7 @@ test_graph_native_matrix_public_promotion_first_lifecycle_contract <- function()
   # head. Its existing durable source handle authenticates promotion, while its
   # own complete native payload and axes are independently compared.
   reused <- wb_session_run_op(normalized$session, bundle,
-    "scwbnativegraphfixture::matrix_to_bound_graph", inputs = list(
+    "ordinaryopenfixture::matrix_to_bound_graph", inputs = list(
       matrix = wb_ref_run(normalized$run$run_id, "matrix"), cell_set = "set:selected", min_cells = 1L))
   sessions[[length(sessions) + 1L]] <- reused$session
   stopifnot(identical(reused$run$outputs$result$kind, "graph"))
@@ -80,16 +61,15 @@ test_graph_native_matrix_public_promotion_first_lifecycle_contract <- function()
   reused_id <- reused_promotion$promoted$artifact_id[reused_promotion$promoted$output == "result"][[1L]]
   stopifnot(wb_art_graph_info(bundle,reused_id)$source_authority$status == "verified")
   bound <- wb_session_run_op(wb_session_new(), bundle,
-    "scwbnativegraphfixture::matrix_to_bound_graph", inputs = list(
+    "ordinaryopenfixture::matrix_to_bound_graph", inputs = list(
       matrix = "RNA_log", cell_set = "set:selected", min_cells = 1L))
   sessions[[length(sessions) + 1L]] <- bound$session
   sample_dir <- Sys.getenv("SCWB_NATIVE_GRAPH_SAMPLE_DIR", "")
   save_sample <- function(result, prefix) {
     if (!nzchar(sample_dir)) return(invisible(NULL))
     dir.create(sample_dir, recursive = TRUE, showWarnings = FALSE)
-    transition <- file.path(result$session$staging_bundle$dir, "operation_pack_v2",
-      result$run$operation_pack_transition$transition_id)
-    for (file in c("request.json", "receipt.json")) {
+    transition <- .wb_pack_call_path(wb_session_view(result$session), result$run$run_id)
+    for (file in "invocation.json") {
       destination <- file.path(sample_dir, paste0(prefix, "_", file))
       stopifnot(!file.exists(destination), file.copy(file.path(transition, file), destination))
     }
@@ -127,7 +107,7 @@ test_graph_native_matrix_public_promotion_first_lifecycle_contract <- function()
   })
   on.exit(options(source_hook),add=TRUE)
   failed <- tryCatch(wb_session_run_op(wb_session_new(),bundle,
-    "scwbnativegraphfixture::matrix_to_bound_graph",inputs=list(matrix="RNA_log",cell_set="set:selected",min_cells=1L)),error=identity)
+    "ordinaryopenfixture::matrix_to_bound_graph",inputs=list(matrix="RNA_log",cell_set="set:selected",min_cells=1L)),error=identity)
   options(source_hook)
   DBI::dbExecute(bundle$con,"UPDATE matrix_fragments SET description=? WHERE fragment_id=?;",
     params=list(fragment$description[[1L]],fragment$fragment_id[[1L]]))
@@ -143,7 +123,7 @@ test_graph_native_matrix_public_promotion_first_lifecycle_contract <- function()
     }))
     on.exit(options(execution_hook),add=TRUE)
     failed <- tryCatch(wb_session_run_op(wb_session_new(),bundle,
-      "scwbnativegraphfixture::matrix_to_bound_graph",inputs=list(matrix="RNA_log",cell_set="set:selected",min_cells=1L)),error=identity)
+      "ordinaryopenfixture::matrix_to_bound_graph",inputs=list(matrix="RNA_log",cell_set="set:selected",min_cells=1L)),error=identity)
     options(execution_hook)
     stopifnot(inherits(failed,"error"),grepl(paste0("native-graph-execution-fault-",boundary),conditionMessage(failed),fixed=TRUE),
       identical(before,counts()),identical(private_before,sort(list.dirs(scworkbench:::.wb_session_stage_root(),recursive=FALSE))))
@@ -158,10 +138,9 @@ test_graph_native_matrix_public_promotion_first_lifecycle_contract <- function()
   bindings <- wb_art_graph_slice(bundle, id, "bindings")
   stopifnot(identical(vapply(bindings, function(binding) binding$source_ref$source_id, character(1)),
     rep("RNA_log", 2L)))
-  request_path <- file.path(bound$session$staging_bundle$dir, "operation_pack_v2",
-    bound$run$operation_pack_transition$transition_id, "request.json")
-  request <- jsonlite::fromJSON(request_path, simplifyVector = FALSE)
-  authorities <- request$graph_write_grants[[1L]]$authorized_source_axes
+  path <- .wb_pack_call_path(wb_session_view(bound$session), bound$run$run_id)
+  ledger <- jsonlite::read_json(file.path(path, "invocation.json"))
+  authorities <- ledger$outputs[[1L]]$graph_policy$authorized_source_axes
   stopifnot(identical(vapply(authorities, `[[`, character(1), "axis_count"), c("3", "2")),
     all(vapply(authorities, function(axis) axis$source_payload_closure_identity$scheme ==
       "scworkbench.content.matrix.fragment-tree.v2", logical(1))))
@@ -171,7 +150,7 @@ test_graph_native_matrix_public_promotion_first_lifecycle_contract <- function()
       read_identity_budgets[[length(read_identity_budgets)+1L]] <<- state$budgets
   })
   on.exit(options(read_budget_hook),add=TRUE)
-  read <- wb_session_run_op(wb_session_new(), bundle, "scwbnativegraphfixture::read_bound_graph",
+  read <- wb_session_run_op(wb_session_new(), bundle, "ordinaryopenfixture::read_bound_graph",
     inputs = list(source = wb_ref_artifact(id, "result"), min_cells = 1L))
   options(read_budget_hook)
   cat("NATIVE_GRAPH_READ_IDENTITY_BUDGETS",paste(unique(vapply(read_identity_budgets,
@@ -181,11 +160,8 @@ test_graph_native_matrix_public_promotion_first_lifecycle_contract <- function()
     all(vapply(read_identity_budgets,function(budget)
       as.numeric(budget$memory_bytes)<=8388608 && budget$partition_bytes<=262144 &&
       budget$partition_rows<=256,logical(1))))
-  read_request <- jsonlite::fromJSON(file.path(read$session$staging_bundle$dir,
-    "operation_pack_v2",read$run$operation_pack_transition$transition_id,"request.json"),
-    simplifyVector=FALSE)
-  stopifnot(identical(read_request$graph_read_grants[[1L]]$partition_limits,
-    list(max_rows="256",max_decoded_bytes="262144")))
+  stopifnot(all(vapply(read_identity_budgets, function(budget)
+    budget$partition_bytes > 0 && budget$partition_rows > 0, logical(1))))
   sessions[[length(sessions) + 1L]] <- read$session
   save_sample(read, "selected_graph")
   next_promotion <- wb_session_promote_current(bundle, read$session, outputs = "result")

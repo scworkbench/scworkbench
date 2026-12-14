@@ -1,0 +1,8 @@
+Package: scwbV2Reference
+Title: Synthetic Core Conformance Operations
+Version: 0.1.0
+Description: Current SDK fixtures preserving operation names used by saved contract runs.
+Authors@R: person("Fixture", "Author", email="fixture@example.org", role=c("aut","cre"))
+License: MIT
+Encoding: UTF-8
+Imports: scworkbench

@@ -19,6 +19,31 @@
   attr(out, "native_space_plan") <- plan
   out
 }
+# Partitioned reads authenticate the file once at issuance and once before
+# publication. Individual chunks continue to use bounded source checks.
+.wb_pack_assert_space_reads <- function(bundle, request, final = FALSE) {
+  issued <- attr(request, "space_read_issuance", exact = TRUE)
+  reads <- attr(request, "space_reads", exact = TRUE)
+  if (is.null(issued) && !length(reads)) return(invisible(TRUE))
+  records <- Filter(function(x) x$name %in% names(issued$logical), request$inputs)
+  .wb_operation_pack_assert(!is.null(issued) && identical(issued$reads, reads) &&
+    identical(issued$inputs, records), "PRIMITIVE_SOURCE_STALE",
+    "Space input or selected axis differs from the issued read.")
+  for (record in records) {
+    id <- attr(request, "registry_inputs")[[record$name]]$space_id
+    row <- DBI::dbGetQuery(bundle$con, "SELECT * FROM spaces WHERE space_id = ?;", params = list(id))
+    .wb_operation_pack_assert(identical(row, issued$logical[[record$name]]),
+      "PRIMITIVE_SOURCE_STALE", "Space registry changed after read issuance.")
+    if (final) {
+      source <- .wb_space_payload_native_source(bundle, id)
+      expected <- record$descriptor$source_reference$content_identity$sha256
+      .wb_operation_pack_assert(identical(tolower(.wb_prov_sha256_file(source$path)), tolower(expected)),
+        "PRIMITIVE_SOURCE_STALE", "Space payload changed during execution.")
+    }
+  }
+  invisible(TRUE)
+}
+
 .wb_operation_pack_v7_adapter <- function(adapter, request, operation, inputs, bundle) {
     for (record in request$inputs) if (record$descriptor$kind %in% c("space", "space_2d")) {
         name <- record$name

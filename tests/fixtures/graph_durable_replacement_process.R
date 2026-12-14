@@ -8,7 +8,7 @@ stopifnot(identical(normalizePath(find.package("scworkbench")), normalizePath(fi
   as.numeric(getOption("scworkbench.max_dense_materialize_mb", 256)) == 256)
 cat("ACTUAL_GRAPH_RECOVERY_CHILD", mode, expected_dll, "\n")
 if (mode != "loader") {
-  wb_operation_pack_load("scwbGraphFixture", lib.loc = file.path(root, "packs"))
+  wb_operation_pack_load("scwbOrdinaryOpenGraphFixture", lib.loc = file.path(root, "packs"))
 } else {
   stopifnot(nrow(wb_operation_packs()) == 0L)
 }
@@ -58,7 +58,7 @@ assert_unpromoted_read_rejected <- function(session, bundle, run_id) {
     session = logical_session(session), scratch = scratch(),
     source_registry = scworkbench:::.wb_manifest_registry_snapshot(bundle$con),
     stage_registry = scworkbench:::.wb_manifest_registry_snapshot(stage$con))
-  failure <- tryCatch(wb_session_run_op(session, bundle, "scwbgraphfixture::graph_to_table",
+  failure <- tryCatch(wb_session_run_op(session, bundle, "ordinaryopenfixture::retained_summary",
     inputs = list(source = wb_ref_run(run_id, "result"), cell_set = "all", min_cells = 1L)),
     error = identity)
   stopifnot(inherits(failure, "error"), identical(failure$code, "GRAPH_SOURCE_AUTHORITY_REQUIRED"),
@@ -75,28 +75,28 @@ if (mode %in% c("writer", "writer_two")) {
   wb_attach_matrix(b, "RNA", Matrix::Matrix(matrix(c(1, 2, 3, 4), 2L,
     dimnames = list(c("g2", "g1"), c("c2", "c1"))), sparse = TRUE))
   s <- wb_session_create(b, file.path(root, "sessions"), "replacement")
-  answer <- wb_session_run_op(s, b, "scwbgraphfixture::matrix_to_graph",
+  answer <- wb_session_run_op(s, b, "ordinaryopenfixture::graph",
     inputs = list(matrix = "RNA", cell_set = "all", min_cells = 1L))
   assert_unpromoted_read_rejected(answer$session, b, answer$run$run_id)
   if (mode == "writer_two") answer <- wb_session_run_op(answer$session, b,
-    "scwbgraphfixture::matrix_to_graph", inputs = list(matrix = "RNA", cell_set = "all", min_cells = 1L))
+    "ordinaryopenfixture::graph", inputs = list(matrix = "RNA", cell_set = "all", min_cells = 1L))
   stopifnot(identical(answer$run$outputs$result$content_identity, expected))
   stage <- wb_session_view(answer$session)
   jsonlite::write_json(list(source = normalizePath(b$dir), workspace = answer$session$durable$workspace,
     stage = normalizePath(stage$dir), run_id = answer$run$run_id,
-    transition_id = answer$run$operation_pack_transition$transition_id),
+    transition_id = basename(scworkbench:::.wb_pack_call_path(stage, answer$run$run_id))),
     file.path(root, "paths.json"), auto_unbox = TRUE)
   wb_close_bundle(stage); wb_close_bundle(b)
 } else {
   p <- jsonlite::read_json(file.path(root, "paths.json"), simplifyVector = FALSE)
   if (mode == "loader") {
     stage_before <- tree(p$stage); source_before <- tree(p$source)
-    b <- wb_open_bundle(p$stage, read_only = TRUE)
-    listed <- wb_operation_pack_transition_outputs(b, p$transition_id)
-    stopifnot(identical(listed$name, "result"), identical(listed$category, "terminal_artifact"))
-    value <- wb_operation_pack_transition_load(b, p$transition_id, "result")
-    stopifnot(identical(value$content_identity, expected))
-    wb_close_bundle(b)
+    record <- scworkbench:::.wb_operation_pack_record_validate(
+      file.path(p$stage, "operation_calls", p$transition_id), load_payloads = TRUE)
+    stopifnot(record$ok, identical(names(record$retained_payloads), "result"))
+    value <- record$retained_payloads$result
+    stopifnot(identical(value$kind,"graph"), identical(value$content_identity, expected))
+    scworkbench:::.wb_graph_stage_discard(attr(value,"graph_stage"))
     stopifnot(identical(stage_before, tree(p$stage)), identical(source_before, tree(p$source)))
   } else if (mode == "resume") {
     b <- wb_open_bundle(p$source)
@@ -128,9 +128,9 @@ if (mode %in% c("writer", "writer_two")) {
     stopifnot(inherits(stale, "try-error"), grepl("STALE_GENERATION", as.character(stale), fixed = TRUE))
     continued <- wb_session_create(b, file.path(root, "sessions"), "retained_graph_continuation")
     generation <- continued$durable$checkpoint_generation
-    consumed <- wb_session_run_op(continued, b, "scwbgraphfixture::graph_to_table",
+    consumed <- wb_session_run_op(continued, b, "ordinaryopenfixture::retained_summary",
       inputs = list(source = wb_ref_artifact(artifact, "result"), cell_set = "all", min_cells = 1L))
-    stopifnot(identical(consumed$run$outputs$summary$table$value, 2L),
+    stopifnot(identical(consumed$run$outputs$summary$table$nodes, "2"),
       !identical(consumed$session$durable$checkpoint_generation, generation))
     summary_promotion <- wb_session_promote_current(b, consumed$session, outputs = "summary")
     summary_artifact <- summary_promotion$promoted$artifact_id[
@@ -142,12 +142,12 @@ if (mode %in% c("writer", "writer_two")) {
       identical(info$binding_identity, literal_graph_identity$binding_identity),
       identical(info$descriptor_identity, literal_graph_identity$descriptor_identity),
       identical(vapply(wb_art_graph_slice(b, artifact, "nodes"), `[[`, "", "node_id"), c("c2", "c1")),
-      identical(wb_art_load(b, summary_artifact)$table$value, 2L))
+      identical(wb_art_load(b, summary_artifact)$table$nodes, "2"))
     wb_close_bundle(b)
   } else if (mode == "multi_failure") {
     b <- wb_open_bundle(p$source)
     checkpoint_before <- checkpoint_hashes(p$workspace)
-    parts <- file.path(p$stage, "operation_pack_v2", p$transition_id, "outputs", "result", "graph.parts.ndjson")
+    parts <- file.path(p$stage, "operation_calls", p$transition_id, "outputs", "result", "graph.parts.ndjson")
     original <- readBin(parts, "raw", n = file.info(parts)$size)
     scratch <- function() sort(list.files(tempdir(), pattern = "^scwb_graph_stage_", full.names = TRUE))
     before <- scratch()
@@ -213,12 +213,12 @@ if (mode %in% c("writer", "writer_two")) {
     stopifnot(inherits(failure, "try-error"), grepl("PAYLOAD_CORRUPT", as.character(failure), fixed = TRUE), identical(before, scratch()))
     restore()
     stopifnot(identical(checkpoint_before, checkpoint_hashes(p$workspace)))
-    parts <- file.path(p$stage, "operation_pack_v2", p$transition_id, "outputs", "result", "graph.parts.ndjson")
+    parts <- file.path(p$stage, "operation_calls", p$transition_id, "outputs", "result", "graph.parts.ndjson")
     original <- readBin(parts, "raw", n = file.info(parts)$size)
     writeBin(c(original, charToRaw("malformed")), parts)
-    failed_load <- try({stage <- wb_open_bundle(p$stage, read_only = TRUE)
-      tryCatch(wb_operation_pack_transition_load(stage, p$transition_id, "result"), finally = wb_close_bundle(stage))}, silent = TRUE)
-    stopifnot(inherits(failed_load, "try-error"), identical(before, scratch()))
+    failed_load <- scworkbench:::.wb_operation_pack_record_validate(
+      file.path(p$stage, "operation_calls", p$transition_id), load_payloads = TRUE)
+    stopifnot(!failed_load$ok, identical(before, scratch()))
     writeBin(original, parts)
     resumed <- wb_session_resume(b, p$workspace)
     stopifnot(identical(resumed$runs[[p$run_id]]$outputs$result$content_identity, expected),

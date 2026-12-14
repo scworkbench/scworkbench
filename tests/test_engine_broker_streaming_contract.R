@@ -84,32 +84,44 @@
   e
 }
 
+# The current R adapter owns a single physical reader for each backed input.
+.engine_check_reader <- function(fixture, matrix_id, expected, parts, private = FALSE) {
+  source("tests/fixtures/current_reader_support.R", local = TRUE)
+  stage <- fixture$staged$bundle
+  value <- .wb_operation_pack_v5_bind_matrix(stage, wb_prim_matrix(matrix_id),
+    fixture$cells, fixture$features)
+  if (private) value$values <- expected
+  width <- as.integer(length(fixture$cells) / parts)
+  reader <- .current_matrix_reader(value, width, "ordered_cells", stage)
+  plan <- reader$state$matrix_reader_plans$counts
+  if (!private) on.exit(plan$close(), add = TRUE)
+  stopifnot(is.null(plan) == private)
+  for (cells in wb_partition_axis(fixture$cells, width)) {
+    block <- reader$readers$counts(cells = cells)
+    actual <- as.matrix(block$values)
+    wanted <- expected[, cells, drop = FALSE]
+    stopifnot(identical(actual, wanted),
+      identical(.wb_operation_pack_v3_matrix_slice_content(actual, fixture$features, cells),
+        .wb_operation_pack_v3_matrix_slice_content(wanted, fixture$features, cells)),
+      identical(reader$state$matrix_reader_plans$counts, plan))
+  }
+  stopifnot(reader$state$native_readers$counts$completion()$call_count == parts,
+    inherits(try(reader$readers$counts(), silent = TRUE), "try-error"))
+  if (!private) {
+    stopifnot(dir.exists(plan$root))
+    plan$close()
+    stopifnot(!dir.exists(plan$root))
+  }
+}
+
 test_engine_broker_constant_scan_and_stage_source_contract <- function() {
   fixture <- .engine_broker_fixture()
   on.exit(.engine_broker_close(fixture), add = TRUE)
-  stage <- fixture$staged$bundle
-  wb_attach_matrix(stage, "stage_only", fixture$values + 7,
+  wb_attach_matrix(fixture$staged$bundle, "stage_only", fixture$values + 7,
     layer = "counts", feature_type = "gene")
-  for (matrix_id in c("counts", "stage_only")) {
-    expected <- if (matrix_id == "counts") fixture$values else fixture$values + 7
-    for (parts in c(8L, 32L)) {
-      bound <- .engine_broker_grant(fixture, matrix_id, chunk_size = 64L / parts)
-      ctx <- .engine_broker_context()
-      reader <- ctx$.wb_operation_pack_v3_broker_reader(stage, fixture$stage,
-        bound$grant, bound$axes)
-      tryCatch({
-        for (cells in wb_partition_axis(fixture$cells, 64L / parts)) {
-          actual <- reader$read(fixture$features, cells)
-          stopifnot(identical(actual, expected[, cells, drop = FALSE]),
-            identical(scworkbench:::.wb_operation_pack_v3_matrix_slice_content(
-              actual, fixture$features, cells),
-              scworkbench:::.wb_operation_pack_v3_matrix_slice_content(
-                expected[, cells, drop = FALSE], fixture$features, cells)))
-        }
-        stopifnot(ctx$full == 1L)
-      }, finally = reader$close())
-      stopifnot(length(ctx$roots) == 1L, !any(dir.exists(ctx$roots)))
-    }
+  for (parts in c(8L, 32L)) {
+    .engine_check_reader(fixture, "counts", fixture$values, parts)
+    .engine_check_reader(fixture, "stage_only", fixture$values + 7, parts)
   }
   TRUE
 }
@@ -119,12 +131,11 @@ test_engine_broker_mutation_and_fresh_oneoff_contract <- function() {
   on.exit(.engine_broker_close(fixture), add = TRUE)
   stage <- fixture$staged$bundle
   for (kind in c("registry", "added", "removed", "retargeted", "same_size")) {
-    bound <- .engine_broker_grant(fixture)
-    ctx <- .engine_broker_context()
-    reader <- ctx$.wb_operation_pack_v3_broker_reader(stage, fixture$stage,
-      bound$grant, bound$axes)
-    actual <- reader$read(fixture$features, fixture$cells[1:8])
-    stopifnot(identical(actual, fixture$values[, 1:8, drop = FALSE]))
+    guard <- .wb_operation_pack_matrix_light_guard(stage, "counts")
+    reader <- .wb_matrix_stream_reader(stage, "counts", "cells")
+    on.exit(reader$close(), add = TRUE)
+    stopifnot(isTRUE(guard()), identical(as.matrix(reader$read(fixture$features,
+      fixture$cells[1:8])), fixture$values[, 1:8, drop = FALSE]))
     fragment <- wb_matrix_fragments(stage, "counts")$path[[1L]]
     directory <- file.path(stage$dir, fragment)
     if (kind == "registry") {
@@ -151,18 +162,14 @@ test_engine_broker_mutation_and_fresh_oneoff_contract <- function() {
       }
       restore <- function() { unlink(path); stopifnot(file.symlink(target, path)) }
     }
-    rejection <- tryCatch(reader$read(fixture$features, fixture$cells[9:16]),
-      error = identity)
-    stopifnot(inherits(rejection, "error"), !any(dir.exists(ctx$roots)))
-    # Persistent mutation must also fail the independent full publication gate.
-    failure <- tryCatch(scworkbench:::.wb_operation_pack_v3_typed_slice_grant_assert_current(
-      stage, bound$grant), error = identity)
-    stopifnot(inherits(failure, "error"))
+    rejection <- tryCatch(guard(), error = identity)
+    reader$close()
+    stopifnot(identical(rejection$code, "PYBENCH_INPUT_IDENTITY_MISMATCH"),
+      !dir.exists(reader$root), inherits(try(guard(), silent = TRUE), "try-error"))
     restore()
-    # A one-off call authenticates again, rather than inheriting the reader.
-    oneoff <- .engine_broker_get(".wb_operation_pack_v3_broker_source")
-    stopifnot(identical(oneoff(stage, fixture$stage, bound$grant,
-      fixture$features, fixture$cells[1:8]), fixture$values[, 1:8, drop = FALSE]))
+    fresh <- .wb_operation_pack_matrix_light_guard(stage, "counts")
+    stopifnot(isTRUE(fresh()), identical(as.matrix(wb_slice(stage, "counts",
+      cells = fixture$cells[1:8])), fixture$values[, 1:8, drop = FALSE]))
   }
   TRUE
 }
@@ -170,23 +177,18 @@ test_engine_broker_mutation_and_fresh_oneoff_contract <- function() {
 test_engine_broker_unrelated_registry_boundary_contract <- function() {
   fixture <- .engine_broker_fixture()
   on.exit(.engine_broker_close(fixture), add = TRUE)
-  bound <- .engine_broker_grant(fixture)
-  ctx <- .engine_broker_context()
-  reader <- ctx$.wb_operation_pack_v3_broker_reader(fixture$staged$bundle,
-    fixture$stage, bound$grant, bound$axes)
-  on.exit(reader$close(), add = TRUE)
-  stopifnot(identical(reader$read(fixture$features, fixture$cells[1:8]),
-    fixture$values[, 1:8, drop = FALSE]))
-  # Scoped block guards deliberately do not rescan unrelated registry tables.
-  # The independently executed full publication check remains authoritative.
-  DBI::dbExecute(fixture$staged$bundle$con,
-    "UPDATE cells SET dataset_id='unrelated_change' WHERE cell_id=?;",
+  stage <- fixture$staged$bundle
+  guard <- .wb_operation_pack_matrix_light_guard(stage, "counts")
+  before <- .wb_session_source_identity(stage)$scientific_state_fingerprint
+  reader <- .wb_matrix_stream_reader(stage, "counts", "cells")
+  on.exit(reader$close(), add = TRUE, after = FALSE)
+  stopifnot(isTRUE(guard()), identical(as.matrix(reader$read(fixture$features,
+    fixture$cells[1:8])), fixture$values[, 1:8, drop = FALSE]))
+  DBI::dbExecute(stage$con, "UPDATE cells SET dataset_id='unrelated_change' WHERE cell_id=?;",
     params = list(fixture$cells[[1L]]))
-  stopifnot(identical(reader$read(fixture$features, fixture$cells[9:16]),
-    fixture$values[, 9:16, drop = FALSE]), ctx$full == 1L)
-  failure <- tryCatch(scworkbench:::.wb_operation_pack_v3_typed_slice_grant_assert_current(
-    fixture$staged$bundle, bound$grant), error = identity)
-  stopifnot(inherits(failure, "error"))
+  stopifnot(isTRUE(guard()), identical(as.matrix(reader$read(fixture$features,
+    fixture$cells[9:16])), fixture$values[, 9:16, drop = FALSE]),
+    !identical(before, .wb_session_source_identity(stage)$scientific_state_fingerprint))
   TRUE
 }
 
@@ -446,31 +448,27 @@ test_engine_broker_mixed_feature_index_contract <- function() {
   fixture <- .engine_broker_fixture()
   on.exit(.engine_broker_close(fixture), add = TRUE)
   for (parts in c(4L, 8L)) {
-    bound <- .engine_broker_grant(fixture, chunk_axis = "features", chunk_size = 16L / parts)
-    ctx <- .engine_broker_context()
-    ctx$indexes <- 0L
-    original <- .engine_broker_get(".wb_operation_pack_v3_broker_index_admit")
-    ctx$.wb_operation_pack_v3_broker_index_admit <- function(...) {
-      ctx$indexes <- ctx$indexes + 1L
-      original(...)
+    indexes <- 0L
+    held <- 0L
+    admit <- function(matrix, features, cells) {
+      indexes <<- indexes + 1L
+      held <<- held + 1L
+      list(load_bytes = 4194304L, sort_bytes = 67108864L,
+        close = function() held <<- held - 1L,
+        verify = function(path) stopifnot(identical(
+          BPCells::storage_order(.wb_bp_open_matrix_dir(path)), "row")))
     }
-    policy <- scworkbench:::.wb_graph_budgets(list(memory_bytes = "67108864"))
-    budget <- .engine_broker_get(".wb_operation_pack_v3_broker_projection_budget")(
-      fixture$staged$bundle, policy)
-    budget$mixed_graph <- TRUE
-    reader <- ctx$.wb_operation_pack_v3_broker_reader(fixture$staged$bundle,
-      fixture$stage, bound$grant, bound$axes, budget)
-    stopifnot(ctx$full == 1L, ctx$indexes == 1L, length(ctx$roots) == 1L,
-      budget$used > 0, budget$disk > 0,
-      identical(BPCells::storage_order(scworkbench:::.wb_bp_open_matrix_dir(
-        file.path(ctx$roots[[1L]], "fragment_1"))), "row"))
-    for (features in wb_partition_axis(fixture$features, 16L / parts)) {
-      actual <- reader$read(features, fixture$cells)
-      stopifnot(identical(actual, fixture$values[features, , drop = FALSE]))
-    }
-    stopifnot(ctx$full == 1L, ctx$indexes == 1L)
-    reader$close(); reader$close()
-    stopifnot(budget$used == 0, budget$disk == 0, !any(dir.exists(ctx$roots)))
+    reader <- .wb_matrix_stream_reader(fixture$staged$bundle, "counts", "features",
+      features = fixture$features, cells = fixture$cells, index_admit = admit)
+    tryCatch({
+      for (features in wb_partition_axis(fixture$features, 16L / parts)) {
+        actual <- as.matrix(reader$read(features, fixture$cells))
+        stopifnot(identical(actual, fixture$values[features, , drop = FALSE]))
+      }
+      stopifnot(indexes == 1L, held == 1L)
+    }, finally = reader$close())
+    reader$close()
+    stopifnot(held == 0L, !dir.exists(reader$root))
   }
   TRUE
 }
@@ -478,53 +476,8 @@ test_engine_broker_mixed_feature_index_contract <- function() {
 test_engine_broker_mixed_constant_scan_contract <- function() {
   fixture <- .engine_broker_fixture()
   on.exit(.engine_broker_close(fixture), add = TRUE)
-  for (private in c(FALSE, TRUE)) for (parts in c(8L, 32L)) {
-    bound <- .engine_broker_grant(fixture, private = private, chunk_size = 64L / parts)
-    ctx <- .engine_broker_context()
-    budget <- .engine_broker_get(".wb_operation_pack_v3_broker_projection_budget")(
-      fixture$staged$bundle)
-    budget$limit <- 0; budget$mixed_graph <- TRUE
-    if (!private) ctx$.wb_operation_pack_v3_broker_free_bytes <-
-      function(...) stop("Mixed backed path must not probe spill capacity")
-    reader <- ctx$.wb_operation_pack_v3_broker_reader(fixture$staged$bundle,
-      fixture$stage, bound$grant, bound$axes, budget)
-    stopifnot(reader$mode == if (private) "spilled_projection" else "bundle_stream",
-      ctx$full == if (private) 0L else 1L, ctx$private == if (private) 1L else 0L)
-    for (cells in wb_partition_axis(fixture$cells, 64L / parts)) {
-      actual <- as.matrix(reader$read(fixture$features, cells))
-      expected <- fixture$values[, cells, drop = FALSE]
-      stopifnot(identical(unname(actual), unname(expected)),
-        identical(scworkbench:::.wb_operation_pack_v3_matrix_slice_content(
-          actual, fixture$features, cells),
-          scworkbench:::.wb_operation_pack_v3_matrix_slice_content(
-            expected, fixture$features, cells)))
-    }
-    stopifnot(if (private) ctx$private == 1L else ctx$full == 1L,
-      length(ctx$roots) == if (private) 0L else 1L)
-    if (private) {
-      path <- file.path(fixture$stage, "typed_slice_sources", "chunks", "matrix.mtx")
-      bytes <- readBin(path, "raw", n = file.info(path)$size)
-      con <- file(path, "ab"); writeBin(charToRaw("changed"), con); close(con)
-      restore <- function() writeBin(bytes, path)
-    } else {
-      old <- DBI::dbGetQuery(fixture$staged$bundle$con,
-        "SELECT description FROM matrices WHERE matrix_id='counts';")$description
-      DBI::dbExecute(fixture$staged$bundle$con,
-        "UPDATE matrices SET description='changed' WHERE matrix_id='counts';")
-      restore <- function() DBI::dbExecute(fixture$staged$bundle$con,
-        "UPDATE matrices SET description=? WHERE matrix_id='counts';", params = list(old))
-    }
-    failure <- tryCatch(reader$read(fixture$features, fixture$cells[17:24]), error = identity)
-    stopifnot(inherits(failure, "error"), budget$used == 0, budget$disk == 0,
-      !any(dir.exists(ctx$spills)))
-    final <- tryCatch(if (private)
-      scworkbench:::.wb_operation_pack_v3_private_source_validate(fixture$stage,
-        bound$grant, bounded = TRUE) else
-      scworkbench:::.wb_operation_pack_v3_typed_slice_grant_assert_current(
-        fixture$staged$bundle, bound$grant), error = identity)
-    stopifnot(inherits(final, "error"))
-    restore(); reader$close()
-  }
+  for (private in c(FALSE, TRUE)) for (parts in c(8L, 32L))
+    .engine_check_reader(fixture, "counts", fixture$values, parts, private)
   TRUE
 }
 

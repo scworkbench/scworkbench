@@ -1,6 +1,8 @@
+source(if (dir.exists("tests/fixtures")) "tests/fixtures/matrix_model_support.R" else
+  "fixtures/matrix_model_support.R", local = TRUE)
+
 test_durable_session_source_payload_corruption_contract <- function() {
-  contract_test_activate_phase5_conformance_pack()
-  on.exit(contract_test_deactivate_phase5_conformance_pack(), add = TRUE)
+  wb_operation_pack_load("scwbMatrixModelTest", lib.loc = .matrix_model_fixture_library())
   bundle_dir <- tempfile("scwb_durable_corruption_bundle_")
   workspace_root <- tempfile("scwb_durable_corruption_sessions_")
   b <- wb_init_bundle(bundle_dir, overwrite = TRUE)
@@ -16,19 +18,15 @@ test_durable_session_source_payload_corruption_contract <- function() {
   wb_define_cells(b, cells, metadata = data.frame(
     cell_id = cells, group = rep(c("a", "b"), each = 6L), stringsAsFactors = FALSE
   ))
-  coords <- matrix(seq_len(48L) / 10, nrow = 12L,
-                   dimnames = list(cells, paste0("PC", seq_len(4L))))
-  wb_add_space(b, "source.pca", coords, source = "contract")
-
+  wb_attach_matrix(b, "source", matrix(seq_len(24L), 2L,
+    dimnames = list(paste0("f", 1:2), cells)))
   run_vector <- function(session, name) wb_session_run_op(session, b, "metadata_cell_vector", inputs = list(
     source_column = "group", vector_name = name, value_type = "categorical",
     missing_policy = "error", overwrite = TRUE, cell_set = "all", min_cells = 1L
   ))
   run_model <- function(session) wb_session_run_op(session, b,
-    "scwbv3phase5::fit_sibling_model", inputs = list(
-      source = "source.pca", cell_set = "all", min_cells = 1L,
-      dims = 1:4
-  ))
+    "matrixmodeltest::fit_basis", inputs = list(
+      matrix = "source", min_cells = 1L, n_latent = 2L, chunk_size = 3L))
 
   # A clean close/manifest rewrite changes publication metadata only, not the
   # authoritative scientific-state fingerprint.

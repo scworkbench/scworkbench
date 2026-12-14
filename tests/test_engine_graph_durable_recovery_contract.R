@@ -5,7 +5,7 @@
   root <- tempfile("graph_durable_recovery_"); dir.create(root)
   on.exit(unlink(root, recursive = TRUE, force = TRUE), add = TRUE)
   dir.create(file.path(root, "packs"))
-  source <- file.path(normalizePath(".", winslash = "/"), "tests/fixtures/operation-pack-v4-graph")
+  source <- file.path(normalizePath(".", winslash = "/"), "tests/fixtures/ordinary-open-graph")
   install <- system2(file.path(R.home("bin"), "R"), c("CMD", "INSTALL",
     paste0("--library=", shQuote(file.path(root, "packs"))), shQuote(source)),
     stdout = file.path(root, "install.log"), stderr = file.path(root, "install.log"))

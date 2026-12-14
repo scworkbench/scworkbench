@@ -160,19 +160,21 @@ test_engine_promotion_locked_source_contract <- function() {
 }
 
 test_engine_selected_dependency_corruption_contract <- function() {
-  contract_test_activate_phase5_conformance_pack()
-  on.exit(contract_test_deactivate_phase5_conformance_pack(), add = TRUE)
+  source("tests/fixtures/matrix_model_support.R", local = TRUE)
+  wb_operation_pack_load("scwbMatrixModelTest", lib.loc = .matrix_model_fixture_library())
+  wb_operation_pack_load("scwbEngineSpaceFixture",
+    lib.loc = .current_pack_library("engine-typed-space", "scwbEngineSpaceFixture"))
   fixture <- .engine_epoch_fixture(); b <- fixture$bundle
   workspace <- tempfile("engine_selected_dependency_")
   session <- NULL
   on.exit({if (!is.null(session)) try(wb_session_discard(session), silent = TRUE)
     try(wb_close_bundle(b), silent = TRUE)
     unlink(c(fixture$root, workspace), recursive = TRUE)}, add = TRUE)
-  wb_add_space(b, "source.pca", matrix(seq_len(48L) / 10, 12L,
-    dimnames = list(fixture$cells, paste0("PC", 1:4))), source = "contract")
+  wb_attach_matrix(b, "source", matrix(seq_len(24L), 2L,
+    dimnames = list(c("f1", "f2"), fixture$cells)))
   fit <- wb_session_run_op(wb_session_create(b, workspace, "dependencies"), b,
-    "scwbv3phase5::fit_sibling_model", inputs = list(source = "source.pca",
-      cell_set = "all", min_cells = 1L, dims = 1:4))
+    "matrixmodeltest::fit_basis", inputs = list(matrix = "source",
+      n_latent = 2L, chunk_size = 2L, min_cells = 1L))
   session <- fit$session
   path <- fit$run$outputs$model$model_path
   if (!scworkbench:::.wb_path_is_absolute(path))
@@ -184,16 +186,14 @@ test_engine_selected_dependency_corruption_contract <- function() {
   connection <- file(victim, "ab")
   tryCatch(writeBin(charToRaw("changed retained bytes"), connection),
     finally = close(connection))
-  # Controller-approved sibling scope: authenticate the intact embedding, not
-  # its unused model sibling. Full checkpoint binding still precedes dispatch.
+  # An intact paired space can still be selected independently of the model.
   source_before <- .engine_epoch_fingerprint(b$dir)
-  clean <- wb_session_run_op(session, b, "scwbv3phase5::derived_subset",
-    inputs = list(source = wb_ref_run(fit$run$run_id, "embedding"),
-      selected_cells = fixture$cells[c(1L, 3L)], key_prefix = "scope_",
-      cell_set = "all", min_cells = 1L))
+  clean <- wb_session_run_op(session, b, "enginespacefixture::row_sum",
+    inputs = list(source = wb_ref_run(fit$run$run_id, "space"),
+      chunk_size = 3L, min_cells = 1L))
   session <- clean$session
-  stopifnot(identical(clean$run$outputs$vector$cell_id, fixture$cells[c(1L, 3L)]),
-    identical(as.numeric(clean$run$outputs$vector$value), c(1, 3)),
+  stopifnot(identical(clean$run$outputs$sums$cell_id, fixture$cells),
+    identical(as.numeric(clean$run$outputs$sums$value), seq(3, 47, by = 4)),
     identical(clean$run$inputs$parents, fit$run$run_id),
     identical(source_before, .engine_epoch_fingerprint(b$dir)))
   # Unrelated metadata execution is not a whole-history verification boundary.
@@ -205,17 +205,17 @@ test_engine_selected_dependency_corruption_contract <- function() {
   before <- nrow(wb_art_list(b))
   calls <- new.env(parent = emptyenv()); calls$n <- 0L
   options(scwb.test.dependency_dispatch = calls)
-  trace(".wb_operation_pack_v2_execute", where = asNamespace("scworkbench"),
+  trace(".wb_operation_pack_execute", where = asNamespace("scworkbench"),
     print = FALSE, tracer = quote({
       counter <- getOption("scwb.test.dependency_dispatch"); counter$n <- counter$n + 1L
     }))
-  on.exit({untrace(".wb_operation_pack_v2_execute", where = asNamespace("scworkbench"))
+  on.exit({untrace(".wb_operation_pack_execute", where = asNamespace("scworkbench"))
     options(scwb.test.dependency_dispatch = NULL)}, add = TRUE)
   for (input in list(wb_ref_run(fit$run$run_id, "model"), fit$run$outputs$model)) {
     stage_before <- .engine_epoch_fingerprint(session$staging_bundle$dir)
     checkpoint_before <- digest::digest(file = scworkbench:::.wb_session_checkpoint_file(session), algo = "sha256")
     failure <- try(wb_session_run_op(session, b,
-      "scwbv3phase5::consume_self_linked_model", inputs = list(model = input,
+      "matrixmodeltest::inspect_basis", inputs = list(model = input, query = "source", chunk_size = 2L,
         cell_set = "all", min_cells = 1L)), silent = TRUE)
     stopifnot(inherits(failure, "try-error"),
       grepl("DURABLE_SESSION_PAYLOAD_CORRUPT", failure), nrow(wb_art_list(b)) == before,
@@ -223,15 +223,14 @@ test_engine_selected_dependency_corruption_contract <- function() {
       identical(checkpoint_before, digest::digest(file = scworkbench:::.wb_session_checkpoint_file(session), algo = "sha256")))
   }
   failure <- try(wb_session_run_op(session, b,
-    "scwbv3phase5::consume_self_linked_model", inputs = list(
+    "matrixmodeltest::inspect_basis", inputs = list(query = "source", chunk_size = 2L,
       cell_set = "all", min_cells = 1L)), silent = TRUE)
   stopifnot(inherits(failure, "try-error"), grepl("DURABLE_SESSION_PAYLOAD_CORRUPT", failure))
   edited <- session
-  edited$runs[[fit$run$run_id]]$outputs$embedding$value[[1L]] <- 999
-  failure <- try(wb_session_run_op(edited, b, "scwbv3phase5::derived_subset",
-    inputs = list(source = wb_ref_run(fit$run$run_id, "embedding"),
-      selected_cells = fixture$cells[c(1L, 3L)], key_prefix = "scope_",
-      cell_set = "all", min_cells = 1L)), silent = TRUE)
+  edited$runs[[fit$run$run_id]]$outputs$space$space_id <- "foreign"
+  failure <- try(wb_session_run_op(edited, b, "enginespacefixture::row_sum",
+    inputs = list(source = wb_ref_run(fit$run$run_id, "space"),
+      chunk_size = 3L, min_cells = 1L)), silent = TRUE)
   stopifnot(inherits(failure, "try-error"), grepl("DURABLE_SESSION_UNCHECKPOINTED_STATE", failure))
   failure <- try(wb_session_promote_current(b, session,
     outputs = list(wb_ref_run(fit$run$run_id, "model"))), silent = TRUE)
@@ -242,13 +241,12 @@ test_engine_selected_dependency_corruption_contract <- function() {
   connection <- file(victim, "wb")
   tryCatch(writeBin(original_bytes, connection), finally = close(connection))
   scworkbench:::.wb_session_validate_payloads(session)
-  retry <- wb_session_run_op(session, b, "scwbv3phase5::derived_subset",
-    inputs = list(source = wb_ref_run(fit$run$run_id, "embedding"),
-      selected_cells = fixture$cells[c(1L, 3L)], key_prefix = "scope_",
-      cell_set = "all", min_cells = 1L))
+  retry <- wb_session_run_op(session, b, "enginespacefixture::row_sum",
+    inputs = list(source = wb_ref_run(fit$run$run_id, "space"),
+      chunk_size = 3L, min_cells = 1L))
   session <- retry$session
   stopifnot(calls$n == 1L,
-    identical(retry$run$outputs$vector, clean$run$outputs$vector))
+    identical(retry$run$outputs$sums, clean$run$outputs$sums))
   # Writable recovery may remove an invalid retained transition. Exercise
   # retry before that existing recovery cleanup, then independently re-corrupt
   # the actual bytes and require full resume to reject as before.

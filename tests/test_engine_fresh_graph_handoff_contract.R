@@ -7,10 +7,7 @@
 
 .engine_fresh_graph_owned_fixture <- function(code) {
   root <- tempfile("fresh_graph_handoff_"); dir.create(root)
-  lib <- file.path(root, "library"); dir.create(lib)
-  ns <- asNamespace("scworkbench"); registry <- scworkbench:::.wb_operation_pack_registry
-  previous_packs <- registry$packs; previous_ops <- registry$operations
-  old_lib <- .libPaths(); had_namespace <- "scwbGraphFixture" %in% loadedNamespaces()
+  ns <- asNamespace("scworkbench")
   old_hooks <- options(scworkbench.graph_storage_test_hook = NULL,
     scworkbench.operation_pack_v2_test_hook = NULL)
   x <- new.env(parent = emptyenv()); x$bundle <- NULL; x$sessions <- list()
@@ -27,23 +24,12 @@
     tryCatch({
       options(old_hooks); x$restore()
       for (stage in x$stages) try(scworkbench:::.wb_graph_stage_discard(stage), silent = TRUE)
-      for (session in x$sessions) try(wb_session_discard(session), silent = TRUE)
-      try(wb_operation_pack_unload("scwbgraphfixture"), silent = TRUE)
-      registry$packs <- previous_packs; registry$operations <- previous_ops
-      if (!had_namespace && "scwbGraphFixture" %in% loadedNamespaces())
-        try(unloadNamespace("scwbGraphFixture"), silent = TRUE)
-      .libPaths(old_lib)
+      for (session in x$sessions) if (DBI::dbIsValid(session$staging_bundle$con))
+        try(wb_session_discard(session), silent = TRUE)
       if (!is.null(x$bundle) && DBI::dbIsValid(x$bundle$con)) try(wb_close_bundle(x$bundle), silent = TRUE)
     }, finally = unlink(root, recursive = TRUE))
   }, add = TRUE)
-  source <- file.path(normalizePath("."), "tests/fixtures/operation-pack-v4-graph")
-  log <- file.path(root, "install.log")
-  status <- system2(file.path(R.home("bin"), "R"), c("CMD", "INSTALL",
-    paste0("--library=", shQuote(lib)), shQuote(source)), stdout = log, stderr = log)
-  if (status != 0L) stop(paste(readLines(log, warn = FALSE), collapse = "\n"))
-  .libPaths(c(lib, old_lib))
-  wb_operation_pack_activate(system.file("scworkbench", "operation-pack.json",
-    package = "scwbGraphFixture", lib.loc = lib), lib.loc = lib)
+  wb_operation_pack_load("scwbOrdinaryOpenGraphFixture")
   x$root <- root
   x$bundle <- wb_init_bundle(file.path(root, "source.bundle"))
   wb_define_cells(x$bundle, c("c2", "c1"))
@@ -54,14 +40,13 @@
     x$undos[[length(x$undos) + 1L]] <- list(name = name, original = original)
     unlockBinding(name, ns); assign(name, value, ns); lockBinding(name, ns)
   }
-  x$run <- function(op = "matrix_to_graph", inputs = list(matrix = "RNA", cell_set = "all", min_cells = 1L)) {
+  x$run <- function(op = "graph", inputs = list(matrix = "RNA", cell_set = "all", min_cells = 1L)) {
     answer <- wb_session_run_op(wb_session_new(), x$bundle,
-      paste0("scwbgraphfixture::", op), inputs = inputs)
+      paste0("ordinaryopenfixture::", op), inputs = inputs)
     x$sessions[[length(x$sessions) + 1L]] <- answer$session
     answer
   }
-  x$record <- function(run) file.path(wb_session_view(run$session)$dir, "operation_pack_v2",
-    run$run$operation_pack_transition$transition_id)
+  x$record <- function(run) .wb_pack_call_path(wb_session_view(run$session), run$run$run_id)
   x$policy <- function() list(cache = DBI::dbGetQuery(x$bundle$con, "PRAGMA cache_size;"),
     temp = DBI::dbGetQuery(x$bundle$con, "PRAGMA temp_store;"),
     graph = x$bundle$con@ref$wb_graph_policy, graph_cache = x$bundle$con@ref$wb_graph_cache_kib)
@@ -82,16 +67,6 @@
   result
 }
 
-.engine_fresh_graph_checked <- function(x, record) {
-  checked <- scworkbench:::.wb_operation_pack_v2_record_validate(record, load_payloads = TRUE,
-    .retain_graph_payload = TRUE)
-  stopifnot(isTRUE(checked$ok), !is.null(checked$graph_handoff))
-  x$stages[[length(x$stages) + 1L]] <- checked$graph_handoff$stage
-  checked$request$request_identity <- checked$request_identity
-  checked$receipt$receipt_identity <- checked$receipt_identity
-  checked
-}
-
 test_engine_fresh_graph_single_import_and_default_revalidation_contract <- function() {
   .engine_fresh_graph_fixture(function(x) {
     original <- scworkbench:::.wb_graph_import_parts; calls <- 0L
@@ -101,15 +76,16 @@ test_engine_fresh_graph_single_import_and_default_revalidation_contract <- funct
     run <- x$run()
     stopifnot(calls == 1L, identical(before, .engine_fresh_graph_inventory(x$bundle$dir)))
     value <- run$run$outputs$result; stage <- attr(value, "graph_stage", exact = TRUE)
-    stopifnot(!is.null(stage), !is.null(stage$handoff_bytes),
-      isTRUE(scworkbench:::.wb_sqlite_aux_read_target(stage$con)$immutable),
-      !any(file.exists(paste0(stage$path, c("-wal", "-shm", "-journal")))))
+    stopifnot(is.environment(stage), DBI::dbIsValid(stage$con), isTRUE(stage$finished))
     expected <- wb_graph_identity(wb_prim_graph(list(list(node_id = "c2"), list(node_id = "c1")),
       list(), list(), direction_mode = "undirected"))
     stopifnot(identical(value$content_identity, expected$content_identity))
     calls <- 0L
-    checked <- scworkbench:::.wb_operation_pack_v2_record_validate(x$record(run), load_payloads = TRUE)
-    stopifnot(isTRUE(checked$ok), is.null(checked$graph_handoff), calls == 1L)
+    checked <- scworkbench:::.wb_operation_pack_record_validate(x$record(run), load_payloads = TRUE)
+    other <- attr(checked$retained_payloads$result, "graph_stage")
+    x$stages[[length(x$stages) + 1L]] <- other
+    stopifnot(isTRUE(checked$ok), !identical(stage, other), calls == 1L,
+      identical(other$seal, stage$seal))
     x$restore()
     promoted <- wb_session_promote_current(x$bundle, run$session, outputs = "result")
     id <- promoted$promoted$artifact_id[promoted$promoted$output == "result"][[1L]]
@@ -121,40 +97,26 @@ test_engine_fresh_graph_single_import_and_default_revalidation_contract <- funct
 
 test_engine_fresh_graph_record_and_seal_tamper_contract <- function() {
   .engine_fresh_graph_fixture(function(x) {
-    run <- x$run(); record <- x$record(run)
-    for (target in c("request.json", "receipt.json", "outputs/result/payload.json", "outputs/result/graph.parts.ndjson")) {
-      copy <- tempfile("record_copy_", tmpdir = x$root); fs::dir_copy(record, copy)
-      checked <- .engine_fresh_graph_checked(x, copy)
-      path <- file.path(copy, target)
-      if (target %in% c("request.json", "receipt.json")) {
-        raw <- jsonlite::read_json(path, simplifyVector = FALSE)
-        field <- if (target == "request.json") "request_identity" else "receipt_identity"
-        raw[[field]] <- NULL; raw$transition_id <- paste0(raw$transition_id, "_foreign")
-        raw[[field]] <- list(scheme = checked[[field]]$scheme,
-          sha256 = scworkbench:::.wb_operation_pack_sha256(raw))
-        scworkbench:::.wb_operation_pack_v2_atomic_json(raw, path)
-      } else cat("not-json", file = path, append = TRUE)
-      item <- checked$receipt$outputs[[1L]]
-      failed <- tryCatch(scworkbench:::.wb_operation_pack_v4_graph_handoff_accept(
-        checked$graph_handoff, copy, item, checked$receipt, checked$request), error = identity)
-      stopifnot(inherits(failed, "error"), grepl("GRAPH_PAYLOAD_INVALID", conditionMessage(failed), fixed = TRUE))
-      actual <- scworkbench:::.wb_operation_pack_v2_record_validate(copy, load_payloads = TRUE)
-      stopifnot(!isTRUE(actual$ok))
-      if (target %in% c("request.json", "receipt.json")) {
-        bound <- scworkbench:::.wb_operation_pack_v2_record_validate(copy,
-          load_payloads = TRUE, .retain_graph_payload = TRUE,
-          .expected_graph_identities = list(request = checked$request_identity,
-            receipt = checked$receipt_identity))
-        stopifnot(!isTRUE(bound$ok), identical(bound$code, "identity_mismatch"))
-      }
-      scworkbench:::.wb_graph_stage_discard(checked$graph_handoff$stage)
+    run <- x$run()
+    record <- x$record(run)
+    check <- function() .wb_operation_pack_record_validate(record)
+    original <- check()
+    stopifnot(isTRUE(original$ok))
+    for (target in c("invocation.json", file.path("outputs/result",
+        c("payload.rds", "payload.json", "graph.parts.ndjson")))) {
+      path <- file.path(record, target)
+      bytes <- readBin(path, "raw", file.size(path))
+      writeBin(c(bytes, charToRaw("broken")), path)
+      stopifnot(!isTRUE(check()$ok))
+      writeBin(bytes, path)
+      stopifnot(isTRUE(check()$ok))
     }
-    checked <- .engine_fresh_graph_checked(x, record)
-    receipt <- checked$receipt
-    receipt$graph_write_observations[[1L]]$complete <- FALSE
-    failed <- tryCatch(scworkbench:::.wb_operation_pack_v4_graph_handoff_accept(checked$graph_handoff,
-      record, receipt$outputs[[1L]], receipt, checked$request), error = identity)
-    stopifnot(inherits(failed, "error"))
+    changed <- original$ledger
+    changed$outputs[[1L]]$graph$complete <- FALSE
+    .wb_pack_write_ledger(changed, record)
+    stopifnot(identical(check()$code, "invalid_graph_output"))
+    .wb_pack_write_ledger(original$ledger, record)
+    stopifnot(isTRUE(check()$ok))
     TRUE
   })
 }
@@ -164,7 +126,7 @@ test_engine_fresh_graph_hook_failure_cleanup_retry_contract <- function() {
     options(scworkbench.graph_storage_test_hook = x$capture)
     before <- .engine_fresh_graph_inventory(x$bundle$dir)
     policy <- x$policy()
-    for (scenario in c("fault_before", "fault_after", "parts_before", "receipt_after")) {
+    for (scenario in c("fault_before", "fault_after", "parts_before", "ledger_after")) {
       target <- if (endsWith(scenario, "before")) "before_reopened" else "reopened"
       baseline <- list.dirs(scworkbench:::.wb_session_stage_root(), recursive = FALSE)
       start <- length(x$stages)
@@ -173,18 +135,15 @@ test_engine_fresh_graph_hook_failure_cleanup_retry_contract <- function() {
         if (startsWith(scenario, "fault")) stop(paste0("FRESH_GRAPH_ABORT_", target))
         roots <- setdiff(list.dirs(scworkbench:::.wb_session_stage_root(), recursive = FALSE), baseline)
         files <- unlist(lapply(roots, function(root) list.files(root,
-          pattern = "receipt[.]json$", recursive = TRUE, full.names = TRUE)), use.names = FALSE)
-        receipt_path <- files[endsWith(files, paste0("/", transition_id, "/receipt.json"))]
-        stopifnot(length(receipt_path) == 1L)
+          pattern = "invocation[.]json$", recursive = TRUE, full.names = TRUE)), use.names = FALSE)
+        ledger_path <- files[endsWith(files, paste0("/", transition_id, "/invocation.json"))]
+        stopifnot(length(ledger_path) == 1L)
         if (identical(scenario, "parts_before")) {
-          cat("not-json", file = file.path(dirname(receipt_path), "outputs/result/graph.parts.ndjson"), append = TRUE)
+          cat("not-json", file = file.path(dirname(ledger_path), "outputs/result/graph.parts.ndjson"), append = TRUE)
         } else {
-          receipt <- jsonlite::read_json(receipt_path, simplifyVector = FALSE)
-          identity <- receipt$receipt_identity; receipt$receipt_identity <- NULL
-          receipt$transition_id <- paste0(receipt$transition_id, "_foreign")
-          identity$sha256 <- scworkbench:::.wb_operation_pack_sha256(receipt)
-          receipt$receipt_identity <- identity
-          scworkbench:::.wb_operation_pack_v2_atomic_json(receipt, receipt_path)
+          ledger <- jsonlite::read_json(ledger_path)
+          ledger$run_id <- paste0(ledger$run_id, "_foreign")
+          .wb_pack_write_ledger(ledger, dirname(ledger_path))
         }
       })
       failure <- tryCatch(x$run(), error = identity)
@@ -213,7 +172,7 @@ test_engine_fresh_graph_private_stage_mutation_rejects_contract <- function() {
       mutated <- FALSE
       options(scworkbench.operation_pack_v2_test_hook = function(event, ...) {
         if (identical(event, "reopened")) {
-          candidates <- Filter(function(stage) !isTRUE(stage$closed) && !is.null(stage$handoff_bytes), x$stages)
+          candidates <- Filter(function(stage) !isTRUE(stage$closed) && isTRUE(stage$finished) && isTRUE(.wb_sqlite_aux_read_target(stage$con)$immutable), x$stages)
           stopifnot(length(candidates) == 1L)
           stage <- candidates[[1L]]
           if (mode %in% c("bytes", "bytes_rebased")) {
@@ -244,47 +203,34 @@ test_engine_fresh_graph_private_stage_mutation_rejects_contract <- function() {
 test_engine_fresh_graph_eligibility_fallback_contract <- function() {
   .engine_fresh_graph_fixture(function(x) {
     run <- x$run(); record <- x$record(run)
-    checked <- scworkbench:::.wb_operation_pack_v2_record_validate(record, load_payloads = TRUE)
-    stopifnot(isTRUE(checked$ok), is.null(checked$graph_handoff),
-      scworkbench:::.wb_operation_pack_v4_graph_handoff_eligible(checked$request, checked$receipt))
-    request <- checked$request; receipt <- checked$receipt
-    receipt$runtime_attestation$backend <- "python"
-    stopifnot(!scworkbench:::.wb_operation_pack_v4_graph_handoff_eligible(request, receipt))
-    receipt <- checked$receipt; request$graph_write_grants <- rep(request$graph_write_grants, 2L)
-    stopifnot(!scworkbench:::.wb_operation_pack_v4_graph_handoff_eligible(request, receipt))
-    # Size admission precedes new byte hashing, even for an invalid grant.
-    grant <- checked$request$graph_write_grants[[1L]]
-    grant$resource_budgets$max_staged_bytes <- "1"
+    checked <- .wb_operation_pack_record_validate(record)
+    stopifnot(isTRUE(checked$ok))
+    output <- checked$ledger$outputs[[1L]]
+    grant <- output$graph_policy
+    # Resource and link admission must happen before any part is imported.
     calls <- 0L
-    original_hash <- scworkbench:::.wb_prov_sha256_file
-    x$swap(".wb_prov_sha256_file", function(...) {
+    original <- .wb_graph_import_parts
+    x$swap(".wb_graph_import_parts", function(...) {
       calls <<- calls + 1L
-      original_hash(...)
+      original(...)
     })
-    failure <- tryCatch(scworkbench:::.wb_operation_pack_v4_graph_record_bytes(record, grant), error = identity)
-    stopifnot(inherits(failure, "error"), calls == 0L,
-      grepl("GRAPH_RESOURCE_EXCEEDED", conditionMessage(failure), fixed = TRUE))
-    x$restore()
-    link <- file.path(x$root, "linked_record")
-    stopifnot(file.symlink(record, link))
-    failure <- tryCatch(scworkbench:::.wb_operation_pack_v4_graph_record_bytes(link,
-      checked$request$graph_write_grants[[1L]]), error = identity)
-    stopifnot(inherits(failure, "error"),
-      grepl("GRAPH_PAYLOAD_INVALID", conditionMessage(failure), fixed = TRUE))
-    # The original name walker fits this inherited policy, but the additional
-    # custody ledger does not. Eligibility must fall back BEFORE its hashing,
-    # rather than using the larger manifest grant or changing caller policy.
-    inherited <- scworkbench:::.wb_graph_budgets(list(memory_bytes = "17498112"))
-    previous <- x$bundle$con@ref$wb_graph_policy
-    on.exit(x$bundle$con@ref$wb_graph_policy <- previous, add = TRUE)
-    x$bundle$con@ref$wb_graph_policy <- inherited
-    stopifnot(length(scworkbench:::.wb_graph_native_tree_entries(record, inherited)) > 0L,
-      is.null(scworkbench:::.wb_operation_pack_v4_graph_record_bytes(record,
-        checked$request$graph_write_grants[[1L]], list(x$bundle$con))),
-      identical(x$bundle$con@ref$wb_graph_policy, inherited))
-    x$bundle$con@ref$wb_graph_policy <- previous
-    # Eligibility-only Python/multiple-output negatives do NOT claim Python
-    # graph runtime execution or a supported multi-graph fixture lifecycle.
+    read <- function() .wb_operation_pack_v4_graph_payload(record, "result", output$graph, grant)
+    grant$resource_budgets$max_staged_bytes <- "1"
+    error <- tryCatch(read(), error = identity)
+    stopifnot(inherits(error, "wb_graph_error"), calls == 0L,
+      grepl("GRAPH_RESOURCE_EXCEEDED", conditionMessage(error), fixed = TRUE))
+    grant <- output$graph_policy
+    path <- file.path(record, "outputs/result/graph.parts.ndjson")
+    moved <- file.path(x$root, "outside")
+    stopifnot(file.rename(path, moved), file.symlink(moved, path))
+    error <- tryCatch(read(), error = identity)
+    stopifnot(inherits(error, "wb_graph_error"), calls == 0L,
+      grepl("GRAPH_PAYLOAD_INVALID", conditionMessage(error), fixed = TRUE))
+    unlink(path)
+    stopifnot(file.rename(moved, path))
+    stage <- read()
+    x$stages[[length(x$stages) + 1L]] <- stage
+    stopifnot(calls == 1L, identical(stage$seal, attr(run$run$outputs$result, "graph_stage")$seal))
     TRUE
   })
 }

@@ -1,56 +1,15 @@
-# Actual runner-boundary integration. Only an owned copy of the synthetic
-# reference pack changes; no official pack or core runtime is modified.
+# Verify real executor boundaries with the synthetic annotation reader.
 .engine_registry_runner_install <- function() {
-  root <- tempfile("registry_runner_pack_"); dir.create(root)
-  source_root <- Sys.getenv("SCWORKBENCH_SOURCE_ROOT", unset = getwd())
-  fixture <- file.path(source_root, "tests", "fixtures", "operation-pack-v3-reference")
-  stopifnot(dir.exists(fixture), !"scwbV3Reference" %in% loadedNamespaces())
-  stopifnot(file.copy(fixture, root, recursive = TRUE))
-  copied <- file.path(root, basename(fixture))
-  manifest_path <- file.path(copied, "inst", "scworkbench", "operation-pack.json")
-  manifest <- jsonlite::read_json(manifest_path, simplifyVector = FALSE)
-  index <- which(vapply(manifest$operations, function(x)
-    identical(x$name, "bounded_family"), logical(1)))
-  stopifnot(length(index) == 1L)
-  manifest$operations[[index]]$registry_reads <- list(list(name = "annotations",
-    category = "authenticated_core_registry_snapshot", kind = "matrix_feature_annotations",
-    reader = "read_matrix_feature_annotations", matrix_input = "matrix",
-    fields = list("feature_type"), row_order = "matrix_feature_order_v1",
-    missing_annotation_policy = "preserve_null", call_discipline = "single_use"))
-  jsonlite::write_json(manifest, manifest_path, auto_unbox = TRUE, pretty = TRUE)
-  register <- file.path(copied, "R", "register.R")
-  writeLines(c(readLines(register, warn = FALSE),
-    ".bounded_family_original <- .bounded_family",
-    ".bounded_family <- function(readers, writers, params, context) {",
-    "  annotations <- readers$annotations()",
-    "  .bounded_family_original(readers, writers, params, context)",
-    "}"), register)
-  library <- file.path(root, "library"); dir.create(library)
-  log <- file.path(root, "install.log")
-  status <- system2(file.path(R.home("bin"), "R"), c("CMD", "INSTALL",
-    paste0("--library=", shQuote(library)), shQuote(copied)), stdout = log, stderr = log)
-  if (!identical(as.integer(status), 0L)) stop(paste(readLines(log, warn = FALSE), collapse = "\n"))
-  old <- .libPaths(); .libPaths(c(library, old))
-  installed_manifest <- system.file("scworkbench", "operation-pack.json",
-    package = "scwbV3Reference", lib.loc = library)
-  wb_operation_pack_activate(installed_manifest, lib.loc = library)
+  root <- tempfile("registry_runner_")
+  dir.create(root)
+  old <- .libPaths()
+  contract_test_activate_core_conformance_pack()
   list(root = root, old = old)
 }
 
 .engine_registry_runner_cleanup <- function(installed, bundle = NULL, session = NULL, root = NULL) {
   if (!is.null(session)) try(wb_session_discard(session), silent = TRUE)
   if (!is.null(bundle) && DBI::dbIsValid(bundle$con)) wb_close_bundle(bundle)
-  try(wb_operation_pack_unload("scwbv3reference"), silent = TRUE)
-  # Public unload deliberately rejects used packs. Test cleanup may remove ONLY
-  # this privately installed synthetic fixture after all owned sessions close.
-  registry <- scworkbench:::.wb_operation_pack_registry
-  pack <- registry$packs$scwbv3reference
-  if (!is.null(pack)) {
-    for (name in pack$operation_names) registry$operations[[name]] <- NULL
-    registry$packs$scwbv3reference <- NULL
-  }
-  if ("scwbV3Reference" %in% loadedNamespaces()) unloadNamespace("scwbV3Reference")
-  .libPaths(installed$old)
   unlink(installed$root, recursive = TRUE, force = TRUE)
   if (!is.null(root)) unlink(root, recursive = TRUE, force = TRUE)
 }
@@ -61,8 +20,7 @@
   dll <- system.file("libs", paste0("scworkbench", .Platform$dynlib.ext), package = "scworkbench")
   expected <- file.path(installed$root, "recipient_expected.rds")
   saveRDS(list(libraries = unique(c(core_library, installed$old)), bundle = root,
-    artifact = artifact, transition = transition, values = scores$value,
-    cells = as.character(scores$cell_id), keys = as.character(scores$key), reads = staged_reads,
+    artifact = artifact, transition = transition, table = scores$table, reads = staged_reads,
     core_library = normalizePath(core_library, mustWork = TRUE),
     core_dll_sha256 = digest::digest(dll, algo = "sha256", file = TRUE)), expected)
   script <- file.path(installed$root, "recipient_fresh_process.R")
@@ -71,7 +29,7 @@
     "expected <- readRDS(args[[1L]])",
     ".libPaths(expected$libraries)",
     "suppressPackageStartupMessages(library(scworkbench))",
-    "stopifnot(nrow(wb_operation_packs())==0L, !'scwbV3Reference' %in% loadedNamespaces(),",
+    "stopifnot(nrow(wb_operation_packs())==0L, !'scwbV2Reference' %in% loadedNamespaces(),",
     "  identical(normalizePath(dirname(find.package('scworkbench'))), expected$core_library))",
     "dll <- system.file('libs',paste0('scworkbench',.Platform$dynlib.ext),package='scworkbench')",
     "stopifnot(identical(digest::digest(dll,algo='sha256',file=TRUE),expected$core_dll_sha256))",
@@ -85,12 +43,11 @@
     "b <- wb_open_bundle(expected$bundle,validate=FALSE,read_only=TRUE)",
     "tryCatch({",
     "  stopifnot(isTRUE(b$read_only), nrow(wb_operation_packs())==0L)",
-    "  loaded <- wb_art_load(b,expected$artifact,expected_kind='cell_vector_family')",
-    "  reads <- wb_operation_pack_transition_registry_reads(b,expected$transition)",
+    "  loaded <- wb_art_load(b,expected$artifact,expected_kind='feature_table')",
+    "  call_path <- scworkbench:::.wb_pack_call_path(b, expected$transition)",
+    "  reads <- jsonlite::read_json(file.path(call_path,'invocation.json'))$dependencies",
     "  report <- wb_bundle_validation_report(expected$bundle,level='recipient')",
-    "  stopifnot(identical(loaded$value,expected$values),",
-    "    identical(as.character(loaded$cell_id),expected$cells),",
-    "    identical(as.character(loaded$key),expected$keys), identical(reads,expected$reads),",
+    "  stopifnot(identical(loaded$table,expected$table), identical(reads,expected$reads),",
     "    isTRUE(report$ok), nrow(wb_operation_packs())==0L)",
     "},finally=wb_close_bundle(b))",
     "stopifnot(identical(before,inventory()))",
@@ -122,26 +79,23 @@
 
 .engine_registry_runner_spy <- function(target = NULL) {
   ns <- asNamespace("scworkbench")
-  name <- ".wb_operation_pack_v3_registry_reads_assert_current"
+  name <- ".wb_pack_sources_current"
   original <- get(name, ns); state <- new.env(parent = emptyenv())
   state$calls <- 0L; state$stages <- character(); state$injected <- FALSE; state$restored <- FALSE
-  replacement <- function(bundle, operation, inputs, params, request, effective_cells,
-      session_id, run_id, generation) {
+  replacement <- function(bundle, request) {
     state$calls <- state$calls + 1L
     state$stages <- unique(c(state$stages, bundle$dir))
     # Prove this is the real issued request at the executor's actual boundary,
     # not a hand-assembled unit-test observation passed directly to the helper.
-    stopifnot(length(attr(request, "operation_pack_v3_registry_observations", exact = TRUE)) == 1L,
-      length(request$registry_reads) == 1L,
-      nzchar(request$registry_reads[[1L]]$descriptor$input_descriptor_identity$sha256))
+    snapshot <- attr(request, "registry_values")$annotations
+    stopifnot(identical(snapshot$matrix_id, "RNA"), length(snapshot$rows) == 4L)
     if (!is.null(target) && identical(state$calls, as.integer(target))) {
       changed <- DBI::dbExecute(bundle$con,
         "UPDATE features SET feature_type=? WHERE matrix_id=? AND feature_id=?;",
         params = list("changed_after_issuance", "RNA", "g2"))
       stopifnot(changed == 1L); state$injected <- TRUE
     }
-    original(bundle, operation, inputs, params, request, effective_cells,
-      session_id, run_id, generation)
+    original(bundle, request)
   }
   locked <- bindingIsLocked(name, ns)
   if (locked) unlockBinding(name, ns)
@@ -167,8 +121,7 @@
   wb_finalize_recipient_bundle(bundle)
   before <- .engine_registry_runner_inventory(bundle)
   run <- function() wb_session_run_op(wb_session_new(), bundle,
-    "scwbv3reference::bounded_family", inputs = list(matrix = "RNA", cell_set = "all",
-      min_cells = 1L, features = list(sigB = list("g2", "g4"), sigA = list("g1", "g3")), name = "Module"))
+    "scwbv2reference::annotation_table", inputs = list(matrix = "RNA", min_cells = 1L))
   spy <- .engine_registry_runner_spy(target)
   # Register restore ahead of cleanup and also restore before any assertions or
   # successful retry. Test spies must never escape into cleanup/publication.
@@ -191,30 +144,28 @@
   if (publication_fault) stopifnot(hook_fired, spy$state$calls == 2L,
     identical(failure$code, "PYBENCH_PUBLICATION_FAILED")) else stopifnot(
     spy$state$injected, spy$state$calls == as.integer(target),
-    identical(failure$code, "PYBENCH_INPUT_IDENTITY_MISMATCH"))
+    identical(failure$code, "PRIMITIVE_SOURCE_STALE"))
   stopifnot(identical(as.character(wb_features(bundle, "RNA")$feature_type), rep("gene", 4L)))
 
   retry <- run(); session <- retry$session
-  stopifnot(identical(as.character(retry$run$outputs$scores$key), rep(c("sigB", "sigA"), each = 3L)),
-    identical(as.character(retry$run$outputs$scores$cell_id), rep(cells, 2L)),
-    identical(as.numeric(retry$run$outputs$scores$value), as.numeric(seq_len(6L))))
-  transition <- retry$run$operation_pack_transition$transition_id
-  staged_reads <- wb_operation_pack_transition_registry_reads(wb_session_view(session), transition)
-  stopifnot(identical(names(staged_reads), "annotations"),
-    staged_reads$annotations$snapshot$feature_count == 4L,
-    staged_reads$annotations$observation$use_count == 1L,
-    identical(staged_reads$annotations$descriptor$content_identity,
-      staged_reads$annotations$observation$content_identity),
-    identical(staged_reads$annotations$descriptor$source_identity,
-      staged_reads$annotations$observation$source_identity))
-  promotion <- wb_session_promote_current(bundle, session, outputs = "scores",
+  scores <- retry$run$outputs$result
+  stopifnot(identical(scores$table$feature_id, features),
+    identical(scores$table$feature_type, rep("gene", 4L)))
+  transition <- retry$run$run_id
+  path <- .wb_pack_call_path(wb_session_view(session), transition)
+  staged_reads <- jsonlite::read_json(file.path(path, "invocation.json"))$dependencies
+  stopifnot(length(staged_reads) == 1L, staged_reads[[1L]]$name == "annotations",
+    staged_reads[[1L]]$count == 4L,
+    staged_reads[[1L]]$reference == "matrix:RNA/feature_annotations",
+    grepl("^[0-9a-f]{64}$", staged_reads[[1L]]$content_identity$sha256))
+  promotion <- wb_session_promote_current(bundle, session, outputs = "result",
     created_by = "registry-runner-contract")
   stopifnot(nrow(promotion$promoted) == 1L)
   artifact <- as.character(promotion$promoted$artifact_id[[1L]])
   wb_session_discard(session); session <- NULL
   wb_finalize_recipient_bundle(bundle); wb_close_bundle(bundle); bundle <- NULL
   .engine_registry_runner_pack_free_recipient(installed, root, artifact,
-    transition, retry$run$outputs$scores, staged_reads)
+    transition, scores, staged_reads)
   TRUE
 }
 

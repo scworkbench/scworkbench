@@ -255,7 +255,7 @@ test_engine_promotion_table_durable_session_rollback_retry_contract <- function(
   log <- file.path(root, "install.log")
   status <- system2(file.path(R.home("bin"), "R"), c("CMD", "INSTALL",
     paste0("--library=", shQuote(lib)), shQuote(normalizePath(
-      "tests/fixtures/operation-pack-v2-reference"))), stdout = log, stderr = log)
+      "tests/fixtures/core-conformance"))), stdout = log, stderr = log)
   if (status != 0L) stop(paste(readLines(log), collapse = "\n"))
   .libPaths(c(lib, oldlib))
   wb_operation_pack_activate(system.file("scworkbench", "operation-pack.json",
@@ -267,29 +267,10 @@ test_engine_promotion_table_durable_session_rollback_retry_contract <- function(
   first <- wb_session_run_op(s, b, "metadata_cell_vector", inputs = list(
     source_column = "group", vector_name = "group", value_type = "categorical",
     missing_policy = "error", cell_set = "all", min_cells = 1L)); s <- first$session
-  # This case checks the literal v1 table oracle, like the legacy primitives
-  # in .engine_promotion_table_fixture. Freeze only the synthetic pair's
-  # constructor at that boundary; ordinary typed table tests keep the default.
-  legacy_pair <- function() {
-    ns <- asNamespace("scworkbench")
-    constructor <- get("wb_prim_obs_table", ns)
-    on.exit({
-      unlockBinding("wb_prim_obs_table", ns)
-      assign("wb_prim_obs_table", constructor, ns)
-      lockBinding("wb_prim_obs_table", ns)
-    }, add = TRUE)
-    unlockBinding("wb_prim_obs_table", ns)
-    assign("wb_prim_obs_table", function(...) {
-      primitive <- constructor(...)
-      primitive$table_storage <- NULL
-      primitive
-    }, ns)
-    lockBinding("wb_prim_obs_table", ns)
-    wb_session_run_op(s, b, "scwbv2reference::two_table_terminal", inputs = list(
-      a = wb_ref_run(first$run$run_id, "vector"), b = wb_ref_run(first$run$run_id, "vector"),
-      cell_set = "all", min_cells = 1L))
-  }
-  paired <- legacy_pair(); s <- paired$session
+  paired <- wb_session_run_op(s, b, "scwbv2reference::two_table_terminal", inputs = list(
+    a = wb_ref_run(first$run$run_id, "vector"), b = wb_ref_run(first$run$run_id, "vector"),
+    cell_set = "all", min_cells = 1L))
+  s <- paired$session
   checkpoint <- scworkbench:::.wb_session_checkpoint_file(s)
   checkpoint_sha <- digest::digest(file = checkpoint, algo = "sha256")
   before <- scworkbench:::.wb_manifest_registry_snapshot(b$con)
@@ -327,8 +308,8 @@ test_engine_promotion_table_durable_session_rollback_retry_contract <- function(
       "WHERE run_id=? AND output_name=?"), params = list(paired$run$run_id, name))
     stopifnot(nrow(binding) == 1L, identical(binding$artifact_id, id),
       identical(binding$materialization_class, "public_artifact"),
-      identical(binding$content_sha256, .engine_promotion_table_old_content(paired$run$outputs[[name]])))
-    expected <- .engine_promotion_table_old_projection(paired$run$outputs[[name]]$table)
+      identical(binding$content_sha256, .wb_prov_payload_identity(b, paired$run$outputs[[name]])$content_sha256))
+    expected <- paired$run$outputs[[name]]$table
     stopifnot(length(id) == 1L, identical(wb_art_load(b, id)$table, expected))
   }
   TRUE

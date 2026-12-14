@@ -1,3 +1,6 @@
+source(if (dir.exists("tests/fixtures")) "tests/fixtures/current_pack_support.R" else
+  "fixtures/current_pack_support.R", local = TRUE)
+
 .engine_space_old_encoder <- function() {
   environment <- new.env(parent=asNamespace("scworkbench"))
   sys.source("tests/fixtures/engine_canonical_repaired_oracle.R",environment)
@@ -115,60 +118,35 @@ test_engine_typed_space_grant_partition_contract <- function() {
   values <- matrix(seq_len(99L)/13, 33L, dimnames = list(cells, paste0("d",1:3)))
   wb_add_space(b, "source", values, source = "contract")
   plan <- scworkbench:::.wb_space_payload_reader(b, "source")
-  observed_elements <- numeric()
-  getter <- plan$read
-  plan$read <- function(cells, dims = seq_len(3L)) {
-    observed_elements <<- c(observed_elements, length(cells)*length(dims))
-    getter(cells, dims)
-  }
-  input <- wb_prim_space("source")
-  input$cell_id <- cells; input$dimensions <- as.integer(dim(values))
-  input$storage_profile <- "space_dense_v1"
-  declaration <- list(kind = "space", alignment = "cell")
-  observed <- scworkbench:::.wb_operation_pack_v2_input_descriptor("source", input,
-    declaration, space_plan = plan)
-  hydrated <- input; hydrated$values <- values
-  expected <- scworkbench:::.wb_operation_pack_v2_input_descriptor("source", hydrated, declaration)
-  stopifnot(identical(observed, expected))
+  on.exit(plan$close(), add = TRUE, after = FALSE)
+  source("tests/fixtures/current_reader_support.R", local = TRUE)
   selected <- cells[c(33,2,1,20,7)]
-  read_declaration <- list(name = "selected", input = "source", role = "query",
-    selection = list(policy = "parameter_cell_selector_v1", parameter = "selected"),
-    chunk_size_parameter = "chunk")
-  stage <- file.path(root, "test_stage"); dir.create(stage)
-  grant <- scworkbench:::.wb_operation_pack_v3_typed_space_grant(b,
-    read_declaration, input, observed$descriptor,
-    list(selected = as.list(selected), chunk = 2L), list(scheme="test",sha256=strrep("a",64L)),
-    stage, space_plan = plan)
-  stopifnot(identical(grant$source_reference$selected_content_identity,
-    .engine_space_old_semantic(values[selected, , drop = FALSE], selected)))
-  request <- list(typed_space_grants = list(grant))
-  attr(request, "operation_pack_v3_typed_space_values") <- list(selected = list(
-    cells = selected, input = input, plan = plan))
-  state <- new.env(parent = emptyenv()); state$used <- FALSE; state$reader_calls <- list()
-  adapter <- scworkbench:::.wb_operation_pack_v3_add_typed_space_readers(
-    list(state = state, readers = list()), request)
-  observed_elements <- numeric()
+  f <- .current_space_reader(b, selected, 2L)
+  request <- f$request
+  adapter <- f$adapter
+  input <- f$input
+  stopifnot(identical(attr(request, "space_reads")$selected$cells, selected),
+    inherits(try(adapter$state$native_readers$selected$completion(), silent = TRUE), "try-error"))
   # Invalid order/foreign/repeated/oversize calls consume no partition state.
   for (bad in list(rev(selected[1:2]), "foreign", selected[c(1,1)], selected[1:3]))
     stopifnot(inherits(try(adapter$readers$selected(bad), silent = TRUE), "try-error"))
   pieces <- lapply(list(selected[1:2], selected[3:4], selected[5]), adapter$readers$selected)
   stopifnot(identical(as.numeric(do.call(rbind, lapply(pieces, `[[`, "values"))),
-      as.numeric(values[selected, , drop = FALSE])), max(observed_elements) <= 6,
+      as.numeric(values[selected, , drop = FALSE])), max(vapply(pieces, function(piece) length(piece$values), integer(1))) <= 6,
+    adapter$state$native_readers$selected$completion()$call_count == 3L,
     all(vapply(pieces,function(x)is.null(attr(x$values,"scworkbench_payload_read")),logical(1))),
     inherits(try(adapter$readers$selected(selected[1]), silent = TRUE), "try-error"))
   # Invocation plans are excluded from wire JSON, including durable paths/closures.
   json <- jsonlite::toJSON(request, auto_unbox = TRUE, null = "null")
   stopifnot(!grepl(root, json, fixed = TRUE), !grepl("space_plans", json, fixed = TRUE),
     !grepl("function", json, fixed = TRUE), is.null(input$values))
-  before <- sort(list.files(file.path(root,"operation_pack_v2"), recursive = TRUE, all.files = TRUE))
+  before <- sort(list.files(file.path(root,"operation_calls"), recursive = TRUE, all.files = TRUE))
   payload <- scworkbench:::.wb_space_payload_registry_row(b,"source")
   path <- scworkbench:::.wb_space_payload_path(b,payload,must_exist=TRUE)
   rhdf5::h5write(777, path, "coordinates", index = list(1L,1L))
   stopifnot(inherits(try(plan$read(cells[1]), silent = TRUE), "try-error"),
-    inherits(try(scworkbench:::.wb_operation_pack_v3_full_space_assert_current(b,
-      "source", cells = cells, expected_semantic_identity = .engine_space_old_semantic(values,cells)),
-      silent = TRUE), "try-error"),
-    identical(before, sort(list.files(file.path(root,"operation_pack_v2"), recursive = TRUE, all.files = TRUE))))
+    inherits(try(plan$authenticate(b), silent = TRUE), "try-error"),
+    identical(before, sort(list.files(file.path(root,"operation_calls"), recursive = TRUE, all.files = TRUE))))
   TRUE
 }
 
@@ -205,22 +183,12 @@ test_engine_typed_space_logical_dimension_labels_contract <- function() {
 test_engine_typed_space_native_lifecycle_contract <- function() {
   if (!requireNamespace("rhdf5", quietly = TRUE)) return(contract_test_skip("rhdf5 unavailable"))
   root <- tempfile("engine_space_native_"); dir.create(root)
-  lib <- file.path(root, "library"); dir.create(lib)
-  old_lib <- .libPaths()
   b <- NULL; sessions <- list()
   on.exit({for (session in sessions) try(wb_session_discard(session),silent=TRUE)
-    try(wb_operation_pack_unload("enginespacefixture"), silent = TRUE)
-    if ("scwbEngineSpaceFixture" %in% loadedNamespaces()) try(unloadNamespace("scwbEngineSpaceFixture"),silent=TRUE)
-    .libPaths(old_lib); if (!is.null(b)) try(wb_close_bundle(b),silent=TRUE)
+    if (!is.null(b)) try(wb_close_bundle(b),silent=TRUE)
     unlink(root, recursive = TRUE)}, add = TRUE)
-  log <- file.path(root,"install.log")
-  status <- system2(file.path(R.home("bin"),"R"), c("CMD","INSTALL",
-    paste0("--library=",shQuote(lib)), shQuote(normalizePath("tests/fixtures/engine-typed-space"))),
-    stdout=log,stderr=log)
-  if (status != 0L) stop(paste(readLines(log),collapse="\n"))
-  .libPaths(c(lib,old_lib))
-  manifest <- system.file("scworkbench","operation-pack.json", package="scwbEngineSpaceFixture",lib.loc=lib)
-  wb_operation_pack_activate(manifest, lib.loc=lib)
+  wb_operation_pack_load("scwbEngineSpaceFixture",
+    lib.loc = .current_pack_library("engine-typed-space", "scwbEngineSpaceFixture"))
   b <- wb_init_bundle(file.path(root,"bundle"),overwrite=TRUE)
   cells <- paste0("c",seq_len(65L)); wb_define_cells(b,cells)
   values <- matrix(as.double(seq_len(65L*5L)),65L,dimnames=list(cells,paste0("d",1:5)))
@@ -245,7 +213,7 @@ test_engine_typed_space_native_lifecycle_contract <- function() {
   run <- function(session, size) wb_session_run_op(session,b,"enginespacefixture::row_sum",
     inputs=list(source="source",chunk_size=as.integer(size)))
   # Post-receipt fault exercises real transition rollback, not just hash cleanup.
-  before <- list.files(file.path(b$dir,"operation_pack_v2"),recursive=TRUE,all.files=TRUE)
+  before <- list.files(file.path(b$dir,"operation_calls"),recursive=TRUE,all.files=TRUE)
   for (failed_event in c("receipt_received","before_publication")) {
     saved <- options(scworkbench.operation_pack_v2_test_hook=function(event,...) {
       if (identical(event,failed_event)) stop("injected typed-space lifecycle failure")
@@ -253,7 +221,7 @@ test_engine_typed_space_native_lifecycle_contract <- function() {
     failure <- try(run(initial,8L),silent=TRUE)
     options(saved)
     stopifnot(inherits(failure,"try-error"),length(initial$runs)==0L,
-      identical(before,list.files(file.path(b$dir,"operation_pack_v2"),recursive=TRUE,all.files=TRUE)),
+      identical(before,list.files(file.path(b$dir,"operation_calls"),recursive=TRUE,all.files=TRUE)),
       nrow(wb_art_list(b))==0L)
   }
   observations$count <- 0L

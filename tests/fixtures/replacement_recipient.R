@@ -1,5 +1,5 @@
 a<-commandArgs(TRUE);library(scworkbench)
-packages<-c('scwbNativeMatrixFixture','scwbComputedMatrixFixture','scwbNativeSpaceStaged','scwbFitAssociationFixture')
+packages<-c('scwbReplacementTest','scwbNativeMatrixFixture','scwbComputedMatrixFixture','scwbNativeSpaceStaged','scwbFitAssociationFixture')
 stopifnot(!any(packages %in% loadedNamespaces()),!any(vapply(packages,requireNamespace,logical(1),quietly=TRUE)))
 root<-a[[1L]];expected<-readRDS(a[[2L]])
 fingerprint<-function(){paths<-sort(list.files(root,recursive=TRUE,all.files=TRUE,no..=TRUE,include.dirs=FALSE))
