@@ -516,6 +516,17 @@ wb_promote_analysis <- function(bundle,
       }
     }
 
+  # Retention verified the recorded dependency facts against the invocation.
+  # Check the live registry after staged inputs have joined this transaction.
+  for (rid in topo) {
+    run <- runs[[rid]]
+    if (!.wb_pack_current(run$operation_pack)) next
+    operation <- .wb_operation_pack_registry$operations[[run$op_name]]$definition$current_definition
+    if (!length(run$inputs$registry_dependencies) && !length(operation$registry_reads)) next
+    if (!.wb_run_is_committed(bundle, rid))
+      .wb_pack_check_genomic_promotion(bundle, run, operation)
+  }
+
   # Artifact pool: lets downstream promotions reference upstream artifacts if they want
   # (most primitive promoters won't need it, but keep it for provenance)
   artifact_pool <- list()

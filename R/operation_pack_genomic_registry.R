@@ -240,6 +240,35 @@
         getNamespaceExports(provider)))
 }
 
-# A staged transition may outlive its original bundle source. Reopen verifies
-# the retained bytes, but promotion must also compare them with the *current*
-# source before any private payload is copied into the promotion workspace.
+# Rebuild only declared genomic reads against the destination under its write
+# transaction. The ordered cell selection lives in the session (including RDS
+# checkpoints), while the invocation already binds it in the selection digest.
+.wb_pack_genomic_kinds <- c("genomic_matrix_source", "motif_library", "motif_match_set")
+
+.wb_pack_check_genomic_promotion <- function(bundle, run, operation) {
+  genomic <- function(x) isTRUE(x$kind %in% .wb_pack_genomic_kinds)
+  reads <- Filter(genomic, operation$registry_reads %||% list())
+  expected <- Filter(genomic, run$inputs$registry_dependencies %||% list())
+  if (!length(reads) && !length(expected)) return(invisible(TRUE))
+  .wb_operation_pack_assert(length(reads) == length(expected),
+    "PRIMITIVE_SOURCE_STALE", "Genomic registry declarations changed before promotion.")
+  inputs <- list()
+  for (read in reads) if (read$kind == "genomic_matrix_source") {
+    name <- read$matrix_input
+    id <- run$inputs$primitive_source_occurrences[[name]]$entity_id
+    .wb_operation_pack_assert(length(id) == 1L && length(run$genomic_cells) > 0L,
+      "PRIMITIVE_SOURCE_STALE", "Missing genomic input selection. Rerun the operation before promotion.")
+    inputs[[name]] <- list(matrix_id = id, cell_id = run$genomic_cells,
+      feature_id = wb_features(bundle, matrix_id = id)$feature_id)
+  }
+  spec <- list(registry_reads = reads)
+  values <- .wb_pack_registry_values(bundle, spec, inputs, run$genomic_cells, run$params)
+  actual <- .wb_pack_dependency_facts(spec, values)
+  for (i in seq_along(expected)) {
+    .wb_operation_pack_assert(identical(.wb_operation_pack_canonical_json(actual[[i]]),
+        .wb_operation_pack_canonical_json(expected[[i]])), "PRIMITIVE_SOURCE_STALE",
+      paste0("Genomic registry source changed before promotion: ", reads[[i]]$name),
+      phase = "promotion")
+  }
+  invisible(TRUE)
+}

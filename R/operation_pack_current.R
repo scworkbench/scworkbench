@@ -13,7 +13,7 @@
 .wb_pack_registry_values <- function(bundle, operation, inputs, cells, params = list(), input_records = list()) {
   declarations <- operation$registry_reads %||% list()
   stats::setNames(lapply(declarations, function(read) {
-    if (read$kind %in% c("genomic_matrix_source", "motif_library", "motif_match_set")) {
+    if (read$kind %in% .wb_pack_genomic_kinds) {
       value <- .wb_operation_pack_v3_genomic_registry_snapshot(bundle, read, inputs,
         input_records, params, cells)
       value[c("input_descriptor_identity", "input_content_identity", "consumed_matrix_identity",
@@ -49,7 +49,7 @@
 .wb_pack_dependency_facts <- function(operation, values) {
   lapply(Filter(function(read) !is.null(values[[read$name]]), operation$registry_reads %||% list()), function(read) {
     value <- values[[read$name]]
-    if (read$kind %in% c("genomic_matrix_source", "motif_library", "motif_match_set")) return(list(
+    if (read$kind %in% .wb_pack_genomic_kinds) return(list(
       name = read$name, kind = read$kind,
       reference = if (read$kind == "genomic_matrix_source") paste0("matrix:", value$matrix_id, "/genome") else
         if (read$kind == "motif_library") paste0("motif_library:", value$motif_library) else
@@ -655,9 +655,14 @@
     effective_cells = NULL, source_refs = list()) {
   request <- list(current = TRUE, params = params, transition = list(transition_id = transition_id,
     session_id = session_id, run_id = run_id))
-  attr(request, "resolved_dependencies") <- lapply(preflight$dispositions, function(x)
-    list(name = x$name %||% x$resolved_package$name, version = x$version %||% x$resolved_package$version,
-      requirement_id = x$requirement_id, status = x$status))
+  attr(request, "resolved_dependencies") <- lapply(preflight$dispositions, function(x) {
+    fact <- list(name = x$name %||% x$resolved_package$name, version = x$version %||% x$resolved_package$version,
+      requirement_id = x$requirement_id, status = x$status)
+    # Keep the existing package summary and the evidence for a dynamic provider.
+    if (identical(x$metadata_field, "genome_provider"))
+      fact$resolved_package <- x$resolved_package
+    fact
+  })
   request$inputs <- lapply(operation$inputs, function(input) {
     if (input$kind == "matrix") return(.wb_operation_pack_v5_matrix_input_descriptor(
       bundle, input$name, inputs[[input$name]], input, stage_root))

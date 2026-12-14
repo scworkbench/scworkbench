@@ -663,6 +663,9 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
     notes   = notes,
     run_id = planned_run_id
   )
+  if (any(vapply(run_inputs$registry_dependencies, function(x)
+      identical(x$kind, "genomic_matrix_source"), logical(1))))
+    run$genomic_cells <- effective_cells
   if (!is.null(pack_identity)) {
     run$operation_pack <- pack_identity
     run$operation_definition_sha256 <- as.character(
