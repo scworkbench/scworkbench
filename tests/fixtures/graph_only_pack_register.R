@@ -1,6 +1,6 @@
 .emit_graph <- function(readers, writers, params, context) {
   writers$write_graph("result", scworkbench::wb_prim_graph(
-    list(list(node_id = "HEL"), list(node_id = "ARN"), list(node_id = "TLL")),
+    lapply(readers$nodes()$table$node_id, function(id) list(node_id = id)),
     list(), list(), direction_mode = "undirected"))
   list(status = "ok")
 }

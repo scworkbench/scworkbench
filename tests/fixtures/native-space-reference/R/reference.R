@@ -14,6 +14,7 @@
  fit<-readers$fit()
  stopifnot(context$inputs$fit$participation=='reference',!length(intersect(fit$cell_id,query$cell_id)),
    ncol(fit$values)==2L,ncol(query$values)==2L)
+ colnames(query$values) <- c("x", "y")
  writers$write_space_2d('result',scworkbench::wb_prim_space_2d_values(query$values+params$delta*mean(fit$values)))
 }
 .reference_summary <- function(readers,writers,params,context) {

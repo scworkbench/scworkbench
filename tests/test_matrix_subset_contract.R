@@ -10,12 +10,12 @@ test_matrix_subset_owning_routes_contract <- function() {
   r<-wb_operation_pack_check('tests/fixtures/matrix-subset-mixed',level='contract',trusted=TRUE,lib.loc=.libPaths())
   cat(paste(r$diagnostics$contract,collapse='\n'),'\n')
   stopifnot(r$qualified,r$tests$executed==1L,r$tests$passed==1L,r$tests$failed==0L,r$tests$skipped==0L)
+  mixed <- wb_operation_pack_manifest_validate("tests/fixtures/matrix-subset-mixed/inst/scworkbench/operation-pack.json")$manifest
   old<-jsonlite::read_json('tests/fixtures/staged-graph/inst/scworkbench/operation-pack.json',simplifyVector=FALSE)
   for(op in old$operations){
-    abi<-old$operation_abis[[op$qualified_name]]
-    expected<-.wb_operation_pack_v2_id(paste0('scworkbench.operation_pack.definition.v',abi),op)
-    stopifnot(identical(r$identity$operation_definition_identities[[op$qualified_name]],expected),
-      identical(r$identity$operation_abis[[op$qualified_name]],abi))
+    expected <- .wb_operation_pack_v2_id("scworkbench.operation.definition", op)
+    actual <- Filter(function(x) identical(x$qualified_name, op$qualified_name), mixed$operations)
+    stopifnot(length(actual)==1L, identical(.wb_operation_pack_v2_id("scworkbench.operation.definition", actual[[1L]]), expected))
   }
   for(file in c('matrix.R','vector.R','graph.R','staged_graph.R'))stopifnot(identical(
     readBin(file.path('tests/fixtures/staged-graph/R',file),'raw',n=1e7),
@@ -40,84 +40,67 @@ test_matrix_subset_binding_authority_contract <- function() {
   if(status!=0L)stop(paste(readLines(log),collapse='\n'))
   .libPaths(c(lib,old_lib));wb_operation_pack_load('scwbNativeMatrixFixture')
   registration<-.wb_operation_pack_registry$packs$nativematrixfixture$registration
-  old<-jsonlite::read_json('tests/fixtures/operation-pack-v5-matrix/inst/scworkbench/operation-pack.json',simplifyVector=FALSE)
-  stopifnot(length(old$operations)==2L,identical(old$entry_point,registration$manifest$entry_point))
-  for(op in old$operations){
-    observed<-Filter(function(x)identical(x$qualified_name,op$qualified_name),registration$manifest$operations)
-    stopifnot(length(observed)==1L,identical(.wb_operation_pack_canonical_json(observed[[1L]]),.wb_operation_pack_canonical_json(op)),
-      identical(registration$identity$operation_definition_identities[[op$qualified_name]],.wb_operation_pack_v2_id('scworkbench.operation_pack.definition.v5',op)),
-      identical(registration$manifest$operation_abis[[op$qualified_name]],'5'))
-  }
-  stopifnot(identical(readBin('tests/fixtures/operation-pack-v5-matrix/R/transform.R','raw',n=1e7),
-    readBin('tests/fixtures/matrix-subset/R/transform.R','raw',n=1e7)))
-  for(bad in c('missing_route','extra_route','wrong_route','selector_missing','selector_wrong_type')){
-    m<-registration$manifest
-    if(bad=='missing_route')m$operation_abis[[1L]]<-NULL
-    if(bad=='extra_route')m$operation_abis$'nativematrixfixture::absent'<-'9'
-    if(bad=='wrong_route')m$operation_abis$'nativematrixfixture::subset_matrix_only'<-'5'
-    if(bad=='selector_missing')m$operations[[3L]]$inputs[[1L]]$feature_selection_parameter<-NULL
-    if(bad=='selector_wrong_type')m$operations[[3L]]$params_schema$properties$features$type<-'string'
-    stopifnot(inherits(try(.wb_operation_pack_v9_normalize(m),silent=TRUE),'try-error'))
+  manifest <- jsonlite::read_json("tests/fixtures/matrix-subset/inst/scworkbench/operation-pack.json")
+  stopifnot(length(manifest$operations)==3L, identical(.wb_operation_pack_canonical_json(manifest),.wb_operation_pack_canonical_json(registration$manifest)))
+  for(op in manifest$operations) stopifnot(identical(
+    registration$identity$operation_definition_identities[[op$qualified_name]],
+    .wb_operation_pack_v2_id("scworkbench.operation.definition",op)))
+  for(bad in c("missing","duplicate","unknown","selector","block")){
+    m <- manifest
+    if(bad=="missing") m$operations[[3L]]$inputs[[1L]]$participation <- NULL
+    if(bad=="duplicate") m$operations[[3L]] <- m$operations[[1L]]
+    if(bad=="unknown") m$operations[[3L]]$inputs[[1L]]$read_mode <- "unknown"
+    if(bad=="selector") m$operations[[3L]]$inputs[[1L]]$feature_selection_parameter <- "undeclared"
+    if(bad=="block") m$operations[[3L]]$inputs[[1L]]$block_size_parameter <- "undeclared"
+    stopifnot(inherits(try(wb_operation_pack_manifest_validate(m),silent=TRUE),"try-error"))
   }
   f<-wb_operation_pack_sdk_matrix_fixture(tempfile('matrix_subset_authority_'));b<-f$bundle
   wb_attach_matrix(b,'same_shape_other',f$values+100,feature_type='feature')
   wanted<-c('f3','f4');x<-list(matrix='source',features=wanted,output_matrix_id='selected',cell_set=f$cell_set,min_cells=1L,chunk_size=2L)
   r<-wb_session_run_op(wb_session_new(),b,'nativematrixfixture::subset_matrix_only',inputs=x);session<-r$session
-  path<-file.path(.wb_operation_pack_v2_store(session$staging_bundle),r$run$operation_pack_transition$transition_id)
-  record<-.wb_operation_pack_v2_record_validate(path,load_payloads=TRUE);stopifnot(record$ok)
-  request<-record$request;receipt<-record$receipt;contract<-request$input_contracts[[1L]]
-  descriptor<-request$inputs[[1L]]$descriptor;grant<-request$outputs[[1L]]$descriptor$logical_matrix_grant
-  source<-.wb_operation_pack_v5_matrix_source(session$staging_bundle,'source')
-  stopifnot(identical(request$pack_abi_version,'9'),identical(contract$feature_selection$parameter,'features'),
-    identical(unlist(request$params$features,use.names=FALSE),wanted),
-    identical(descriptor$source_reference,source),identical(descriptor$content_identity,source$content_identity),
-    identical(as.integer(unlist(descriptor$dimensions)),c(2L,3L)),contract$feature_count==2L,contract$cell_count==3L,
-    identical(contract$feature_order_identity,.wb_operation_pack_v2_identity_plain('scworkbench.feature_order.v1',wanted)),
-    identical(grant$feature_order_identity,contract$feature_order_identity),
-    identical(grant$cell_order_identity,contract$cell_order_identity),
-    identical(names(receipt$native_reads[[1L]]),c('name','call_count','cell_count','completion')),
-    receipt$native_reads[[1L]]$call_count==2L,receipt$native_reads[[1L]]$cell_count==3L,
-    receipt$native_reads[[1L]]$completion=='complete',!length(request$typed_slice_grants),
-    !dir.exists(file.path(path,'inputs')))
-  altered<-request;altered$params$features<-as.list(rev(wanted))
-  error<-tryCatch(.wb_operation_pack_v9_selection_assert(altered),error=identity)
-  stopifnot(inherits(error,'error'),identical(error$code,'PYBENCH_CAPABILITY_MISMATCH'))
-  copy<-tempfile('subset_record_tamper_');dir.create(copy)
-  stopifnot(all(file.copy(list.files(path,full.names=TRUE,all.files=TRUE,no..=TRUE),copy,recursive=TRUE)))
-  altered$request_identity<-NULL
-  altered$request_identity<-.wb_operation_pack_v2_identity_scoped('scworkbench.operation_pack.transition_request.v9','request excluding request_identity',altered)
-  changed_receipt<-receipt;changed_receipt$request_identity<-altered$request_identity;changed_receipt$receipt_identity<-NULL
-  changed_receipt$receipt_identity<-.wb_operation_pack_v2_identity_scoped('scworkbench.operation_pack.transition_receipt.v9','receipt excluding receipt_identity',changed_receipt)
-  state<-jsonlite::read_json(file.path(copy,'state.json'),simplifyVector=FALSE);state$receipt_identity<-changed_receipt$receipt_identity
-  for(name in c('request','receipt','state'))jsonlite::write_json(switch(name,request=altered,receipt=changed_receipt,state=state),
-    file.path(copy,paste0(name,'.json')),auto_unbox=TRUE,pretty=TRUE,null='null',digits=17,always_decimal=TRUE)
-  rejected<-.wb_operation_pack_v2_record_validate(copy,load_payloads=FALSE)
-  stopifnot(!rejected$ok,identical(rejected$code,'v3_request_receipt_invalid'))
-  inner<-tryCatch(.wb_operation_pack_v9_record_assert(altered,changed_receipt,copy),error=identity)
-  stopifnot(inherits(inner,'error'),identical(inner$code,'PYBENCH_REOPEN_VALIDATION_FAILED'),
-    grepl('Declared feature parameter differs from the bound matrix selection.',conditionMessage(inner),fixed=TRUE))
-  unlink(copy,recursive=TRUE)
-  stopifnot(.wb_operation_pack_v2_record_validate(path,load_payloads=TRUE)$ok)
+  path <- .wb_pack_call_path(session$staging_bundle,r$run$run_id)
+  record <- .wb_operation_pack_record_validate(path,load_payloads=TRUE)
+  ledger <- record$ledger
+  value <- record$retained_payloads$matrix
+  source <- .wb_operation_pack_v5_matrix_source(session$staging_bundle,"source")
+  stopifnot(record$ok, identical(unlist(ledger$parameters$features,use.names=FALSE),wanted),
+    identical(ledger$inputs[[1L]]$source$content_identity,source$content_identity),
+    identical(value$feature_id,wanted), identical(value$cell_id,f$selected),
+    ledger$reads[[1L]]$call_count==2L, ledger$reads[[1L]]$completion=="complete",
+    !dir.exists(file.path(path,"inputs")))
+  # The invocation must still agree with its retained feature selection.
+  file <- file.path(path,"invocation.json")
+  original <- readBin(file,"raw",n=file.info(file)$size)
+  altered <- ledger
+  altered$parameters$features <- rev(altered$parameters$features)
+  tryCatch({
+    jsonlite::write_json(altered,file,auto_unbox=TRUE,null="null",digits=NA)
+    rejected <- try(wb_session_promote_current(b,session,outputs="matrix"),silent=TRUE)
+    stopifnot(inherits(rejected,"try-error"), !"selected" %in% wb_matrices(b)$matrix_id)
+  }, finally=writeBin(original,file))
+  # Reuse the exact staged output, then its registered retained matrix.
+  child_x <- x
+  child_x$matrix <- wb_ref_run(r$run$run_id,"matrix")
+  child_x$features <- "f1"
+  child_x$output_matrix_id <- "outside_scope"
+  outside <- wb_operation_pack_sdk_run(b,"nativematrixfixture::subset_matrix_only",child_x,session=session)
+  stopifnot(!outside$ok,outside$unchanged)
+  child_x$features <- "f4"
+  child_x$output_matrix_id <- "scope_child"
+  child <- wb_session_run_op(session,b,"nativematrixfixture::subset_matrix_only",inputs=child_x)
+  session <- child$session
+  expected <- (f$values["f4",f$selected,drop=FALSE]*.25-.5)*.25-.5
+  stopifnot(identical(as.matrix(wb_slice(wb_session_view(session),"scope_child")),expected))
+  dag <- wb_session_dag(session)
+  stopifnot(any(dag$edges$from==paste0("run:",r$run$run_id) &
+    dag$edges$to==paste0("run:",child$run$run_id) & dag$edges$edge_type=="input_run_ref"))
+  wb_session_promote_current(b,session,outputs="matrix")
   wb_session_discard(session);session<-NULL
-  # Original owned input scopes remain real reusable occurrences, with further
-  # selection confined to the axes actually retained by the producer.
-  owned_x<-x;owned_x$matrix<-wb_prim_matrix_values(f$values);owned_x$output_matrix_id<-'owned_scope'
-  owned<-wb_session_run_op(wb_session_new(),b,'nativematrixfixture::subset_matrix_only',inputs=owned_x);session<-owned$session
-  ref<-owned$run$inputs$user_inputs$matrix
-  stopifnot(ref$ref_type=='native_intake')
-  child_x<-x;child_x$matrix<-ref;child_x$features<-'f1';child_x$output_matrix_id<-'outside_scope'
-  outside<-wb_operation_pack_sdk_run(b,'nativematrixfixture::subset_matrix_only',child_x,session=session)
-  stopifnot(!outside$ok,outside$unchanged,identical(outside$error$code,'PRIMITIVE_SELECTION_INVALID'))
-  child_x$features<-'f4';child_x$output_matrix_id<-'owned_scope_child'
-  child<-wb_session_run_op(session,b,'nativematrixfixture::subset_matrix_only',inputs=child_x);session<-child$session
-  scope_expected<-f$values['f4',f$selected,drop=FALSE]*.25-.5
-  stopifnot(identical(as.matrix(wb_slice(wb_session_view(session),'owned_scope_child')),scope_expected))
-  dag<-wb_session_dag(session)
-  stopifnot(any(dag$edges$from==paste0('run:',owned$run$run_id)&dag$edges$to==paste0('run:',child$run$run_id)&dag$edges$edge_type=='input_scope_ref'))
-  wb_session_promote_current(b,session,outputs='matrix');wb_session_discard(session);session<-NULL
-  child_x$output_matrix_id<-'retained_owned_scope'
-  retained<-wb_session_run_op(wb_session_new(),b,'nativematrixfixture::subset_matrix_only',inputs=child_x);session<-retained$session
-  stopifnot(identical(as.matrix(wb_slice(wb_session_view(session),'retained_owned_scope')),scope_expected))
+  child_x$matrix <- "selected"
+  child_x$output_matrix_id <- "retained_scope"
+  retained <- wb_session_run_op(wb_session_new(),b,"nativematrixfixture::subset_matrix_only",inputs=child_x)
+  session <- retained$session
+  stopifnot(identical(as.matrix(wb_slice(wb_session_view(session),"retained_scope")),expected))
   wb_session_discard(session);session<-NULL
   # Existing source guard must still authenticate the original full foundation,
   # independently of the smaller requested logical axes.
@@ -141,16 +124,13 @@ test_matrix_subset_binding_authority_contract <- function() {
   TRUE
 }
 test_matrix_subset_sdk_discovery_contract <- function() {
-  caps<-wb_operation_pack_capabilities(pack_abi_version='9')
-  stopifnot(identical(caps$minimum_scworkbench,'0.1.5'),identical(unlist(caps$operation_abis,use.names=FALSE),c('3','4','5','7','8','9')),
-    file.exists(system.file('sdk','operation-packs',caps$capabilities[[1L]]$guide,package='scworkbench')))
-  for(abi in c('5','7','8')){
-    legacy<-wb_operation_pack_capabilities(pack_abi_version=abi)
-    stopifnot(identical(legacy$schema_sha256,.wb_operation_pack_v2_file_sha256(system.file('protocol',paste0('operation-pack-v',abi,'.schema.json'),package='scworkbench'))))
-  }
+  caps <- wb_operation_pack_capabilities("R", "matrix")
+  stopifnot(length(caps$capabilities) == 1L,
+    file.exists(system.file("sdk", "operation-packs", "MATRIX_SELECTIONS.md", package="scworkbench")))
   path<-tempfile('matrix_subset_sdk_');on.exit(unlink(path,recursive=TRUE),add=TRUE)
-  result<-wb_operation_pack_scaffold(path,'scwbSubsetDiscovery','subsetdiscovery','Public Author','author@example.org',template='matrix_subset')
-  stopifnot(identical(result$pack_abi_version,'9'),wb_operation_pack_check(path,level='static')$qualified)
+  result<-wb_operation_pack_scaffold(path,'scwbSubsetDiscovery','subsetdiscovery','Public Author','author@example.org')
+  stopifnot(identical(result$contract,caps$contract),
+    identical(jsonlite::read_json(result$manifest)$operations[[1L]]$inputs[[1L]]$feature_selection_parameter,'features'),wb_operation_pack_check(path,level='static')$qualified)
   check<-wb_operation_pack_check(path,level='contract',trusted=TRUE,lib.loc=.libPaths())
   cat(paste(check$diagnostics$contract,collapse='\n'),'\n')
   stopifnot(check$qualified,check$tests$executed==1L,check$tests$passed==1L,check$tests$skipped==0L)

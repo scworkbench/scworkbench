@@ -1,17 +1,6 @@
 {
   "backend": "R",
-  "compatibility": {
-    "pack_abi": {
-      "maximum": "4",
-      "minimum": "4"
-    },
-    "scworkbench": {
-      "maximum_exclusive": "0.2.0",
-      "minimum": "0.1.0"
-    }
-  },
   "entry_point": "scwbGraphSmallFixture::register_operation_pack",
-  "identity_scheme": "scworkbench.operation_pack.canonical_json.v1",
   "namespace": "graphsmallfixture",
   "operations": [
     {
@@ -19,16 +8,16 @@
       "description": "Small forced out-of-core infrastructure fixture; no scientific claim.",
       "inputs": [
         {
-          "alignment": "cell_and_feature_ordered",
           "kind": "matrix",
           "name": "matrix",
-          "required": true
+          "required": true,
+          "participation": "selected",
+          "block_size_parameter": "chunk_size"
         }
       ],
       "name": "emit_small",
       "outputs": [
         {
-          "allocated_id_key": "result_id",
           "axis_sources": [
             {
               "input_name": "matrix",
@@ -44,11 +33,8 @@
             }
           ],
           "binding_policy": "required",
-          "category": "terminal_artifact",
           "kind": "graph",
           "name": "result",
-          "promotion_group": "result",
-          "required": true,
           "resource_budgets": {
             "max_attribute_fields": "100000",
             "max_collect_bytes": "8192",
@@ -64,23 +50,24 @@
               "max_rows": "2",
               "max_decoded_bytes": "4096"
             }
-          },
-          "storage_profile": "graph_sqlite_v1"
+          }
         },
         {
-          "allocated_id_key": "summary_id",
-          "category": "terminal_artifact",
           "kind": "obs_table",
           "name": "summary",
-          "promotion_group": "result",
-          "required": true,
-          "storage_profile": "terminal_primitive_v1",
-          "table_type": "graph_summary"
+          "table_type": "graph_summary",
+          "entity_kind": "generic"
         }
       ],
       "params_schema": {
         "additionalProperties": false,
-        "properties": {},
+        "properties": {
+          "chunk_size": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 128
+          }
+        },
         "type": "object"
       },
       "promotion_closure": {
@@ -94,10 +81,6 @@
         ]
       },
       "qualified_name": "graphsmallfixture::emit_small",
-      "replay_equivalence": {
-        "result": "exact_graph_descriptor",
-        "summary": "exact_canonical_value"
-      },
       "runner": ".emit_small",
       "title": "emit_small"
     },
@@ -106,19 +89,17 @@
       "description": "Small forced out-of-core infrastructure fixture; no scientific claim.",
       "inputs": [
         {
-          "alignment": "none",
           "kind": "graph",
           "name": "source",
           "required": true,
           "binding_policy": "required",
-          "read_mode": "bounded_partitions_v1",
-          "storage_profile": "graph_sqlite_v1"
+          "participation": "reference",
+          "source_policy": "retained_only_v1"
         }
       ],
       "name": "copy_small",
       "outputs": [
         {
-          "allocated_id_key": "result_id",
           "axis_sources": [
             {
               "input_name": "source",
@@ -149,11 +130,8 @@
             }
           ],
           "binding_policy": "required",
-          "category": "terminal_artifact",
           "kind": "graph",
           "name": "result",
-          "promotion_group": "result",
-          "required": true,
           "resource_budgets": {
             "max_attribute_fields": "100000",
             "max_collect_bytes": "8192",
@@ -169,18 +147,13 @@
               "max_rows": "2",
               "max_decoded_bytes": "4096"
             }
-          },
-          "storage_profile": "graph_sqlite_v1"
+          }
         },
         {
-          "allocated_id_key": "summary_id",
-          "category": "terminal_artifact",
           "kind": "obs_table",
           "name": "summary",
-          "promotion_group": "result",
-          "required": true,
-          "storage_profile": "terminal_primitive_v1",
-          "table_type": "graph_summary"
+          "table_type": "graph_summary",
+          "entity_kind": "generic"
         }
       ],
       "params_schema": {
@@ -199,10 +172,6 @@
         ]
       },
       "qualified_name": "graphsmallfixture::copy_small",
-      "replay_equivalence": {
-        "result": "exact_graph_descriptor",
-        "summary": "exact_canonical_value"
-      },
       "runner": ".copy_small",
       "title": "copy_small"
     },
@@ -211,19 +180,17 @@
       "description": "Small forced out-of-core infrastructure fixture; no scientific claim.",
       "inputs": [
         {
-          "alignment": "none",
           "kind": "graph",
           "name": "source",
           "required": true,
           "binding_policy": "required",
-          "read_mode": "bounded_partitions_v1",
-          "storage_profile": "graph_sqlite_v1"
+          "participation": "reference",
+          "source_policy": "retained_only_v1"
         }
       ],
       "name": "collect_small",
       "outputs": [
         {
-          "allocated_id_key": "result_id",
           "axis_sources": [
             {
               "input_name": "source",
@@ -254,11 +221,8 @@
             }
           ],
           "binding_policy": "required",
-          "category": "terminal_artifact",
           "kind": "graph",
           "name": "result",
-          "promotion_group": "result",
-          "required": true,
           "resource_budgets": {
             "max_attribute_fields": "100000",
             "max_collect_bytes": "8192",
@@ -274,18 +238,13 @@
               "max_rows": "2",
               "max_decoded_bytes": "4096"
             }
-          },
-          "storage_profile": "graph_sqlite_v1"
+          }
         },
         {
-          "allocated_id_key": "summary_id",
-          "category": "terminal_artifact",
           "kind": "obs_table",
           "name": "summary",
-          "promotion_group": "result",
-          "required": true,
-          "storage_profile": "terminal_primitive_v1",
-          "table_type": "graph_summary"
+          "table_type": "graph_summary",
+          "entity_kind": "generic"
         }
       ],
       "params_schema": {
@@ -304,18 +263,13 @@
         ]
       },
       "qualified_name": "graphsmallfixture::collect_small",
-      "replay_equivalence": {
-        "result": "exact_graph_descriptor",
-        "summary": "exact_canonical_value"
-      },
       "runner": ".collect_small",
       "title": "collect_small"
     }
   ],
-  "pack_abi_version": "4",
   "package": {
     "name": "scwbGraphSmallFixture",
     "version": "0.1.0"
   },
-  "schema_version": "scworkbench.operation_pack.v4"
+  "schema_version": "scworkbench.operation_pack.current"
 }

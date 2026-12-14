@@ -19,13 +19,14 @@ test_graph_normative_scenario_public_lifecycle_contract <- function() {
     .libPaths(old); unlink(root, recursive = TRUE)
   }, add = TRUE)
   pack <- wb_operation_pack_scaffold(file.path(root, "pack"), "scwbGraphScenarioFixture",
-    "graphscenariofixture", "Graph Fixture Author", "fixture@example.org", template = "graph")
+    "graphscenariofixture", "Graph Fixture Author", "fixture@example.org")
   manifest <- jsonlite::read_json(pack$manifest, simplifyVector = FALSE)
-  op <- manifest$operations[[1L]]
+  op <- jsonlite::read_json(
+    "tests/fixtures/ordinary-open-graph/inst/scworkbench/operation-pack.json")$operations[[1L]]
   op$name <- op$title <- "emit_scenario"; op$qualified_name <- "graphscenariofixture::emit_scenario"
   op$runner <- ".emit_scenario"
-  op$params_schema$properties <- list(case = list(type = "string",
-    enum = as.list(vapply(corpus$cases, `[[`, character(1), "id"))))
+  op$params_schema$properties$case <- list(type = "string",
+    enum = as.list(vapply(corpus$cases, `[[`, character(1), "id")))
   op$params_schema$required <- list("case")
   manifest$operations <- list(op)
   jsonlite::write_json(manifest, pack$manifest, auto_unbox = TRUE, pretty = TRUE,

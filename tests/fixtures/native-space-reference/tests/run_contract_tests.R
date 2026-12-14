@@ -46,7 +46,7 @@ query_case<-function(two){function(){
  # wb_space's plotting-compatible2D data frame deliberately names them x/y.
  observed<-wb_session_run_op(q$session,b,summary_op(two),inputs=list(fit=wb_ref_run(q$run$run_id,'result'),delta=0,min_cells=1L))
  stopifnot(observed$run$outputs$result$table$rows==2L,
-   observed$run$outputs$result$table$dimension_order==paste(colnames(expected),collapse=','))
+   observed$run$outputs$result$table$dimension_order==paste(if(two)c('x','y') else colnames(expected),collapse=','))
  promoted<-wb_session_promote_current(b,observed$session,outputs=list(
   wb_ref_run(p$run$run_id,'result'),wb_ref_run(q$run$run_id,'result'),wb_ref_run(observed$run$run_id,'result')))
  stopifnot(all(promoted$promoted$status%in%c('ok','skipped')))
@@ -57,6 +57,10 @@ query_case<-function(two){function(){
   query=space_ref('query',two),target_id='fresh_query',delta=1,min_cells=1L))
  stopifnot(identical(as.numeric(coords(wb_session_view(fresh$session),'fresh_query')),as.numeric(expected)))
  wb_session_promote_current(b,fresh$session,outputs='result');wb_session_discard(fresh$session)
+ if (two) {
+  colnames(f$expected) <- c("x","y")
+  colnames(expected) <- c("x","y")
+ }
  recipient_values(b,query_op(two),list(retained_fit=f$expected,query=f$query,
   query_shifted=expected,fresh_query=expected))
  TRUE

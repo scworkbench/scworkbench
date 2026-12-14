@@ -1,4 +1,4 @@
-# Public lifecycle regression using the existing, separately installed current
+# Public lifecycle regression using the separately installed current
 # scwbGraphPilot SDK fixture. No scientific callback is defined by this test.
 test_current_model_selected_staged_lifecycle_contract <- function(public_ancestor = TRUE) {
   registry <- getFromNamespace(".wb_operation_pack_registry", "scworkbench")

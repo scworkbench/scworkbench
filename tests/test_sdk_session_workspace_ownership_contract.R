@@ -16,9 +16,9 @@ test_sdk_failed_fresh_workspace_cleanup_contract <- function() {
    }
    cat('SDK_FRESH_FAILURE_CLEANUP_PASS explicit=',explicit,'\n',sep='')
  }
- caps <- wb_operation_pack_capabilities(pack_abi_version='8')
- stopifnot(identical(caps$staged_graph_source$guide,'STAGED_GRAPHS.md'),
-   nzchar(system.file('sdk','operation-packs',caps$staged_graph_source$guide,package='scworkbench')))
+ caps <- wb_operation_pack_capabilities("R", "graph")
+ guide <- system.file("sdk", "operation-packs", "GRAPH_GUIDE.md", package = "scworkbench")
+ stopifnot(length(caps$capabilities) == 1L, any(grepl("completed staged graph", readLines(guide))))
  TRUE
 }
 
@@ -32,6 +32,9 @@ test_sdk_existing_workspace_and_borrowed_graph_custody_contract <- function() {
    for(stage in stages)try(.wb_graph_stage_discard(stage),silent=TRUE)
    if(!is.null(b))try(wb_close_bundle(b),silent=TRUE)
    registry$packs <- previous_packs;registry$operations <- previous_ops
+   if ("scwbNativeMixedOwners" %in% loadedNamespaces() &&
+       identical(dirname(getNamespaceInfo(asNamespace("scwbNativeMixedOwners"), "path")), lib))
+     unloadNamespace("scwbNativeMixedOwners")
    .libPaths(old_lib);unlink(root,recursive=TRUE)
  },add=TRUE)
  log <- file.path(root,'install.log')

@@ -41,7 +41,8 @@ test_graph_native_matrix_real_promoted_g2_source_contract <- function() {
     "RNA_log" %in% wb_matrices(result$session$staging_bundle)$matrix_id,
     !"RNA_log" %in% wb_matrices(bundle)$matrix_id)
   wb_session_promote_current(bundle, result$session, outputs = "summary")
-  stopifnot(DBI::dbGetQuery(bundle$con, "SELECT COUNT(*) n FROM matrix_cells WHERE matrix_id='RNA_log';")$n[[1L]] == 0L,
+  stopifnot(identical(DBI::dbGetQuery(bundle$con,
+    "SELECT cell_id FROM matrix_cells WHERE matrix_id='RNA_log' ORDER BY rowid;")$cell_id, cells),
     identical(wb_cells_with_matrix(bundle, "RNA_log"), cells))
   selected <- scworkbench:::.wb_graph_matrix_retained_selector(bundle, "RNA_log", policy, ref)
   snapshot <- scworkbench:::.wb_graph_matrix_retained_snapshot(bundle, selected, policy)

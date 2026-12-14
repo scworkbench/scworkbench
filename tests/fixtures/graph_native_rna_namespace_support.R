@@ -6,8 +6,8 @@ graph_native_rna_fixture_source <- function() {
   root <- normalizePath(root, mustWork = TRUE)
   head <- system2("git", c("-C", shQuote(root), "rev-parse", "HEAD"), stdout = TRUE)
   if (!is.null(attr(head, "status")) ||
-      !identical(head, "151dd29211b219343dce6247c5e48fc932b4c83d"))
-    stop("Graph RNA fixture requires scwbRNA commit 151dd29211b219343dce6247c5e48fc932b4c83d.")
+      !identical(head, "b53f84b604ca6435540549ff1567cd2340249f41"))
+    stop("Graph RNA fixture requires scwbRNA commit b53f84b604ca6435540549ff1567cd2340249f41.")
   dirty <- system2("git", c("-C", shQuote(root), "status", "--porcelain"), stdout = TRUE)
   if (!is.null(attr(dirty, "status")) || length(dirty))
     stop("Graph RNA fixture requires a clean scwbRNA checkout.")

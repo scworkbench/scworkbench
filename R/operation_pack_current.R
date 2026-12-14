@@ -497,8 +497,14 @@
     definition <- .wb_operation_pack_v2_catalog_definition(op)
     definition$current_definition <- op
     definition$replay_equivalence <- op$replay_equivalence
+    # A table summary of reference spaces consumes their complete axes.
+    # An explicit session selection cannot restrict those reference inputs.
+    table_summary <- length(op$inputs) > 0L &&
+      all(vapply(op$inputs, function(x) x$kind %in% c("space", "space_2d") &&
+        x$participation == "reference", logical(1))) &&
+      all(vapply(op$outputs, function(x) x$kind == "obs_table", logical(1)))
     definition$cell_axis_policy <- if (!any(vapply(op$registry_reads %||% list(), function(x) x$kind == "session_cell_axis", logical(1))) &&
-      all(vapply(op$inputs, function(x) x$kind %in% c("feature_table", "obs_table", "path_2d_family", "graph"), logical(1)))) "none" else "required"
+      (table_summary || all(vapply(op$inputs, function(x) x$kind %in% c("feature_table", "obs_table", "path_2d_family", "graph"), logical(1))))) "none" else "required"
     definition$coverage <- stats::setNames(lapply(op$inputs, function(x)
       if (x$participation == "reference") "reference_only" else "cell_indexed"),
       vapply(op$inputs, `[[`, character(1), "name"))
@@ -562,7 +568,12 @@
         for (field in c("weight", "value", "distance")) .wb_operation_pack_assert(is.null(value[[field]]) ||
           (is.double(value[[field]]) && length(value[[field]]) == n),
           "PRIMITIVE_INPUT_INVALID", "Relation numeric fields must retain native doubles and exact rows.")
-        index <- if (input$participation == "reference") seq_len(n) else which(ids %in% effective_cells)
+        # Keep all fields aligned in selected cell order, preserving the
+        # original order of multiple relation keys within each cell.
+        index <- if (input$participation == "reference") seq_len(n) else {
+          rank <- match(ids, effective_cells)
+          order(rank, na.last = NA, method = "radix")
+        }
         for (field in c("key", "cell_id", "weight", "value", "distance"))
           if (!is.null(value[[field]])) value[[field]] <- value[[field]][index]
         return(value)
@@ -1135,6 +1146,9 @@
     !is.null(value) && identical(value$matrix_id, primitive$matrix_id) &&
     identical(value$feature_id, primitive$feature_id) && identical(value$cell_id, primitive$cell_id),
     "PRIMITIVE_OUTPUT_INVALID", "Retained matrix differs from its actual completed invocation output.")
+  .wb_operation_pack_assert(identical(info$layer[[1L]],
+    .wb_matrix_layer_checked(value$meta[[.wb_matrix_layer_field()]])$layer),
+    "PRIMITIVE_OUTPUT_LAYER_INVALID", "Registered matrix layer differs from its completed output.")
   invisible(relative)
 }
 

@@ -30,14 +30,13 @@ test_phase8_primitive_exchange_inventory_contract <- function() {
     stringsAsFactors = FALSE)
   catalog <- wb_primitive_catalog_semantic()$primitives
   catalog_kinds <- vapply(catalog, `[[`, character(1), "primitive_kind")
-  schema <- jsonlite::read_json("inst/protocol/operation-pack-v2.schema.json",
-    simplifyVector = FALSE)
-  schema_kinds <- unlist(schema$`$defs`$primitive_kind$enum,
-    use.names = FALSE)
-  graph_schema <- jsonlite::read_json("inst/protocol/operation-pack-v4.schema.json",
-    simplifyVector = FALSE)
-  graph_schema_kinds <- unlist(graph_schema$`$defs`$primitive_kind$enum,
-    use.names = FALSE)
+  schema <- jsonlite::read_json("inst/protocol/operation-contract.schema.json")
+  kinds <- function(role) unlist(lapply(schema$`$defs`[[role]]$oneOf, function(branch) {
+    kind <- branch$properties$kind
+    c(kind$const, unlist(kind$enum))
+  }), use.names = FALSE)
+  input_kinds <- kinds("input")
+  output_kinds <- kinds("output")
   legacy_kinds <- c("matrix", "space", "space_2d", "cell_vector",
     "cell_vector_family", "feature_table", "obs_table", "model_ref",
     "relation_family", "path_2d_family", "space_path_family")
@@ -45,12 +44,11 @@ test_phase8_primitive_exchange_inventory_contract <- function() {
   stopifnot(
     nrow(inventory) == 12L,
     !anyDuplicated(inventory$primitive_kind),
-    identical(schema_kinds, legacy_kinds),
-    identical(graph_schema_kinds, c(legacy_kinds, "graph")),
-    !"graph" %in% schema_kinds,
+    setequal(input_kinds, c(legacy_kinds, "graph")),
+    setequal(output_kinds, c(input_kinds, "cell_set_family_admission")),
     setequal(inventory$primitive_kind, catalog_kinds),
-    setequal(inventory$primitive_kind[inventory$minimum_pack_abi_version == 2L], schema_kinds),
-    setequal(inventory$primitive_kind, graph_schema_kinds),
+    setequal(inventory$primitive_kind[inventory$minimum_pack_abi_version == 2L], legacy_kinds),
+    setequal(inventory$primitive_kind, input_kinds),
     nrow(graph) == 1L, graph$minimum_pack_abi_version == 4L,
     graph$r_read == "issued_bounded_component_cursor",
     graph$r_write == "granted_open_graph_write_part_finish",
@@ -91,6 +89,26 @@ test_phase8_test_ownership_inventory_contract <- function() {
       is.call(expr[[3L]]) && identical(expr[[3L]][[1L]], as.name("function")),
       parsed), function(expr) as.character(expr[[2L]]), character(1))
   }), use.names = FALSE)
+  # Keep the Phase 8 snapshot immutable. Later additions and removals are
+  # explicit so an unclassified change cannot silently acquire ownership.
+  changes <- read.csv("inst/phase8/current_contract_changes.csv", stringsAsFactors = FALSE)
+  retired <- subset(changes, change == "removed")
+  added <- subset(changes, change == "added")
+  stopifnot(!anyDuplicated(changes$test_identity), all(changes$owner == "core_engine"),
+    all(changes$change %in% c("added", "removed")),
+    identical(retired$source_path, current$source_path[match(retired$test_identity, current$test_identity)]),
+    !any(added$test_identity %in% current$test_identity))
+  active <- rbind(current[!current$test_identity %in% retired$test_identity,
+    c("test_identity", "source_path")], added[c("test_identity", "source_path")])
+  helpers$.phase8_assert_classified_discovery(discovered, active$test_identity)
+  stopifnot(identical(sort(unique(active$source_path)), files))
+  for (path in files) {
+    defs <- Filter(function(x) is.call(x) && identical(x[[1L]], as.name("<-")) &&
+      is.symbol(x[[2L]]) && is.call(x[[3L]]) && identical(x[[3L]][[1L]], as.name("function")), parse(path))
+    names_in_file <- vapply(defs, function(x) as.character(x[[2L]]), "")
+    stopifnot(setequal(grep("^test_", names_in_file, value = TRUE),
+      active$test_identity[active$source_path == path]))
+  }
   sdk_tests <- paste0("test_operation_pack_sdk_", c("scaffold_safety",
     "manifest_negatives", "catalog_coverage", "case_accounting",
     "installed_contract", "installed_tutorial", "activation_negatives"))
@@ -129,8 +147,6 @@ test_phase8_test_ownership_inventory_contract <- function() {
     all(additions$ownership_decision_commit == "441297513b9a1b41fae23764c9a85c3b129cf0b7"),
     all(additions$source_checkpoint_commit == "441297513b9a1b41fae23764c9a85c3b129cf0b7"),
     !anyDuplicated(current$test_identity),
-    identical(sort(current$test_identity), sort(discovered)),
-    identical(sort(unique(current$source_path)), files),
     all(nzchar(current$key_assertions)),
     all(current$owner == "core_engine"),
     all(current$disposition == "retain_core"),

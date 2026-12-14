@@ -1,7 +1,10 @@
 # Test-only adversarial values exercise core axis/publication admission.
 .space_result <- function(x,params,two=FALSE) {
   values<-x$values
-  if(two)values<-values[,1:2,drop=FALSE]
+  if(two) {
+    values <- values[,1:2,drop=FALSE]
+    colnames(values) <- c("x", "y")
+  }
   values<-values+params$delta
   if(params$attack=='nonfinite')values[1,1]<-Inf
   if(params$attack=='wrong_cells')values<-values[rev(seq_len(nrow(values))),,drop=FALSE]

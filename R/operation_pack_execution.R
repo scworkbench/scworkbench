@@ -92,7 +92,8 @@
     .wb_operation_pack_v2_fault("published", transition_id = transition_id)
     graph_return_stages <- list()
     on.exit(if (!published) for (owned_stage in graph_return_stages) .wb_graph_stage_discard(owned_stage), add = TRUE)
-    reopen <- .wb_operation_pack_record_validate(final, load_payloads = TRUE)
+    reopen <- .wb_operation_pack_record_validate(final, load_payloads = TRUE,
+        .graph_connections = .wb_graph_bundle_connections(bundle))
     if (!isTRUE(reopen$ok))
         .wb_operation_pack_v2_error("PYBENCH_REOPEN_VALIDATION_FAILED", paste0("Fresh transition reopen failed: ", reopen$code,
             if (!is.null(reopen$output))

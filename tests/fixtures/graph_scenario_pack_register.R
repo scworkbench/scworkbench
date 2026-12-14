@@ -1,7 +1,7 @@
 .emit_scenario <- function(readers, writers, params, context) {
   # Authentication is core-owned. This fixture consumes the declared input,
   # then emits an ordinary scientific constant from its own installed assets.
-  invisible(readers$matrix())
+  invisible(readers$chunks(cells = context$effective_cells))
   corpus <- jsonlite::read_json(system.file("scenarios.json",
     package = "scwbGraphScenarioFixture"), simplifyVector = FALSE)
   selected <- Filter(function(case) case$id == params$case, corpus$cases)

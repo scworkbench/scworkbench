@@ -1,23 +1,11 @@
 {
-  "schema_version": "scworkbench.operation_pack.v9",
-  "pack_abi_version": "9",
-  "identity_scheme": "scworkbench.operation_pack.canonical_json.v1",
+  "schema_version": "scworkbench.operation_pack.current",
   "namespace": "nativemixed",
   "package": {
     "name": "scwbNativeMixedOwners",
     "version": "0.1.0"
   },
   "backend": "R",
-  "compatibility": {
-    "scworkbench": {
-      "minimum": "0.1.5",
-      "maximum_exclusive": "0.2.0"
-    },
-    "pack_abi": {
-      "minimum": "9",
-      "maximum": "9"
-    }
-  },
   "entry_point": "scwbNativeMixedOwners::register_operation_pack",
   "operations": [
     {
@@ -25,23 +13,20 @@
       "description": "Public ABI4 graph SDK reference; no scientific interpretation is asserted.",
       "inputs": [
         {
-          "alignment": "cell_and_feature_ordered",
           "kind": "matrix",
           "name": "matrix",
-          "required": true
+          "required": true,
+          "participation": "selected",
+          "block_size_parameter": "chunk_size"
         }
       ],
       "name": "matrix_to_graph",
       "outputs": [
         {
-          "allocated_id_key": "result_id",
           "axis_sources": [],
           "binding_policy": "optional",
-          "category": "terminal_artifact",
           "kind": "graph",
           "name": "result",
-          "promotion_group": "result",
-          "required": true,
           "resource_budgets": {
             "max_attribute_fields": "100000",
             "max_collect_bytes": "16777216",
@@ -57,13 +42,18 @@
               "max_decoded_bytes": "1048576",
               "max_rows": "4096"
             }
-          },
-          "storage_profile": "graph_sqlite_v1"
+          }
         }
       ],
       "params_schema": {
         "additionalProperties": false,
-        "properties": {},
+        "properties": {
+          "chunk_size": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 128
+          }
+        },
         "type": "object"
       },
       "promotion_closure": {
@@ -72,9 +62,6 @@
         ]
       },
       "qualified_name": "nativemixed::matrix_to_graph",
-      "replay_equivalence": {
-        "result": "exact_graph_descriptor"
-      },
       "runner": ".matrix_to_graph",
       "title": "matrix_to_graph"
     },
@@ -83,26 +70,21 @@
       "description": "Public ABI4 graph SDK reference; no scientific interpretation is asserted.",
       "inputs": [
         {
-          "alignment": "none",
           "binding_policy": "optional",
           "kind": "graph",
           "name": "source",
-          "read_mode": "bounded_partitions_v1",
           "required": true,
-          "storage_profile": "graph_sqlite_v1"
+          "participation": "reference",
+          "source_policy": "retained_only_v1"
         }
       ],
       "name": "graph_to_table",
       "outputs": [
         {
-          "allocated_id_key": "summary_id",
-          "category": "terminal_artifact",
           "kind": "obs_table",
           "name": "summary",
-          "promotion_group": "summary",
-          "required": true,
-          "storage_profile": "terminal_primitive_v1",
-          "table_type": "graph_summary"
+          "table_type": "graph_summary",
+          "entity_kind": "generic"
         }
       ],
       "params_schema": {
@@ -116,9 +98,6 @@
         ]
       },
       "qualified_name": "nativemixed::graph_to_table",
-      "replay_equivalence": {
-        "summary": "exact_canonical_value"
-      },
       "runner": ".graph_to_table",
       "title": "graph_to_table"
     },
@@ -127,25 +106,23 @@
       "description": "Public ABI4 graph SDK reference; no scientific interpretation is asserted.",
       "inputs": [
         {
-          "alignment": "none",
           "binding_policy": "forbidden",
           "kind": "graph",
           "name": "source",
-          "read_mode": "bounded_partitions_v1",
           "required": true,
-          "storage_profile": "graph_sqlite_v1"
+          "participation": "reference",
+          "source_policy": "retained_only_v1"
         },
         {
           "name": "metadata",
           "kind": "cell_vector",
           "required": true,
-          "alignment": "cell_ordered"
+          "participation": "selected"
         }
       ],
       "name": "graph_and_cell_metadata",
       "outputs": [
         {
-          "allocated_id_key": "result_id",
           "axis_sources": [
             {
               "input_name": "metadata",
@@ -155,11 +132,8 @@
             }
           ],
           "binding_policy": "required",
-          "category": "terminal_artifact",
           "kind": "graph",
           "name": "result",
-          "promotion_group": "result",
-          "required": true,
           "resource_budgets": {
             "max_attribute_fields": "100000",
             "max_collect_bytes": "16777216",
@@ -175,18 +149,13 @@
               "max_decoded_bytes": "1048576",
               "max_rows": "4096"
             }
-          },
-          "storage_profile": "graph_sqlite_v1"
+          }
         },
         {
-          "allocated_id_key": "summary_id",
-          "category": "terminal_artifact",
           "kind": "obs_table",
           "name": "summary",
-          "promotion_group": "result",
-          "required": true,
-          "storage_profile": "terminal_primitive_v1",
-          "table_type": "graph_summary"
+          "table_type": "graph_summary",
+          "entity_kind": "generic"
         }
       ],
       "params_schema": {
@@ -205,18 +174,8 @@
         ]
       },
       "qualified_name": "nativemixed::graph_and_cell_metadata",
-      "replay_equivalence": {
-        "result": "exact_graph_descriptor",
-        "summary": "exact_canonical_value"
-      },
       "runner": ".graph_and_cell_metadata",
-      "title": "graph_and_cell_metadata",
-      "dimension_policies": [
-        {
-          "output": "summary",
-          "policy": "data_dependent_table_v1"
-        }
-      ]
+      "title": "graph_and_cell_metadata"
     },
     {
       "name": "scale_matrix",
@@ -224,17 +183,12 @@
       "title": "Scale a logical matrix",
       "description": "Finite per-block scaling through core primitive readers and writers.",
       "runner": ".scale_matrix",
-      "cell_axis_policy": "selected",
-      "trust_policy": "stable_foundation_inputs_v1",
       "inputs": [
         {
           "name": "matrix",
           "kind": "matrix",
           "required": true,
-          "alignment": "cell_and_feature_ordered",
-          "participation": "cell_filter",
-          "access": "logical_cell_blocks_v1",
-          "reference_policy": "optional_current_provenance_v1",
+          "participation": "selected",
           "block_size_parameter": "chunk_size"
         }
       ],
@@ -244,10 +198,7 @@
           "kind": "matrix",
           "axis_source": "matrix",
           "matrix_id_parameter": "output_matrix_id",
-          "layer": "scaled",
-          "depends_on": [
-            "matrix"
-          ]
+          "layer": "scaled"
         }
       ],
       "params_schema": {
@@ -297,19 +248,15 @@
           "name": "x",
           "kind": "cell_vector",
           "required": true,
-          "alignment": "cell_ordered"
+          "participation": "selected"
         }
       ],
       "outputs": [
         {
           "name": "result",
-          "category": "terminal_artifact",
           "kind": "cell_vector",
-          "storage_profile": "terminal_primitive_v1",
-          "allocated_id_key": "result_id",
-          "required": true,
-          "promotion_group": "result",
-          "value_kind": "continuous"
+          "value_kind": "continuous",
+          "axis_source": "x"
         }
       ],
       "params_schema": {
@@ -327,9 +274,6 @@
         "result": [
           "result"
         ]
-      },
-      "replay_equivalence": {
-        "result": "exact_canonical_value"
       }
     },
     {
@@ -338,26 +282,19 @@
       "title": "staged_table",
       "description": "Tiny exact public obs_table qualification.",
       "runner": ".graph_table_scale",
-      "cell_axis_policy": "none",
-      "trust_policy": "stable_foundation_inputs_v1",
       "inputs": [
         {
           "name": "x",
           "kind": "obs_table",
           "required": true,
-          "alignment": "none",
           "participation": "reference",
-          "access": "whole_owned_primitive_v1",
-          "reference_policy": "current_staged_or_retained_v1"
+          "reference_policy": "completed_producer_bound_v1"
         }
       ],
       "outputs": [
         {
           "name": "result",
           "kind": "obs_table",
-          "depends_on": [
-            "x"
-          ],
           "table_type": "native_public",
           "entity_kind": "group"
         }
@@ -382,27 +319,21 @@
       "description": "Public ABI4 graph SDK reference; no scientific interpretation is asserted.",
       "inputs": [
         {
-          "alignment": "none",
           "binding_policy": "optional",
           "kind": "graph",
           "name": "source",
-          "read_mode": "bounded_partitions_v1",
           "required": true,
-          "storage_profile": "graph_sqlite_v1",
-          "source_policy": "completed_staged_or_retained_v1"
+          "source_policy": "completed_staged_or_retained_v1",
+          "participation": "reference"
         }
       ],
       "name": "staged_graph_to_table",
       "outputs": [
         {
-          "allocated_id_key": "summary_id",
-          "category": "terminal_artifact",
           "kind": "obs_table",
           "name": "summary",
-          "promotion_group": "summary",
-          "required": true,
-          "storage_profile": "terminal_primitive_v1",
-          "table_type": "graph_summary"
+          "table_type": "graph_summary",
+          "entity_kind": "generic"
         }
       ],
       "params_schema": {
@@ -416,9 +347,6 @@
         ]
       },
       "qualified_name": "nativemixed::staged_graph_to_table",
-      "replay_equivalence": {
-        "summary": "exact_canonical_value"
-      },
       "runner": ".staged_graph_to_table",
       "title": "graph_to_table"
     },
@@ -427,26 +355,23 @@
       "description": "Public ABI4 graph SDK reference; no scientific interpretation is asserted.",
       "inputs": [
         {
-          "alignment": "none",
           "binding_policy": "forbidden",
           "kind": "graph",
           "name": "source",
-          "read_mode": "bounded_partitions_v1",
           "required": true,
-          "storage_profile": "graph_sqlite_v1",
-          "source_policy": "completed_staged_or_retained_v1"
+          "source_policy": "completed_staged_or_retained_v1",
+          "participation": "reference"
         },
         {
           "name": "metadata",
           "kind": "cell_vector",
           "required": true,
-          "alignment": "cell_ordered"
+          "participation": "selected"
         }
       ],
       "name": "staged_graph_and_cell_metadata",
       "outputs": [
         {
-          "allocated_id_key": "result_id",
           "axis_sources": [
             {
               "input_name": "metadata",
@@ -456,11 +381,8 @@
             }
           ],
           "binding_policy": "required",
-          "category": "terminal_artifact",
           "kind": "graph",
           "name": "result",
-          "promotion_group": "result",
-          "required": true,
           "resource_budgets": {
             "max_attribute_fields": "100000",
             "max_collect_bytes": "16777216",
@@ -476,18 +398,13 @@
               "max_decoded_bytes": "1048576",
               "max_rows": "4096"
             }
-          },
-          "storage_profile": "graph_sqlite_v1"
+          }
         },
         {
-          "allocated_id_key": "summary_id",
-          "category": "terminal_artifact",
           "kind": "obs_table",
           "name": "summary",
-          "promotion_group": "result",
-          "required": true,
-          "storage_profile": "terminal_primitive_v1",
-          "table_type": "graph_summary"
+          "table_type": "graph_summary",
+          "entity_kind": "generic"
         }
       ],
       "params_schema": {
@@ -506,45 +423,29 @@
         ]
       },
       "qualified_name": "nativemixed::staged_graph_and_cell_metadata",
-      "replay_equivalence": {
-        "result": "exact_graph_descriptor",
-        "summary": "exact_canonical_value"
-      },
       "runner": ".staged_graph_and_cell_metadata",
-      "title": "graph_and_cell_metadata",
-      "dimension_policies": [
-        {
-          "output": "summary",
-          "policy": "data_dependent_table_v1"
-        }
-      ]
+      "title": "graph_and_cell_metadata"
     },
     {
       "dependencies": [],
       "description": "Public ABI4 graph SDK reference; no scientific interpretation is asserted.",
       "inputs": [
         {
-          "alignment": "none",
           "binding_policy": "forbidden",
           "kind": "graph",
           "name": "source",
-          "read_mode": "bounded_partitions_v1",
           "required": true,
-          "storage_profile": "graph_sqlite_v1",
-          "source_policy": "completed_staged_or_retained_v1"
+          "source_policy": "completed_staged_or_retained_v1",
+          "participation": "reference"
         }
       ],
       "name": "transform_graph",
       "outputs": [
         {
-          "allocated_id_key": "result_id",
           "axis_sources": [],
           "binding_policy": "forbidden",
-          "category": "terminal_artifact",
           "kind": "graph",
           "name": "result",
-          "promotion_group": "result",
-          "required": true,
           "resource_budgets": {
             "max_attribute_fields": "100000",
             "max_collect_bytes": "16777216",
@@ -560,8 +461,7 @@
               "max_decoded_bytes": "1048576",
               "max_rows": "4096"
             }
-          },
-          "storage_profile": "graph_sqlite_v1"
+          }
         }
       ],
       "params_schema": {
@@ -575,9 +475,6 @@
         ]
       },
       "qualified_name": "nativemixed::transform_graph",
-      "replay_equivalence": {
-        "result": "exact_graph_descriptor"
-      },
       "runner": ".transform_graph",
       "title": "transform_graph"
     },
@@ -586,20 +483,17 @@
       "description": "Public ABI4 graph SDK reference; no scientific interpretation is asserted.",
       "inputs": [
         {
-          "alignment": "none",
           "binding_policy": "required",
           "kind": "graph",
           "name": "source",
-          "read_mode": "bounded_partitions_v1",
           "required": true,
-          "storage_profile": "graph_sqlite_v1",
-          "source_policy": "completed_staged_or_retained_v1"
+          "source_policy": "completed_staged_or_retained_v1",
+          "participation": "reference"
         }
       ],
       "name": "transform_bound_graph",
       "outputs": [
         {
-          "allocated_id_key": "result_id",
           "axis_sources": [
             {
               "input_name": "source",
@@ -612,11 +506,8 @@
             }
           ],
           "binding_policy": "required",
-          "category": "terminal_artifact",
           "kind": "graph",
           "name": "result",
-          "promotion_group": "result",
-          "required": true,
           "resource_budgets": {
             "max_attribute_fields": "100000",
             "max_collect_bytes": "16777216",
@@ -632,8 +523,7 @@
               "max_decoded_bytes": "1048576",
               "max_rows": "4096"
             }
-          },
-          "storage_profile": "graph_sqlite_v1"
+          }
         }
       ],
       "params_schema": {
@@ -647,9 +537,6 @@
         ]
       },
       "qualified_name": "nativemixed::transform_bound_graph",
-      "replay_equivalence": {
-        "result": "exact_graph_descriptor"
-      },
       "runner": ".transform_bound_graph",
       "title": "transform_bound_graph"
     },
@@ -658,27 +545,21 @@
       "description": "Public ABI4 graph SDK reference; no scientific interpretation is asserted.",
       "inputs": [
         {
-          "alignment": "none",
           "binding_policy": "optional",
           "kind": "graph",
           "name": "source",
-          "read_mode": "bounded_partitions_v1",
           "required": true,
-          "storage_profile": "graph_sqlite_v1",
-          "source_policy": "completed_staged_or_retained_v1"
+          "source_policy": "completed_staged_or_retained_v1",
+          "participation": "reference"
         }
       ],
       "name": "incomplete_graph",
       "outputs": [
         {
-          "allocated_id_key": "summary_id",
-          "category": "terminal_artifact",
           "kind": "obs_table",
           "name": "summary",
-          "promotion_group": "summary",
-          "required": true,
-          "storage_profile": "terminal_primitive_v1",
-          "table_type": "graph_summary"
+          "table_type": "graph_summary",
+          "entity_kind": "generic"
         }
       ],
       "params_schema": {
@@ -692,9 +573,6 @@
         ]
       },
       "qualified_name": "nativemixed::incomplete_graph",
-      "replay_equivalence": {
-        "summary": "exact_canonical_value"
-      },
       "runner": ".incomplete_graph",
       "title": "incomplete_graph"
     },
@@ -703,27 +581,21 @@
       "description": "Public ABI4 graph SDK reference; no scientific interpretation is asserted.",
       "inputs": [
         {
-          "alignment": "none",
           "binding_policy": "optional",
           "kind": "graph",
           "name": "source",
-          "read_mode": "bounded_partitions_v1",
           "required": true,
-          "storage_profile": "graph_sqlite_v1",
-          "source_policy": "completed_staged_or_retained_v1"
+          "source_policy": "completed_staged_or_retained_v1",
+          "participation": "reference"
         }
       ],
       "name": "retired_graph",
       "outputs": [
         {
-          "allocated_id_key": "summary_id",
-          "category": "terminal_artifact",
           "kind": "obs_table",
           "name": "summary",
-          "promotion_group": "summary",
-          "required": true,
-          "storage_profile": "terminal_primitive_v1",
-          "table_type": "graph_summary"
+          "table_type": "graph_summary",
+          "entity_kind": "generic"
         }
       ],
       "params_schema": {
@@ -737,9 +609,6 @@
         ]
       },
       "qualified_name": "nativemixed::retired_graph",
-      "replay_equivalence": {
-        "summary": "exact_canonical_value"
-      },
       "runner": ".retired_graph",
       "title": "retired_graph"
     },
@@ -748,23 +617,20 @@
       "description": "Public ABI4 graph SDK reference; no scientific interpretation is asserted.",
       "inputs": [
         {
-          "alignment": "cell_and_feature_ordered",
           "kind": "matrix",
           "name": "matrix",
-          "required": true
+          "required": true,
+          "participation": "selected",
+          "block_size_parameter": "chunk_size"
         }
       ],
       "name": "matrix_to_topology",
       "outputs": [
         {
-          "allocated_id_key": "result_id",
           "axis_sources": [],
           "binding_policy": "optional",
-          "category": "terminal_artifact",
           "kind": "graph",
           "name": "result",
-          "promotion_group": "result",
-          "required": true,
           "resource_budgets": {
             "max_attribute_fields": "100000",
             "max_collect_bytes": "16777216",
@@ -780,13 +646,18 @@
               "max_decoded_bytes": "1048576",
               "max_rows": "4096"
             }
-          },
-          "storage_profile": "graph_sqlite_v1"
+          }
         }
       ],
       "params_schema": {
         "additionalProperties": false,
-        "properties": {},
+        "properties": {
+          "chunk_size": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 128
+          }
+        },
         "type": "object"
       },
       "promotion_closure": {
@@ -795,9 +666,6 @@
         ]
       },
       "qualified_name": "nativemixed::matrix_to_topology",
-      "replay_equivalence": {
-        "result": "exact_graph_descriptor"
-      },
       "runner": ".matrix_to_topology",
       "title": "matrix_to_topology"
     },
@@ -807,16 +675,12 @@
       "title": "staged_table",
       "description": "Tiny exact public obs_table qualification.",
       "runner": ".graph_table_scale",
-      "cell_axis_policy": "none",
-      "trust_policy": "stable_foundation_inputs_v1",
       "inputs": [
         {
           "name": "x",
           "kind": "obs_table",
           "required": true,
-          "alignment": "none",
           "participation": "reference",
-          "access": "whole_owned_primitive_v1",
           "reference_policy": "current_provenance_bound_v1"
         }
       ],
@@ -824,9 +688,6 @@
         {
           "name": "result",
           "kind": "obs_table",
-          "depends_on": [
-            "x"
-          ],
           "table_type": "native_public",
           "entity_kind": "group"
         }
@@ -852,17 +713,12 @@
       "title": "Scale a logical matrix",
       "description": "Finite per-block scaling through core primitive readers and writers.",
       "runner": ".scale_matrix",
-      "cell_axis_policy": "selected",
-      "trust_policy": "stable_foundation_inputs_v1",
       "inputs": [
         {
           "name": "matrix",
           "kind": "matrix",
           "required": true,
-          "alignment": "cell_and_feature_ordered",
-          "participation": "cell_filter",
-          "access": "logical_cell_blocks_v1",
-          "reference_policy": "optional_current_provenance_v1",
+          "participation": "selected",
           "block_size_parameter": "chunk_size",
           "feature_selection_parameter": "features"
         }
@@ -873,10 +729,7 @@
           "kind": "matrix",
           "axis_source": "matrix",
           "matrix_id_parameter": "output_matrix_id",
-          "layer": "scaled",
-          "depends_on": [
-            "matrix"
-          ]
+          "layer": "scaled"
         }
       ],
       "params_schema": {
@@ -925,22 +778,5 @@
       },
       "dependencies": []
     }
-  ],
-  "operation_abis": {
-    "nativemixed::matrix_to_graph": "4",
-    "nativemixed::graph_to_table": "4",
-    "nativemixed::graph_and_cell_metadata": "4",
-    "nativemixed::scale_matrix": "5",
-    "nativemixed::shift_vector": "3",
-    "nativemixed::graph_table_scale": "7",
-    "nativemixed::staged_graph_to_table": "8",
-    "nativemixed::staged_graph_and_cell_metadata": "8",
-    "nativemixed::transform_graph": "8",
-    "nativemixed::transform_bound_graph": "8",
-    "nativemixed::incomplete_graph": "8",
-    "nativemixed::retired_graph": "8",
-    "nativemixed::matrix_to_topology": "8",
-    "nativemixed::strict_graph_table_scale": "7",
-    "nativemixed::subset_matrix": "9"
-  }
+  ]
 }

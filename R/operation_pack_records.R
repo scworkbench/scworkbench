@@ -881,6 +881,16 @@
                 if (!.wb_pack_call_matches(ledger, calls$op_name[[i]], params, contract$interface$source_pack, inputs, value$cell_id))
                   return(fail("invocation_selection_mismatch"))
             }
+        layer <- tryCatch(.wb_matrix_layer_checked(value$meta[[.wb_matrix_layer_field()]]), error = identity)
+        if (inherits(layer, "error")) return(fail("invalid_matrix_layer"))
+        if (!is.null(bundle)) {
+            # A replaced output no longer owns the current registry row.
+            row <- DBI::dbGetQuery(bundle$con, "SELECT layer, path FROM matrices WHERE matrix_id=?;",
+                params = list(value$matrix_id))
+            owner <- file.path(.wb_path_relative_to_root(path, bundle$dir), "outputs", output$name, "fragments", "")
+            if (nrow(row) && startsWith(row$path[[1L]], owner) && !identical(row$layer[[1L]], layer$layer))
+                return(fail("matrix_layer_mismatch"))
+        }
         manifest <- value$fragment_manifest
         cursor <- 1L
         for (part in manifest$fragments) {

@@ -65,7 +65,8 @@ test_computed_matrix_publication_lifecycle <- function() {
   s <- second$session
   p <- wb_session_promote_current(b,s,outputs="summary")
   stopifnot(all(p$promoted$status %in% c("ok","skipped")),
-    sum(p$promoted$status=="ok")==1L,
+    sum(p$promoted$status=="ok" & !is.na(p$promoted$artifact_id))==1L,
+    all(c("matrix", "summary") %in% p$promoted$output[p$promoted$status=="ok"]),
     identical(as.matrix(wb_slice(b,"second")),(f$x*.25-.5)*.25-.5),
     identical(wb_matrix_info(b,"computed")$layer[[1]],"continuous_scores"),
     identical(wb_matrix_info(b,"second")$layer[[1]],"second_scores"),
@@ -102,9 +103,9 @@ test_computed_matrix_declaration_rejection <- function() {
   good<-wb_matrix_layer_semantics("relative_expression")
   .computed_error(.wb_matrix_layer_checked(c(good,list(extra=TRUE))))
   .computed_error(.wb_matrix_layer_checked(list(schema="v0",layer="x")))
-  path<-file.path(getwd(),"tests/fixtures/computed-matrix-publication/inst/scworkbench/operation-pack.json")
+  path<-file.path(getwd(),"tests/fixtures/computed_matrix_layer_admission.json")
   manifest<-jsonlite::read_json(path)
-  operation<-manifest$operations[[3]]
+  operation<-manifest$operation
   stopifnot(isTRUE(.wb_operation_pack_v3_matrix_layer_admission(manifest,operation)))
   for(case in c("probe","optional","duplicate","ordinary","backend","version")) {
     m<-manifest;o<-operation
@@ -184,7 +185,7 @@ test_computed_matrix_selected_axis_and_retention <- function() {
     members=DBI::dbGetQuery(bundle$con,"SELECT * FROM matrix_cells ORDER BY matrix_id,cell_id"),
     fragments=DBI::dbGetQuery(bundle$con,"SELECT * FROM matrix_fragments ORDER BY fragment_id"),
     artifacts=wb_art_list(bundle)$artifact_id,
-    files=sort(list.files(file.path(bundle$dir,"operation_pack_v2"),recursive=TRUE)))
+    files=sort(list.files(file.path(bundle$dir,"operation_calls"),recursive=TRUE)))
   before<-snapshot(stage$bundle)
   DBI::dbExecute(stage$bundle$con,paste0("CREATE TRIGGER computed_membership_fault ",
     "BEFORE INSERT ON matrix_cells WHEN NEW.matrix_id='computed' BEGIN ",
@@ -233,12 +234,12 @@ test_computed_matrix_semantic_tamper_rejection <- function() {
   DBI::dbExecute(b$con,"UPDATE matrices SET layer='wrong' WHERE matrix_id='computed'")
   .computed_error(.wb_operation_pack_v2_assert_recipient(b),"layer")
   DBI::dbExecute(b$con,"UPDATE matrices SET layer='continuous_scores' WHERE matrix_id='computed'")
-  records<-list.dirs(file.path(b$dir,"operation_pack_v2"),recursive=FALSE)
+  records<-list.dirs(file.path(b$dir,"operation_calls"),recursive=FALSE)
   record<-records[file.exists(file.path(records,"outputs/matrix/payload.rds"))][[1]]
   payload<-file.path(record,"outputs/matrix/payload.rds")
   value<-readRDS(payload);value$meta$matrix_layer_semantics_v1<-NULL
   saveRDS(value,payload,version=3L,compress=FALSE)
-  stopifnot(!isTRUE(.wb_operation_pack_v2_record_validate(record,load_payloads=FALSE)$ok))
+  stopifnot(!isTRUE(.wb_operation_pack_record_validate(record,load_payloads=FALSE)$ok))
   .computed_error(.wb_operation_pack_v2_assert_recipient(b))
   TRUE
 }

@@ -1,0 +1,8 @@
+Package: scwbGraphPilot
+Title: Numeric Model Lifecycle Contract Fixture
+Version: 0.1.0
+Authors@R: person("Fixture Author", email = "fixture@example.org", role = c("aut", "cre"))
+Description: Exercises fitting, transforming and inspecting a contained numeric model.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Imports: scworkbench

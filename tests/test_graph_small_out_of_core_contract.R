@@ -32,7 +32,7 @@ test_graph_small_forced_out_of_core_public_lifecycle_contract <- function() {
     .libPaths(old_lib); unlink(root, recursive = TRUE)
   }, add = TRUE)
   pack <- wb_operation_pack_scaffold(file.path(root, "pack"), "scwbGraphSmallFixture",
-    "graphsmallfixture", "Infrastructure Fixture", "fixture@example.org", template = "graph")
+    "graphsmallfixture", "Infrastructure Fixture", "fixture@example.org")
   stopifnot(file.copy("tests/fixtures/graph_small_out_of_core_pack_register.R",
     file.path(pack$path, "R", "register.R"), overwrite = TRUE),
     file.copy("tests/fixtures/graph_small_out_of_core_manifest.json", pack$manifest, overwrite = TRUE),
@@ -72,7 +72,7 @@ test_graph_small_forced_out_of_core_public_lifecycle_contract <- function() {
   rna_distribution <- list(choice = if ("scwbRNA" %in% namespaces_preimage)
     "byte_identical_preexisting_namespace" else "fresh_pinned_install",
     freshly_installed_path = rna_installed_root, runtime_path = rna_runtime_root,
-    source_commit = "151dd29211b219343dce6247c5e48fc932b4c83d",
+    source_commit = "b53f84b604ca6435540549ff1567cd2340249f41",
     installed_source_bytes_sha256 = as.list(rna_installed_hashes))
   cat("GRAPH_SMALL_RNA_DISTRIBUTION choice=", rna_distribution$choice,
     " exact_code_manifest_comparison=PASS\n", sep = "")
@@ -168,10 +168,8 @@ test_graph_small_forced_out_of_core_public_lifecycle_contract <- function() {
   stopifnot(is.environment(retained_stage), file.exists(retained_stage$path),
     identical(before, graph_small_fingerprint(bundle$dir)),
     !any(file.exists(setdiff(paths, retained_stage$path))))
-  request <- jsonlite::read_json(file.path(emitted$session$staging_bundle$dir, "operation_pack_v2",
-    emitted$run$operation_pack_transition$transition_id, "request.json"), simplifyVector = FALSE)
-  transition <- file.path(emitted$session$staging_bundle$dir, "operation_pack_v2",
-    emitted$run$operation_pack_transition$transition_id)
+  transition <- .wb_pack_call_path(emitted$session$staging_bundle, emitted$run$run_id)
+  ledger <- jsonlite::read_json(file.path(transition, "invocation.json"))
   token <- file.path(transition, "outputs", "result", "graph.parts.ndjson")
   stopifnot(file.exists(token), file.info(token)$size > 8192, file.info(token)$size <= 16777216)
   partitions <- lapply(readLines(token, warn = FALSE, encoding = "UTF-8"),
@@ -180,7 +178,7 @@ test_graph_small_forced_out_of_core_public_lifecycle_contract <- function() {
   token_bytes <- file.info(token)$size
   max_part_bytes <- max(nchar(readLines(token, warn = FALSE, encoding = "UTF-8"), type = "bytes"))
   stopifnot(max_part_bytes <= 4096)
-  axes <- request$graph_write_grants[[1L]]$authorized_source_axes
+  axes <- Filter(function(x) x$name == "result", ledger$outputs)[[1L]]$graph_policy$authorized_source_axes
   axis_fields <- c("input_name", "source_binding_id", "axis_kind", "source_ref", "source_snapshot_identity",
     "axis_content_identity", "axis_order_identity", "axis_count")
   bindings <- lapply(plan$bindings, function(binding) {
@@ -197,14 +195,14 @@ test_graph_small_forced_out_of_core_public_lifecycle_contract <- function() {
   evidence_dir <- Sys.getenv("SCWB_GRAPH_SMALL_EVIDENCE_DIR", "")
   if (nzchar(evidence_dir)) {
     dir.create(evidence_dir, recursive = TRUE, showWarnings = FALSE)
-    for (file in c("request.json", "receipt.json"))
+    for (file in "invocation.json")
       stopifnot(file.copy(file.path(transition, file), file.path(evidence_dir, paste0("R_small_", file)), overwrite = FALSE))
     jsonlite::write_json(list(fixture_sha256 = digest::digest(file = fixture_file, algo = "sha256", serialize = FALSE),
       identity = wb_graph_identity(expected), content = expected$content, bindings = expected$associations,
       axes = axes, policy = policy, runtime_baseline = runtime_baseline,
       rna_distribution = rna_distribution,
       source_producer = list(operation = "scwbrna::matrix_log_normalize",
-        pack_commit = "151dd29211b219343dce6247c5e48fc932b4c83d", seed_values_column_major = plan$values_column_major,
+        pack_commit = "b53f84b604ca6435540549ff1567cd2340249f41", seed_values_column_major = plan$values_column_major,
         transform = "log1p(seed / column_sum * 10000)", effective_params = native$run$params)), file.path(evidence_dir, "R_small_authenticated_expected.json"),
       auto_unbox = TRUE, null = "null", digits = NA, pretty = TRUE)
   }
@@ -261,9 +259,8 @@ test_graph_small_forced_out_of_core_public_lifecycle_contract <- function() {
   copied_id <- copied_promotion$promoted$artifact_id[copied_promotion$promoted$output == "result"][[1L]]
   info <- graph_small_assert(bundle, copied_id, expected, policy)
   if (nzchar(evidence_dir)) {
-    copy_transition <- file.path(copied$session$staging_bundle$dir, "operation_pack_v2",
-      copied$run$operation_pack_transition$transition_id)
-    for (file in c("request.json", "receipt.json"))
+    copy_transition <- .wb_pack_call_path(copied$session$staging_bundle, copied$run$run_id)
+    for (file in "invocation.json")
       stopifnot(file.copy(file.path(copy_transition, file),
         file.path(evidence_dir, paste0("R_small_copy_", file)), overwrite = FALSE))
   }

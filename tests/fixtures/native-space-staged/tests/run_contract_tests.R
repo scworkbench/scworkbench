@@ -47,7 +47,7 @@ cases<-c(spaces,list(staged_table=function(){
  manual<-wb_new_run(p$result$run$op_name,inputs=list(),params=list(),outputs=list(result=p$result$run$outputs$result))
  manual_session<-wb_session_add_run(child$session,manual)
  rejected<-tryCatch(wb_session_run_op(manual_session,b,'nativespacefixture::staged_table',inputs=list(x=wb_ref_run(manual$run_id,'result'),delta=0,min_cells=1L)),error=identity)
- stopifnot(inherits(rejected,'error'),identical(rejected$code,'PRIMITIVE_REFERENCE_REQUIRED'))
+ stopifnot(inherits(rejected,'error'),identical(rejected$code,'PYBENCH_INPUT_IDENTITY_MISMATCH'))
 
  promoted<-wb_session_promote_current(b,child$session,outputs='result');id<-promoted$promoted$artifact_id[promoted$promoted$output=='result'];wb_session_discard(child$session)
  retained<-wb_operation_pack_sdk_run(b,'nativespacefixture::staged_table',list(x=wb_ref_artifact(id,'result'),delta=0,min_cells=1L));wb_operation_pack_sdk_assert(retained);wb_session_discard(retained$result$session)

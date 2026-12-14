@@ -10,12 +10,15 @@ test_graph_no_axis_public_lifecycle_contract <- function() {
     .libPaths(old); unlink(root, recursive = TRUE)
   }, add = TRUE)
   pack <- wb_operation_pack_scaffold(file.path(root, "pack"), "scwbGraphOnlyFixture",
-    "graphonlyfixture", "Graph Fixture Author", "fixture@example.org", template = "graph")
+    "graphonlyfixture", "Graph Fixture Author", "fixture@example.org")
   manifest <- jsonlite::read_json(pack$manifest, simplifyVector = FALSE)
-  operation <- manifest$operations[[1L]]
+  operation <- jsonlite::read_json(
+    "tests/fixtures/ordinary-open-graph/inst/scworkbench/operation-pack.json")$operations[[1L]]
   operation$name <- operation$title <- "emit_graph"
   operation$qualified_name <- "graphonlyfixture::emit_graph"
-  operation$runner <- ".emit_graph"; operation$inputs <- list()
+  operation$runner <- ".emit_graph"; operation$inputs <- list(
+    list(name = "nodes", kind = "obs_table", participation = "reference"))
+  operation$params_schema$properties <- setNames(list(), character())
   operation$outputs[[1L]]$binding_policy <- "forbidden"
   manifest$operations <- list(operation)
   jsonlite::write_json(manifest, pack$manifest, auto_unbox = TRUE, pretty = TRUE, null = "null", digits = NA)
@@ -28,7 +31,8 @@ test_graph_no_axis_public_lifecycle_contract <- function() {
   .libPaths(c(lib, old)); wb_operation_pack_load("scwbGraphOnlyFixture")
   bundle <- wb_init_bundle(file.path(root, "source.bundle"))
   stopifnot(length(wb_cells(bundle, "all")) == 0L, nrow(wb_matrices(bundle)) == 0L)
-  result <- wb_session_run_op(wb_session_new(), bundle, "graphonlyfixture::emit_graph", inputs = list())
+  result <- wb_session_run_op(wb_session_new(), bundle, "graphonlyfixture::emit_graph", inputs = list(
+    nodes = wb_prim_obs_table(data.frame(node_id = c("HEL", "ARN", "TLL")), "nodes")))
   session <- result$session
   promoted <- wb_session_promote_current(bundle, session, outputs = "result")
   id <- as.character(promoted$promoted$artifact_id[[1L]])

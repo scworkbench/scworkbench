@@ -15,15 +15,15 @@ cases$ordered_subset_owned_stream_and_layouts<-function(){
  for(layout in c('single','fragmented'))with_fixture(function(f){
   stopifnot(identical(f$selected,selected))
   original<-as.matrix(wb_slice(f$bundle,'source'))
-  for(input in c('backed','owned'))for(mode in c('stream','owned')){
-   id<-paste('selected',input,mode,sep='_');value<-if(input=='backed')'source'else wb_prim_matrix_values(f$values)
-   r<-run(f,id,value,mode)
+  # Current inputs are registered. Both owned and streamed output are supported.
+  rejected <- wb_operation_pack_sdk_run(f$bundle,"nativematrixfixture::subset_matrix_only",
+    inputs(f,"unregistered",wb_prim_matrix_values(f$values)))
+  stopifnot(!rejected$ok,rejected$unchanged,rejected$error$code=="PRIMITIVE_SOURCE_UNAVAILABLE")
+  wb_attach_matrix(f$bundle,"attached",f$values,feature_type="feature")
+  for(input in c("source","attached"))for(mode in c("stream","owned")){
+   id <- paste("selected",input,mode,sep="_")
+   r <- run(f,id,input,mode)
    check(wb_session_view(r$session),id,expected)
-   if(input=='owned'){
-    ref<-r$run$inputs$user_inputs$matrix
-    stopifnot(ref$ref_type=='native_intake',is.null(ref$values))
-    check(wb_session_view(r$session),ref,f$values[wanted,selected,drop=FALSE])
-   }
    p<-wb_session_promote_current(f$bundle,r$session,outputs='matrix')
    stopifnot(all(p$promoted$status=='ok'),all(is.na(p$promoted$artifact_id)),nrow(wb_art_list(f$bundle))==0L,
     identical(wb_matrix_info(f$bundle,id)$layer[[1L]],'fixture_continuous'))

@@ -1,17 +1,6 @@
 {
   "backend": "R",
-  "compatibility": {
-    "pack_abi": {
-      "maximum": "3",
-      "minimum": "3"
-    },
-    "scworkbench": {
-      "maximum_exclusive": "0.2.0",
-      "minimum": "0.1.1"
-    }
-  },
   "entry_point": "scwbComputedMatrixFixture::register_operation_pack",
-  "identity_scheme": "scworkbench.operation_pack.canonical_json.v1",
   "namespace": "scwbcomputedmatrixfixture",
   "operations": [
     {
@@ -40,43 +29,31 @@
         }
       ],
       "description": "Synthetic bounded continuous matrix publication conformance.",
-      "dimension_policies": [
-        {
-          "output": "summary",
-          "policy": "data_dependent_table_v1"
-        }
-      ],
       "inputs": [
         {
-          "alignment": "cell_and_feature_ordered",
           "kind": "matrix",
           "name": "matrix",
-          "required": true
+          "required": true,
+          "participation": "selected",
+          "block_size_parameter": "chunk_size"
         }
       ],
       "name": "ordinary",
       "outputs": [
         {
-          "allocated_id_key": "matrix_id",
-          "category": "materialization",
           "kind": "matrix",
-          "materialized_by_terminals": [
-            "summary"
-          ],
           "name": "matrix",
-          "promotion_group": "normalization",
-          "required": true,
-          "storage_profile": "matrix_ordinary_v1"
+          "axis_source": "matrix",
+          "matrix_id_parameter": "output_matrix_id",
+          "layer": {
+            "parameter": "layer"
+          }
         },
         {
-          "allocated_id_key": "summary_id",
-          "category": "terminal_artifact",
           "kind": "obs_table",
           "name": "summary",
-          "promotion_group": "normalization",
-          "required": true,
-          "storage_profile": "terminal_primitive_v1",
-          "table_type": "computed_matrix_fixture"
+          "table_type": "computed_matrix_fixture",
+          "entity_kind": "generic"
         }
       ],
       "params_schema": {
@@ -140,13 +117,12 @@
         "summary": [
           "matrix",
           "summary"
+        ],
+        "matrix": [
+          "matrix"
         ]
       },
       "qualified_name": "scwbcomputedmatrixfixture::ordinary",
-      "replay_equivalence": {
-        "matrix": "exact_canonical_value",
-        "summary": "exact_canonical_value"
-      },
       "retained_parameters": [
         {
           "name": "output_matrix_id",
@@ -162,31 +138,7 @@
         }
       ],
       "runner": ".run",
-      "title": "Generic synthetic matrix ordinary",
-      "typed_slice_reads": [
-        {
-          "call_discipline": "ordered_partition_exactly_once",
-          "chunk_axis": "cells",
-          "chunk_size_parameter": "chunk_size",
-          "duplicate_policy": "reject",
-          "empty_selection_policy": "reject",
-          "input": "matrix",
-          "kind": "matrix",
-          "name": "matrix_chunks",
-          "reader": "read_typed_slices",
-          "selection": {
-            "cells": {
-              "policy": "effective_input_axis_v1"
-            },
-            "features": {
-              "policy": "effective_input_axis_v1"
-            }
-          },
-          "supported_axes": [
-            "cells"
-          ]
-        }
-      ]
+      "title": "Generic synthetic matrix ordinary"
     },
     {
       "dependencies": [
@@ -214,54 +166,31 @@
         }
       ],
       "description": "Synthetic bounded continuous matrix publication conformance.",
-      "dimension_policies": [
-        {
-          "output": "summary",
-          "policy": "data_dependent_table_v1"
-        }
-      ],
       "inputs": [
         {
-          "alignment": "cell_and_feature_ordered",
           "kind": "matrix",
           "name": "matrix",
-          "required": true
+          "required": true,
+          "participation": "selected",
+          "block_size_parameter": "chunk_size"
         }
       ],
       "name": "legacy",
       "outputs": [
         {
-          "allocated_id_key": "matrix_id",
-          "category": "materialization",
-          "fragment_policy": {
-            "cell_coverage": "exact_source_cell_order_partition_v1",
-            "feature_coverage": "exact_source_feature_order_v1",
-            "fragment_axis": "cells",
-            "fragment_order": "source_fragment_then_part_v1",
-            "minimum_fragment_count": 1,
-            "policy": "staged_matrix_fragments_v1",
-            "source_fragment_binding": "single_parent_no_crossing_v1",
-            "source_input": "matrix",
-            "source_typed_slice_read": "matrix_chunks"
-          },
           "kind": "matrix",
-          "materialized_by_terminals": [
-            "summary"
-          ],
           "name": "matrix",
-          "promotion_group": "normalization",
-          "required": true,
-          "storage_profile": "matrix_backed_chunked_v1"
+          "axis_source": "matrix",
+          "matrix_id_parameter": "output_matrix_id",
+          "layer": {
+            "parameter": "layer"
+          }
         },
         {
-          "allocated_id_key": "summary_id",
-          "category": "terminal_artifact",
           "kind": "obs_table",
           "name": "summary",
-          "promotion_group": "normalization",
-          "required": true,
-          "storage_profile": "terminal_primitive_v1",
-          "table_type": "computed_matrix_fixture"
+          "table_type": "computed_matrix_fixture",
+          "entity_kind": "generic"
         }
       ],
       "params_schema": {
@@ -325,23 +254,12 @@
         "summary": [
           "matrix",
           "summary"
+        ],
+        "matrix": [
+          "matrix"
         ]
       },
-      "publication_policies": [
-        {
-          "output": "matrix",
-          "overwrite_parameter": "overwrite",
-          "policy": "authenticated_add_or_replace_v1",
-          "target_id_parameter": "output_matrix_id",
-          "target_kind": "matrix",
-          "transaction_scope": "promotion_group_v1"
-        }
-      ],
       "qualified_name": "scwbcomputedmatrixfixture::legacy",
-      "replay_equivalence": {
-        "matrix": "exact_canonical_value",
-        "summary": "exact_canonical_value"
-      },
       "retained_parameters": [
         {
           "name": "output_matrix_id",
@@ -357,31 +275,7 @@
         }
       ],
       "runner": ".run",
-      "title": "Generic synthetic matrix legacy",
-      "typed_slice_reads": [
-        {
-          "call_discipline": "ordered_partition_exactly_once",
-          "chunk_axis": "cells",
-          "chunk_size_parameter": "chunk_size",
-          "duplicate_policy": "reject",
-          "empty_selection_policy": "reject",
-          "input": "matrix",
-          "kind": "matrix",
-          "name": "matrix_chunks",
-          "reader": "read_typed_slices",
-          "selection": {
-            "cells": {
-              "policy": "effective_input_axis_v1"
-            },
-            "features": {
-              "policy": "effective_input_axis_v1"
-            }
-          },
-          "supported_axes": [
-            "cells"
-          ]
-        }
-      ]
+      "title": "Generic synthetic matrix legacy"
     },
     {
       "dependencies": [
@@ -409,54 +303,32 @@
         }
       ],
       "description": "Synthetic bounded continuous matrix publication conformance.",
-      "dimension_policies": [
-        {
-          "output": "summary",
-          "policy": "data_dependent_table_v1"
-        }
-      ],
       "inputs": [
         {
-          "alignment": "cell_and_feature_ordered",
           "kind": "matrix",
           "name": "matrix",
-          "required": true
+          "required": true,
+          "participation": "selected",
+          "block_size_parameter": "chunk_size"
         }
       ],
       "name": "computed",
       "outputs": [
         {
-          "allocated_id_key": "matrix_id",
-          "category": "materialization",
-          "fragment_policy": {
-            "cell_coverage": "exact_source_cell_order_partition_v1",
-            "feature_coverage": "exact_source_feature_order_v1",
-            "fragment_axis": "cells",
-            "fragment_order": "source_fragment_then_part_v1",
-            "minimum_fragment_count": 1,
-            "policy": "staged_matrix_fragments_v1",
-            "source_fragment_binding": "single_parent_no_crossing_v1",
-            "source_input": "matrix",
-            "source_typed_slice_read": "matrix_chunks"
-          },
           "kind": "matrix",
-          "materialized_by_terminals": [
-            "summary"
-          ],
           "name": "matrix",
-          "promotion_group": "normalization",
-          "required": true,
-          "storage_profile": "matrix_backed_chunked_v1"
+          "axis_source": "matrix",
+          "matrix_id_parameter": "output_matrix_id",
+          "layer": {
+            "parameter": "layer"
+          },
+          "overwrite_parameter": "overwrite"
         },
         {
-          "allocated_id_key": "summary_id",
-          "category": "terminal_artifact",
           "kind": "obs_table",
           "name": "summary",
-          "promotion_group": "normalization",
-          "required": true,
-          "storage_profile": "terminal_primitive_v1",
-          "table_type": "computed_matrix_fixture"
+          "table_type": "computed_matrix_fixture",
+          "entity_kind": "generic"
         }
       ],
       "params_schema": {
@@ -520,23 +392,12 @@
         "summary": [
           "matrix",
           "summary"
+        ],
+        "matrix": [
+          "matrix"
         ]
       },
-      "publication_policies": [
-        {
-          "output": "matrix",
-          "overwrite_parameter": "overwrite",
-          "policy": "authenticated_add_or_replace_v1",
-          "target_id_parameter": "output_matrix_id",
-          "target_kind": "matrix",
-          "transaction_scope": "promotion_group_v1"
-        }
-      ],
       "qualified_name": "scwbcomputedmatrixfixture::computed",
-      "replay_equivalence": {
-        "matrix": "exact_canonical_value",
-        "summary": "exact_canonical_value"
-      },
       "retained_parameters": [
         {
           "name": "output_matrix_id",
@@ -559,37 +420,12 @@
         }
       ],
       "runner": ".run",
-      "title": "Generic synthetic matrix computed",
-      "typed_slice_reads": [
-        {
-          "call_discipline": "ordered_partition_exactly_once",
-          "chunk_axis": "cells",
-          "chunk_size_parameter": "chunk_size",
-          "duplicate_policy": "reject",
-          "empty_selection_policy": "reject",
-          "input": "matrix",
-          "kind": "matrix",
-          "name": "matrix_chunks",
-          "reader": "read_typed_slices",
-          "selection": {
-            "cells": {
-              "policy": "effective_input_axis_v1"
-            },
-            "features": {
-              "policy": "effective_input_axis_v1"
-            }
-          },
-          "supported_axes": [
-            "cells"
-          ]
-        }
-      ]
+      "title": "Generic synthetic matrix computed"
     }
   ],
-  "pack_abi_version": "3",
   "package": {
     "name": "scwbComputedMatrixFixture",
     "version": "0.0.1"
   },
-  "schema_version": "scworkbench.operation_pack.v3"
+  "schema_version": "scworkbench.operation_pack.current"
 }

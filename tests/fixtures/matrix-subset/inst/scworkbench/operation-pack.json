@@ -1,23 +1,11 @@
 {
-  "schema_version": "scworkbench.operation_pack.v9",
-  "pack_abi_version": "9",
-  "identity_scheme": "scworkbench.operation_pack.canonical_json.v1",
+  "schema_version": "scworkbench.operation_pack.current",
   "namespace": "nativematrixfixture",
   "package": {
     "name": "scwbNativeMatrixFixture",
     "version": "0.1.0"
   },
   "backend": "R",
-  "compatibility": {
-    "scworkbench": {
-      "minimum": "0.1.5",
-      "maximum_exclusive": "0.2.0"
-    },
-    "pack_abi": {
-      "minimum": "9",
-      "maximum": "9"
-    }
-  },
   "entry_point": "scwbNativeMatrixFixture::register_operation_pack",
   "operations": [
     {
@@ -26,17 +14,12 @@
       "title": "Logical matrix transform",
       "description": "Synthetic finite affine or relative transform through logical primitive IO.",
       "runner": ".transform",
-      "cell_axis_policy": "selected",
-      "trust_policy": "stable_foundation_inputs_v1",
       "inputs": [
         {
           "name": "matrix",
           "kind": "matrix",
           "required": true,
-          "alignment": "cell_and_feature_ordered",
-          "participation": "cell_filter",
-          "access": "logical_cell_blocks_v1",
-          "reference_policy": "optional_current_provenance_v1",
+          "participation": "selected",
           "block_size_parameter": "chunk_size"
         }
       ],
@@ -46,19 +29,13 @@
           "kind": "matrix",
           "axis_source": "matrix",
           "matrix_id_parameter": "output_matrix_id",
-          "layer": "fixture_continuous",
-          "depends_on": [
-            "matrix"
-          ]
+          "layer": "fixture_continuous"
         },
         {
           "name": "summary",
           "kind": "obs_table",
           "table_type": "native_matrix_fixture",
-          "entity_kind": "matrix",
-          "depends_on": [
-            "matrix"
-          ]
+          "entity_kind": "matrix"
         }
       ],
       "params_schema": {
@@ -125,17 +102,12 @@
       "title": "Matrix-only logical transform",
       "description": "Synthetic finite affine or relative transform through logical primitive IO.",
       "runner": ".matrix_only",
-      "cell_axis_policy": "selected",
-      "trust_policy": "stable_foundation_inputs_v1",
       "inputs": [
         {
           "name": "matrix",
           "kind": "matrix",
           "required": true,
-          "alignment": "cell_and_feature_ordered",
-          "participation": "cell_filter",
-          "access": "logical_cell_blocks_v1",
-          "reference_policy": "optional_current_provenance_v1",
+          "participation": "selected",
           "block_size_parameter": "chunk_size"
         }
       ],
@@ -145,10 +117,7 @@
           "kind": "matrix",
           "axis_source": "matrix",
           "matrix_id_parameter": "output_matrix_id",
-          "layer": "fixture_continuous",
-          "depends_on": [
-            "matrix"
-          ]
+          "layer": "fixture_continuous"
         }
       ],
       "params_schema": {
@@ -215,17 +184,12 @@
       "title": "Matrix-only logical transform",
       "description": "Synthetic finite affine or relative transform through logical primitive IO.",
       "runner": ".subset_matrix_only",
-      "cell_axis_policy": "selected",
-      "trust_policy": "stable_foundation_inputs_v1",
       "inputs": [
         {
           "name": "matrix",
           "kind": "matrix",
           "required": true,
-          "alignment": "cell_and_feature_ordered",
-          "participation": "cell_filter",
-          "access": "logical_cell_blocks_v1",
-          "reference_policy": "optional_current_provenance_v1",
+          "participation": "selected",
           "block_size_parameter": "chunk_size",
           "feature_selection_parameter": "features"
         }
@@ -236,10 +200,7 @@
           "kind": "matrix",
           "axis_source": "matrix",
           "matrix_id_parameter": "output_matrix_id",
-          "layer": "fixture_continuous",
-          "depends_on": [
-            "matrix"
-          ]
+          "layer": "fixture_continuous"
         }
       ],
       "params_schema": {
@@ -318,10 +279,5 @@
       },
       "dependencies": []
     }
-  ],
-  "operation_abis": {
-    "nativematrixfixture::transform": "5",
-    "nativematrixfixture::matrix_only": "5",
-    "nativematrixfixture::subset_matrix_only": "9"
-  }
+  ]
 }

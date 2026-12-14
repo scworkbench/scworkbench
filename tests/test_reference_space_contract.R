@@ -17,6 +17,9 @@ test_reference_space_source_and_mixed_promotion_contract <- function() {
     if(!is.null(session))try(wb_session_discard(session),silent=TRUE)
     if(!is.null(b))try(wb_close_bundle(b),silent=TRUE)
     try(wb_operation_pack_unload('nativespacefixture'),silent=TRUE)
+    if ("scwbNativeSpaceStaged" %in% loadedNamespaces() &&
+        identical(dirname(getNamespaceInfo(asNamespace("scwbNativeSpaceStaged"), "path")), lib))
+      unloadNamespace("scwbNativeSpaceStaged")
     .libPaths(old_lib);unlink(lib,recursive=TRUE)
   },add=TRUE)
   log<-tempfile('reference_space_install_')
@@ -31,7 +34,7 @@ test_reference_space_source_and_mixed_promotion_contract <- function() {
     actual<-Filter(function(x)identical(x$qualified_name,op$qualified_name),registered$manifest$operations)
     stopifnot(length(actual)==1L,identical(.wb_operation_pack_canonical_json(actual[[1L]]),.wb_operation_pack_canonical_json(op)),
       identical(registered$identity$operation_definition_identities[[op$qualified_name]],
-        .wb_operation_pack_v2_id('scworkbench.operation_pack.definition.v7',op)))
+        .wb_operation_pack_v2_id('scworkbench.operation.definition',op)))
   }
   old<-new.env(parent=baseenv());extended<-new.env(parent=baseenv())
   sys.source('tests/fixtures/native-space-staged/R/register.R',old)
@@ -48,18 +51,18 @@ test_reference_space_source_and_mixed_promotion_contract <- function() {
     inputs=list(x=wb_prim_space('basis'),target_id='retained_fit',delta=1,min_cells=1L));session<-p$session
   q<-wb_session_run_op(session,b,'nativespacefixture::query_reference',
     inputs=list(fit=wb_ref_run(p$run$run_id,'result'),query=wb_prim_space('query'),target_id='shifted_query',delta=1,min_cells=1L));session<-q$session
-  path<-file.path(.wb_operation_pack_v2_store(session$staging_bundle),q$run$operation_pack_transition$transition_id)
-  record<-.wb_operation_pack_v2_record_validate(path,load_payloads=FALSE);stopifnot(record$ok)
-  fit<-Filter(function(x)identical(x$name,'fit'),record$request$inputs)[[1L]]
-  descriptor<-fit$descriptor
-  source<-.wb_space_payload_native_source(session$staging_bundle,'retained_fit')$source
-  stopifnot(identical(fit$reference,'space:retained_fit'),identical(descriptor$source_reference,source),
-    identical(source$source_kind,'registered_space'),
-    identical(descriptor$content_identity,attr(p$run$outputs$result,'native_space_content_identity',exact=TRUE)),
-    identical(as.integer(unlist(descriptor$dimensions)),c(65L,5L)),
-    identical(descriptor$cell_order_identity,.wb_operation_pack_v2_identity_plain('scworkbench.cell_order.v1',fit_cells)),
-    identical(descriptor$dimension_order_identity,.wb_operation_pack_v2_identity_plain('scworkbench.dimension_order.v1',labels)),
-    is.null(source$source_artifact_id),is.null(source$source_snapshot_identity))
+  path <- .wb_pack_call_path(session$staging_bundle, q$run$run_id)
+  record <- .wb_operation_pack_record_validate(path)
+  fit <- Filter(function(x) identical(x$name, "fit"), record$ledger$inputs)[[1L]]
+  source <- .wb_space_payload_native_source(session$staging_bundle, "retained_fit")$source
+  observed <- wb_space(session$staging_bundle, "retained_fit")
+  stopifnot(record$ok, identical(fit$source$reference, "space:retained_fit"),
+    identical(fit$source$content_identity, source$content_identity),
+    identical(fit$source$producer_occurrence, list(run_id=p$run$run_id, output="result")),
+    identical(source$source_kind, "registered_space"),
+    identical(dim(observed), c(65L,5L)), identical(rownames(observed), fit_cells),
+    identical(colnames(observed), labels), identical(as.numeric(observed), as.numeric(values+1)),
+    is.null(source$source_artifact_id), is.null(source$source_snapshot_identity))
   s<-wb_session_run_op(session,b,'nativespacefixture::reference_summary',
     inputs=list(fit=wb_ref_run(p$run$run_id,'result'),delta=0,min_cells=1L));session<-s$session
   selected<-list(wb_ref_run(p$run$run_id,'result'),wb_ref_run(q$run$run_id,'result'),wb_ref_run(s$run$run_id,'result'))

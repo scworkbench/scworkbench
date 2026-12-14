@@ -3,7 +3,7 @@ set -euo pipefail
 
 DEST="${SCWORKBENCH_SCWBRNA_ROOT:-.ci/scwbRNA}"
 REPO="${SCWORKBENCH_SCWBRNA_REPOSITORY:-https://github.com/scworkbench/scwbRNA.git}"
-COMMIT="151dd29211b219343dce6247c5e48fc932b4c83d"
+COMMIT="b53f84b604ca6435540549ff1567cd2340249f41"
 if [[ ! -e "${DEST}" ]]; then
   git clone --filter=blob:none --no-checkout "${REPO}" "${DEST}"
   git -C "${DEST}" checkout --detach "${COMMIT}"

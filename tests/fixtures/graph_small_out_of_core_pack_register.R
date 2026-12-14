@@ -4,7 +4,7 @@
 .small_summary <- function(writers, nodes) writers$write_terminal_primitive("summary",
   scworkbench::wb_prim_obs_table(data.frame(nodes = as.character(nodes)), table_type = "graph_summary"))
 .emit_small <- function(readers, writers, params, context) {
-  invisible(readers$matrix())
+  invisible(readers$matrix(features = context$inputs$matrix$features, cells = context$effective_cells))
   fixture <- .small_fixture(); content <- fixture$content
   writer <- writers$open_graph("result", content[c("schema", "direction_mode")])
   append <- function(component, rows) {
