@@ -24,12 +24,14 @@ test_promotion_artifact_payload_atomicity_contract <- function() {
   }
   model_a <- make_model_run("a")
   model_b <- make_model_run("b")
-  vector_run <- wb_session_run_op(
+  vector_result <- wb_session_run_op(
     wb_session_new(), b, "metadata_cell_vector",
     inputs = list(source_column = "cluster", vector_name = "atomicity_labels",
       value_type = "categorical", missing_policy = "error", cell_set = "all",
       min_cells = 1L)
-  )$run
+  )
+  on.exit(wb_session_discard(vector_result$session), add = TRUE, after = FALSE)
+  vector_run <- vector_result$run
   runs <- setNames(list(model_a, model_b, vector_run), c(model_a$run_id, model_b$run_id, vector_run$run_id))
 
   calls <- 0L

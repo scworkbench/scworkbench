@@ -67,6 +67,7 @@ test_central_schema_migration_foreign_keys_contract <- function() {
     source_column = "cluster", vector_name = "cluster", value_type = "categorical",
     missing_policy = "error", cell_set = "all", min_cells = 1L
   ))
+  on.exit(wb_session_discard(result$session), add = TRUE, after = FALSE)
   stopifnot(
     identical(as.integer(DBI::dbGetQuery(result$session$staging_bundle$con, "PRAGMA foreign_keys;")[[1L]][1L]), 1L)
   )

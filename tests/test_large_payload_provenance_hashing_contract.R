@@ -177,6 +177,7 @@ test_mixed_legacy_new_provenance_identity_contract <- function() {
   vector <- wb_session_run_op(session,b,"metadata_cell_vector",inputs=list(
     source_column="mixed_group",vector_name="mixed_hash_group",
     value_type="categorical",missing_policy="error",overwrite=TRUE,min_cells=1L))
+  on.exit(wb_session_discard(vector$session), add=TRUE, after=FALSE)
   promoted <- wb_session_promote_current(b,vector$session,outputs="vector",created_by="mixed-hash-contract")
   sid <- as.character(promoted$provenance_snapshot_id)[1]
   artifact_id <- as.character(promoted$promoted$artifact_id[promoted$promoted$output=="vector"])[1]
