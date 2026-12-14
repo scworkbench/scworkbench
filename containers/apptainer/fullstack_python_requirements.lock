@@ -152,6 +152,7 @@ rfc3986-validator==0.1.1
 rfc3987-syntax==1.1.0
 rich==15.0.0
 rpds-py==2026.6.3
+ruptures==1.1.10
 scanpy==1.12.3
 scikit-learn==1.9.0
 scikit-misc==0.5.2

@@ -1,0 +1,31 @@
+name: Source checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install release check dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends r-base-core r-cran-jsonlite rsync
+      - name: Validate pinned sources and stage the container inputs
+        run: |
+          inst/ci/provision_pinned_pybench.sh "$RUNNER_TEMP/pybench"
+          Rscript --vanilla inst/ci/validate_release_metadata.R . "$RUNNER_TEMP/pybench"
+          SCWB_PREPARE_ONLY=1 SCWORKBENCH_PYBENCH_ROOT="$RUNNER_TEMP/pybench" \
+            bash containers/apptainer/build_fullstack.sh "$RUNNER_TEMP/sandbox" "$RUNNER_TEMP/check.sif" "$RUNNER_TEMP/context"
+      - name: Check shared protocols against this checkout
+        run: |
+          export PYBENCH_SCWORKBENCH_SOURCE_DIR="$GITHUB_WORKSPACE"
+          export PYBENCH_SCWORKBENCH_PROTOCOL_DIR="$GITHUB_WORKSPACE/inst/protocol"
+          cd "$RUNNER_TEMP/pybench"
+          .venv/bin/python -m pytest -q tests/test_capability_v2.py tests/test_protocol.py tests/test_scworkbench_path_contract_tripwire.py

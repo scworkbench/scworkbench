@@ -1102,6 +1102,17 @@
       "installed_relative_path": "onboarding/ANALYSIS_CAPSULES.md"
     },
     {
+      "path": "inst/onboarding/FIRST_ANALYSIS.md",
+      "class": "public_canonical",
+      "audience": "operator",
+      "status": "current",
+      "canonical_source": "inst/onboarding/FIRST_ANALYSIS.md",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "onboarding/FIRST_ANALYSIS.md"
+    },
+    {
       "path": "inst/onboarding/METADATA_IMPORT.md",
       "class": "public_canonical",
       "audience": "operator",
@@ -1144,6 +1155,28 @@
       "source_tarball": true,
       "installed_package": true,
       "installed_relative_path": "onboarding/RECIPES.md"
+    },
+    {
+      "path": "inst/onboarding/RNA_MAP_TUTORIAL.md",
+      "class": "public_canonical",
+      "audience": "operator",
+      "status": "current",
+      "canonical_source": "inst/onboarding/RNA_MAP_TUTORIAL.md",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "onboarding/RNA_MAP_TUTORIAL.md"
+    },
+    {
+      "path": "inst/onboarding/rna-map-preview.png",
+      "class": "public_canonical",
+      "audience": "operator",
+      "status": "current",
+      "canonical_source": "inst/onboarding/rna-map-preview.png",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "onboarding/rna-map-preview.png"
     },
     {
       "path": "inst/onboarding/RUNTIME_ATTESTATION.md",

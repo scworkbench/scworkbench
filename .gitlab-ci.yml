@@ -54,6 +54,8 @@ pybench_bounded_protocol:
   script:
     - inst/ci/provision_pinned_pybench.sh .ci/pybench
     - Rscript inst/ci/validate_release_metadata.R . .ci/pybench
+    - export PYBENCH_SCWORKBENCH_SOURCE_DIR="$(pwd -P)"
+    - export PYBENCH_SCWORKBENCH_PROTOCOL_DIR="$PYBENCH_SCWORKBENCH_SOURCE_DIR/inst/protocol"
     - .ci/pybench/.venv/bin/python -m pytest -q .ci/pybench/tests/test_capability_v2.py .ci/pybench/tests/test_protocol.py
 
 fullstack_tripwire:

@@ -146,6 +146,7 @@ fullstack_source_classes <- function(lock, description_path) {
     setNames(rep("Bioconductor release", length(lock$BioconductorPackages)), lock$BioconductorPackages),
     BPCells = "Pinned GitHub",
     monocle3 = "Pinned GitHub",
+    openssl = "qualified base image",
     methods = "R base"
   )
   product_dependencies <- unique(c(
@@ -166,6 +167,7 @@ fullstack_source_refs <- function(lock, classes) {
   refs[classes == "Bioconductor release"] <- paste0("Bioconductor ", lock$BioconductorRelease)
   refs["BPCells"] <- paste0("github:", lock$GitHubBPCellsRepo, "@", lock$GitHubBPCellsRef)
   refs["monocle3"] <- paste0("github:", lock$GitHubMonocle3Repo, "@", lock$GitHubMonocle3Ref)
+  refs["openssl"] <- "pinned OCI base image"
   refs["methods"] <- paste0("R ", getRversion())
   refs
 }

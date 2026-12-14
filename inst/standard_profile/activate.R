@@ -73,7 +73,7 @@
       !identical(lock$core_start_commit,
         "e5622ddb4983e61ca0c9470dd1ea352a67f77cd3") ||
       !identical(lock$pybench_source_commit,
-        "f3100248ff48b07cfcf8b35652534c91958a65ac")) {
+        "2a948e6da449e657c518cf3f154d8b1048543424")) {
     .scwb_profile_fail("LOCK_INVALID", "profile shape or declared operation totals differ")
   }
   counts <- vapply(lock$packs, function(entry) {

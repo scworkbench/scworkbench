@@ -9,7 +9,7 @@ ARG BUILD_NCPUS=2
 
 LABEL org.opencontainers.image.title="scworkbench core CPU runtime" \
       org.opencontainers.image.description="scworkbench and PyBench CPU runtime for local Docker use" \
-      org.opencontainers.image.source="https://gitlab.liu.se/hende58/scworkbench" \
+      org.opencontainers.image.source="https://github.com/scworkbench/scworkbench" \
       org.opencontainers.image.version="0.1.0" \
       scworkbench.runtime="docker" \
       scworkbench.stack="full-cpu"

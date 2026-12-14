@@ -4,7 +4,10 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 DEF_FILE="${SCRIPT_DIR}/scworkbench_fullstack.def"
-PYBENCH_ROOT="${SCWORKBENCH_PYBENCH_ROOT:-${REPO_ROOT}/../../pybench}"
+PYBENCH_ROOT="${SCWORKBENCH_PYBENCH_ROOT:-${REPO_ROOT}/../pybench}"
+if [[ -z "${SCWORKBENCH_PYBENCH_ROOT:-}" && ! -d "$PYBENCH_ROOT" ]]; then
+  PYBENCH_ROOT="${REPO_ROOT}/../../pybench"
+fi
 
 SANDBOX_PATH="${1:-/tmp/scworkbench_fullstack_sandbox}"
 SIF_PATH="${2:-/tmp/scworkbench_fullstack_full.sif}"
@@ -43,9 +46,12 @@ echo "SIF: ${SIF_PATH}"
 echo "Build context: ${BUILD_CONTEXT}"
 
 mkdir -p "$(dirname "${SANDBOX_PATH}")" "$(dirname "${SIF_PATH}")" "$(dirname "${BUILD_CONTEXT}")"
-rm -rf "${SANDBOX_PATH}"
-rm -f "${SIF_PATH}"
-rm -rf "${BUILD_CONTEXT}"
+for target in "$SANDBOX_PATH" "$SIF_PATH" "$BUILD_CONTEXT"; do
+  if [[ -e "$target" || -L "$target" ]]; then
+    echo "Choose fresh output paths. Already exists: $target" >&2
+    exit 1
+  fi
+done
 
 # %files cannot exclude payloads after it starts copying. Build from a compact
 # sibling context so local reports, old SIFs, and IDE state never inflate a
@@ -79,6 +85,8 @@ rsync -a --exclude '.git/' --exclude '.venv/' --exclude '.deps/' --exclude '__py
   "${PYBENCH_ROOT}/CHANGELOG.md" "${BUILD_CONTEXT}/pybench/"
 rsync -a --exclude '__pycache__/' "${PYBENCH_ROOT}/src/" "${BUILD_CONTEXT}/pybench/src/"
 rsync -a --exclude '__pycache__/' "${PYBENCH_ROOT}/protocol/" "${BUILD_CONTEXT}/pybench/protocol/"
+rsync -a --exclude '__pycache__/' "${PYBENCH_ROOT}/docs/" "${BUILD_CONTEXT}/pybench/docs/"
+test -f "${BUILD_CONTEXT}/pybench/docs/standalone_operation_packs.md"
 
 "${BUILD_CONTEXT}/scworkbench/inst/ci/check_container_source_hygiene.sh" \
   "${BUILD_CONTEXT}/scworkbench" "${BUILD_CONTEXT}/pybench"
@@ -91,6 +99,14 @@ for required in pyproject.toml README.md CITATION.cff LICENSE CHANGELOG.md src/p
 done
 
 cd "${BUILD_CONTEXT}/scworkbench"
+
+while read -r source; do
+  [[ -e "$source" ]] || { echo "Missing staged input: $source" >&2; exit 1; }
+done < <(awk '/^%/ { files = ($1 == "%files"); next } files && NF && $1 !~ /^#/ {print $1}' "$DEF_FILE")
+if [[ ${SCWB_PREPARE_ONLY:-0} == 1 ]]; then
+  echo "Full-stack inputs staged and verified."
+  exit 0
+fi
 
 echo "==> Building sandbox"
 singularity build --fakeroot --sandbox "${SANDBOX_PATH}" "${DEF_FILE}"

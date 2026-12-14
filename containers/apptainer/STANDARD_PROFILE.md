@@ -1,5 +1,54 @@
 # Native Standard-Profile Rebuild
 
+## Obtain the sources
+
+Start in an empty working directory on a Linux build host with Git, Bash,
+jq, rsync, R with jsonlite, and Singularity with fakeroot. Use full clones.
+The installer checks commit ancestry and needs the pinned pack revisions.
+
+```bash
+set -e
+git clone https://github.com/scworkbench/scworkbench.git
+git clone https://github.com/scworkbench/pybench.git
+profile=scworkbench/inst/standard_profile/profile.json
+git -C pybench checkout --detach "$(jq -r .pybench_source_commit "$profile")"
+mkdir operation_packs
+for name in $(jq -r '.packs[].package' "$profile"); do
+  git clone "https://github.com/scworkbench/$name.git" "operation_packs/$name"
+done
+Rscript --vanilla scworkbench/inst/ci/validate_release_metadata.R scworkbench pybench
+```
+
+## Choose a dependency base
+
+For an existing qualified SIF, set `base` to its absolute path and skip
+bootstrap. For a fresh AMD64 dependency base, the following command uses
+the pinned OCI image and downloads the required scientific dependencies.
+Use new output paths outside the source trees. The bootstrap helper calls
+Singularity directly. Set `SCWB_PREPARE_ONLY=1` for a staging check alone
+and choose a different context path for the real build.
+
+```bash
+base="$PWD/base.sif"
+bash scworkbench/containers/apptainer/build_fullstack.sh \
+  "$PWD/bootstrap-sandbox" "$base" "$PWD/bootstrap-context"
+```
+
+The base supplies dependencies. Install the seven pinned packs into a new
+image using the same source directories. The build host must match the
+architecture of the base.
+
+```bash
+bash scworkbench/containers/apptainer/build_standard_profile.sh \
+  "$base" "$PWD/scworkbench.sif" "$PWD/pybench" "$PWD/operation_packs" "$PWD/profile-context"
+sha256sum scworkbench.sif
+```
+
+Compare the digest with the provider's recorded checksum when transferring
+a built image. Continue with the [first analysis](../../README.md#run-your-first-analysis).
+
+## Updating an existing image
+
 Use an existing, working standard-profile SIF of the same architecture as the
 dependency base. For Arrhenius, use the ARM64 image that already includes
 ruptures and the latent Python dependencies. This rebuild replaces core,
@@ -86,7 +135,7 @@ Do not seize a GPU from the Council model server. The script must end with
 `SCVI_GPU_SMOKE_PASS`; CPU fallback or an unavailable-GPU stop is not a pass.
 
 The current seven-pack lock is `inst/standard_profile/profile.json`. It pins
-PyBench `f3100248ff48b07cfcf8b35652534c91958a65ac` and the following pack sources:
+PyBench `2a948e6da449e657c518cf3f154d8b1048543424` and the following pack sources:
 
 | Package | Version | Commit | Operations |
 | --- | --- | --- | ---: |
@@ -99,7 +148,7 @@ PyBench `f3100248ff48b07cfcf8b35652534c91958a65ac` and the following pack source
 | scwbATAC | 0.1.3 | 04e0a3a0702acceee50a09d330ae8e696fdf91b7 | 3 |
 
 This is 72 packed operations plus five core operations, 77 total. The lock's
-SHA-256 is `e7fdbc6463983560d1c298ba35739e9f6798c729a52a487287a606889084679b`.
+SHA-256 is `f91925246adcddf1f75b863f69ab7ce99ec14d4777e7625a4141eca199a661c4`.
 Core version is 0.1.12; the builder records the actual accepted core HEAD,
 including documentation-only release commits. It does not substitute the
 profile's historical `core_start_commit` for the release revision.

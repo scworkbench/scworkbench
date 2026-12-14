@@ -20,6 +20,7 @@
 ^scworkbench_.*\.tar\.gz$
 ^CITATION\.cff$
 ^\.gitlab$
+^\.github$
 ^\.gitlab-ci\.yml$
 ^release-evidence$
 ^notes/generic_graph_implementation($|/)

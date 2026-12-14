@@ -1,7 +1,7 @@
 # Support And Issues
 
 Use the project issue tracker for reproducible defects and capability requests:
-<https://gitlab.liu.se/hende58/scworkbench/-/issues>.
+<https://github.com/scworkbench/scworkbench/issues>.
 
 For defects, include the scworkbench version or commit, SIF SHA-256 when a
 container is involved, operation name, public interface output, exact error,

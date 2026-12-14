@@ -3,7 +3,10 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
-PYBENCH_ROOT="${SCWORKBENCH_PYBENCH_ROOT:-${REPO_ROOT}/../../pybench}"
+PYBENCH_ROOT="${SCWORKBENCH_PYBENCH_ROOT:-${REPO_ROOT}/../pybench}"
+if [[ -z "${SCWORKBENCH_PYBENCH_ROOT:-}" && ! -d "$PYBENCH_ROOT" ]]; then
+  PYBENCH_ROOT="${REPO_ROOT}/../../pybench"
+fi
 CONTEXT="${1:-/tmp/scworkbench_fullstack_docker_context}"
 
 test -d "${PYBENCH_ROOT}"
@@ -36,6 +39,8 @@ for required in pyproject.toml README.md CITATION.cff LICENSE CHANGELOG.md; do
 done
 rsync -a --exclude '__pycache__/' "${PYBENCH_ROOT}/src/" "${CONTEXT}/pybench/src/"
 rsync -a --exclude '__pycache__/' "${PYBENCH_ROOT}/protocol/" "${CONTEXT}/pybench/protocol/"
+rsync -a --exclude '__pycache__/' "${PYBENCH_ROOT}/docs/" "${CONTEXT}/pybench/docs/"
+test -f "${CONTEXT}/pybench/docs/standalone_operation_packs.md"
 
 "${CONTEXT}/scworkbench/inst/ci/check_container_source_hygiene.sh" \
   "${CONTEXT}/scworkbench" "${CONTEXT}/pybench"

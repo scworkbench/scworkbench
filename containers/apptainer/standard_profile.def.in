@@ -8,8 +8,8 @@ From: @BASE_SIF@
     org.opencontainers.image.title scworkbench-standard-profile
     org.opencontainers.image.version @CORE_VERSION@
     org.opencontainers.image.revision @CORE_COMMIT@
-    org.opencontainers.image.source https://gitlab.liu.se/hende58/scworkbench
-    org.opencontainers.image.url https://gitlab.liu.se/hende58/scworkbench
+    org.opencontainers.image.source https://github.com/scworkbench/scworkbench
+    org.opencontainers.image.url https://github.com/scworkbench/scworkbench
     org.opencontainers.image.description Source-pinned scworkbench, PyBench and explicitly activated operation packs
     Stack core
     Profile standard-seven-pack

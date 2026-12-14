@@ -33,7 +33,7 @@ test_docker_release_engineering_contract <- function() {
     ),
     identical(
       field("SourcePythonLockSHA256"),
-      "183e8723406d547b7d6897a64450110fed9be4732fc1545617138e3042d9d416"
+      "2d2017edff5fbf378563e8416a843a0ed856cff85109596fe2d785d786eab66e"
     )
   )
 

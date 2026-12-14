@@ -11,8 +11,8 @@ A portable bundle format + IO layer for single-cell work.
 \seealso{
 Useful links:
 \itemize{
-  \item \url{https://gitlab.liu.se/hende58/scworkbench}
-  \item Report bugs at \url{https://gitlab.liu.se/hende58/scworkbench/-/issues}
+  \item \url{https://github.com/scworkbench/scworkbench}
+  \item Report bugs at \url{https://github.com/scworkbench/scworkbench/issues}
 }
 
 }

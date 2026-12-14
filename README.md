@@ -5,6 +5,28 @@ installed scientific operation packs. Start with the
 [documentation index](docs/getting_started.md) or the installed
 [system overview](inst/onboarding/SYSTEM_OVERVIEW.md).
 
+## Run your first analysis
+
+With a working scworkbench Singularity image, set `IMAGE` to its absolute
+path and start R in a fresh writable directory. Use `apptainer` in place of
+`singularity` if that is your site's command.
+
+```bash
+IMAGE=/absolute/path/to/scworkbench.sif
+work=$(mktemp -d "$PWD/scworkbench.XXXXXX")
+singularity exec --cleanenv --bind "$work:/work" --pwd /work "$IMAGE" R --vanilla
+```
+
+Follow [First analysis](inst/onboarding/FIRST_ANALYSIS.md) to create a
+12-cell bundle and reopen it. The example uses only the core and runs on CPU.
+The bundle remains in the host directory printed by `echo "$work"` after R exits.
+[Make and revise an RNA map](inst/onboarding/RNA_MAP_TUTORIAL.md) uses additional packs.
+
+For a new installation, follow the [source and image instructions](containers/apptainer/STANDARD_PROFILE.md).
+[GitHub source checks](https://github.com/scworkbench/scworkbench/actions/workflows/source-checks.yml)
+cover pinned inputs, staging and shared protocols. The [release policy](inst/release/gate_policy.json)
+also calls for separate runtime, GPU and large-data checks.
+
 | Goal | Documentation |
 | --- | --- |
 | Analyse data | [Operator onboarding](inst/onboarding/AGENT_OPERATOR_GUIDE.md) |

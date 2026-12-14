@@ -71,6 +71,8 @@ test_release_engineering_contract <- function() {
     file.path(root, "containers/apptainer/build_fullstack.sh"), warn = FALSE
   ), collapse = "\n")
   stopifnot(grepl('"${PYBENCH_ROOT}/protocol/"', build_script, fixed = TRUE),
+            grepl('"${PYBENCH_ROOT}/docs/"', build_script, fixed = TRUE),
+            grepl("docs/standalone_operation_packs.md", build_script, fixed = TRUE),
             grepl("protocol/pybench-op-v2[.]schema[.]json", build_script),
             grepl("--exclude '.git'", build_script, fixed = TRUE),
             grepl("check_container_source_hygiene[.]sh", build_script),
