@@ -1,0 +1,8 @@
+Package: scwbReferenceFamilyTest
+Title: Independent Reference Family Contract Fixture
+Version: 0.0.1
+Authors@R: person("Contract", "Author",email="contract@example.org",role=c("aut","cre"))
+Description: Generic reference and selected family authority fixture.
+License: MIT
+Encoding: UTF-8
+Imports: scworkbench

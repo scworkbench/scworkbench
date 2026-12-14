@@ -231,8 +231,11 @@ wb_matrix_read_features <- function(bundle,
   # Admit physical metadata/maps before decoding complete fragment axes or
   # constructing a native selector. This applies even without a row index.
   if (!is.null(plan_admit)) reservations[[1L]] <- plan_admit(fragments)
-  fragment_features <- lapply(fragments$feature_ids_json, function(ids)
-    as.character(jsonlite::fromJSON(ids)))
+  # Repeated complete row axes are common for cell fragments. Decode each
+  # distinct serialized axis once inside this existing invocation-local plan.
+  row_axes <- unique(fragments$feature_ids_json)
+  parsed_rows <- lapply(row_axes, function(ids) as.character(jsonlite::fromJSON(ids)))
+  fragment_features <- parsed_rows[match(fragments$feature_ids_json, row_axes)]
   fragment_cells <- lapply(fragments$cell_ids_json, function(ids)
     as.character(jsonlite::fromJSON(ids)))
   validate_selection <- function(selected, axes) {
@@ -276,20 +279,43 @@ wb_matrix_read_features <- function(bundle,
         match(keep_cells, cells), drop = FALSE]
       features <- keep_features; cells <- keep_cells
     }
-    if (identical(chunk_axis, "features") &&
-        identical(BPCells::storage_order(matrix), "col")) {
-      admission <- if (is.null(index_admit)) NULL else
-        index_admit(matrix, features, cells)
-      if (!is.null(admission)) reservations[[length(reservations) + 1L]] <<- admission
-      matrix <- BPCells::transpose_storage_order(matrix,
-        outdir = file.path(root, paste0("fragment_", i)), tmpdir = root,
-        load_bytes = if (is.null(admission)) 4194304L else admission$load_bytes,
-        sort_bytes = if (is.null(admission)) 67108864L else admission$sort_bytes)
-      if (!is.null(admission)) admission$verify(file.path(root, paste0("fragment_", i)))
-    }
+
     list(matrix = matrix, features = features, cells = cells)
   })
   matrices <- Filter(Negate(is.null), matrices)
+  # For disjoint cell fragments with one shared row axis, the existing
+  # feature index can cover the logical matrix once. Lazy binding introduces
+  # no new source or format; it avoids rebuilding hundreds of R sparse pieces
+  # for every feature tile. Overlaps/partial axes retain their existing route.
+  if (identical(chunk_axis, "features") && length(matrices) > 1L &&
+      all(vapply(matrices, function(source)
+        identical(source$features, matrices[[1L]]$features) &&
+          identical(BPCells::storage_order(source$matrix), "col"), logical(1))) &&
+      length(unique(vapply(matrices, function(source)
+        BPCells::matrix_type(source$matrix), character(1)))) == 1L) {
+    cells <- unlist(lapply(matrices, `[[`, "cells"), use.names = FALSE)
+    if (!anyDuplicated(cells)) {
+      pieces <- lapply(matrices, function(source) {
+        matrix <- source$matrix; dimnames(matrix) <- NULL; matrix
+      })
+      joined <- Reduce(methods::cbind2, pieces)
+      matrices <- list(list(matrix = joined, features = matrices[[1L]]$features, cells = cells))
+    }
+  }
+  for (i in seq_along(matrices)) {
+    source <- matrices[[i]]
+    if (!identical(chunk_axis, "features") ||
+        !identical(BPCells::storage_order(source$matrix), "col")) next
+    admission <- if (is.null(index_admit)) NULL else
+      index_admit(source$matrix, source$features, source$cells)
+    if (!is.null(admission)) reservations[[length(reservations) + 1L]] <- admission
+    path <- file.path(root, paste0("fragment_", i))
+    matrices[[i]]$matrix <- BPCells::transpose_storage_order(source$matrix,
+      outdir = path, tmpdir = root,
+      load_bytes = if (is.null(admission)) 4194304L else admission$load_bytes,
+      sort_bytes = if (is.null(admission)) 67108864L else admission$sort_bytes)
+    if (!is.null(admission)) admission$verify(path)
+  }
   read <- function(features, cells) {
     .wb_assert((is.null(selected_features) || all(features %in% selected_features)) &&
       (is.null(selected_cells) || all(cells %in% selected_cells)),

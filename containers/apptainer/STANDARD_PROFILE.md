@@ -149,7 +149,7 @@ PyBench `2a948e6da449e657c518cf3f154d8b1048543424` and the following pack source
 
 This is 72 packed operations plus five core operations, 77 total. The lock's
 SHA-256 is `f91925246adcddf1f75b863f69ab7ce99ec14d4777e7625a4141eca199a661c4`.
-Core version is 0.1.12; the builder records the actual accepted core HEAD,
+Core version is 0.1.14; the builder records the actual accepted core HEAD,
 including documentation-only release commits. It does not substitute the
 profile's historical `core_start_commit` for the release revision.
 

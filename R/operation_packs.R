@@ -102,23 +102,12 @@
   .wb_operation_pack_assert(!is.na(value), "OPERATION_PACK_CANONICAL_STRING_INVALID",
     "Canonical identity strings must be valid UTF-8.",
     class = "wb_operation_pack_identity_error")
-  # A maximum-size ordinary UTF-8 scalar need not allocate a character object
-  # and execute an R callback for every code point. The slow escape path below
-  # remains authoritative for quotes, backslashes and ASCII control characters.
+  # Preserve canonical string bytes with the existing compiled JSON string
+  # writer. Validation above retains the established diagnostic precedence;
+  # numbers/objects still use their existing canonical owners. In particular,
+  # embedded fragment-axis JSON must not dispatch R once per character.
   if (!grepl('["\\\\\\x00-\\x1F]', value, perl = TRUE)) return(paste0('"', value, '"'))
-  points <- utf8ToInt(value)
-  encoded <- vapply(points, function(point) {
-    if (point == 34L) return("\\\"")
-    if (point == 92L) return("\\\\")
-    if (point == 8L) return("\\b")
-    if (point == 9L) return("\\t")
-    if (point == 10L) return("\\n")
-    if (point == 12L) return("\\f")
-    if (point == 13L) return("\\r")
-    if (point < 32L) return(sprintf("\\u%04x", point))
-    intToUtf8(point)
-  }, character(1), USE.NAMES = FALSE)
-  paste0('"', paste0(encoded, collapse = ""), '"')
+  as.character(jsonlite::toJSON(value, auto_unbox = TRUE))
 }
 
 .wb_operation_pack_canonical_string_tokens <- function(ids) {
@@ -140,8 +129,16 @@
 }
 
 .wb_operation_pack_canonical_string_array <- function(ids) {
-  paste0("[", paste(.wb_operation_pack_canonical_string_tokens(ids),
-    collapse = ","), "]")
+  if (!is.character(ids) || is.object(ids))
+    stop("Canonical string-array encoder requires ordinary character values.", call. = FALSE)
+  utf8 <- iconv(ids, from = "", to = "UTF-8", sub = NA_character_)
+  invalid <- which(!is.na(ids) & is.na(utf8))
+  if (length(invalid)) .wb_operation_pack_canonical_string(ids[[invalid[[1L]]]])
+  # Encode the whole ordinary string array in the existing compiled writer.
+  # In particular, do not quote/copy a large embedded axis-JSON scalar twice
+  # or invoke an R JSON conversion once per fragment. Nulls and array shape
+  # retain the existing canonical bytes; no encoded values are retained.
+  as.character(jsonlite::toJSON(unname(utf8), auto_unbox = FALSE, na = "null"))
 }
 
 # Ordinary homogeneous object rows share an immutable shape, not encoded

@@ -1,0 +1,221 @@
+{
+  "schema_version": "scworkbench.operation_pack.current",
+  "namespace": "referencefamilytest",
+  "package": {
+    "name": "scwbReferenceFamilyTest",
+    "version": "0.0.1"
+  },
+  "backend": "R",
+  "entry_point": "scwbReferenceFamilyTest::register_operation_pack",
+  "operations": [
+    {
+      "name": "inspect",
+      "qualified_name": "referencefamilytest::inspect",
+      "runner": ".inspect",
+      "title": "Inspect independent family axes",
+      "description": "Generic typed family reference selection contract.",
+      "inputs": [
+        {
+          "name": "reference",
+          "kind": "cell_vector_family",
+          "participation": "reference"
+        },
+        {
+          "name": "query",
+          "kind": "cell_vector_family",
+          "participation": "selected"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "summary",
+          "kind": "obs_table",
+          "table_type": "reference_family_evidence",
+          "entity_kind": "generic"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "dependencies": []
+    },
+    {
+      "name": "selected",
+      "qualified_name": "referencefamilytest::selected",
+      "runner": ".selected",
+      "title": "Inspect independent family axes",
+      "description": "Generic typed family reference selection contract.",
+      "inputs": [
+        {
+          "name": "reference",
+          "kind": "cell_vector_family",
+          "participation": "selected"
+        },
+        {
+          "name": "query",
+          "kind": "cell_vector_family",
+          "participation": "selected"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "summary",
+          "kind": "obs_table",
+          "table_type": "reference_family_evidence",
+          "entity_kind": "generic"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "dependencies": []
+    },
+    {
+      "name": "emit",
+      "qualified_name": "referencefamilytest::emit",
+      "runner": ".emit",
+      "title": "Inspect independent family axes",
+      "description": "Generic typed family reference selection contract.",
+      "inputs": [
+        {
+          "name": "reference",
+          "kind": "cell_vector_family",
+          "participation": "reference"
+        },
+        {
+          "name": "query",
+          "kind": "cell_vector_family",
+          "participation": "selected"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "summary",
+          "kind": "obs_table",
+          "table_type": "reference_family_evidence",
+          "entity_kind": "generic"
+        },
+        {
+          "name": "copy",
+          "kind": "cell_vector_family",
+          "value_kind": "continuous",
+          "axis_source": "reference"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "properties": {
+          "score_prefix": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "additionalProperties": false
+      },
+      "dependencies": [],
+      "promotion_closure": {
+        "copy": [
+          "copy",
+          "summary"
+        ],
+        "summary": [
+          "copy",
+          "summary"
+        ]
+      },
+      "dimension_policies": [
+        {
+          "output": "copy",
+          "policy": "authenticated_output_axes_v1",
+          "shape": "cell_key_cartesian",
+          "cell_axis": {
+            "source": "distinct_input_cells_first_occurrence_v1",
+            "input": "reference"
+          },
+          "key_axis": {
+            "source": "declared_keys_with_optional_prefix_v1",
+            "keys": [
+              "v"
+            ],
+            "prefix_parameter": "score_prefix"
+          },
+          "row_order": "key_major_then_cell_v1",
+          "missing_values": "forbidden"
+        }
+      ]
+    },
+    {
+      "name": "foreign",
+      "qualified_name": "referencefamilytest::foreign",
+      "runner": ".foreign",
+      "title": "Inspect independent family axes",
+      "description": "Generic typed family reference selection contract.",
+      "inputs": [
+        {
+          "name": "reference",
+          "kind": "cell_vector_family",
+          "participation": "reference"
+        },
+        {
+          "name": "query",
+          "kind": "cell_vector_family",
+          "participation": "selected"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "summary",
+          "kind": "obs_table",
+          "table_type": "reference_family_evidence",
+          "entity_kind": "generic"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "dependencies": []
+    },
+    {
+      "name": "selected_view",
+      "qualified_name": "referencefamilytest::selected_view",
+      "runner": ".selected_view",
+      "title": "Inspect independent family axes",
+      "description": "Generic typed family reference selection contract.",
+      "inputs": [
+        {
+          "name": "reference",
+          "kind": "cell_vector_family",
+          "participation": "selected"
+        },
+        {
+          "name": "query",
+          "kind": "cell_vector_family",
+          "participation": "selected"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "summary",
+          "kind": "obs_table",
+          "table_type": "reference_family_evidence",
+          "entity_kind": "generic"
+        }
+      ],
+      "params_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "dependencies": []
+    }
+  ]
+}
