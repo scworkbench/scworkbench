@@ -1,5 +1,6 @@
 # scworkbench 0.1.14
 
+- Hash registry and graph tokens incrementally when available. Reject incomplete temporary writes before computing a fallback digest.
 - Let matrix consumers declare a feature-tiled access pattern for the existing private read plan. Reuse invariant fragment-axis joins and compiled exact canonical string escaping.
 
 # scworkbench 0.1.13

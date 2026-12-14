@@ -124,9 +124,19 @@ wb_graph_identity <- function(graph) {
 }
 
 .wb_graph_token_hash <- function(emitter, budgets, scratch_path = NULL) {
-  token_file <- tempfile("scwb_graph_identity_")
-  on.exit(if (file.exists(token_file)) unlink(token_file), add = TRUE)
-  sink <- file(token_file, "wb"); count <- bit64::as.integer64(0)
+  # Feed the existing SHA-256 provider directly. Large registry JSON can
+  # exceed a container's entire temporary filesystem even in bounded chunks.
+  stream <- .wb_operation_pack_matrix_digest_open()
+  sink <- NULL
+  if (is.null(stream)) {
+    token_file <- tempfile("scwb_graph_identity_")
+    on.exit(unlink(token_file), add = TRUE)
+    sink <- file(token_file, "wb")
+    file_bytes <- 0
+  } else {
+    on.exit(.Call(C_scwb_matrix_digest_close, stream), add = TRUE)
+  }
+  count <- bit64::as.integer64(0)
   observed <- bit64::as.integer64(0)
   limit <- threshold <- NULL
   examined_policy <- FALSE; small_counter <- FALSE; numeric_limit <- NULL
@@ -174,7 +184,13 @@ wb_graph_identity <- function(graph) {
         }
       }
     }
-    writeBin(bytes, sink)
+    if (is.null(stream)) {
+      # Count admitted writes separately: an emitter can catch quota errors.
+      file_bytes <<- file_bytes + length(bytes)
+      writeBin(bytes, sink)
+    } else {
+      .Call(C_scwb_matrix_digest_update, stream, bytes)
+    }
     # Initialize only at the original post-write conversion site. Empty or
     # failed emitters do not newly force policy, and unsupported policies retain
     # their original conversion behavior on every emission.
@@ -184,12 +200,22 @@ wb_graph_identity <- function(graph) {
       value
     } else threshold
     if (count - observed >= boundary) {
-      flush(sink); .wb_graph_spill_admit(budgets, scratch_path)
+      if (!is.null(sink)) flush(sink)
+      .wb_graph_spill_admit(budgets, scratch_path)
       observed <<- count
     }
   }
-  tryCatch({emitter(emit); flush(sink); .wb_graph_spill_admit(budgets, scratch_path)},
-    finally = close(sink))
+  tryCatch({
+    emitter(emit)
+    if (!is.null(sink)) flush(sink)
+    .wb_graph_spill_admit(budgets, scratch_path)
+  }, finally = if (!is.null(sink)) close(sink))
+  if (!is.null(stream)) return(.Call(C_scwb_matrix_digest_finish, stream))
+  # writeBin and buffered close can warn instead of throwing on a full disk.
+  # Never turn a truncated preimage into a plausible registry fingerprint.
+  .wb_graph_require(identical(file.size(token_file), file_bytes),
+    "GRAPH_RESOURCE_EXCEEDED",
+    "Incomplete identity hash write. Check available space in TMPDIR.")
   input <- file(token_file, "rb")
   tryCatch(unclass(as.character(openssl::sha256(input))), finally = close(input))
 }

@@ -253,3 +253,41 @@ test_engine_graph_token_counter_actual_i64_and_integer64_add_calls_contract <- f
   stopifnot(huge$i64_calls == 1L, additions == 6L, !length(huge$warnings))
   TRUE
 }
+
+test_engine_graph_token_partial_write_contract <- function() {
+  ns <- asNamespace("scworkbench")
+  scope <- new.env(parent = ns)
+  hash <- get(".wb_graph_token_hash", ns)
+  environment(hash) <- scope
+  # Cross a 64 MiB container tmpfs boundary without allocating a large string.
+  # The independent SHA-256 reference is for 65 * 2^20 ASCII x bytes.
+  probe <- scworkbench:::.wb_operation_pack_matrix_digest_open()
+  if (!is.null(probe)) {
+    .Call(get("C_scwb_matrix_digest_close", ns), probe)
+    scope$tempfile <- function(...) stop("unexpected token file")
+    block <- strrep("x", 1048576L)
+    actual <- hash(function(emit) for (i in seq_len(65L)) emit(block),
+      .engine_token_policy("68157440"))
+    stopifnot(identical(actual,
+      "f5f74b90dcb955e9bc18a9c86c3cdd39aebf95f1df00bd6b0d9b49f5fe7f91ac"))
+    rm("tempfile", envir = scope)
+  }
+  # Exercise the portable fallback even on platforms with incremental SHA-256.
+  scope$.wb_operation_pack_matrix_digest_open <- function() NULL
+  tokens <- c("a", "雪", "", "xyz")
+  emit_all <- function(emit) for (value in tokens) emit(value)
+  expected <- digest::digest(charToRaw(enc2utf8(paste0(tokens, collapse = ""))),
+    algo = "sha256", serialize = FALSE)
+  policy <- .engine_token_policy()
+  stopifnot(identical(hash(emit_all, policy), expected))
+  scope$writeBin <- function(bytes, sink) {
+    if (length(bytes)) base::writeBin(bytes[-1L], sink)
+    warning("simulated temporary file short write")
+  }
+  files <- function() list.files(tempdir(), pattern = "^scwb_graph_identity_")
+  before <- files()
+  err <- tryCatch(suppressWarnings(hash(emit_all, policy)), error = identity)
+  stopifnot(inherits(err, "error"), grepl("TMPDIR", conditionMessage(err)),
+    identical(before, files()))
+  TRUE
+}
