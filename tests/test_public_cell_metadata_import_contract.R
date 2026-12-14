@@ -51,6 +51,8 @@ test_public_cell_metadata_import_contract <- function() {
     identical(as.integer(values[[4L]][1:4]),c(1L,3L,5L,7L)),
     identical(as.integer(values[[5L]][1:4]),c(0L,1L,1L,1L))
   )
+  certificate <- wb_entity_certificate(b, "artifact", result$report_artifact_id)
+  stopifnot(identical(certificate$producer$status, "available"))
   evidence <- wb_art_load(b,result$report_artifact_id,expected_kind="obs_table")
   stopifnot(
     evidence$table_type=="cell_metadata_import_evidence",

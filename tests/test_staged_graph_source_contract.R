@@ -127,7 +127,7 @@ test_staged_graph_process_recovery_contract <- function() {
  on.exit(unlink(root,recursive=TRUE),add=TRUE)
  log <- file.path(root,'install.log')
  status <- system2(file.path(R.home('bin'),'R'),c('CMD','INSTALL',paste0('--library=',shQuote(file.path(root,'packs'))),
-   shQuote(normalizePath('tests/fixtures/staged-graph'))),stdout=log,stderr=log)
+   shQuote(normalizePath('tests/fixtures/ordinary-open-graph'))),stdout=log,stderr=log)
  if(status!=0L)stop(paste(readLines(log),collapse='\n'))
  script <- normalizePath('tests/fixtures/staged_graph_recovery_process.R')
  dll <- digest::digest(file=getLoadedDLLs()[['scworkbench']][['path']],algo='sha256')

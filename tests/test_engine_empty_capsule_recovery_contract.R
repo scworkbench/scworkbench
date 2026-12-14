@@ -263,10 +263,12 @@ test_engine_empty_capsule_publication_failure_and_explicit_retry_contract <- fun
   options(saved)
   scworkbench:::.wb_bundle_writer_lock_release(lock); lock <- NULL
   stopifnot(!scworkbench:::.wb_writer_lock_held(b))
-  # Cleanup is irreversible. Public writable reopen performs the authorized
-  # forced migration publication; direct committed-bundle refresh is forbidden.
+  # Current-schema reopen is observational. Request the forced publication
+  # explicitly after the failed cleanup publication.
   spy$reset(); wb_close_bundle(b); f$bundle <- NULL
   f$bundle <- wb_open_bundle(f$root, read_only = FALSE, validate = FALSE); b <- f$bundle
+  stopifnot(spy$counts$publishers == 0L, identical(old_sha, .ecr_manifest_sha(b)))
+  wb_migrate_bundle(b)
   published <- jsonlite::read_json(file.path(b$dir, "manifest.json"), simplifyVector = TRUE)
   stopifnot(identical(state, .ecr_state(b)), !scworkbench:::.wb_writer_lock_held(b),
     identical(published$current_state$fingerprint, state$fingerprint),

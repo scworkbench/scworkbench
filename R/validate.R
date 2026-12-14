@@ -1273,10 +1273,14 @@ wb_bundle_validation_report <- function(bundle_dir,
             "SELECT 1 FROM prov_run_entity_bindings WHERE snapshot_id=? AND run_id=? AND binding_name=? ",
             "AND direction='output' AND entity_kind='artifact' AND entity_id=? AND relationship_type='PRODUCES';"),
             params=list(outputs$snapshot_id[i],outputs$run_id[i],outputs$output_name[i],aid)) else data.frame()
+          legacy_model <- identical(outputs$primitive_kind[[i]], "model_ref") &&
+            is.null(producer$output_name) && .wb_validation_nonempty(outputs$materialization_path[i]) &&
+            .wb_legacy_model_output(bundle, aid, outputs$snapshot_id[[i]], outputs$run_id[[i]],
+              outputs$output_name[[i]], claim_file_sha256)
           if (nrow(owner)!=1L || nrow(run)!=1L || !nrow(bound) ||
               !identical(as.character(owner$type[[1L]]),as.character(outputs$primitive_kind[i])) ||
               !identical(producer$run_id,as.character(outputs$run_id[i])) ||
-              !identical(producer$output_name,as.character(outputs$output_name[i])) ||
+              (!legacy_model && !identical(producer$output_name,as.character(outputs$output_name[i]))) ||
               !identical(producer$op_name,as.character(run$op_name[[1L]])) ||
               !identical(as.character(owner$source_op[[1L]]),as.character(run$op_name[[1L]])))
             add("CANONICAL_OUTPUT_OCCURRENCE_MISMATCH", check_class="provenance", entity_kind="artifact", entity_id=aid, table="prov_run_outputs", message="Canonical artifact kind, native producer/output slot or exact committed output binding contradicts the output occurrence.")
@@ -1318,7 +1322,8 @@ wb_bundle_validation_report <- function(bundle_dir,
             external_model_input <- identical(as.character(bindings$direction[i]),"input") && .wb_validation_nonempty(bound_path) && .wb_path_is_absolute(bound_path)
             if (external_model_input) add("LEGACY_EXTERNAL_MODEL_REFERENCE", severity="warning", check_class="deserialization_trust", entity_kind="model_ref", entity_id=id, path=bound_path, observed="nonportable external path not inspected", message="External model input is explicit legacy state; recipient validation did not access or deserialize it.")
             resolved_model <- if (external_model_input) NULL else
-              .wb_model_ref_physical_presence(bundle, id, allow_pending = FALSE)
+              .wb_model_ref_physical_presence(bundle, id, allow_pending = FALSE,
+                .file_sha256 = claim_file_sha256)
             present <- if (external_model_input) TRUE else isTRUE(resolved_model$present)
           }
           if (!present && kind != "registry") add("PROVENANCE_DANGLING_ENTITY_BINDING", check_class = "provenance", entity_kind = kind, entity_id = id, table = "prov_run_entity_bindings", observed = "durable entity missing", message = "Provenance binding has no durable payload; ordinary retraction/rejection tombstones do not authorize deletion.")
@@ -1337,7 +1342,8 @@ wb_bundle_validation_report <- function(bundle_dir,
               } else if (kind %in% c("model", "model_ref")) {
                 candidate <- ""
                 if (kind == "model_ref") {
-                  resolved <- .wb_model_ref_physical_presence(bundle, id, allow_pending = FALSE)
+                  resolved <- .wb_model_ref_physical_presence(bundle, id, allow_pending = FALSE,
+                    .file_sha256 = claim_file_sha256)
                   if (isTRUE(resolved$present)) candidate <- as.character(resolved$model_path)
                 }
                 if (!.wb_validation_nonempty(candidate) && kind == "model")
@@ -1546,7 +1552,8 @@ wb_bundle_validation_report <- function(bundle_dir,
         for (i in seq_len(nrow(life))) {
           kind <- as.character(life$entity_kind[i]); id <- as.character(life$entity_id[i]); state <- as.character(life$lifecycle_state[i]); present <- any(physical$entity_kind==kind & physical$entity_id==id); bound <- identical(as.integer(life$provenance_bound[i]),1L)
           if (kind=="model_ref") {
-            resolved_model <- .wb_model_ref_physical_presence(bundle, id, allow_pending = FALSE)
+            resolved_model <- .wb_model_ref_physical_presence(bundle, id, allow_pending = FALSE,
+              .file_sha256 = claim_file_sha256)
             present <- isTRUE(resolved_model$present)
             if (!present && bound) add(
               resolved_model$code, check_class="lifecycle", entity_kind=kind,

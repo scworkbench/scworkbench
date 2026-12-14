@@ -1,59 +1,54 @@
 test_graph_broker_atomic_response_and_ack_contract <- function() {
-  ns <- asNamespace("scworkbench")
-  original <- get(".wb_operation_pack_v2_atomic_json", ns)
-  root <- tempfile("graph_broker_publication_")
-  dir.create(root)
-  on.exit(unlink(root, recursive = TRUE), add = TRUE)
-  on.exit(assignInNamespace(".wb_operation_pack_v2_atomic_json", original,
-    ns = "scworkbench"), add = TRUE)
-  token <- paste(rep("a", 64L), collapse = "")
-  identity <- list(scheme = "test", sha256 = paste(rep("b", 64L), collapse = ""))
-  grant <- list(input_name = "source", grant_identity = identity)
-  request <- list(transition = list(transition_identity = identity),
-    graph_read_grants = list(grant))
-  observed <- 0L
-  for (attack in c("none", "substituted_response", "substituted_token")) {
-    spool <- file.path(root, attack); dir.create(spool)
-    accepted <- 0L
-    cursor <- new.env(parent = emptyenv())
-    cursor$complete <- FALSE; cursor$offset <- "0"
-    cursor$expected <- function() "header"
-    cursor$peek <- function() scworkbench:::.wb_graph_partition("header", "0",
-      list(list(schema = "scworkbench.graph.content.v1", direction_mode = "mixed")))
-    cursor$accept <- function(part) accepted <<- accepted + 1L
-    control <- list(schema = "scworkbench.graph.broker_read_request.v1",
-      input_name = "source", component = "header", first_ordinal = "0",
-      read_grant_identity = identity, transition_identity = identity,
-      authorization_token = token)
-    control$call_identity <- scworkbench:::.wb_operation_pack_v2_identity_scoped(
-      "scworkbench.graph.broker_read_request.v1", "call excluding call_identity", control)
-    original(control, file.path(spool, "request.json"))
-    publish <- function(value, path) {
-      stopifnot(identical(path, file.path(spool, "response.pending", "manifest.json")),
-        !file.exists(file.path(spool, "response")))
-      original(value, path)
-      stopifnot(!file.exists(file.path(spool, "response")), file.exists(path))
-      observed <<- observed + 1L
-      ack <- list(schema = "scworkbench.graph.broker_read_acknowledgement.v1",
-        call_identity = control$call_identity, response_identity = value$response_identity,
-        status = "consumed", authorization_token = token)
-      if (attack == "substituted_response") ack$response_identity$sha256 <- identity$sha256
-      if (attack == "substituted_token") ack$authorization_token <- paste(rep("c", 64L), collapse = "")
-      ack$acknowledgement_identity <- scworkbench:::.wb_operation_pack_v2_identity_scoped(
-        "scworkbench.graph.broker_read_acknowledgement.v1",
-        "acknowledgement excluding acknowledgement_identity", ack)
-      original(ack, file.path(spool, "acknowledgement.json"))
+  # The current in-process reader acknowledges consumption in the invocation
+  # receipt. Its atomic publication unit is the completed invocation directory.
+  helpers <- new.env(parent = environment())
+  sys.source("tests/test_graph_promotion_stream_contract.R", helpers)
+  helpers$.pg_fixture(function(x) {
+    old <- options(scworkbench.operation_pack_v2_test_hook = NULL)
+    on.exit(options(old), add = TRUE)
+    store <- .wb_operation_pack_v2_store(x$session$staging_bundle)
+    before <- helpers$.pg_files(store)
+    for (mode in c("substituted_payload", "substituted_grant", "valid")) {
+      seen <- character()
+      options(scworkbench.operation_pack_v2_test_hook = function(event, transition_id, ...) {
+        if (!event %in% c("before_publication", "published")) return()
+        pending <- file.path(store, ".pending", transition_id)
+        final <- file.path(store, transition_id)
+        seen <<- c(seen, event)
+        if (event == "before_publication") {
+          stopifnot(file.exists(file.path(pending, "invocation.json")), !file.exists(final))
+          return()
+        }
+        stopifnot(!file.exists(pending), file.exists(file.path(final, "invocation.json")))
+        output <- file.path(final, "outputs", "result")
+        parts <- file.path(output, "graph.parts.ndjson")
+        seal <- file.path(output, "payload.json")
+        stopifnot(file.exists(parts), file.exists(seal))
+        if (mode == "substituted_payload") writeLines("{}", parts)
+        if (mode == "substituted_grant") {
+          value <- jsonlite::read_json(seal, simplifyVector = FALSE)
+          value$observation$grant_identity$sha256 <- strrep("0", 64L)
+          jsonlite::write_json(value, seal, auto_unbox = TRUE)
+        }
+      })
+      result <- tryCatch(wb_session_run_op(x$session, x$bundle,
+        "ordinaryopenfixture::transform", inputs = list(source = wb_ref_run(x$run$run_id, "result"))),
+        error = identity)
+      stopifnot(identical(seen, c("before_publication", "published")))
+      if (mode == "valid") {
+        if (inherits(result, "error")) stop(result)
+        path <- .wb_pack_call_path(result$session$staging_bundle, result$run$run_id)
+        record <- .wb_operation_pack_record_validate(path, load_payloads = FALSE)
+        read <- record$ledger$reads[[1L]]
+        stopifnot(record$ok, identical(record$ledger$completion, "complete"),
+          identical(read$input_name, "source"), isTRUE(read$complete),
+          identical(read$content_identity$sha256, x$run$outputs$result$content_identity$sha256),
+          !identical(result$run$outputs$result$content_identity, x$run$outputs$result$content_identity))
+        .wb_graph_stage_discard(attr(result$run$outputs$result, "graph_stage"))
+      } else {
+        stopifnot(inherits(result, "error"), identical(result$code, "PYBENCH_REOPEN_VALIDATION_FAILED"),
+          identical(helpers$.pg_files(store), before))
+      }
     }
-    assignInNamespace(".wb_operation_pack_v2_atomic_json", publish, ns = "scworkbench")
-    result <- tryCatch(scworkbench:::.wb_operation_pack_v4_graph_service(spool,
-      request, NULL, list(source = cursor), token, Sys.time() + 1), error = function(e) e)
-    assignInNamespace(".wb_operation_pack_v2_atomic_json", original, ns = "scworkbench")
-    if (attack == "none") stopifnot(!inherits(result, "error"), accepted == 1L,
-      !file.exists(file.path(spool, "response")), !file.exists(file.path(spool, "acknowledgement.json")))
-    else stopifnot(inherits(result, "wb_graph_error"), result$code == "GRAPH_GRANT_INVALID",
-      accepted == 0L, file.exists(file.path(spool, "response", "manifest.json")))
-    stopifnot(!file.exists(file.path(spool, "response.pending")))
-  }
-  stopifnot(observed == 3L)
-  TRUE
+  })
 }

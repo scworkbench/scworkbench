@@ -1119,7 +1119,7 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
                                       transaction_open = FALSE, source_identity = NULL,
                                       authoritative_entity_outputs = TRUE,
                                       metadata_fields = NULL,
-                                      additional_promoted = NULL) {
+                                      additional_promoted = NULL, report_output = "ingest_report") {
   .wb_assert(wb_is_run(run), "run must be a wb_run")
   matrix_ids <- unique(as.character(matrix_ids %||% character(0)))
   matrix_ids <- matrix_ids[nzchar(matrix_ids)]
@@ -1129,7 +1129,7 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
   run$outputs <- c(run$outputs %||% list(), matrix_outputs)
   promoted <- data.frame(
     run_id = as.character(run$run_id),
-    output = "ingest_report",
+    output = report_output,
     artifact_id = as.character(artifact_id %||% NA_character_)[1],
     status = if (nzchar(as.character(artifact_id %||% "")[1])) "ok" else "skipped",
     stringsAsFactors = FALSE
@@ -1139,6 +1139,7 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
     bundle = bundle, runs = stats::setNames(list(run), run$run_id), topo = run$run_id,
     heads = run$run_id, promoted_df = promoted, name_prefix = "ingestion",
     description = "Durable ingestion entity bindings", created_by = created_by,
+    .anchor_artifacts = TRUE,
     transaction_open = transaction_open
   )
   if (isTRUE(authoritative_entity_outputs)) {
@@ -1241,6 +1242,7 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
     promoted_df = data.frame(run_id = run$run_id, output = "feature_metadata",
       artifact_id = artifact_id, status = "ok", stringsAsFactors = FALSE),
     name_prefix = "ingestion", description = "Ingestion feature metadata substep",
+    .anchor_artifacts = TRUE,
     created_by = created_by
   )
 }
@@ -1487,7 +1489,8 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
                                     workspace = NULL,
                                     staging_bundle = NULL,
                                     transaction_open = FALSE,
-                                    .table_observations = NULL) {
+                                    .table_observations = NULL,
+                                    .anchor_artifacts = FALSE) {
   .wb_require_pkg("jsonlite", "provenance snapshot write")
   con <- bundle$con
   .wb_migrate_provenance_tables(con)
@@ -1769,6 +1772,12 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
       }
       .wb_operation_pack_v2_write_registry_bindings(
         bundle, sid, commit_id, rid)
+    }
+    # Ingestion has no promotion coordinator. Bind each new artifact to its
+    # producer before committing the snapshot, including metadata substeps.
+    if (isTRUE(.anchor_artifacts) && nrow(ok)) {
+      .wb_artifacts_apply_lineage_status(bundle,
+        .wb_artifact_lineage_statuses(bundle, ok, sid), sid)
     }
   }
   if (isTRUE(transaction_open)) write_snapshot() else DBI::dbWithTransaction(con, write_snapshot())

@@ -8,4 +8,22 @@
 }
 register_operation_pack <- function() scworkbench::wb_operation_pack_register(
   system.file("scworkbench","operation-pack.json",package="scwbOrdinaryOpenGraphFixture"),
-  list(`ordinaryopenfixture::graph`=.graph))
+  list(`ordinaryopenfixture::graph`=.graph,
+       `ordinaryopenfixture::transform`=.transform,
+       `ordinaryopenfixture::summary`=.summary))
+
+.transform <- function(readers, writers, params, context) {
+  graph <- scworkbench::wb_graph_collect(readers$source())
+  graph <- scworkbench::wb_graph_with_node_attribute(graph, "rank", "utf8",
+    as.list(paste0("rank", seq_along(graph$content$nodes))))
+  writers$write_graph("result", graph)
+  list(status="ok")
+}
+
+.summary <- function(readers, writers, params, context) {
+  reader <- readers$source()
+  while (!is.null(reader$next_part())) {}
+  writers$write_terminal_primitive("summary", scworkbench::wb_prim_obs_table(
+    data.frame(nodes=reader$header$component_counts$nodes), table_type="graph_summary"))
+  list(status="ok")
+}

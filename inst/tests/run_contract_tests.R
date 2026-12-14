@@ -64,7 +64,8 @@ if (any(selected %in% c("test_completed_producer_authority_contract.R",
     "test_ordinary_open_recovery_contract.R")))
   install("tests/fixtures/completed-producer")
 if (any(selected %in% c("test_ordinary_open_recovery_contract.R",
-    "test_graph_promotion_stream_contract.R")))
+    "test_graph_promotion_stream_contract.R",
+    "test_graph_abi4_broker_publication_contract.R")))
   install("tests/fixtures/ordinary-open-graph")
 
 if (!length(bundle) && any(vapply(inventory$tests, function(x) x$signature$uses_bundle, logical(1)))) {

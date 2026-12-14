@@ -394,47 +394,51 @@ test_engine_broker_private_aggregate_admission_contract <- function() {
 test_engine_broker_physical_plan_preadmission_contract <- function() {
   fixture <- .engine_broker_fixture()
   on.exit(.engine_broker_close(fixture), add = TRUE)
-  get <- .engine_broker_get
+  bundle <- fixture$staged$bundle
+  budget <- .wb_operation_pack_v3_broker_projection_budget(bundle)
+  # The native reader takes admission callbacks. Use a lower bound of one
+  # integer per physical index entry, even for a one-cell projection.
+  plan <- function(fragments) {
+    bytes <- 4 * sum(fragments$n_features + fragments$n_cells)
+    .wb_operation_pack_memory_check(budget, bytes, "physical index maps")
+    budget$used <- budget$used + bytes
+    list(close = function() budget$used <- budget$used - bytes)
+  }
+  fragments <- wb_matrix_fragments(bundle, "counts")
+  budget$limit <- 4 * sum(fragments$n_features + fragments$n_cells) - 1
+  # Invalid JSON makes the ordering observable without tracing jsonlite.
+  fragments$feature_ids_json <- "undecodable"
   for (axis in c("cells", "features")) {
-    budget <- get(".wb_operation_pack_v3_broker_projection_budget")(fixture$staged$bundle)
-    budget$memory <- 1048576
-    count <- new.env(parent = emptyenv()); count$decodes <- 0L
-    options(scwb.physical_admission_probe = count)
-    trace("fromJSON", where = asNamespace("jsonlite"), print = FALSE,
-      tracer = quote({getOption("scwb.physical_admission_probe")$decodes <-
-        getOption("scwb.physical_admission_probe")$decodes + 1L}))
-    result <- tryCatch(get(".wb_matrix_stream_reader")(fixture$staged$bundle,
-      "counts", axis, features = fixture$features, cells = fixture$cells,
-      plan_admit = function(fragments) get(".wb_operation_pack_v3_broker_plan_admit")(
-        fragments, list(features = fixture$features, cells = fixture$cells), budget)),
-      error = identity)
-    untrace("fromJSON", where = asNamespace("jsonlite"))
-    options(scwb.physical_admission_probe = NULL)
-    stopifnot(inherits(result, "error"), count$decodes == 0L,
+    error <- tryCatch(.wb_matrix_stream_reader(bundle, "counts", axis,
+      features = fixture$features[1L], cells = fixture$cells[1L],
+      .fragments = fragments, plan_admit = plan), error = identity)
+    stopifnot(inherits(error, "error"),
+      grepl("physical index maps", conditionMessage(error), fixed = TRUE),
       budget$used == 0, budget$disk == 0)
   }
-  budget <- get(".wb_operation_pack_v3_broker_projection_budget")(fixture$staged$bundle)
-  fragments <- wb_matrix_fragments(fixture$staged$bundle, "counts")
-  fragments$n_features <- 2000000L
-  # A tiny selected axis cannot hide original-axis reverse maps/metadata.
-  result <- tryCatch(get(".wb_operation_pack_v3_broker_plan_admit")(
-    fragments, list(features = fixture$features[1L], cells = fixture$cells[1L]), budget),
-    error = identity)
-  stopifnot(inherits(result, "error"), budget$used == 0, budget$disk == 0)
-  roots <- list.files(tempdir(), "^scwb_matrix_reader_", full.names = TRUE)
-  result <- tryCatch(get(".wb_matrix_stream_reader")(fixture$staged$bundle,
-    "counts", "features", features = fixture$features, cells = fixture$cells,
-    plan_admit = function(fragments) get(".wb_operation_pack_v3_broker_plan_admit")(
-      fragments, list(features = fixture$features, cells = fixture$cells), budget),
-    index_admit = function(...) {
-      admitted <- get(".wb_operation_pack_v3_broker_index_admit")(..., budget = budget)
-      admitted$verify <- function(...) stop("injected selected index verification failure")
-      admitted
-    }), error = identity)
-  stopifnot(inherits(result, "error"),
-    grepl("injected selected index verification failure", conditionMessage(result), fixed = TRUE),
-    budget$used == 0, budget$disk == 0,
-    identical(list.files(tempdir(), "^scwb_matrix_reader_", full.names = TRUE), roots))
+
+  budget$limit <- 1048576
+  roots <- function() list.files(tempdir(), "^scwb_matrix_reader_", full.names = TRUE)
+  before <- roots()
+  verified <- FALSE
+  index <- function(matrix, features, cells) {
+    stopifnot(budget$used > 0, identical(features, fixture$features),
+      identical(cells, fixture$cells))
+    budget$disk <- budget$disk + 1
+    list(load_bytes = 4194304L, sort_bytes = 67108864L,
+      close = function() budget$disk <- budget$disk - 1,
+      verify = function(path) {
+        stopifnot(dir.exists(path))
+        verified <<- TRUE
+        stop("injected selected index verification failure")
+      })
+  }
+  error <- tryCatch(.wb_matrix_stream_reader(bundle, "counts", "features",
+    features = fixture$features, cells = fixture$cells, plan_admit = plan,
+    index_admit = index), error = identity)
+  stopifnot(verified, inherits(error, "error"),
+    grepl("injected selected index verification failure", conditionMessage(error), fixed = TRUE),
+    budget$used == 0, budget$disk == 0, identical(roots(), before))
   TRUE
 }
 

@@ -454,6 +454,7 @@ wb_metadata_import <- function(bundle, input, cell_id_col, source_identity,
         .wb_metadata_import_fault("before_provenance_publication", run_id = run$run_id)
         snapshot_id <- .wb_prov_record_ingestion(
           bundle, run, artifact_id = artifact_id, matrix_ids = character(),
+          report_output = "import_evidence",
           created_by = created_by, transaction_open = TRUE,
           source_identity = locked$source$source_identity,
           metadata_fields = actual_fields[ordered, , drop = FALSE]

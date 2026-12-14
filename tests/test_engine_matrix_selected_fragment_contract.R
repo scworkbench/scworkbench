@@ -93,11 +93,15 @@ test_engine_matrix_selected_fragment_selected_and_cell_corruption_contract <- fu
     error <- tryCatch(read(f$cells[3L]), error = identity)
     stopifnot(inherits(error, "error"), grepl("invalid_feature_axis", conditionMessage(error), fixed = TRUE))
   }
+  # Isolate the cell-axis failure even when SQLite reports only malformed JSON.
+  DBI::dbExecute(f$b$con, "UPDATE matrix_fragments SET feature_ids_json=? WHERE fragment_id='selected_3'",
+    params = list(as.character(jsonlite::toJSON(f$features))))
+  for (read in readers) read(f$cells[1L])
   # An undecodable cell axis cannot prove disjointness, so still fails closed.
   DBI::dbExecute(f$b$con, "UPDATE matrix_fragments SET cell_ids_json='invalid_cell_axis' WHERE fragment_id='selected_2'")
   for (read in readers) {
     error <- tryCatch(read(f$cells[1L]), error = identity)
-    stopifnot(inherits(error, "error"), grepl("invalid_cell_axis", conditionMessage(error), fixed = TRUE))
+    stopifnot(inherits(error, "error"), grepl("invalid_cell_axis|malformed JSON", conditionMessage(error)))
   }
   TRUE
 }

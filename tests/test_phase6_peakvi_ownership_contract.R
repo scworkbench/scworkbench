@@ -54,6 +54,22 @@ test_phase6_peakvi_no_pack_catalog_and_historical_inspection_contract <- functio
     isTRUE(wb_bundle_validation_report(root, level = "recipient")$ok))
   wb_close_bundle(b)
   stopifnot(identical(upgraded, fingerprint(root)))
+
+  # Neither a current record missing its producer slot nor a historical one
+  # with inconsistent bindings can use the 1.10 compatibility path.
+  for (mutation in c(
+      "UPDATE prov_heads SET schema_version='1.11'",
+      "UPDATE prov_run_entity_bindings SET path=NULL WHERE entity_kind='model_ref'",
+      "UPDATE prov_materializations SET content_sha256=lower(hex(zeroblob(32)))")) {
+    clone <- tempfile(tmpdir=parent)
+    fs::dir_copy(root, clone)
+    con <- DBI::dbConnect(RSQLite::SQLite(), file.path(clone, "db", "app.sqlite"))
+    changed <- tryCatch(DBI::dbExecute(con, mutation), finally=DBI::dbDisconnect(con))
+    report <- wb_bundle_validation_report(clone, level="recipient")
+    stopifnot(changed > 0L, !report$ok,
+      "CANONICAL_OUTPUT_OCCURRENCE_MISMATCH" %in% report$diagnostics$code,
+      "MODEL_REF_PROVENANCE_MATERIALIZATION_INVALID" %in% report$diagnostics$code)
+  }
   TRUE
 }
 

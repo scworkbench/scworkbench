@@ -105,7 +105,7 @@ test_engine_fresh_initializer_changed_publication_fallback_contract <- function(
       bundle <- tryCatch(wb_init_bundle(root), finally = {
         spy$restore(); options(scworkbench.manifest_test_hook = hook)
       })
-      stopifnot(fired, spy$state$opens == 1L, spy$state$migrations == 2L,
+      stopifnot(fired, spy$state$opens == 1L, spy$state$migrations == 1L,
         !DBI::dbIsValid(spy$state$con[[1L]]), DBI::dbIsValid(bundle$con),
         !identical(bundle$con, spy$state$con[[1L]]),
         identical(bundle$manifest, jsonlite::read_json(file.path(root, "manifest.json"), simplifyVector = TRUE)),

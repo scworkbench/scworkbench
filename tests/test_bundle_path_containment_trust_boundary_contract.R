@@ -95,6 +95,12 @@ test_bundle_path_containment_trust_boundary_contract <- function() {
   plan <- wb_repair_model_ref_paths(abs_bundle,dry_run=TRUE)
   stopifnot(identical(plan$action[plan$registry_table=="artifact_model_ref" & plan$entity_id==aid],"legacy_external_nonportable"))
   stopifnot(identical(plan$action[plan$registry_table=="space_models" & plan$entity_id=="fit_space"],"legacy_external_nonportable"))
+  # A repair may relocate bytes but cannot replace a recorded model.
+  conflict <- tryCatch(wb_repair_model_ref_paths(abs_bundle,dry_run=FALSE,
+    import_external=TRUE),error=identity)
+  stopifnot(inherits(conflict,"error"),
+    grepl("Conflicting immutable identity",conditionMessage(conflict),fixed=TRUE),
+    file.copy(file.path(bundle_dir,rel),outside,overwrite=TRUE))
   imported <- wb_repair_model_ref_paths(abs_bundle,dry_run=FALSE,import_external=TRUE)
   imported_row <- imported[imported$registry_table=="artifact_model_ref" & imported$entity_id==aid,,drop=FALSE]
   stopifnot(identical(imported_row$action,"import_legacy_external"))

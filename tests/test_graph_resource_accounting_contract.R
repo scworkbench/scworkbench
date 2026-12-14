@@ -92,14 +92,17 @@ test_graph_resource_live_stage_and_selector_spill_overlap_contract <- function()
 }
 
 test_graph_resource_owned_session_copy_admission_contract <- function() {
-  bundle <- wb_init_bundle(tempfile("graph_session_copy_admission_"))
+  # Stage an authenticated invocation. Loose files in operation_calls are
+  # rejected by recovery before the copy can be inspected.
+  support <- new.env(parent = environment())
+  sys.source("tests/test_repeated_recovery_validation_contract.R", support)
+  fixture <- support$.rr_fixture()
+  bundle <- fixture$bundle
   session <- wb_session_new()
   on.exit({wb_session_discard(session);root<-bundle$dir;wb_close_bundle(bundle);unlink(root,recursive=TRUE)},add=TRUE)
-  tree <- file.path(bundle$dir,"operation_pack_v2")
-  dir.create(tree)
-  payload <- file.path(tree,"copy_accounting_probe")
-  writeBin(as.raw(seq_len(128L)-1L),payload)
-  Sys.chmod(payload,"0600")
+  payload <- file.path(.wb_pack_call_path(bundle,fixture$run_id),"invocation.json")
+  original <- readBin(payload,"raw",file.size(payload))
+  stopifnot(length(original)>128L)
   policy <- scworkbench:::.wb_graph_budgets(list(memory_bytes="8388608",
     partition_bytes=262144L,partition_rows=256L,collect_bytes=4194304L,sqlite_cache_kib=2048L))
   baseline <- scworkbench:::.wb_graph_disk_usage(bundle$con)$database_bytes
@@ -111,7 +114,7 @@ test_graph_resource_owned_session_copy_admission_contract <- function() {
   failed <- tryCatch(scworkbench:::.wb_session_stage_bundle(bundle,session),error=identity)
   restore()
   stopifnot(inherits(failed,"error"),identical(failed$code,"GRAPH_RESOURCE_EXCEEDED"),
-    is.null(session$staging_bundle),file.exists(payload),identical(readBin(payload,"raw",128L),as.raw(seq_len(128L)-1L)))
+    is.null(session$staging_bundle),file.exists(payload),identical(readBin(payload,"raw",file.size(payload)),original))
   budgets <- policy
   attr(budgets,"wb_graph_session_copy_bytes") <- bytes
   budgets <- scworkbench:::.wb_graph_budgets(budgets)
@@ -128,14 +131,15 @@ test_graph_resource_owned_session_copy_admission_contract <- function() {
   staged <- scworkbench:::.wb_session_stage_bundle(bundle,session)
   restore()
   session <- staged$session
-  copied <- file.path(staged$bundle$dir,"operation_pack_v2","copy_accounting_probe")
+  copied <- file.path(.wb_pack_call_path(staged$bundle,fixture$run_id),"invocation.json")
   stopifnot(!nzchar(Sys.readlink(copied)),
-    identical(readBin(copied,"raw",128L),readBin(payload,"raw",128L)),
+    identical(readBin(copied,"raw",file.size(copied)),original),
     identical(file.info(copied)$mode,file.info(payload)$mode),
     staged$bundle$con@ref$wb_graph_session_copy_bytes>=bytes)
   writeBin(as.raw(255L),copied)
-  stopifnot(identical(readBin(payload,"raw",128L),as.raw(seq_len(128L)-1L)))
-  for(source in list(NULL,structure(list(),class="scworkbench_bundle"))) {
+  stopifnot(identical(readBin(payload,"raw",file.size(payload)),original))
+  writeBin(original,copied)
+  for(source in list(NULL,structure(list(dir=bundle$dir),class="scworkbench_bundle"))) {
     reopened <- scworkbench:::.wb_session_stage_open(source,staged$bundle$dir)
     stopifnot(inherits(reopened,"scworkbench_bundle"),DBI::dbIsValid(reopened$con))
     wb_close_bundle(reopened)

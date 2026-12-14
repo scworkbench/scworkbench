@@ -20,6 +20,8 @@ test_engine_space_model_metadata_snapshot_contract <- function() {
     identical(parent$selected_dimension_ids,as.list(c("q","z"))),
     identical(parent$full_cell_count,3L),
     identical(.wb_operation_pack_v3_dfa_parent_assert_current(b,parent),cells))
+  saved <- options(scworkbench.memory_budget_mb=10)
+  on.exit(options(saved),add=TRUE)
   plan <- .wb_space_payload_reader(b,"source")
   available <- plan$block_elements()
   release <- plan$hold_memory(65536)
@@ -39,12 +41,12 @@ test_engine_space_model_metadata_snapshot_contract <- function() {
 test_engine_space_summary_wide_tiling_contract <- function() {
   root <- tempfile("space_summary_"); b <- wb_init_bundle(root)
   on.exit({wb_close_bundle(b); unlink(root,recursive=TRUE)},add=TRUE)
-  cells <- c("c1","c2","c3"); wb_define_cells(b,cells)
-  values <- matrix(seq_len(3L*4097L),3L,dimnames=list(cells,paste0("d",seq_len(4097L))))
+  # Cross the 524288-element validation tile by exactly one column.
+  cells <- paste0("c",seq_len(128L)); wb_define_cells(b,cells)
+  values <- matrix(seq_len(128L*4097L),128L,dimnames=list(cells,paste0("d",seq_len(4097L))))
   wb_add_space(b,"source",values,source="contract")
   observations <- new.env(parent=emptyenv()); observations$widths <- integer()
-  old <- options(scworkbench.max_dense_materialize_mb=8.5,
-    scworkbench.space_summary_test_observations=observations)
+  old <- options(scworkbench.space_summary_test_observations=observations)
   on.exit(options(old),add=TRUE)
   trace("h5read",where=asNamespace("rhdf5"),print=FALSE,tracer=quote({
     if (identical(name,"coordinates") && !is.null(index)) {

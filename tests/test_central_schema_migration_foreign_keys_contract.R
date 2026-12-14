@@ -109,6 +109,11 @@ test_central_schema_migration_foreign_keys_contract <- function() {
   old_con <- DBI::dbConnect(RSQLite::SQLite(), file.path(readonly_old, "db", "app.sqlite"))
   DBI::dbExecute(old_con, "PRAGMA journal_mode=DELETE;")
   source("tests/fixtures/historical_schema_payload_order_support.R", local = TRUE)
+  # Pre-graph bundles also predate the attestations over payload ordinals.
+  # Keep the original content hashes and rows for strict readback.
+  DBI::dbExecute(old_con, "DELETE FROM artifact_object_metadata_chunks")
+  DBI::dbExecute(old_con, "DELETE FROM artifact_object_payload_meta")
+  DBI::dbExecute(old_con, "UPDATE prov_run_outputs SET retained_payload_identity_json=NULL")
   fixture_restore_pre_graph_payload_layout(old_con)
   DBI::dbExecute(old_con, "DROP TABLE bundle_schema_migrations;")
   DBI::dbDisconnect(old_con)

@@ -239,7 +239,7 @@ test_engine_private_graph_reservation_restore_contract <- function() {
       restore <- reserve(bundle, budget, policy)
       tryCatch({
         for (con in connections)stopifnot(
-          identical(con@ref$wb_graph_policy$memory_bytes, as.character(as.numeric(policy$memory_bytes) - budget$used)),
+          identical(con@ref$wb_graph_policy$memory_bytes, policy$memory_bytes),
           identical(con@ref$wb_graph_policy$token_bytes, as.character(as.numeric(policy$token_bytes) - budget$disk)))
         stopifnot(.engine_private_get('.wb_graph_session_copy_reservation')(bundle$con@ref$wb_graph_policy) >= 131072)
         if (fail)stop('injected inside lower graph policy')
@@ -249,8 +249,10 @@ test_engine_private_graph_reservation_restore_contract <- function() {
       identical(changes, lapply(connections, function(con)DBI::dbGetQuery(con, 'SELECT total_changes() n'))),
       if (fail)inherits(error, 'error') else !inherits(error, 'error'))
   }
-  budget$used <- as.numeric(policy$memory_bytes)
-  error <- tryCatch(reserve(bundle, budget, policy), error = identity)
+  # Memory admission is independent of the graph spill token reservation.
+  budget$limit <- budget$used
+  error <- tryCatch(.engine_private_get('.wb_operation_pack_memory_check')(
+    budget, 1, 'contract probe'), error = identity)
   stopifnot(inherits(error, 'error'), identical(observe(), before), identical(roots, .engine_private_roots()))
   budget$used <- 0; budget$disk <- as.numeric(policy$token_bytes)
   error <- tryCatch(reserve(bundle, budget, policy), error = identity)

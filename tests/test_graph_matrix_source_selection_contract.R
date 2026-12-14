@@ -5,11 +5,9 @@ test_graph_matrix_promotion_first_precheck_contract <- function() {
   wb_define_cells(bundle, c("c2", "c1"))
   wb_attach_matrix(bundle, "RNA", Matrix::Matrix(matrix(1:4, 2L,
     dimnames = list(c("g2", "g1"), c("c2", "c1"))), sparse = TRUE))
-  manifest <- jsonlite::fromJSON("tests/fixtures/operation-pack-v4-graph/inst/scworkbench/operation-pack.json",
-    simplifyVector = FALSE)
-  resource <- manifest$operations[[1L]]$outputs[[1L]]$resource_budgets
-  resource$max_memory_bytes <- "8388608"; resource$max_collect_bytes <- "4194304"
-  resource$partition_limits <- list(max_rows = "256", max_decoded_bytes = "262144")
+  resource <- list(max_spill_bytes = "8589934592", max_published_bytes = "8589934592",
+    max_wal_bytes = "8589934592", max_memory_bytes = "8388608", max_collect_bytes = "4194304",
+    partition_limits = list(max_rows = "256", max_decoded_bytes = "262144"))
   operation <- list(outputs = list(list(kind = "graph", resource_budgets = resource,
     axis_sources = list(list(input_name = "matrix", axis_kind = "cell",
       selection_mode = "retained_matrix_axis", source_binding_selector = NULL)))))
@@ -17,7 +15,7 @@ test_graph_matrix_promotion_first_precheck_contract <- function() {
   name <- "matrix_precheck_private_fixture::graph"
   previous <- registry$operations[[name]]
   on.exit({registry$operations[[name]] <- previous}, add = TRUE)
-  registry$operations[[name]] <- list(definition = list(v4_definition = operation))
+  registry$operations[[name]] <- list(definition = list(current_definition = operation))
   session <- wb_session_new()
   selected <- scworkbench:::.wb_operation_pack_v4_matrix_sources_precheck(session, bundle, name,
     list(matrix = "RNA"))

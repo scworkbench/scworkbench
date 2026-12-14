@@ -14,7 +14,7 @@ test_promotion_artifact_payload_atomicity_contract <- function() {
   before_commits <- DBI::dbGetQuery(b$con, "SELECT COUNT(*) AS n FROM prov_commits;")$n[1]
 
   make_model_run <- function(tag) {
-    model <- wb_prim_model_ref(model_space_id = "synthetic", in_space_id = "synthetic", engine = "monocle3")
+    model <- wb_prim_model_ref(model_space_id = paste0("synthetic_", tag), in_space_id = "synthetic", engine = "monocle3")
     model$model_obj <- list(tag = tag, payload = seq_len(3L))
     wb_new_run(
       op_name = "slingshot_adopt",
@@ -35,13 +35,14 @@ test_promotion_artifact_payload_atomicity_contract <- function() {
   calls <- 0L
   options(scworkbench.promotion_workspace_publish_hook = function(workspace, final_rel) {
     calls <<- calls + 1L
-    if (calls == 5L) stop("forced artifact payload publication failure", call. = FALSE)
+    if (calls == 2L) stop("forced artifact payload publication failure", call. = FALSE)
   })
   failed <- try(wb_promote_analysis(
     b, runs, head_run_id = c(model_a$run_id, model_b$run_id, vector_run$run_id),
     outputs = c("model", "vector")
   ), silent = TRUE)
-  stopifnot(inherits(failed, "try-error"), calls >= 5L)
+  stopifnot(inherits(failed, "try-error"), calls == 2L,
+    grepl("forced artifact payload publication failure", failed, fixed = TRUE))
   stopifnot(DBI::dbGetQuery(b$con, "SELECT COUNT(*) AS n FROM artifacts;")$n[1] == 0L)
   stopifnot(DBI::dbGetQuery(b$con, "SELECT COUNT(*) AS n FROM artifact_model_ref;")$n[1] == 0L)
   stopifnot(DBI::dbGetQuery(b$con, "SELECT COUNT(*) AS n FROM prov_heads;")$n[1] == before_heads)
@@ -127,19 +128,18 @@ test_promotion_staged_model_payload_contract <- function() {
   stopifnot(nrow(model_row) == 1L)
   stopifnot(identical(as.character(model_row$model_path[1]), success_case$model_rel))
   stopifnot(file.exists(file.path(root, success_case$model_rel, "model.txt")))
-  commit_id <- DBI::dbGetQuery(
-    b$con,
-    "SELECT commit_id FROM prov_heads WHERE snapshot_id = ?;",
-    params = list(promoted$provenance_snapshot_id)
-  )$commit_id[1]
-  mat_row <- DBI::dbGetQuery(
-    b$con,
-    "SELECT path FROM prov_materializations WHERE commit_id = ? AND run_id = ? AND output_name = 'model';",
-    params = list(commit_id, success_case$run$run_id)
-  )
-  stopifnot(nrow(mat_row) == 1L)
-  materialized_model <- readRDS(file.path(root, as.character(mat_row$path[1])))
-  stopifnot(identical(as.character(materialized_model$model_path), success_case$model_rel))
+  published_model <- function(snapshot) {
+    row <- DBI::dbGetQuery(b$con, paste(
+      "SELECT o.artifact_id, o.output_hash, o.content_sha256, m.model_path",
+      "FROM prov_run_outputs o JOIN artifact_model_ref m USING (artifact_id)",
+      "WHERE o.snapshot_id=? AND o.run_id=? AND o.output_name='model'",
+      "AND o.materialization_class='public_artifact' AND o.materialization_path IS NULL"),
+      params = list(snapshot, success_case$run$run_id))
+    stopifnot(nrow(row) == 1L, identical(row$artifact_id, model_artifact),
+      identical(row$model_path, success_case$model_rel), nchar(row$content_sha256) == 64L)
+    row
+  }
+  original <- published_model(promoted$provenance_snapshot_id)
 
   # Continuing the same session after promoting the model must use the prior
   # durable materialization, not the primitive's now-stale staging path.
@@ -166,26 +166,7 @@ test_promotion_staged_model_payload_contract <- function() {
     outputs = "adoption_summary",
     staging_bundle = success_case$bundle
   )
-  continued_commit <- DBI::dbGetQuery(
-    b$con,
-    "SELECT commit_id FROM prov_heads WHERE snapshot_id = ?;",
-    params = list(continued$provenance_snapshot_id)
-  )$commit_id[1]
-  continued_model_mat <- DBI::dbGetQuery(
-    b$con,
-    "SELECT path, output_hash FROM prov_materializations WHERE commit_id = ? AND run_id = ? AND output_name = 'model';",
-    params = list(continued_commit, success_case$run$run_id)
-  )
-  stopifnot(nrow(continued_model_mat) == 1L)
-  continued_model <- readRDS(file.path(root, as.character(continued_model_mat$path[1])))
-  stopifnot(identical(as.character(continued_model$model_path), success_case$model_rel))
-  stopifnot(identical(as.character(continued_model_mat$output_hash[1]), as.character(
-    DBI::dbGetQuery(
-      b$con,
-      "SELECT output_hash FROM prov_materializations WHERE commit_id = ? AND run_id = ? AND output_name = 'model';",
-      params = list(commit_id, success_case$run$run_id)
-    )$output_hash[1]
-  )))
+  stopifnot(identical(published_model(continued$provenance_snapshot_id), original))
   stage_session <- wb_session_discard(stage_session)
 
   wb_close_bundle(b)
@@ -207,7 +188,8 @@ test_promotion_staged_model_payload_contract <- function() {
     staging_bundle = failure_case$bundle
   ), silent = TRUE)
   options(scworkbench.promotion_workspace_publish_hook = NULL)
-  stopifnot(inherits(failed, "try-error"))
+  stopifnot(inherits(failed, "try-error"),
+    grepl("forced staged-model publication failure", failed, fixed = TRUE))
   stopifnot(nrow(wb_art_list(b)) == artifact_n_before)
   stopifnot(DBI::dbGetQuery(b$con, "SELECT COUNT(*) AS n FROM prov_commits;")$n[1] == commit_n_before)
   stopifnot(!file.exists(file.path(root, failure_case$model_rel)))

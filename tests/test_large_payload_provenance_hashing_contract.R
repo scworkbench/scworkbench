@@ -84,11 +84,11 @@ test_large_materialization_promotion_rollback_contract <- function() {
   root <- tempfile("scwb_large_materialization_")
   b <- wb_init_bundle(root,overwrite=TRUE)
   old_digest_hook <- getOption("scworkbench.provenance_digest_test_hook")
-  old_publish_hook <- getOption("scworkbench.promotion_workspace_publish_hook")
+  old_publish_hook <- getOption("scworkbench.promotion_transaction_test_hook")
   old_warn <- getOption("warn")
   on.exit({
     options(scworkbench.provenance_digest_test_hook=old_digest_hook,
-            scworkbench.promotion_workspace_publish_hook=old_publish_hook,warn=old_warn)
+            scworkbench.promotion_transaction_test_hook=old_publish_hook,warn=old_warn)
     if(!is.null(b)) try(wb_close_bundle(b),silent=TRUE)
     unlink(root,recursive=TRUE,force=TRUE)
   },add=TRUE)
@@ -100,30 +100,41 @@ test_large_materialization_promotion_rollback_contract <- function() {
   baseline <- .large_hash_state(b)
 
   options(scworkbench.provenance_digest_test_hook=function(domain,n_bytes) {
-    if (identical(domain,"materialization-v2")) stop("forced large materialization digest failure",call.=FALSE)
+    if (identical(domain,"run-integrity-v2")) {
+      # Check that the actual large table has been written before failing.
+      stopifnot(RSQLite::sqliteIsTransacting(b$con),
+        DBI::dbGetQuery(b$con,"SELECT MAX(length(row_json)) AS n FROM artifact_table_rows")$n > nchar(payload))
+      stop("forced run digest failure after large table write",call.=FALSE)
+    }
   })
   failed_digest <- try(wb_session_promote_current(b,s,outputs="import_summary"),silent=TRUE)
-  stopifnot(inherits(failed_digest,"try-error"),grepl("forced large materialization digest failure",as.character(failed_digest),fixed=TRUE),identical(.large_hash_state(b),baseline),!length(.large_hash_pending_paths(root)))
+  stopifnot(inherits(failed_digest,"try-error"),grepl("forced run digest failure after large table write",as.character(failed_digest),fixed=TRUE),identical(.large_hash_state(b),baseline),!length(.large_hash_pending_paths(root)))
   wb_close_bundle(b); b <- NULL
   stopifnot(!isTRUE(wb_bundle_writer_lock_info(root)$locked))
   b <- wb_open_bundle(root)
 
   options(scworkbench.provenance_digest_test_hook=NULL,
-          scworkbench.promotion_workspace_publish_hook=function(workspace,final_rel) stop("forced publication boundary failure",call.=FALSE))
+          scworkbench.promotion_transaction_test_hook=function(event,...) {
+            if (event=="after_payload_move_before_database_commit")
+              stop("forced publication boundary failure",call.=FALSE)
+          })
   failed_publish <- try(wb_session_promote_current(b,s,outputs="import_summary"),silent=TRUE)
   stopifnot(inherits(failed_publish,"try-error"),grepl("forced publication boundary failure",as.character(failed_publish),fixed=TRUE),identical(.large_hash_state(b),baseline),!length(.large_hash_pending_paths(root)))
   wb_close_bundle(b); b <- NULL
   stopifnot(!isTRUE(wb_bundle_writer_lock_info(root)$locked))
   b <- wb_open_bundle(root)
 
-  options(scworkbench.promotion_workspace_publish_hook=NULL)
+  options(scworkbench.promotion_transaction_test_hook=NULL)
   promoted <- wb_session_promote_current(b,s,outputs="import_summary")
   stopifnot(all(promoted$promoted$status=="ok"))
   mats <- DBI::dbGetQuery(b$con,"SELECT output_hash,output_hash_scheme,content_sha256 FROM prov_materializations;")
   runs <- DBI::dbGetQuery(b$con,"SELECT run_hash,run_hash_scheme,contract_hash,contract_hash_scheme FROM prov_runs;")
   outs <- DBI::dbGetQuery(b$con,"SELECT output_hash,output_hash_scheme,structural_fingerprint,structural_fingerprint_scheme FROM prov_run_outputs;")
   schemes <- scworkbench:::.wb_identity_schemes()
-  stopifnot(nrow(mats)==1L,nchar(mats$output_hash)==64L,mats$output_hash_scheme==schemes[["materialization"]],
+  # Current promotion stores the table once, in its canonical artifact.
+  id <- promoted$promoted$artifact_id[[1L]]
+  stopifnot(nrow(mats)==0L, nrow(outs)==1L, nchar(outs$output_hash)==64L,
+            identical(wb_art_load(b,id)$table$value,payload),
             all(nchar(runs$run_hash)==64L),all(runs$run_hash_scheme==schemes[["run"]]),all(runs$contract_hash_scheme==schemes[["contract"]]),
             all(outs$output_hash_scheme==schemes[["structural"]]),all(outs$structural_fingerprint_scheme==schemes[["structural"]]))
   content <- wb_bundle_validation_report(root,"content")
@@ -189,6 +200,14 @@ test_mixed_legacy_new_provenance_identity_contract <- function() {
   stopifnot(file.copy(root,clone_parent,recursive=TRUE))
   mutant <- file.path(clone_parent,basename(root)); db <- file.path(mutant,"db","app.sqlite")
   con <- DBI::dbConnect(RSQLite::SQLite(),db); on.exit(try(DBI::dbDisconnect(con),silent=TRUE),add=TRUE)
+  # A current promotion creates no serialized duplicate. Supply an explicit
+  # historical materialization so all five corruptions affect real records.
+  retained <- vector$run$outputs$vector
+  saveRDS(retained,file.path(mutant,"historical-vector.rds"))
+  stopifnot(DBI::dbExecute(con,paste(
+    "INSERT INTO prov_materializations(commit_id,run_id,output_name,primitive_kind,path,output_hash,output_hash_scheme)",
+    "SELECT commit_id,?,'vector','cell_vector','historical-vector.rds',?,? FROM prov_heads WHERE snapshot_id=?"),
+    params=list(vector$run$run_id,.wb_prov_materialization_hash(retained),schemes[["materialization"]],sid))==1L)
   original <- DBI::dbGetQuery(con,"SELECT rowid,run_hash,run_hash_scheme FROM prov_runs WHERE run_hash_scheme<>? LIMIT 1;",params=list(legacy))
   DBI::dbExecute(con,"UPDATE prov_runs SET run_hash_scheme='unknown.identity.scheme',contract_hash_scheme='unknown.identity.scheme' WHERE rowid=?;",params=list(original$rowid[1]))
   DBI::dbExecute(con,"UPDATE prov_run_outputs SET output_hash_scheme='unknown.identity.scheme',structural_fingerprint_scheme='unknown.identity.scheme' WHERE snapshot_id=?;",params=list(sid))

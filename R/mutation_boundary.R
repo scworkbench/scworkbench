@@ -266,10 +266,5 @@
     source_identity = source_identity, metadata_fields = metadata_fields,
     additional_promoted = if (length(retained)) do.call(rbind, retained) else NULL
   )
-  if (length(retained)) {
-    promoted <- do.call(rbind, retained)
-    .wb_artifacts_apply_lineage_status(bundle,
-      .wb_artifact_lineage_statuses(bundle, promoted, sid), sid)
-  }
   sid
 }

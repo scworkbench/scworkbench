@@ -46,11 +46,18 @@ wb_art_list <- function(bundle, type = NULL, include_history = FALSE,
   if (length(params)) DBI::dbGetQuery(con, sql, params = params) else DBI::dbGetQuery(con, sql)
 }
 
-# JSON string escaping handles member names; SQL binding is a separate boundary.
-.wb_art_table_json_path <- function(column) {
+# SQLite JSON path escaping varies between versions. Compare decoded keys
+# directly for names containing quotes, backslashes or control characters.
+.wb_art_table_member <- function(column) {
   .wb_assert(is.character(column) && length(column) == 1L &&
     !is.na(column) && nzchar(column), "column must be one non-empty column name")
-  paste0("$.", jsonlite::toJSON(column, auto_unbox = TRUE))
+  if (grepl('"', column, fixed = TRUE) || grepl("\\\\", column, fixed = TRUE) ||
+      grepl("[[:cntrl:]]", column)) {
+    return(list(sql = "(SELECT value FROM json_each(row_json) WHERE key = ? LIMIT 1)",
+                param = column))
+  }
+  list(sql = "json_extract(row_json, ?)",
+       param = paste0("$.", jsonlite::toJSON(column, auto_unbox = TRUE)))
 }
 
 .wb_art_table_query_storage <- function(bundle, info) {
@@ -100,8 +107,9 @@ wb_art_list <- function(bundle, type = NULL, include_history = FALSE,
       next
     }
     qmarks <- paste(rep("?", length(vals)), collapse = ", ")
-    clauses <- c(clauses, paste0("json_extract(row_json, ?) IN (", qmarks, ")"))
-    params <- c(params, list(.wb_art_table_json_path(nm)), as.list(vals))
+    member <- .wb_art_table_member(nm)
+    clauses <- c(clauses, paste0(member$sql, " IN (", qmarks, ")"))
+    params <- c(params, list(member$param), as.list(vals))
   }
   list(sql = clauses, params = params)
 }
@@ -278,17 +286,17 @@ wb_art_table_distinct <- function(bundle, artifact_id, column, filters = NULL, l
   if (length(filters)) .wb_art_table_assert_columns(names(filters),
     .wb_art_table_query_columns(bundle, info, storage))
   where_bits <- c("artifact_id = ?", filt$sql)
-  path <- .wb_art_table_json_path(column)
+  member <- .wb_art_table_member(column)
   .wb_art_table_assert_columns(column, .wb_art_table_query_columns(bundle, info, storage))
   sql <- paste0(
-    "SELECT DISTINCT json_extract(row_json, ?) AS value
+    "SELECT DISTINCT ", member$sql, " AS value
      FROM artifact_table_rows
      WHERE ", paste(where_bits, collapse = " AND "),
     " ORDER BY value",
     if (is.finite(lim) && lim > 0L) paste0(" LIMIT ", lim) else "",
     ";"
   )
-  vals <- DBI::dbGetQuery(bundle$con, sql, params = c(list(path, aid), filt$params))
+  vals <- DBI::dbGetQuery(bundle$con, sql, params = c(list(member$param, aid), filt$params))
   if (!is.data.frame(vals) || !nrow(vals) || !("value" %in% names(vals))) return(character(0))
   out <- as.character(vals$value)
   out <- out[!is.na(out) & nzchar(out)]

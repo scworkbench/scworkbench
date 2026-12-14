@@ -39,7 +39,7 @@
             "max_staged_bytes": "1048576",
             "max_published_bytes": "1048576",
             "max_wal_bytes": "8388608",
-            "max_spill_bytes": "1048576",
+            "max_spill_bytes": "67108864",
             "max_memory_bytes": "16777216",
             "max_collect_bytes": "1048576",
             "partition_limits": {
@@ -64,6 +64,92 @@
       "promotion_closure": {
         "result": [
           "result"
+        ]
+      }
+    },
+    {
+      "name": "transform",
+      "qualified_name": "ordinaryopenfixture::transform",
+      "title": "Recovery transform",
+      "description": "Consume a completed graph for cross-process recovery checks.",
+      "runner": ".transform",
+      "inputs": [
+        {
+          "name": "source",
+          "kind": "graph",
+          "participation": "reference",
+          "source_policy": "completed_staged_or_retained_v1",
+          "binding_policy": "forbidden"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "result",
+          "kind": "graph",
+          "binding_policy": "optional",
+          "axis_sources": [],
+          "resource_budgets": {
+            "max_nodes": "16",
+            "max_edges": "16",
+            "max_incidences": "64",
+            "max_attribute_fields": "64",
+            "max_staged_bytes": "1048576",
+            "max_published_bytes": "1048576",
+            "max_wal_bytes": "8388608",
+            "max_spill_bytes": "67108864",
+            "max_memory_bytes": "16777216",
+            "max_collect_bytes": "1048576",
+            "partition_limits": {
+              "max_rows": "16",
+              "max_decoded_bytes": "65536"
+            }
+          }
+        }
+      ],
+      "dependencies": [],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "promotion_closure": {
+        "result": [
+          "result"
+        ]
+      }
+    },
+    {
+      "name": "summary",
+      "qualified_name": "ordinaryopenfixture::summary",
+      "title": "Recovery summary",
+      "description": "Consume a completed graph for cross-process recovery checks.",
+      "runner": ".summary",
+      "inputs": [
+        {
+          "name": "source",
+          "kind": "graph",
+          "participation": "reference",
+          "source_policy": "completed_staged_or_retained_v1",
+          "binding_policy": "forbidden"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "summary",
+          "kind": "obs_table",
+          "table_type": "graph_summary",
+          "entity_kind": "generic"
+        }
+      ],
+      "dependencies": [],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "promotion_closure": {
+        "summary": [
+          "summary"
         ]
       }
     }

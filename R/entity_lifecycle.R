@@ -1,5 +1,40 @@
 # Durable entity lifecycle and immutable-history support.
 
+# Provenance 1.10 linked both output bindings to a serialized model reference.
+# Recover the missing producer slot only from the exact anchored occurrence.
+# The reference file has its own checksum, distinct from the native model tree.
+.wb_legacy_model_output <- function(bundle, artifact_id, snapshot_id, run_id,
+                                    output_name, .file_sha256 = NULL) {
+  con <- bundle$con
+  if (!.wb_table_exists(con, "prov_materializations")) return(FALSE)
+  row <- DBI::dbGetQuery(con, "
+    SELECT m.path, m.content_sha256, m.content_identity_scheme
+    FROM prov_heads h
+    JOIN prov_commits c ON c.commit_id=h.commit_id AND c.state='complete'
+    JOIN prov_run_outputs o ON o.snapshot_id=h.snapshot_id
+    JOIN artifacts a ON a.artifact_id=o.artifact_id AND a.provenance_snapshot_id=h.snapshot_id
+    JOIN prov_materializations m ON m.commit_id=h.commit_id AND m.run_id=o.run_id
+      AND m.output_name=o.output_name AND m.path=o.materialization_path
+    JOIN prov_run_entity_bindings b ON b.snapshot_id=h.snapshot_id AND b.commit_id=h.commit_id
+      AND b.run_id=o.run_id AND b.binding_name=o.output_name AND b.direction='output'
+      AND b.path=m.path AND b.content_hash=o.content_sha256
+      AND b.content_identity_scheme=o.content_identity_scheme
+    WHERE h.schema_version='1.10' AND o.materialization_class='public_artifact'
+      AND o.primitive_kind='model_ref' AND m.primitive_kind='model_ref' AND a.type='model_ref'
+      AND o.artifact_id=? AND h.snapshot_id=? AND o.run_id=? AND o.output_name=?
+    GROUP BY m.path, m.content_sha256, m.content_identity_scheme
+    HAVING COUNT(*)=2 AND SUM(b.entity_kind='artifact' AND b.relationship_type='PRODUCES'
+      AND b.entity_id=a.artifact_id)=1 AND SUM(b.entity_kind='model_ref'
+      AND b.relationship_type='MATERIALIZES')=1;",
+    params = list(artifact_id, snapshot_id, run_id, output_name))
+  if (nrow(row) != 1L) return(FALSE)
+  path <- .wb_path_status(bundle$dir, row$path[[1L]], expected_type = "file", must_exist = TRUE)
+  if (!isTRUE(path$ok)) return(FALSE)
+  actual <- .wb_prov_path_identity(path$absolute, .file_sha256 = .file_sha256)
+  identical(actual$content_sha256, row$content_sha256[[1L]]) &&
+    identical(actual$content_identity_scheme, row$content_identity_scheme[[1L]])
+}
+
 .wb_entity_lifecycle_schema <- function() "scworkbench.entity_lifecycle.v1"
 
 .wb_entity_kinds <- function() {
@@ -45,7 +80,7 @@
 # deliberately read-only: validation and lifecycle migration use exactly the
 # same registry/path/provenance rules, while only their callers decide whether
 # to report a diagnostic or transition legacy lifecycle state.
-.wb_model_ref_physical_presence <- function(bundle, entity_id, allow_pending = FALSE) {
+.wb_model_ref_physical_presence <- function(bundle, entity_id, allow_pending = FALSE, .file_sha256 = NULL) {
   .wb_assert(inherits(bundle, "scworkbench_bundle"), "bundle must be scworkbench_bundle")
   con <- bundle$con
   identity <- .wb_model_ref_identity_parse(entity_id)
@@ -258,7 +293,7 @@
     }
 
     producer <- tryCatch(jsonlite::fromJSON(candidates$producer_json[[i]], simplifyVector = FALSE), error = function(e) NULL)
-    native_identity <- tryCatch(.wb_prov_path_identity(model_status$absolute), error = function(e) NULL)
+    native_identity <- tryCatch(.wb_prov_path_identity(model_status$absolute, .file_sha256 = .file_sha256), error = function(e) NULL)
     for (j in seq_len(nrow(links))) {
       if (isTRUE(allow_pending) && identical(as.character(links$commit_state[[j]]), "pending")) {
         return(list(present = TRUE, code = "PENDING", message = "pending model publication",
@@ -266,12 +301,16 @@
                     model_path = model_path, materialization_path = value(links$path[[j]]),
                     absolute_model_path = as.character(model_status$absolute)))
       }
-      paths_agree <- identical(model_path, value(links$path[[j]])) &&
-        !nzchar(value(links$materialization_path[[j]]))
+      legacy <- is.null(producer$output_name) && nzchar(value(links$materialization_path[[j]])) &&
+        identical(value(links$path[[j]]), value(links$materialization_path[[j]])) &&
+        .wb_legacy_model_output(bundle, artifact_id, links$snapshot_id[[j]],
+          links$run_id[[j]], links$binding_name[[j]], .file_sha256)
+      paths_agree <- legacy || (identical(model_path, value(links$path[[j]])) &&
+        !nzchar(value(links$materialization_path[[j]])))
       kinds_agree <- identical(as.character(links$primitive_kind[[j]]), "model_ref") &&
         isTRUE(as.logical(links$artifact_bound[[j]]))
       producer_agrees <- identical(producer$run_id, as.character(links$run_id[[j]])) &&
-        identical(producer$output_name, as.character(links$binding_name[[j]])) &&
+        (legacy || identical(producer$output_name, as.character(links$binding_name[[j]]))) &&
         identical(producer$op_name, as.character(links$op_name[[j]])) &&
         identical(value(candidates$producer_op[[i]]), producer$op_name)
       hashes_agree <- !is.null(native_identity) &&
