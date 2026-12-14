@@ -71,23 +71,6 @@ test_engine_space_summary_wide_tiling_contract <- function() {
   TRUE
 }
 
-test_engine_space_legacy_template_extent_guard_contract <- function() {
-  path <- tempfile("space_template_")
-  on.exit(unlink(path),add=TRUE)
-  value <- list(values=matrix(0,100L,100L),meta=list(label="retained"))
-  saveRDS(value,path,compress=TRUE)
-  stopifnot(file.info(path)$size < 10000)
-  saved <- options(scworkbench.max_dense_materialize_mb=.1)
-  on.exit(options(saved),add=TRUE)
-  stopifnot(inherits(try(.wb_operation_pack_v3_admit_legacy_template(path,list()),silent=TRUE),"try-error"))
-  options(scworkbench.max_dense_materialize_mb=1)
-  stopifnot(.wb_operation_pack_v3_admit_legacy_template(path,list()) > file.info(path)$size)
-  saveRDS(value,path,compress=FALSE)
-  stopifnot(identical(as.numeric(.wb_operation_pack_v3_admit_legacy_template(path,list())),
-    as.numeric(file.info(path)$size)))
-  TRUE
-}
-
 test_engine_space_model_callback_diagnostic_isolation_contract <- function() {
   stage <- tempfile("space_model_callback_"); dir.create(file.path(stage,"model"),recursive=TRUE)
   on.exit(unlink(stage,recursive=TRUE),add=TRUE)

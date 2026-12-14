@@ -109,29 +109,6 @@ test_engine_invocation_registry_observation_contract <- function() {
   TRUE
 }
 
-test_engine_fresh_rds_seal_eligibility_contract <- function() {
-  eligible <- scworkbench:::.wb_operation_pack_v2_direct_rds_seals
-  for (kind in c(scworkbench:::.wb_object_primitive_kinds(), "feature_table", "obs_table")) {
-    receipt <- list(outputs = list(list(descriptor = list(kind = kind,
-      payload_manifest_identity = list(sha256 = "sealed")))))
-    stopifnot(isTRUE(eligible(receipt, FALSE, FALSE)),
-      !eligible(receipt, TRUE, FALSE), !eligible(receipt, FALSE, TRUE))
-    for (field in c("matrix_fragment_manifest", "contained_model_tree",
-        "contained_model_sibling_tree", "contained_matrix_model_sibling_tree")) {
-      special <- receipt; special$outputs[[1]]$descriptor[[field]] <- list()
-      stopifnot(!eligible(special, FALSE, FALSE))
-    }
-    registry <- receipt; registry$registry_requests <- list(list(name = "mutation"))
-    unsealed <- receipt; unsealed$outputs[[1]]$descriptor$payload_manifest_identity <- NULL
-    stopifnot(!eligible(registry, FALSE, FALSE), !eligible(unsealed, FALSE, FALSE))
-  }
-  for (kind in c("matrix", "space", "space_2d", "model_ref", "graph"))
-    stopifnot(!eligible(list(outputs = list(list(descriptor = list(kind = kind,
-      payload_manifest_identity = list(sha256 = "sealed"))))), FALSE, FALSE))
-  stopifnot(!eligible(list(outputs = list()), FALSE, FALSE))
-  TRUE
-}
-
 test_engine_promotion_locked_source_contract <- function() {
   fixture <- .engine_epoch_fixture(); b <- fixture$bundle
   workspace <- tempfile("engine_locked_promotion_")

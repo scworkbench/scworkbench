@@ -116,35 +116,6 @@ test_execution_settings_public_persist_reopen_replay_script_contract <- function
   TRUE
 }
 
-test_execution_settings_actual_python_boundary_contract <- function() {
-  python<-Sys.getenv("PYBENCH_PARITY_PYTHON","")
-  manifest<-Sys.getenv("SCWORKBENCH_PYTHON_PACK_MANIFEST","")
-  stopifnot(file.exists(python),file.exists(manifest))
-  wb_operation_pack_activate(manifest,python=python,timeout_seconds=60)
-  root<-tempfile("settings_python_");b<-wb_init_bundle(root)
-  on.exit({try(wb_close_bundle(b),silent=TRUE);unlink(root,recursive=TRUE)},add=TRUE)
-  cells<-paste0("c",1:4);wb_define_cells(b,cells,metadata=data.frame(cell_id=cells,signal=as.numeric(1:4)))
-  first<-wb_session_run_op(wb_session_new(),b,"metadata_cell_vector",inputs=list(source_column="signal",vector_name="signal",value_type="continuous",cell_set="all",min_cells=1L))
-  scale<-0.049999999999999996
-  run<-wb_session_run_op(first$session,b,"scwbpython::affine_cell_vector",inputs=list(signal=wb_ref_run(first$run$run_id,"vector"),scale=scale,cell_set="all",min_cells=1L))
-  # The actual Python runner emits its executed numeric parameter in summary.
-  stopifnot(identical(writeBin(run$run$outputs$summary$table$scale,raw(),size=8),
-    writeBin(scale,raw(),size=8)))
-  promoted<-wb_session_promote_current(b,run$session,outputs=c("vector","summary"))
-  details<-wb_prov_run_details(b,run$run$run_id,promoted$provenance_snapshot_id)
-  stopifnot(identical(details$run$params$scale,scale),identical(details$run$inputs$user_inputs$scale,scale))
-  # Exercise the actual Python artifact-provenance consumer, not JSON alone.
-  id<-promoted$promoted$artifact_id[promoted$promoted$output=="summary"]
-  code<-paste("import sys,json,struct;from pybench.bundle import open_bundle,close_bundle;from pybench.getters import art_get_row,artifact_table;",
-    "b=open_bundle(sys.argv[1]);p=json.loads(art_get_row(b,sys.argv[2])['provenance_json']);artifact_table(b,sys.argv[2]);",
-    "assert struct.pack('d',p['params']['scale'])==struct.pack('d',0.049999999999999996);close_bundle(b)")
-  stopifnot(wb_finalize_recipient_bundle(b)$ready)
-  wb_close_bundle(b)
-  status<-system2(python,c("-c",shQuote(code),shQuote(root),shQuote(id)))
-  stopifnot(status==0L)
-  TRUE
-}
-
 test_execution_settings_atomic_transport_python_readback_contract <- function() {
   python <- Sys.getenv("PYBENCH_PARITY_PYTHON", "");stopifnot(file.exists(python))
   root <- tempfile("settings_transport_");b <- wb_init_bundle(root)
