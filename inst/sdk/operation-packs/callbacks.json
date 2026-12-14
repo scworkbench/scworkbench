@@ -6,5 +6,18 @@
     "params": "Effective scientific parameters resolved by core.",
     "context": "Logical selected/reference axes and admitted role metadata."
   },
+  "r_table_callbacks": {
+    "input_kinds": ["obs_table", "feature_table"],
+    "reader": {
+      "signature": "readers[[input_name]]()",
+      "returns": "A table primitive. Use wb_primitive_to_table(value, include_context = FALSE) to extract the data frame."
+    },
+    "output_kinds": ["obs_table", "feature_table"],
+    "writer": {
+      "signature": "writers$write_terminal_primitive(name, value, semantic_metadata = list())",
+      "name": "The exact output name in the operation manifest.",
+      "value": "A matching primitive from wb_prim_obs_table() or wb_prim_feature_table(). Call once per declared output; the runner return value does not publish it."
+    }
+  },
   "lifecycle": "Declare, consume admitted reads, compute, emit complete scientific outputs, return; core publishes and records actual facts."
 }

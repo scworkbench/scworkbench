@@ -26,6 +26,18 @@ write_json(list(contract = "scworkbench.operation_pack.current", capabilities = 
 write_json(list(contract = "scworkbench.operation_pack.current", arguments = list(
   readers = "Named invocation-scoped typed accessors.", writers = "Named primitive writers or scoped stream/tree handles.",
   params = "Effective scientific parameters resolved by core.", context = "Logical selected/reference axes and admitted role metadata."),
+  r_table_callbacks = list(
+    input_kinds = c("obs_table", "feature_table"),
+    reader = list(
+      signature = "readers[[input_name]]()",
+      returns = paste("A table primitive. Use wb_primitive_to_table(value, include_context = FALSE)",
+        "to extract the data frame.")),
+    output_kinds = c("obs_table", "feature_table"),
+    writer = list(
+      signature = "writers$write_terminal_primitive(name, value, semantic_metadata = list())",
+      name = "The exact output name in the operation manifest.",
+      value = paste("A matching primitive from wb_prim_obs_table() or wb_prim_feature_table().",
+        "Call once per declared output; the runner return value does not publish it."))),
   lifecycle = "Declare, consume admitted reads, compute, emit complete scientific outputs, return; core publishes and records actual facts."),
   "callbacks.json")
 write_json(list(contract = "scworkbench.operation_pack.current", kinds = as.list(scientific),

@@ -11,6 +11,9 @@ successful dispatch.
 
 Callbacks have the signature `function(readers, writers, params, context)`. Use only the issued named readers and writers. Parameters are the validated effective values. Return values do not publish outputs. Core owns input binding, bounded native access, output allocation, source checks, publication, provenance and rollback. Authors do not construct requests, receipts, hashes, storage paths or SQL updates.
 
+For ordinary tables, see [the table-only recipe](RECIPES.md#read-and-write-a-table)
+and the exact reader and writer signatures in [callbacks.json](callbacks.json).
+
 Run `wb_operation_pack_check(project, "static")` first. Static checks execute no package code. `wb_operation_pack_check(project, "contract", trusted=TRUE)` installs into a private library and runs the package's declared contract tests. Installation, entry points, tests and model deserialization require trusted code. Loading a namespace is inert; use `wb_operation_pack_load(package, lib.loc=...)` for explicit process activation. `wb_operation_pack_validate()` authenticates the installed package without activating it.
 
 Run installed `scripts/tutorial.R` for scaffold, private installation, noncanonical matrix selection, owned and streamed publication, promotion and relocated recipient inspection. Retained native outputs can be inspected without their producer pack. New execution requires the compatible producer package. See [MATRIX_SELECTIONS.md](MATRIX_SELECTIONS.md), [REFERENCE_CONTEXT.md](REFERENCE_CONTEXT.md), [GRAPH_GUIDE.md](GRAPH_GUIDE.md), [MODEL_COMPOSITION_GUIDE.md](MODEL_COMPOSITION_GUIDE.md) and [RECIPES.md](RECIPES.md).
