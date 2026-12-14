@@ -30,7 +30,9 @@ load_engine <- function(repo_dir) {
   stop("Install devtools or pkgload to generate the golden bundle.", call. = FALSE)
 }
 
-load_engine(repo)
+if (identical(Sys.getenv("SCWORKBENCH_GOLDEN_INSTALLED"), "1")) {
+  library(scworkbench)
+} else load_engine(repo)
 
 out_dir <- normalizePath(out_dir, winslash = "/", mustWork = FALSE)
 dir.create(dirname(out_dir), recursive = TRUE, showWarnings = FALSE)

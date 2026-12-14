@@ -133,7 +133,7 @@ test_nullable_cell_vector_family_storage_contract <- function() {
   upgraded_rows <- .nullable_family_snapshot(old_path)$values
   stopifnot(identical(upgraded_rows[, names(old_before$values), drop=FALSE], old_before$values),
     all(is.na(upgraded_rows$payload_ordinal)),
-    identical(as.integer(DBI::dbGetQuery(upgraded$con, "SELECT version FROM bundle_schema_migrations ORDER BY version;")$version), 1:11),
+    identical(as.integer(DBI::dbGetQuery(upgraded$con, "SELECT version FROM bundle_schema_migrations ORDER BY version;")$version), seq_len(scworkbench:::.wb_bundle_schema_version())),
     any(DBI::dbGetQuery(upgraded$con, "PRAGMA index_list(artifact_pseudotime);")$name == "artifact_pseudotime_payload_order"),
     identical(as.character(wb_art_list(upgraded)$artifact_id), finite_id),
     identical(unclass(wb_art_load(upgraded, finite_id)),

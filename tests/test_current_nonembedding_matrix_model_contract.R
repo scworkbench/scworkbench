@@ -1,3 +1,6 @@
+source(if (dir.exists("tests/fixtures")) "tests/fixtures/matrix_model_support.R" else
+  "fixtures/matrix_model_support.R", local = TRUE)
+
 .nonembedding_case <- function(summary = TRUE) {
   wb_operation_pack_load("scwbMatrixModelTest", lib.loc = .matrix_model_fixture_library())
   root <- tempfile("nonembedding-model-"); b <- wb_init_bundle(root)

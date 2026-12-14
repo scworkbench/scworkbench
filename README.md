@@ -291,18 +291,35 @@ recovery and explicit recipient validation.
 
 ## Testing
 
-Run the canonical package contract suite. It generates a disposable golden
-bundle unless `--bundle=/path/to/bundle` is supplied, sources every top-level
-`tests/test_*.R` contract definition, discovers every top-level `test_*`
-function, and executes each exactly once. Tests with a first `bundle_dir`
-argument receive an isolated copy of the baseline bundle. The runner rejects
-duplicate names, unsupported required arguments, empty test files, and stale
-intentional exclusions, then prints discovered/executed/passed/skipped/failed/
-excluded accounting:
+List the contracts from a checkout before installing scworkbench.
 
 ```sh
-Rscript inst/tests/run_contract_tests.R
+Rscript --vanilla inst/tests/run_contract_tests.R --list
 ```
+
+The runner discovers each top-level `test_*` function in `tests/test_*.R`.
+It rejects duplicate names, unsupported required arguments and empty test files.
+Discovery must leave the scworkbench namespace unloaded.
+
+Run the suite with the build dependencies and test packages available to R.
+The runner installs this checkout and the selected local fixture packages in a
+temporary library shared with child processes. Tests with a first `bundle_dir`
+argument receive an isolated copy of the golden bundle. Supply
+`--bundle=/path/to/bundle` to use an existing baseline instead.
+
+```sh
+Rscript --vanilla inst/tests/run_contract_tests.R --results=contracts.csv
+```
+
+The optional CSV records each test, source file, status, reason and elapsed time.
+The runner writes it before returning a failure status for failed tests.
+The canonical gate also rejects skips and exclusions.
+
+Source-table tests require scwbStatistics. For Python parity tests, set
+`PYBENCH_PARITY_PYTHON` to the PyBench environment's interpreter and
+`PYBENCH_PARITY_PYTHONPATH` to the PyBench checkout's `src` directory.
+`SCWORKBENCH_PYBENCH_PYTHON` selects the engine interpreter.
+Fixture-specific checks may require additional packages or manifests.
 
 To run an auditable focused subset, repeat `--test-file=` with repository test
 paths (or basenames relative to `tests/`):

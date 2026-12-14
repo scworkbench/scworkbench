@@ -1,3 +1,6 @@
+source(if (dir.exists("tests/fixtures")) "tests/fixtures/scoped_binding_support.R" else
+  "fixtures/scoped_binding_support.R", local = TRUE)
+
 test_computed_compact_family_axes <- function() {
   f <- .scoped_binding_case(); current <- f$h$session
   on.exit(.scoped_binding_close(f,current))

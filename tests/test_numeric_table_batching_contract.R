@@ -20,9 +20,8 @@
   }, character(1))
 }
 
-environment(.numeric_table_450213c_emitter) <- asNamespace("scworkbench")
-
 test_numeric_table_batched_bytes_and_identity_contract <- function() {
+  environment(.numeric_table_450213c_emitter) <- asNamespace("scworkbench")
   values <- c(.0499545077, .05 - .Machine$double.eps/8, .05,
     .05 + .Machine$double.eps/8, pi, 1e-50, 1e-300, 5e-324,
     .Machine$double.xmax, .Machine$double.xmin, 0, -0, NA_real_, NaN, Inf, -Inf)

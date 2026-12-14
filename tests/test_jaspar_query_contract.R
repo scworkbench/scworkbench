@@ -38,5 +38,5 @@ test_jaspar_query_contract <- function(result_dir = tempdir()) {
   stopifnot(wb_finalize_recipient_bundle(b)$ready);wb_close_bundle(b);moved<-paste0(root,'_relocated');stopifnot(file.rename(root,moved));b<-wb_open_bundle(moved,read_only=TRUE);stopifnot(identical(old,wb_motifs(b,'mouse')),identical(full,wb_motifs(b,'vertebrates')),identical(original_source,snap_source()))
   reject(wb_motif_library_import_jaspar(b,'readonly',tax_group='vertebrates',key_namespace='readonly'))
   report<-list(status='PASS',root=moved,source_versions=list(JASPAR2020=as.character(packageVersion('JASPAR2020')),TFBSTools=as.character(packageVersion('TFBSTools'))),mouse_motifs=length(mouse),vertebrate_motifs=length(verts),all_versions_mouse_motifs=length(all_mouse),exact_PFM_ID_tags=TRUE,same_bundle_libraries_and_prior_source_unchanged=TRUE,partial_failure_rollback_retry=TRUE,query_retained_content_verified=TRUE,relocated_readonly=TRUE,seconds=as.numeric(difftime(Sys.time(),started,units='secs')))
-  jsonlite::write_json(report,file.path(result_dir,'JASPAR_PUBLIC.json'),pretty=TRUE,auto_unbox=TRUE);cat('JASPAR_PUBLIC_QUERY_CONTRACT_PASS\n');invisible(report)
+  jsonlite::write_json(report,file.path(result_dir,'JASPAR_PUBLIC.json'),pretty=TRUE,auto_unbox=TRUE);cat('JASPAR_PUBLIC_QUERY_CONTRACT_PASS\n');invisible(TRUE)
 }

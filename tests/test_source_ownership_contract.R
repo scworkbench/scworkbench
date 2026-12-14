@@ -229,6 +229,8 @@ test_source_ownership_contract <- function() {
   DBI::dbExecute(migrated, "CREATE TABLE matrix_fragment_cells (fragment_id TEXT NOT NULL, cell_id TEXT NOT NULL, PRIMARY KEY(fragment_id, cell_id));")
   DBI::dbExecute(migrated, "INSERT INTO matrix_fragment_features(fragment_id, feature_id) VALUES('legacy_fragment', 'legacy_gene');")
   DBI::dbExecute(migrated, "INSERT INTO matrix_fragment_cells(fragment_id, cell_id) VALUES('legacy_fragment', 'legacy_cell');")
+  DBI::dbExecute(migrated, "CREATE TABLE matrix_cells (matrix_id TEXT, cell_id TEXT, PRIMARY KEY(matrix_id, cell_id));")
+  DBI::dbExecute(migrated, "INSERT INTO matrix_cells VALUES('RNA_counts', 'legacy_cell');")
   migrated_registered <- scworkbench:::.wb_with_mutation_context(
     con = migrated, route = "ingestion",
     code = withVisible(wb_register_matrix_fragment(
@@ -242,7 +244,10 @@ test_source_ownership_contract <- function() {
       description = "registered after schema migration"
     ))
   )
-  stopifnot(!migrated_registered$visible)
+  stopifnot(!migrated_registered$visible,
+    identical(DBI::dbGetQuery(migrated,
+      "SELECT cell_id FROM matrix_cells WHERE matrix_id='RNA_counts' ORDER BY rowid;")$cell_id,
+      c("legacy_cell", "c1", "c2")))
   migrated_columns <- DBI::dbListFields(migrated, "matrix_fragments")
   stopifnot(all(c("feature_ids_json", "cell_ids_json") %in% migrated_columns))
   legacy_row <- DBI::dbGetQuery(migrated, "SELECT * FROM matrix_fragments WHERE fragment_id = 'legacy_fragment';")

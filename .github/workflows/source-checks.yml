@@ -17,6 +17,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends r-base-core r-cran-jsonlite rsync
+      - name: Check core contract discovery before installing scworkbench
+        run: Rscript --vanilla inst/tests/run_contract_tests.R --list
       - name: Validate pinned sources and stage the container inputs
         run: |
           inst/ci/provision_pinned_pybench.sh "$RUNNER_TEMP/pybench"

@@ -89,8 +89,11 @@ scwb_audit_agent_documentation <- function(root = ".", pack_root = NULL) {
         }
       }
     }
-    for (child in as.list(expr)) {
-      if (!identical(child, quote(expr = ))) inspect(child, path, line)
+    # A blank index in x[, j] is a missing argument. Binding it to a
+    # loop variable and evaluating that variable raises an R error.
+    children <- as.list(expr)
+    for (i in seq_along(children)) {
+      if (!identical(children[[i]], quote(expr = ))) inspect(children[[i]], path, line)
     }
   }
   blocks <- 0L

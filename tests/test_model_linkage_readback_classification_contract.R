@@ -16,7 +16,8 @@ test_model_linkage_readback_classification_contract <- function() {
     space_v2=list(value=c(list(schema='scworkbench.operation_pack.model_source_linkage.v2',source_space_content_identity=list(),source_snapshot_id='inert_snapshot'),space_fields),source=TRUE),
     space_v3=list(value=c(list(schema='scworkbench.operation_pack.model_source_linkage.v3'),space_fields),source=TRUE),
     matrix_v1=list(value=list(schema='scworkbench.operation_pack.matrix_model_source_linkage.v1',source_matrix_id='inert_matrix'),source=TRUE),
-    matrix_unknown=list(value=list(schema='scworkbench.operation_pack.matrix_model_source_linkage.v2',source_matrix_id='inert_matrix'),source=FALSE),
+    matrix_v2=list(value=list(schema='scworkbench.operation_pack.matrix_model_source_linkage.v2',source_matrix_id='inert_matrix'),source=TRUE),
+    matrix_unknown=list(value=list(schema='scworkbench.operation_pack.matrix_model_source_linkage.v999',source_matrix_id='inert_matrix'),source=FALSE),
     incomplete_space_v3=list(value=list(schema='scworkbench.operation_pack.model_source_linkage.v3'),source=FALSE))
   for(case in cases) {
     env<-list2env(list(linkage=case$value,p=list()),parent=environment(wb_art_load));eval(branch,env)

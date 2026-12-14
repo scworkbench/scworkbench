@@ -1,3 +1,6 @@
+source(if (dir.exists("tests/fixtures")) "tests/fixtures/writer_contention.R" else
+  "fixtures/writer_contention.R", local = TRUE)
+
 .metadata_import_state <- function(bundle) {
   tables <- c("metadata_fields","artifacts","artifact_tables","artifact_table_rows","prov_heads","prov_runs","prov_source_inputs","prov_run_entity_bindings")
   counts <- vapply(tables,function(x)if(scworkbench:::.wb_table_exists(bundle$con,x))DBI::dbGetQuery(bundle$con,paste0("SELECT COUNT(*) n FROM ",x,";"))$n[[1L]] else 0,numeric(1))
@@ -70,20 +73,8 @@ test_public_cell_metadata_import_safety_contract <- function() {
   wb_finalize_recipient_bundle(b);wb_close_bundle(b);b<-wb_open_bundle(root,read_only=TRUE)
   ro<-try(wb_metadata_import(b,good,"cell",src),silent=TRUE);stopifnot(inherits(ro,"try-error"))
   wb_close_bundle(b);b<-wb_open_bundle(root)
-  child<-file.path(work,"lock_child.R");ready<-file.path(work,"lock.ready");release<-file.path(work,"lock.release")
-  literal<-function(x)paste(deparse(as.character(x)),collapse="")
-  writeLines(c(
-    sprintf("devtools::load_all(%s,quiet=TRUE)",literal(normalizePath(Sys.getenv("SCWORKBENCH_SOURCE_ROOT",unset="."),mustWork=TRUE))),
-    sprintf("lock<-scworkbench:::.wb_bundle_writer_lock_acquire(%s,operation='metadata import contention')",literal(root)),
-    sprintf("file.create(%s)",literal(ready)),sprintf("while(!file.exists(%s))Sys.sleep(0.05)",literal(release)),
-    "scworkbench:::.wb_bundle_writer_lock_release(lock)"
-  ),child)
-  pid<-as.integer(system(paste(shQuote(file.path(R.home("bin"),"Rscript")),shQuote(child),">/dev/null 2>&1 & echo $!"),intern=TRUE))
-  deadline<-Sys.time()+20;while(!file.exists(ready)&&Sys.time()<deadline)Sys.sleep(0.05);stopifnot(file.exists(ready),!is.na(pid))
-  old_timeout<-getOption("scworkbench.writer_lock_timeout_seconds");options(scworkbench.writer_lock_timeout_seconds=0.2)
-  contended<-try(wb_metadata_import(b,rollback,"cell",rollback_src),silent=TRUE)
-  options(scworkbench.writer_lock_timeout_seconds=old_timeout);file.create(release)
-  deadline<-Sys.time()+20;while(isTRUE(wb_bundle_writer_lock_info(root)$locked)&&Sys.time()<deadline)Sys.sleep(0.05)
+  contended <- .with_contended_writer(root, "metadata import contention",
+    try(wb_metadata_import(b, rollback, "cell", rollback_src), silent = TRUE))
   stopifnot(inherits(contended,"try-error"),!isTRUE(wb_bundle_writer_lock_info(root)$locked))
   wb_finalize_recipient_bundle(b);wb_close_bundle(b);b<-NULL
   stopifnot(isTRUE(wb_bundle_validation_report(root,"recipient")$ok),isTRUE(wb_recipient_readiness(root)$ready))

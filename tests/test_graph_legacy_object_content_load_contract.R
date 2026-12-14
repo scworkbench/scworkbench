@@ -39,7 +39,7 @@ test_graph_authentic_legacy_object_content_load_contract <- function() {
     tryCatch({
       loaded <- wb_art_load(b,fixture$expected$id)
       stopifnot(identical(unclass(loaded),unclass(fixture$expected$primitive)),
-        identical(DBI::dbGetQuery(b$con,"SELECT version FROM bundle_schema_migrations ORDER BY version;")$version,1:11))
+        identical(DBI::dbGetQuery(b$con,"SELECT version FROM bundle_schema_migrations ORDER BY version;")$version,seq_len(scworkbench:::.wb_bundle_schema_version())))
       if (!pre_content) stopifnot(identical(
         scworkbench:::.wb_prov_payload_identity(b,loaded)$content_sha256,
         fixture$expected$identity$content_sha256))

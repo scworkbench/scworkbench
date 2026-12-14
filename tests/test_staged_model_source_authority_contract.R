@@ -1,7 +1,20 @@
-# Requires an explicitly supplied closed retained model fixture. This exercises
-# generic authority and COW, never trains a model or invokes a scientific runner.
-test_staged_model_source_authority_contract <- function(source_dir, artifact_id,
-    output_root) {
+source(if (dir.exists("tests/fixtures")) "tests/fixtures/matrix_model_support.R" else
+  "fixtures/matrix_model_support.R", local = TRUE)
+
+# Keep the explicit fixture route for external qualification. The standalone
+# route uses the deterministic matrix model fixture and its two provenance heads.
+test_staged_model_source_authority_contract <- function(source_dir = NULL,
+    artifact_id = NULL, output_root = tempfile("model-authority-")) {
+  if (is.null(source_dir) && is.null(artifact_id)) {
+    f <- .matrix_model_case("retained")
+    on.exit(unlink(f$root, recursive = TRUE), add = TRUE)
+    on.exit(wb_session_discard(f$fit$session), add = TRUE, after = FALSE)
+    kept <- wb_session_promote_current(f$bundle, f$fit$session, outputs = "model")
+    artifact_id <- kept$promoted$artifact_id[kept$promoted$output == "model"]
+    source_dir <- f$bundle$dir
+    wb_close_bundle(f$bundle)
+  }
+  stopifnot(length(source_dir) == 1L, length(artifact_id) == 1L)
   dir.create(output_root, recursive = TRUE)
   path <- file.path(output_root, "source.bundle")
   fs::dir_copy(source_dir, path)

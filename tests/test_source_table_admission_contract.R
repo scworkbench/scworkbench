@@ -107,7 +107,34 @@ test_source_table_admission_public_consumer_contract <- function(root = tempfile
 }
 
 # Intended for a fresh process whose source_dir is kernel read-only.
-test_source_table_admission_recipient_contract <- function(source_dir, output_root) {
+test_source_table_admission_recipient_contract <- function(source_dir = NULL,
+    output_root = tempfile("table-recipient-")) {
+  if (is.null(source_dir)) {
+    root <- tempfile("table-producer-")
+    # Use separate processes so the recipient starts with an empty pack registry.
+    script <- tempfile(fileext = ".R")
+    writeLines(c(
+      "library(scworkbench)",
+      "source('tests/test_source_table_admission_contract.R')",
+      "args <- commandArgs(TRUE)",
+      "if (length(args) == 1L) stopifnot(test_source_table_admission_public_consumer_contract(args[1])) else",
+      "  stopifnot(test_source_table_admission_recipient_contract(args[1], args[2]))"
+    ), script)
+    invoke <- function(...) {
+      status <- system2(file.path(R.home("bin"), "Rscript"),
+        c("--vanilla", shQuote(c(script, ...))))
+      stopifnot(status == 0L)
+    }
+    invoke(root)
+    source_dir <- file.path(root, "relocated.bundle")
+    dirs <- list.dirs(source_dir)
+    files <- list.files(source_dir, recursive = TRUE, all.files = TRUE,
+      no.. = TRUE, full.names = TRUE)
+    on.exit(Sys.chmod(dirs, "0700"), add = TRUE)
+    stopifnot(all(Sys.chmod(files, "0400")), all(Sys.chmod(dirs, "0500")))
+    invoke(source_dir, output_root)
+    return(TRUE)
+  }
   dir.create(output_root,recursive=TRUE)
   b <- wb_open_bundle(source_dir,read_only=TRUE);on.exit(wb_close_bundle(b),add=TRUE)
   arts <- wb_art_list(b,include_provenance=TRUE)

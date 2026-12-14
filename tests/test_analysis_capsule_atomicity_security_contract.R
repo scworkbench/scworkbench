@@ -1,3 +1,6 @@
+source(if (dir.exists("tests/fixtures")) "tests/fixtures/writer_contention.R" else
+  "fixtures/writer_contention.R", local = TRUE)
+
 .capsule_helper_env <- new.env(parent=environment())
 .capsule_helper_file <- {
   source_root <- Sys.getenv("SCWORKBENCH_SOURCE_ROOT", unset = "")
@@ -59,15 +62,8 @@ test_analysis_capsule_atomicity_security_contract <- function() {
   # A separate process owns the exclusive writer lock; registration follows
   # the ordinary timeout contract and publishes nothing.
   wb_close_bundle(f$bundle);f$bundle<-wb_open_bundle(f$root)
-  lock_dir<-tempfile("capsule_lock_");dir.create(lock_dir);ready<-file.path(lock_dir,"ready");release<-file.path(lock_dir,"release");child<-file.path(lock_dir,"hold.R")
-  literal<-function(x)paste(deparse(as.character(x)),collapse="")
-  source_root <- Sys.getenv("SCWORKBENCH_SOURCE_ROOT", unset = "")
-  if (!nzchar(source_root) && file.exists("DESCRIPTION") && dir.exists("R")) source_root <- normalizePath(".", winslash="/", mustWork=TRUE)
-  bootstrap <- if (nzchar(source_root)) sprintf("devtools::load_all(%s, quiet=TRUE)", literal(source_root)) else c(sprintf(".libPaths(c(%s, .libPaths()))", literal(.libPaths())),"library(scworkbench)")
-  writeLines(c(bootstrap,sprintf("lock <- scworkbench:::.wb_bundle_writer_lock_acquire(%s, operation='capsule contention', timeout_seconds=5)",literal(f$root)),sprintf("file.create(%s)",literal(ready)),sprintf("while(!file.exists(%s)) Sys.sleep(0.05)",literal(release)),"scworkbench:::.wb_bundle_writer_lock_release(lock)"),child)
-  system2(file.path(R.home("bin"),"Rscript"),child,wait=FALSE,stdout=FALSE,stderr=FALSE)
-  for(i in 1:200){if(file.exists(ready))break;Sys.sleep(0.05)};stopifnot(file.exists(ready))
-  old_timeout<-options(scworkbench.writer_lock_timeout_seconds=0.2);contended<-try(.capsule_register_fixture(f,name="contended"),silent=TRUE);options(old_timeout);file.create(release)
+  contended <- .with_contended_writer(f$root, "capsule contention",
+    try(.capsule_register_fixture(f, name = "contended"), silent = TRUE))
   stopifnot(inherits(contended,"try-error"),!"contended"%in%wb_capsules(f$bundle)$name)
   work<-tempfile();dir.create(work);writeLines("x",file.path(work,"x"));file.symlink(file.path(work,"x"),file.path(work,"link"))
   bad<-function(...)inherits(try(wb_capsule_register(f$bundle,"bad",inputs=list(x=wb_ref_metadata_field("core:cell_id")),script=file.path(work,"link"),outputs=list(x=list(path=file.path(work,"x"))),purpose="custom_terminal_summary",rationale="x",catalog_review=list(catalog_identity="x",catalog_version="x",reviewed_at="x",decision="retain_as_capsule"),...),silent=TRUE),"try-error")

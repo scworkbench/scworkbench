@@ -231,6 +231,8 @@ test_graph_native_matrix_fragment_identity_contract <- function() {
   DBI::dbExecute(con, paste0("CREATE TABLE matrix_fragments (fragment_id TEXT, matrix_id TEXT, ",
     "storage TEXT,path TEXT,n_features INTEGER,n_cells INTEGER,feature_ids_json TEXT,",
     "cell_ids_json TEXT,source TEXT,created_at TEXT,description TEXT);"))
+  DBI::dbExecute(con, "CREATE TABLE matrix_cells (matrix_id TEXT, cell_id TEXT, PRIMARY KEY(matrix_id, cell_id));")
+  DBI::dbExecute(con, "INSERT INTO matrix_cells VALUES ('matrix_a','cell_2'),('matrix_a','cell_10');")
   fields <- c("matrix_id", "storage", "n_features", "n_cells", "feature_ids_json",
     "cell_ids_json", "source", "description")
   for (i in seq_len(3L)) {
@@ -238,7 +240,7 @@ test_graph_native_matrix_fragment_identity_contract <- function() {
     writeBin(charToRaw(paste0("payload", i)), file.path(root, paste0("fragment", i), "data"))
     DBI::dbExecute(con, "INSERT INTO matrix_fragments VALUES(?,?,?,?,?,?,?,?,?,?,?);", params = list(
       paste0("f", i), "matrix_a", "bpcells_dir", paste0("fragment", i), 1L, i,
-      ' [ "gene_2" ] ', paste(rep(' [ "cell_2", "cell_10" ] ', 1000L), collapse = ""),
+      ' [ "gene_2" ] ', paste0('[ "cell_2",', strrep(" ", 24000L), '"cell_10" ]'),
       if (i == 1L) NA_character_ else if (i == 2L) "" else "東京\n", "same_created_at", "description"))
   }
   oracle <- function() {
