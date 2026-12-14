@@ -5,10 +5,7 @@ revision, a shared protocol schema, and a qualified core Apptainer runtime.
 Optional client repositories are not part of that runtime. The authoritative
 compatibility record is `inst/release/composite_release.dcf`.
 
-The optional standard-profile release additionally binds seven pack source
-commits/manifests and an installed-instance receipt. See the
-[profile installer and activation contract](../inst/standard_profile/README.md).
-Core-plus-PyBench qualification is not automatically seven-pack qualification.
+A [distribution manifest](../inst/distribution/README.md) pins each pack shipped in a build. Qualify the exact installed versions together.
 Host source tests and a container built from older sources are separate evidence;
 merging the SDK does not update an existing SIF.
 

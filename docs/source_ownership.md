@@ -31,7 +31,7 @@ PyBench's installed `sdk_authoring.md` owns its exported standalone Python
 reference generator; it is not a current native R pack backend.
 
 Scientific method tests belong to their packs; generic authority remains core
-owned. Documentation changes must not silently repin the standard profile or
+owned. Documentation changes must not silently repin the distribution or
 change an official pack. Source locks and installed instance receipts represent
 different identities.
 

@@ -1,10 +1,10 @@
 test_release_metadata_profile_contract <- function() {
   root <- normalizePath(".", winslash = "/", mustWork = TRUE)
-  profile <- jsonlite::read_json(file.path(root, "inst/standard_profile/profile.json"))
-  activation <- paste(readLines(file.path(root, "inst/standard_profile/activate.R")),
+  profile <- jsonlite::read_json(file.path(root, "inst/distribution/manifest.json"))
+  activation <- paste(readLines(file.path(root, "inst/distribution/activate.R")),
     collapse = "\n")
   stopifnot(grepl(profile$pybench_source_commit, activation, fixed = TRUE))
-  matrix_script <- parse(file.path(root,"tests/profile/run_standard_profile_matrix.R"))
+  matrix_script <- parse(file.path(root,"tests/profile/run_distribution_matrix.R"))
   expected_expr <- Filter(function(expr) is.call(expr) &&
     identical(expr[[1L]],as.name("<-")) && identical(expr[[2L]],as.name("expected")),
     as.list(matrix_script))
@@ -18,7 +18,7 @@ test_release_metadata_profile_contract <- function() {
   dir.create(scratch)
   on.exit(unlink(scratch, recursive = TRUE, force = TRUE), add = TRUE)
   files <- c("DESCRIPTION", "inst/release/composite_release.dcf",
-    "inst/release/gate_policy.json", "inst/standard_profile/profile.json",
+    "inst/release/gate_policy.json", "inst/distribution/manifest.json",
     "inst/protocol/pybench-op-v2.schema.json",
     "containers/apptainer/fullstack_r_versions.lock.csv",
     "containers/apptainer/fullstack_python_requirements.lock",
@@ -43,8 +43,8 @@ test_release_metadata_profile_contract <- function() {
     writeLines(lines, metadata)
     stopifnot(validate() != 0L)
   }
-  replace_field("StandardProfileSHA256", strrep("0", 64L))
-  replace_field("StandardProfilePackedOperationCount", "55")
+  replace_field("DistributionSHA256", strrep("0", 64L))
+  replace_field("DistributionPackedOperationCount", "55")
   replace_field("PyBenchCommit", strrep("0", 40L))
   TRUE
 }

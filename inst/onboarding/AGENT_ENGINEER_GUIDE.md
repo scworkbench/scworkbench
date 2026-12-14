@@ -29,10 +29,7 @@ instead. Read [SYSTEM_OVERVIEW.md](SYSTEM_OVERVIEW.md) for current boundaries.
 - For independently distributed reusable methods, use the public operation-pack
   ABI rather than patching the core catalog. Packs are explicitly activated and
   feed the same canonical catalog and executor; see `docs/operation_packs.md`.
-- The no-pack production catalog has five operations. The optional
-  [standard profile](../standard_profile/README.md) installs seven pinned R
-  packs and, only after explicit process-local activation, exposes 62 normal
-  operations. Installing packs alone does not change the catalog.
+- All packs use the same installation and activation rules. A [distribution manifest](../distribution/README.md) records the versions in a build.
 - Choose among the eleven existing primitive kinds using the
   [primitive exchange inventory](../phase8/primitive_exchange_inventory.csv).
   For advanced v3 policies, distinguish shared schema/identity parity from

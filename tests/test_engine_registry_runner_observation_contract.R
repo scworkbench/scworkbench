@@ -82,7 +82,7 @@
   name <- ".wb_pack_sources_current"
   original <- get(name, ns); state <- new.env(parent = emptyenv())
   state$calls <- 0L; state$stages <- character(); state$injected <- FALSE; state$restored <- FALSE
-  replacement <- function(bundle, request) {
+  replacement <- function(bundle, request, final_publication = FALSE) {
     state$calls <- state$calls + 1L
     state$stages <- unique(c(state$stages, bundle$dir))
     # Prove this is the real issued request at the executor's actual boundary,
@@ -95,7 +95,7 @@
         params = list("changed_after_issuance", "RNA", "g2"))
       stopifnot(changed == 1L); state$injected <- TRUE
     }
-    original(bundle, request)
+    original(bundle, request, final_publication = final_publication)
   }
   locked <- bindingIsLocked(name, ns)
   if (locked) unlockBinding(name, ns)

@@ -5,25 +5,25 @@ From: @BASE_SIF@
     Package scworkbench
     ScworkbenchVersion @CORE_VERSION@
     PyBenchVersion @PYBENCH_VERSION@
-    org.opencontainers.image.title scworkbench-standard-profile
+    org.opencontainers.image.title scworkbench-distribution
     org.opencontainers.image.version @CORE_VERSION@
     org.opencontainers.image.revision @CORE_COMMIT@
     org.opencontainers.image.source https://github.com/scworkbench/scworkbench
     org.opencontainers.image.url https://github.com/scworkbench/scworkbench
     org.opencontainers.image.description Source-pinned scworkbench, PyBench and explicitly activated operation packs
     Stack core
-    Profile standard-seven-pack
+    PackCount @PACK_COUNT@
+    OperationCount @DISTRIBUTION_OPERATION_COUNT@
     Architecture @ARCH@
     CoreCommit @CORE_COMMIT@
     PyBenchCommit @PYBENCH_COMMIT@
-    ProfileSHA256 @PROFILE_SHA256@
+    DistributionSHA256 @DISTRIBUTION_SHA256@
     BaseSIFSHA256 @BASE_SHA256@
-    OptionalNetworksCommit @NETWORKS_COMMIT@
 
 %files
-    scworkbench /opt/standard_profile_update/scworkbench
-    pybench /opt/standard_profile_update/pybench
-    operation_packs /opt/standard_profile_update/operation_packs
+    scworkbench /opt/distribution_update/scworkbench
+    pybench /opt/distribution_update/pybench
+    operation_packs /opt/distribution_update/operation_packs
 
 %environment
     export PATH=/opt/pyenv/bin:/usr/local/bin:$PATH
@@ -37,36 +37,34 @@ From: @BASE_SIF@
         arm64:aarch64|arm64:arm64|amd64:x86_64) ;;
         *) echo "Base SIF architecture does not match native build" >&2; exit 1 ;;
     esac
+    # Retire inherited project metadata before installing the pinned distribution.
+    rm -rf /opt/scworkbench-main
+    rm -f /opt/optional_networks_installation_receipt.json* /opt/standard_profile_source_installation_receipt.json
+    export OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2
     # Reuse the working scientific dependency stack; replace project sources.
     rm -rf /opt/scworkbench /opt/pybench /opt/operation_packs
-    mv /opt/standard_profile_update/scworkbench /opt/scworkbench
-    mv /opt/standard_profile_update/pybench /opt/pybench
-    mv /opt/standard_profile_update/operation_packs /opt/operation_packs
+    mv /opt/distribution_update/scworkbench /opt/scworkbench
+    mv /opt/distribution_update/pybench /opt/pybench
+    mv /opt/distribution_update/operation_packs /opt/operation_packs
     /opt/pyenv/bin/python -m pip install --no-deps --force-reinstall /opt/pybench
     /opt/pyenv/bin/python -m pip check
     /opt/pyenv/bin/python -c 'import pybench, scvi, anndata, scipy, torch, ruptures; print("Python runtime and scientific dependencies: OK")'
-    Rscript --vanilla /opt/scworkbench/inst/standard_profile/install.R \
+    Rscript --vanilla /opt/scworkbench/inst/distribution/install.R \
       /opt/scworkbench /opt/pybench /opt/operation_packs \
       /opt/pyenv/bin/python /usr/local/lib/R/site-library \
-      /opt/standard_profile_installation_receipt.json
-    if [ -d /opt/operation_packs/scwbNetworks ]; then
-        Rscript --vanilla /opt/scworkbench/containers/apptainer/install_optional_networks.R \
-          /opt/scworkbench /opt/operation_packs/scwbNetworks \
-          /usr/local/lib/R/site-library /opt/optional_networks_installation_receipt.json
-    fi
+      /opt/distribution_installation_receipt.json
     printf '%s\n' \
       'core_commit=@CORE_COMMIT@' \
       'pybench_commit=@PYBENCH_COMMIT@' \
-      'standard_profile_sha256=@PROFILE_SHA256@' \
+      'distribution_sha256=@DISTRIBUTION_SHA256@' \
       'base_sif_sha256=@BASE_SHA256@' \
       'architecture=@ARCH@' \
-      'optional_networks_commit=@NETWORKS_COMMIT@' \
-      'installation_receipt=/opt/standard_profile_installation_receipt.json' \
-      > /opt/scworkbench_standard_profile_provenance.txt
+      'installation_receipt=/opt/distribution_installation_receipt.json' \
+      > /opt/scworkbench_distribution_provenance.txt
     rm -rf /opt/scworkbench/.git /opt/pybench/.git /opt/operation_packs/*/.git
     /opt/scworkbench/inst/ci/check_container_source_hygiene.sh \
       /opt/scworkbench /opt/pybench /opt/operation_packs
-    rm -rf /opt/standard_profile_update
+    rm -rf /opt/distribution_update
     # Keep original base presentation as historical provenance, then remove
     # current-project collisions. Singularity otherwise preserves old labels
     # and help without --force; never use --force on an existing output SIF.
@@ -79,8 +77,8 @@ if path.exists():
     labels = json.loads(path.read_text())
     Path("/opt/scworkbench_base_image_labels.json").write_text(
         json.dumps(labels, sort_keys=True, indent=2) + "\n")
-    for key in ("Package", "Stack", "Profile", "Architecture", "CoreCommit",
-                "PyBenchCommit", "ProfileSHA256", "BaseSIFSHA256", "OptionalNetworksCommit",
+    for key in ("PackCount", "OperationCount", "ProfileSHA256", "Package", "Stack", "Profile", "Architecture", "CoreCommit",
+                "PyBenchCommit", "DistributionSHA256", "BaseSIFSHA256", "OptionalNetworksCommit",
                 "ScworkbenchVersion", "PyBenchVersion", "name", "version", "description",
                 "url", "maintainer", "vendor", "license",
                 "org.opencontainers.image.title", "org.opencontainers.image.version",
@@ -94,15 +92,13 @@ PY
 
 %help
     scworkbench @CORE_VERSION@ with PyBench @PYBENCH_VERSION@.
-    Core exposes five operations; explicit seven-pack standard activation exposes
-    @PROFILE_OPERATION_COUNT@ operations. Installation alone does not activate packs.
-    Networks is optional and has a separate receipt when installed.
+    Activating all @PACK_COUNT@ packs in this distribution exposes
+    @DISTRIBUTION_OPERATION_COUNT@ operations. Installation alone does not activate packs.
 
     Current R pack SDK: /opt/scworkbench/inst/sdk/operation-packs/GUIDE.md
     Lifecycle examples: /opt/scworkbench/inst/examples/public_session_lifecycles.R
     Source documentation: /opt/scworkbench/README.md
-    Standard receipt: /opt/standard_profile_installation_receipt.json
-    Optional receipt: /opt/optional_networks_installation_receipt.json
+    Distribution receipt: /opt/distribution_installation_receipt.json
     Base-label history: /opt/scworkbench_base_image_labels.json
 
     Typed-space reader admission has no default aggregate RAM quota.

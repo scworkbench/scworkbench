@@ -8,7 +8,7 @@ receipt_path <- normalizePath(args[[3L]], winslash = "/", mustWork = TRUE)
 fixture_root <- normalizePath(args[[4L]], winslash = "/", mustWork = FALSE)
 .libPaths(c(library_path, .libPaths()))
 base::library(scworkbench, lib.loc = library_path)
-installed_profile <- system.file("standard_profile", "activate.R",
+installed_profile <- system.file("distribution", "activate.R",
   package = "scworkbench", lib.loc = library_path, mustWork = TRUE)
 stopifnot(identical(digest::digest(installed_profile, algo = "sha256", file = TRUE),
   digest::digest(args[[5L]], algo = "sha256", file = TRUE)))
@@ -31,8 +31,8 @@ if (identical(mode, "create_exact_replay")) {
   }
 
   stopifnot(nrow(wb_operation_packs()) == 0L)
-  profile <- scwb_standard_profile_activate(receipt_path, lib.loc = library_path)
-  stopifnot(nrow(profile$packs) == 7L, length(wb_list_ops()) == length(.scwb_profile_read_lock()$core_operations) + .scwb_profile_read_lock()$packed_operation_count)
+  profile <- scwb_distribution_activate(receipt_path, lib.loc = library_path)
+  stopifnot(nrow(profile$packs) == length(.scwb_profile_read_lock()$packs), length(wb_list_ops()) == length(.scwb_profile_read_lock()$core_operations) + .scwb_profile_read_lock()$packed_operation_count)
   bundle <- wb_open_bundle(bundle_root)
   executed <- wb_session_run_op(wb_session_new(), bundle,
     "scwbrna::cell_suffix_label", inputs = list(cell_set = "all",
@@ -42,7 +42,7 @@ if (identical(mode, "create_exact_replay")) {
     rna$pack_sha256))
   promoted <- wb_session_promote_current(bundle, executed$session,
     outputs = c("labels", "label_table"), name_prefix = "profile",
-    created_by = "phase8-standard-profile")
+    created_by = "phase8-distribution")
   stopifnot(nrow(promoted$promoted) == 2L,
     isTRUE(wb_finalize_recipient_bundle(bundle)$ready))
   wb_close_bundle(bundle)

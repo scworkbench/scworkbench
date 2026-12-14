@@ -9,11 +9,11 @@ if (!identical(Sys.getenv("PYTHONDONTWRITEBYTECODE"), "1")) stop(
   "The frozen CPU interpreter must disable installed-pack bytecode writes")
 .libPaths(c(library_path, .libPaths()))
 base::library(scworkbench, lib.loc = library_path)
-sys.source(system.file("standard_profile", "activate.R",
+sys.source(system.file("distribution", "activate.R",
   package = "scworkbench", lib.loc = library_path, mustWork = TRUE),
   envir = globalenv())
-profile <- scwb_standard_profile_activate(receipt_path, lib.loc = library_path)
-stopifnot(nrow(profile$packs) == 7L, length(wb_list_ops()) == length(.scwb_profile_read_lock()$core_operations) + .scwb_profile_read_lock()$packed_operation_count)
+profile <- scwb_distribution_activate(receipt_path, lib.loc = library_path)
+stopifnot(nrow(profile$packs) == length(.scwb_profile_read_lock()$packs), length(wb_list_ops()) == length(.scwb_profile_read_lock()$core_operations) + .scwb_profile_read_lock()$packed_operation_count)
 
 cells <- paste0("cell_", seq_len(24L))
 features <- paste0("gene_", seq_len(32L))

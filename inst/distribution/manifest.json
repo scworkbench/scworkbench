@@ -1,0 +1,98 @@
+{
+  "schema_version": "scworkbench.distribution.v1",
+  "core_operations": [
+    "feature_set_import",
+    "feature_set_namespace_transfer",
+    "cell_set_derive",
+    "metadata_cell_vector",
+    "slingshot_adopt"
+  ],
+  "packed_operation_count": 92,
+  "pybench_source_commit": "04ef876d6bc43f6b3b85fa8a862b7a718a26e40c",
+  "core_start_commit": "e5622ddb4983e61ca0c9470dd1ea352a67f77cd3",
+  "packs": [
+    {
+      "package": "scwbStatistics",
+      "namespace": "scwbstatistics",
+      "version": "0.1.10",
+      "source_commit": "338db5c810860db2995546575ca5bfa5165aa0ef",
+      "manifest_source_sha256": "0abc16cf63bba5698bc439ca607dad6fb501437f91d843a69d930a322a96d4e9",
+      "manifest_sha256": "39a0bffe81041a86155e580bc411812e11b9fb3a7f0f76a1f3eac32588c0e4a8",
+      "operation_count": 14
+    },
+    {
+      "package": "scwbGenePrograms",
+      "namespace": "scwbgeneprograms",
+      "version": "0.1.2",
+      "source_commit": "4aa4523aa6758db9268e3e382484e711e2ccc416",
+      "manifest_source_sha256": "7c6c3c97656cf2c70c3d6e3ddf2fc1a94442bbf1cb390af0c3836f01249ba130",
+      "operation_count": 12,
+      "manifest_sha256": "1d619e244b7e39434c035e9f8180ffc741cb42186e458c9f24cb3f8a07626d09"
+    },
+    {
+      "package": "scwbRNA",
+      "namespace": "scwbrna",
+      "version": "0.1.0",
+      "source_commit": "c293bf3c651a744272e7eba9620658b29dceae7a",
+      "manifest_source_sha256": "dcbfa1a0e94ee702b640fe37229134a3ba594d74fcc37dc6b0eef28592d41490",
+      "manifest_sha256": "dfe698c937e603acd21c7540c8c0ef342a4bbbaf4b3aa36a4375a040fa59216d",
+      "operation_count": 5
+    },
+    {
+      "package": "scwbRepresentation",
+      "namespace": "scwbrepresentation",
+      "version": "0.1.2",
+      "source_commit": "81d90649bb66b32db1994bfaf3e631fc4f27a669",
+      "manifest_source_sha256": "b562f57a7b6a6347adc7d58f802693c9f2c633863ffedd5270310776bfdb2ba1",
+      "operation_count": 7,
+      "manifest_sha256": "d5dc35c8e9d1b45a0e3cb761dfbf266cbd781fbfca7e0d7e6286b5bcebd27d4e"
+    },
+    {
+      "package": "scwbTrajectory",
+      "namespace": "scwbtrajectory",
+      "version": "0.1.9",
+      "source_commit": "72d17a62c3c1dd72f6b98d4da0d151b8e405424d",
+      "manifest_source_sha256": "464e79a416f28bba786d416f1c82b8962acf00de38d1fdce0a71212184ace42b",
+      "operation_count": 33,
+      "manifest_sha256": "c95a1f92af61afa8e9ca3fae32591c23bdfff71aa0354b31150b37e0e4adc893"
+    },
+    {
+      "package": "scwbLatent",
+      "namespace": "scwblatent",
+      "version": "0.1.6",
+      "source_commit": "3e20e553d6d4e67c8bf31e6b5ea5bec1fb371e1a",
+      "manifest_source_sha256": "46482393fb5087837402458d4a3f5517375a4b44d1754aa7afb2b5a78ecfdbcc",
+      "operation_count": 6,
+      "manifest_sha256": "73cf7251f5910cda4a7de51d3b2c393dd1e45b13e938be03758597f869e3414b"
+    },
+    {
+      "package": "scwbATAC",
+      "namespace": "scwbatac",
+      "version": "0.1.4",
+      "source_commit": "5ec39cf41fd109f067206b11c205a3bd7f9e0429",
+      "manifest_source_sha256": "a98cc77bb7fdc83fa58081e795a7064e910e24f242de3152f21e9752f89f19f8",
+      "manifest_sha256": "fb319e14a591a6dfe892ea2407bf954662b297ba7c5f5c63f2dcdef775e2878a",
+      "operation_count": 4
+    },
+    {
+      "schema_version": "scworkbench.optional_pack.source_lock.v1",
+      "package": "scwbNetworks",
+      "namespace": "scwbnetworks",
+      "version": "0.2.0",
+      "source_commit": "dedafac3ca48496cf2ebd4252d49e9515053a488",
+      "source_git_archive_sha256": "73a86cc6e77991d075544a5a751db77ff3ea9ceaaf16573af0c5168a6311eceb",
+      "manifest_source_sha256": "89763a51fbdbc88b11b2625523aaab3c7c3176e4e984b4ad09c4675fc5f6312b",
+      "manifest_sha256": "5e1871725b11c19976ce0c5e21a5be0ec6a67ef87b4ce1bbde0d8d3ad4ac75c2",
+      "operation_count": 9
+    },
+    {
+      "package": "scwbReferenceMap",
+      "namespace": "scwbreferencemap",
+      "version": "0.2.0",
+      "source_commit": "fa1fc20ec7b6d5dbc283331c891601f380e38885",
+      "manifest_source_sha256": "571eb27854a0abe448b4e07654e6b5ce2ae20b5208710f1482b9580521546f1f",
+      "manifest_sha256": "d9edd52c942f99ef84e25fe7aec821862a7904c74c75a36c2073222afb26b58c",
+      "operation_count": 2
+    }
+  ]
+}

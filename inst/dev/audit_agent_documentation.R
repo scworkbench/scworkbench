@@ -6,7 +6,7 @@ scwb_audit_agent_documentation <- function(root = ".", pack_root = NULL) {
   paths <- vapply(policy$entries, `[[`, character(1), "path")
   paths <- sort(unique(c("AGENTS.md", paths[grepl("[.]md$", paths)],
     file.path("docs", list.files(file.path(root, "docs"), pattern = "[.]md$")),
-    "inst/standard_profile/README.md", "containers/docker/README.md",
+    "inst/distribution/README.md", "containers/docker/README.md",
     "containers/licenses/README.md")))
   namespace <- parse(file.path(root, "NAMESPACE"))
   exports <- unlist(lapply(namespace, function(expr) {
@@ -25,7 +25,7 @@ scwb_audit_agent_documentation <- function(root = ".", pack_root = NULL) {
   }
   operations <- list()
   if (!is.null(pack_root)) {
-    profile <- jsonlite::read_json(file.path(root, "inst/standard_profile/profile.json"))
+    profile <- jsonlite::read_json(file.path(root, "inst/distribution/manifest.json"))
     for (pack in profile$packs) {
       manifest <- jsonlite::read_json(file.path(pack_root, pack$package,
                                                "inst/scworkbench/operation-pack.json"))

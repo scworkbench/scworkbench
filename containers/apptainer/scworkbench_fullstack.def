@@ -19,7 +19,7 @@ From: bioconductor/bioconductor_docker@sha256:41ed449aa2181f330cdc8d0499a11a7435
 
     Optional clients such as scworkbenchShiny and scwb-agent are not bundled.
     This is the dependency-bootstrap recipe. For a source-pinned update of an
-    existing qualified SIF, use containers/apptainer/build_standard_profile.sh.
+    existing qualified SIF, use containers/apptainer/build_distribution.sh.
 
     Build from the scworkbench repo root so the %files paths resolve:
       apptainer build --fakeroot scworkbench_fullstack.sif containers/apptainer/scworkbench_fullstack.def

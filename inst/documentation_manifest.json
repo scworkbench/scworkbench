@@ -321,15 +321,15 @@
       "installed_relative_path": null
     },
     {
-      "path": "inst/standard_profile/README.md",
+      "path": "inst/distribution/README.md",
       "class": "public_canonical",
       "audience": "public",
       "status": "current",
-      "canonical_source": "inst/standard_profile/README.md",
+      "canonical_source": "inst/distribution/README.md",
       "generator": null,
       "source_tarball": true,
       "installed_package": true,
-      "installed_relative_path": "standard_profile/README.md"
+      "installed_relative_path": "distribution/README.md"
     },
     {
       "path": "docs/CONTRIBUTING.md",

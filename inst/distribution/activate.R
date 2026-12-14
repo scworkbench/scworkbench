@@ -1,8 +1,8 @@
-# This is a sourced, process-local distribution profile, not package-load code.
+# This is a sourced, process-local distribution helper, not package-load code.
 # Installation does not activate any operation pack.
 
 .scwb_profile_fail <- function(code, message) {
-  stop(paste0("STANDARD_PROFILE_", code, ": ", message), call. = FALSE)
+  stop(paste0("DISTRIBUTION_", code, ": ", message), call. = FALSE)
 }
 
 .scwb_profile_scalar <- function(value, field) {
@@ -28,7 +28,7 @@
     expected <- pinned[[field]]
     if (!identical(as.character(actual), as.character(expected))) {
       .scwb_profile_fail("WRONG_PIN", paste0(pinned$package, " ", field,
-        " differs from the standard profile lock"))
+        " differs from the distribution lock"))
     }
   }
   if (!identical(as.character(identity$package$name), as.character(pinned$package))) {
@@ -38,7 +38,7 @@
 }
 
 .scwb_profile_read_lock <- function() {
-  path <- system.file("standard_profile", "profile.json", package = "scworkbench",
+  path <- system.file("distribution", "manifest.json", package = "scworkbench",
                       mustWork = TRUE)
   jsonlite::fromJSON(path, simplifyVector = FALSE)
 }
@@ -63,9 +63,9 @@
 }
 
 .scwb_profile_preflight <- function(lock, receipt, lib.loc = NULL) {
-  if (!identical(lock$schema_version, "scworkbench.standard_profile.v1") ||
-      !is.list(lock$packs) || length(lock$packs) != 7L ||
-      !is.list(lock$core_operations) || length(lock$core_operations) != 5L ||
+  if (!identical(lock$schema_version, "scworkbench.distribution.v1") ||
+      !is.list(lock$packs) || !length(lock$packs) ||
+      !is.list(lock$core_operations) || !length(lock$core_operations) ||
       (!is.numeric(lock$packed_operation_count) || length(lock$packed_operation_count) != 1L ||
        !is.finite(lock$packed_operation_count) || lock$packed_operation_count < 1L ||
        lock$packed_operation_count > .Machine$integer.max ||
@@ -73,8 +73,8 @@
       !identical(lock$core_start_commit,
         "e5622ddb4983e61ca0c9470dd1ea352a67f77cd3") ||
       !identical(lock$pybench_source_commit,
-        "2a948e6da449e657c518cf3f154d8b1048543424")) {
-    .scwb_profile_fail("LOCK_INVALID", "profile shape or declared operation totals differ")
+        "04ef876d6bc43f6b3b85fa8a862b7a718a26e40c")) {
+    .scwb_profile_fail("LOCK_INVALID", "manifest shape or declared operation totals differ")
   }
   counts <- vapply(lock$packs, function(entry) {
     count <- entry$operation_count
@@ -85,12 +85,12 @@
   }, integer(1))
   if (sum(counts) != as.integer(lock$packed_operation_count))
     .scwb_profile_fail("LOCK_INVALID", "declared packed total differs from the pack inventory")
-  lock_path <- system.file("standard_profile", "profile.json",
+  lock_path <- system.file("distribution", "manifest.json",
     package = "scworkbench", mustWork = TRUE)
   profile_sha <- digest::digest(lock_path, algo = "sha256", file = TRUE)
   if (!identical(receipt$schema_version,
-        "scworkbench.standard_profile.installation_receipt.v1") ||
-      !identical(receipt$profile_sha256, profile_sha) ||
+        "scworkbench.distribution.installation_receipt.v1") ||
+      !identical(receipt$distribution_sha256, profile_sha) ||
       !identical(receipt$pybench_source_commit, lock$pybench_source_commit) ||
       !is.character(receipt$core_source_commit) ||
       length(receipt$core_source_commit) != 1L ||
@@ -98,8 +98,8 @@
       !is.character(receipt$latent_python_entry) ||
       length(receipt$latent_python_entry) != 1L ||
       !nzchar(receipt$latent_python_entry) ||
-      !is.list(receipt$packs) || length(receipt$packs) != 7L) {
-    .scwb_profile_fail("RECEIPT_MISMATCH", "installation receipt does not bind this profile and PyBench pin")
+      !is.list(receipt$packs) || length(receipt$packs) != length(lock$packs)) {
+    .scwb_profile_fail("RECEIPT_MISMATCH", "installation receipt does not bind this manifest and PyBench pin")
   }
   configured_python <- Sys.getenv("SCWB_LATENT_PYTHON", unset = "")
   if (!nzchar(configured_python) || !file.exists(configured_python) ||
@@ -123,7 +123,7 @@
   }
   active <- scworkbench::wb_operation_packs()
   if (nrow(active) && any(!active$namespace %in% namespaces)) {
-    .scwb_profile_fail("ACTIVE_COLLISION", "an operation pack outside the locked standard set is active")
+    .scwb_profile_fail("ACTIVE_COLLISION", "an operation pack outside the distribution is active")
   }
   for (index in seq_along(pinned)) {
     entry <- pinned[[index]]
@@ -168,7 +168,7 @@
   all_packed <- unlist(lapply(validated, function(x)
     names(x$identity$operation_definition_sha256)), use.names = FALSE)
   if (length(all_packed) != as.integer(lock$packed_operation_count) || anyDuplicated(all_packed)) {
-    .scwb_profile_fail("OPERATION_COLLISION", "the seven packs differ from the locked distinct operation inventory")
+    .scwb_profile_fail("OPERATION_COLLISION", "the packs differ from the locked distinct operation inventory")
   }
   if (nrow(active)) {
     for (index in seq_len(nrow(active))) {
@@ -184,7 +184,7 @@
     use.names = FALSE)
   observed_core <- setdiff(scworkbench::wb_list_ops(), active_names)
   if (!identical(sort(observed_core, method = "radix"), sort(core, method = "radix"))) {
-    .scwb_profile_fail("CORE_CATALOG", "the no-pack core operation catalog differs from the five-operation profile")
+    .scwb_profile_fail("CORE_CATALOG", "the no-pack core operation catalog differs from the distribution manifest")
   }
   if (length(intersect(core, all_packed))) {
     .scwb_profile_fail("OPERATION_COLLISION", "a packed operation shadows the core catalog")
@@ -193,7 +193,7 @@
        packed = all_packed, initially_active = active$namespace)
 }
 
-.scwb_standard_profile_activate_locked <- function(lock, receipt, lib.loc = NULL) {
+.scwb_distribution_activate_locked <- function(lock, receipt, lib.loc = NULL) {
   preflight <- .scwb_profile_preflight(lock, receipt, lib.loc)
   newly_active <- character()
   committed <- FALSE
@@ -220,19 +220,19 @@
     .scwb_profile_fail("PUBLICATION_INCOMPLETE", "activated catalog differs from the locked operation inventory")
   }
   committed <- TRUE
-  invisible(list(schema_version = "scworkbench.standard_profile.activation.v1",
+  invisible(list(schema_version = "scworkbench.distribution.activation.v1",
     core_source_commit = receipt$core_source_commit,
     pybench_source_commit = receipt$pybench_source_commit,
-    profile_sha256 = digest::digest(
-      system.file("standard_profile", "profile.json", package = "scworkbench", mustWork = TRUE),
+    distribution_sha256 = digest::digest(
+      system.file("distribution", "manifest.json", package = "scworkbench", mustWork = TRUE),
       algo = "sha256", file = TRUE),
     packs = observed, operations = operations))
 }
 
-#' Explicitly activate the seven pinned standard operation packs.
+#' Explicitly activate the pinned operation packs.
 #'
 #' Source this file into the calling R process after installing scworkbench and
-#' the seven pack packages. Activation is never triggered by installation or
+#' the listed pack packages. Activation is never triggered by installation or
 #' library(scworkbench). SCWB_LATENT_PYTHON must name the intended Python
 #' runtime before scwbLatent can pass its own activation preflight.
 #'
@@ -242,7 +242,7 @@
 #' @param lib.loc Optional R library containing the exact pinned pack packages.
 #' @return An invisible activation record. wb_operation_packs() and each
 #'   operation's source_pack show the authenticated runtime identities.
-scwb_standard_profile_activate <- function(receipt_path, lib.loc = NULL) {
-  .scwb_standard_profile_activate_locked(.scwb_profile_read_lock(),
+scwb_distribution_activate <- function(receipt_path, lib.loc = NULL) {
+  .scwb_distribution_activate_locked(.scwb_profile_read_lock(),
     .scwb_profile_read_receipt(receipt_path), lib.loc)
 }

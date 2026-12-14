@@ -9,9 +9,9 @@ metadata <- read.dcf(metadata_path)
 required <- c(
   "SchemaVersion", "ReleaseVersion", "ScworkbenchVersion", "PyBenchVersion",
   "PyBenchCommit", "PyBenchRepository", "ProtocolVersion", "ProtocolSHA256",
-  "StandardProfileSchemaVersion", "StandardProfileSHA256",
-  "StandardProfilePackCount", "StandardProfilePackedOperationCount",
-  "StandardProfileTotalOperationCount",
+  "DistributionSchemaVersion", "DistributionSHA256",
+  "DistributionPackCount", "DistributionPackedOperationCount",
+  "DistributionTotalOperationCount",
   "BaseImage", "BaseImageDigestAMD64", "RVersion", "RVersionLockSHA256",
   "PythonVersion", "PythonVersionLockSHA256", "GPUValidation", "LargeDataValidation"
 )
@@ -20,8 +20,8 @@ if (length(missing)) stop("Composite release metadata missing: ", paste(missing,
 value <- function(field) as.character(metadata[1L, field])
 
 description <- read.dcf(file.path(root, "DESCRIPTION"))
-profile <- jsonlite::read_json(file.path(root, "inst", "standard_profile",
-  "profile.json"), simplifyVector = FALSE)
+profile <- jsonlite::read_json(file.path(root, "inst", "distribution",
+  "manifest.json"), simplifyVector = FALSE)
 profile_packs <- profile$packs
 profile_pack_counts <- vapply(profile_packs, function(pack) {
   stopifnot(is.list(pack), is.character(pack$source_commit),
@@ -39,15 +39,15 @@ stopifnot(
   identical(value("PyBenchVersion"), as.character(description[1L, "Config/scworkbench/PyBench-Version"])),
   identical(value("ProtocolVersion"), as.character(description[1L, "Config/scworkbench/PyBench-Protocol"])),
   identical(value("ProtocolSHA256"), as.character(description[1L, "Config/scworkbench/PyBench-Protocol-SHA256"])),
-  identical(value("StandardProfileSchemaVersion"), profile$schema_version),
-  identical(profile$schema_version, "scworkbench.standard_profile.v1"),
+  identical(value("DistributionSchemaVersion"), profile$schema_version),
+  identical(profile$schema_version, "scworkbench.distribution.v1"),
   identical(value("PyBenchCommit"), profile$pybench_source_commit),
-  identical(as.integer(value("StandardProfilePackCount")), length(profile_packs)),
-  identical(as.integer(value("StandardProfilePackedOperationCount")),
+  identical(as.integer(value("DistributionPackCount")), length(profile_packs)),
+  identical(as.integer(value("DistributionPackedOperationCount")),
     as.integer(profile$packed_operation_count)),
-  identical(as.integer(value("StandardProfilePackedOperationCount")),
+  identical(as.integer(value("DistributionPackedOperationCount")),
     as.integer(sum(profile_pack_counts))),
-  identical(as.integer(value("StandardProfileTotalOperationCount")),
+  identical(as.integer(value("DistributionTotalOperationCount")),
     as.integer(length(profile$core_operations) + sum(profile_pack_counts))),
   !anyDuplicated(vapply(profile_packs, function(pack) pack$namespace,
     character(1))),
@@ -63,8 +63,8 @@ sha256_external <- function(path) {
 }
 checks <- c(
   ProtocolSHA256 = sha256_external(file.path(root, "inst", "protocol", "pybench-op-v2.schema.json")),
-  StandardProfileSHA256 = sha256_external(file.path(root, "inst",
-    "standard_profile", "profile.json")),
+  DistributionSHA256 = sha256_external(file.path(root, "inst",
+    "distribution", "manifest.json")),
   RVersionLockSHA256 = sha256_external(file.path(root, "containers", "apptainer", "fullstack_r_versions.lock.csv")),
   PythonVersionLockSHA256 = sha256_external(file.path(root, "containers", "apptainer", "fullstack_python_requirements.lock"))
 )

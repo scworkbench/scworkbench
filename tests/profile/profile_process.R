@@ -5,7 +5,7 @@ library <- normalizePath(args[[2L]], winslash = "/", mustWork = TRUE)
 core_library <- normalizePath(args[[3L]], winslash = "/", mustWork = TRUE)
 .libPaths(c(library, core_library, .libPaths()))
 base::library(scworkbench, lib.loc = core_library)
-installed_profile <- system.file("standard_profile", "activate.R",
+installed_profile <- system.file("distribution", "activate.R",
   package = "scworkbench", lib.loc = core_library, mustWork = TRUE)
 stopifnot(identical(digest::digest(installed_profile, algo = "sha256", file = TRUE),
   digest::digest(args[[4L]], algo = "sha256", file = TRUE)))
@@ -13,7 +13,7 @@ sys.source(installed_profile, envir = .GlobalEnv)
 
 expect_error_code <- function(expr, code) {
   error <- tryCatch({ force(expr); NULL }, error = identity)
-  if (is.null(error) || !grepl(paste0("STANDARD_PROFILE_", code),
+  if (is.null(error) || !grepl(paste0("DISTRIBUTION_", code),
       conditionMessage(error), fixed = TRUE)) {
     stop("expected profile error ", code, "; observed: ",
       if (is.null(error)) "success" else conditionMessage(error))
@@ -51,7 +51,7 @@ if (identical(mode, "core_only")) {
 } else if (identical(mode, "missing_pack")) {
   absent_library <- tempfile("profile-absent-pack-library-")
   dir.create(absent_library)
-  expect_error_code(scwb_standard_profile_activate(receipt_path,
+  expect_error_code(scwb_distribution_activate(receipt_path,
     lib.loc = absent_library), "MISSING_PACK")
   stopifnot(nrow(wb_operation_packs()) == 0L)
   cat("PASS missing_pack: activation rejected before catalog registration\n")
@@ -62,63 +62,64 @@ if (identical(mode, "core_only")) {
     if (startsWith(value, "0")) "1" else "0", substring(value, 2L))
   for (bad_count in list(0, 1.5, NA_real_, Inf, TRUE, "65")) {
     bad_lock <- lock; bad_lock$packed_operation_count <- bad_count
-    expect_error_code(.scwb_standard_profile_activate_locked(bad_lock, receipt,
+    expect_error_code(.scwb_distribution_activate_locked(bad_lock, receipt,
       lib.loc = library), "LOCK_INVALID")
     bad_lock <- lock; bad_lock$packs[[1L]]$operation_count <- bad_count
-    expect_error_code(.scwb_standard_profile_activate_locked(bad_lock, receipt,
+    expect_error_code(.scwb_distribution_activate_locked(bad_lock, receipt,
       lib.loc = library), "LOCK_INVALID")
   }
   wrong_total <- lock; wrong_total$packed_operation_count <- lock$packed_operation_count + 1L
-  expect_error_code(.scwb_standard_profile_activate_locked(wrong_total, receipt,
+  expect_error_code(.scwb_distribution_activate_locked(wrong_total, receipt,
     lib.loc = library), "LOCK_INVALID")
-  expect_error_code(scwb_standard_profile_activate(tempfile(),lib.loc=library), "RECEIPT_REQUIRED")
+  expect_error_code(scwb_distribution_activate(tempfile(),lib.loc=library), "RECEIPT_REQUIRED")
   wrong_tree <- receipt; wrong_tree$core_installed_tree_sha256 <- strrep("0",64L)
-  expect_error_code(.scwb_standard_profile_activate_locked(lock,wrong_tree,lib.loc=library),"RECEIPT_MISMATCH")
+  expect_error_code(.scwb_distribution_activate_locked(lock,wrong_tree,lib.loc=library),"RECEIPT_MISMATCH")
   wrong_python <- receipt; wrong_python$latent_python_entry <- paste0(receipt$latent_python_entry,"-wrong")
-  expect_error_code(.scwb_standard_profile_activate_locked(lock,wrong_python,lib.loc=library),"RECEIPT_MISMATCH")
+  expect_error_code(.scwb_distribution_activate_locked(lock,wrong_python,lib.loc=library),"RECEIPT_MISMATCH")
   wrong_source <- receipt; wrong_source$packs[[1L]]$source_commit <- strrep("0",40L)
-  expect_error_code(.scwb_standard_profile_activate_locked(lock,wrong_source,lib.loc=library),"RECEIPT_MISMATCH")
+  expect_error_code(.scwb_distribution_activate_locked(lock,wrong_source,lib.loc=library),"RECEIPT_MISMATCH")
   wrong_pybench <- lock
   wrong_pybench$pybench_source_commit <- strrep("0", 40L)
-  expect_error_code(.scwb_standard_profile_activate_locked(wrong_pybench, receipt,
+  expect_error_code(.scwb_distribution_activate_locked(wrong_pybench, receipt,
     lib.loc = library), "LOCK_INVALID")
   stale_receipt <- receipt
   stale_receipt$pybench_source_commit <- strrep("0", 40L)
-  expect_error_code(.scwb_standard_profile_activate_locked(lock, stale_receipt,
+  expect_error_code(.scwb_distribution_activate_locked(lock, stale_receipt,
     lib.loc = library), "RECEIPT_MISMATCH")
   wrong <- lock
   wrong$packs[[1L]]$manifest_sha256 <- change_digest(
     wrong$packs[[1L]]$manifest_sha256)
-  expect_error_code(.scwb_standard_profile_activate_locked(wrong, receipt,
+  expect_error_code(.scwb_distribution_activate_locked(wrong, receipt,
     lib.loc = library), "RECEIPT_MISMATCH")
   wrong_receipt <- receipt
   wrong_receipt$packs[[1L]]$pack_sha256 <- change_digest(
     wrong_receipt$packs[[1L]]$pack_sha256)
-  expect_error_code(.scwb_standard_profile_activate_locked(lock,
+  expect_error_code(.scwb_distribution_activate_locked(lock,
     wrong_receipt, lib.loc = library), "WRONG_PIN")
   stopifnot(nrow(wb_operation_packs()) == 0L)
 
+  if (length(lock$packs) > 1L) {
   colliding <- lock
   colliding$packs[[2L]]$namespace <- colliding$packs[[1L]]$namespace
-  expect_error_code(.scwb_standard_profile_activate_locked(colliding, receipt,
+  expect_error_code(.scwb_distribution_activate_locked(colliding, receipt,
     lib.loc = library), "LOCK_COLLISION")
   stopifnot(nrow(wb_operation_packs()) == 0L)
 
+  }
   previous <- getOption("scworkbench.operation_pack_v2_test_hook", NULL)
   options(scworkbench.operation_pack_v2_test_hook = function(event, namespace = NULL, ...) {
     if (identical(event, "catalog_before_commit") &&
-        identical(namespace, "scwbrepresentation")) stop("injected profile activation fault")
+        identical(namespace, lock$packs[[length(lock$packs)]]$namespace)) stop("injected profile activation fault")
   })
-  expect_error_code(.scwb_standard_profile_activate_locked(lock, receipt,
+  expect_error_code(.scwb_distribution_activate_locked(lock, receipt,
     lib.loc = library),
     "ACTIVATION_FAILED")
   options(scworkbench.operation_pack_v2_test_hook = previous)
   stopifnot(nrow(wb_operation_packs()) == 0L, setequal(wb_list_ops(), core))
 
-  result <- scwb_standard_profile_activate(receipt_path, lib.loc = library)
-  stopifnot(nrow(result$packs) == 7L, length(result$operations) == length(lock$core_operations) + lock$packed_operation_count,
+  result <- scwb_distribution_activate(receipt_path, lib.loc = library)
+  stopifnot(nrow(result$packs) == length(.scwb_profile_read_lock()$packs), length(result$operations) == length(lock$core_operations) + lock$packed_operation_count,
     sum(result$packs$operation_count) == lock$packed_operation_count,
-    "scwbtrajectory::trajectory_single_changepoint_regions" %in% result$operations,
     all(!result$packs$used),
     setequal(names(table(result$packs$namespace)),
       vapply(lock$packs, `[[`, character(1), "namespace")))
@@ -131,11 +132,12 @@ if (identical(mode, "core_only")) {
     stopifnot(identical(wb_op_interface(operation)$source_pack$pack_sha256,
       installation$pack_sha256))
   }
-  repeated <- scwb_standard_profile_activate(receipt_path, lib.loc = library)
+  repeated <- scwb_distribution_activate(receipt_path, lib.loc = library)
   stopifnot(identical(result$packs$pack_sha256, repeated$packs$pack_sha256),
-    identical(result$profile_sha256, repeated$profile_sha256))
-  if (identical(mode,"profile")) {
-  bundle_dir <- tempfile("standard-profile-run-")
+    identical(result$distribution_sha256, repeated$distribution_sha256))
+  dispatch <- identical(mode,"profile") && "scwbrna::cell_suffix_label" %in% result$operations
+  if (dispatch) {
+  bundle_dir <- tempfile("distribution-run-")
   bundle <- wb_init_bundle(bundle_dir)
   wb_define_cells(bundle, c("cell_1-A", "cell_2-B"))
   executed <- wb_session_run_op(wb_session_new(), bundle,
@@ -151,16 +153,16 @@ if (identical(mode, "core_only")) {
   unlink(bundle_dir, recursive = TRUE)
   }
   cat("PASS profile: wrong pin, receipt/tree/Python/count guards, lock collision, publication rollback,",
-      length(result$operations), "ops, idempotence; scientific_dispatch=",identical(mode,"profile"),"\n")
+      length(result$operations), "ops, idempotence; scientific_dispatch=",dispatch,"\n")
 } else if (identical(mode, "active_collision")) {
   fixture <- "scwbProfileCollision"
   manifest <- system.file("scworkbench", "operation-pack.json", package = fixture,
     lib.loc = library, mustWork = TRUE)
   wb_operation_pack_activate(manifest, lib.loc = library)
   before <- wb_operation_packs()
-  expect_error_code(scwb_standard_profile_activate(receipt_path,
+  expect_error_code(scwb_distribution_activate(receipt_path,
     lib.loc = library), "ACTIVE_COLLISION")
   after <- wb_operation_packs()
   stopifnot(identical(before, after))
-  cat("PASS active_collision: unapproved pack remains, standard set absent\n")
+  cat("PASS active_collision: unapproved pack remains, distribution unchanged\n")
 } else stop("unknown profile mode: ", mode)

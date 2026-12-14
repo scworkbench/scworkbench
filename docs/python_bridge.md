@@ -1,8 +1,7 @@
 # Python computation and native pack boundaries
 
 Current native scworkbench packs use the R-only
-`scworkbench.operation_pack.current` declaration. The seven-pack standard
-profile consists of R packs. Their R-owned methods may call private Python
+`scworkbench.operation_pack.current` declaration. R-owned methods may call private Python
 scientific computation using their declared dependencies; that is not Python
 distribution activation in the native operation catalog.
 

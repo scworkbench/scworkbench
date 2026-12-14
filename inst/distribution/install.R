@@ -1,6 +1,6 @@
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) != 6L) stop(paste(
-  "usage: Rscript inst/standard_profile/install.R",
+  "usage: Rscript inst/distribution/install.R",
   "CORE_SOURCE PYBENCH_SOURCE PACK_ROOT LATENT_PYTHON R_LIBRARY RECEIPT_PATH"),
   call. = FALSE)
 core_source <- normalizePath(args[[1L]], winslash = "/", mustWork = TRUE)
@@ -23,8 +23,8 @@ if (startsWith(receipt_path, paste0(library_path, "/"))) stop(
   call. = FALSE)
 Sys.setenv(SCWB_LATENT_PYTHON = latent_python)
 
-profile_root <- file.path(core_source, "inst", "standard_profile")
-profile_path <- file.path(profile_root, "profile.json")
+profile_root <- file.path(core_source, "inst", "distribution")
+profile_path <- file.path(profile_root, "manifest.json")
 profile_script <- file.path(profile_root, "activate.R")
 stopifnot(file.exists(profile_path), file.exists(profile_script))
 lock <- jsonlite::fromJSON(profile_path, simplifyVector = FALSE)
@@ -56,6 +56,14 @@ verify_source(pybench_source, lock$pybench_source_commit)
 for (entry in lock$packs) {
   path <- file.path(pack_root, entry$package)
   verify_source(path, entry$source_commit)
+  if (!is.null(entry$source_git_archive_sha256)) {
+    archive <- tempfile(fileext = ".tar")
+    git_output(path, c("archive", "--format=tar", paste0("--output=", shQuote(archive)), entry$source_commit))
+    observed <- digest::digest(file = archive, algo = "sha256")
+    unlink(archive)
+    if (!identical(observed, entry$source_git_archive_sha256))
+      stop("Source archive differs for ", entry$package)
+  }
   manifest <- file.path(path, "inst", "scworkbench", "operation-pack.json")
   if (!identical(digest::digest(manifest, algo = "sha256", file = TRUE),
       entry$manifest_source_sha256)) stop(
@@ -84,13 +92,13 @@ for (entry in lock$packs) install_one(file.path(pack_root, entry$package),
 
 .libPaths(c(library_path, .libPaths()))
 base::library(scworkbench, lib.loc = library_path)
-sys.source(system.file("standard_profile", "activate.R", package = "scworkbench",
+sys.source(system.file("distribution", "activate.R", package = "scworkbench",
   lib.loc = library_path, mustWork = TRUE), envir = .GlobalEnv)
-installed_lock <- system.file("standard_profile", "profile.json",
+installed_lock <- system.file("distribution", "manifest.json",
   package = "scworkbench", lib.loc = library_path, mustWork = TRUE)
 if (!identical(digest::digest(profile_path, algo = "sha256", file = TRUE),
     digest::digest(installed_lock, algo = "sha256", file = TRUE))) stop(
-  "Installed profile lock differs from the verified core source.", call. = FALSE)
+  "Installed distribution manifest differs from the verified core source.", call. = FALSE)
 
 installed <- lapply(lock$packs, function(entry) {
   identity <- scworkbench::wb_operation_pack_validate(entry$package,
@@ -99,8 +107,8 @@ installed <- lapply(lock$packs, function(entry) {
   c(entry, list(pack_sha256 = identity$pack_sha256))
 })
 receipt <- list(
-  schema_version = "scworkbench.standard_profile.installation_receipt.v1",
-  profile_sha256 = digest::digest(installed_lock, algo = "sha256", file = TRUE),
+  schema_version = "scworkbench.distribution.installation_receipt.v1",
+  distribution_sha256 = digest::digest(installed_lock, algo = "sha256", file = TRUE),
   core_source_commit = core_commit,
   core_version = as.character(utils::packageVersion("scworkbench")),
   core_installed_tree_sha256 = .scwb_profile_tree_sha256(
@@ -115,5 +123,5 @@ temporary <- paste0(receipt_path, ".tmp.", Sys.getpid())
 jsonlite::write_json(receipt, temporary, pretty = TRUE, auto_unbox = TRUE)
 if (!file.rename(temporary, receipt_path)) stop(
   "Could not atomically publish installation receipt.", call. = FALSE)
-cat("STANDARD_PROFILE_INSTALL_OK core=", core_commit,
-  " packs=7 activated=0 receipt=", receipt_path, "\n", sep = "")
+cat("DISTRIBUTION_INSTALL_OK core=", core_commit,
+  " packs=", length(installed), " activated=0 receipt=", receipt_path, "\n", sep = "")

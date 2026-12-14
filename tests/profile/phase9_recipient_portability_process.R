@@ -52,17 +52,17 @@ if (identical(mode, "pack_free")) {
   if (!identical(Sys.getenv("PYTHONDONTWRITEBYTECODE"), "1")) stop(
     "The frozen CPU interpreter must disable installed-pack bytecode writes")
   if (is.null(source_path)) stop("Replay requires a source-only bundle")
-  sys.source(system.file("standard_profile", "activate.R",
+  sys.source(system.file("distribution", "activate.R",
     package = "scworkbench", lib.loc = library_path, mustWork = TRUE),
     envir = globalenv())
-  activation <- tryCatch(scwb_standard_profile_activate(receipt_path,
+  activation <- tryCatch(scwb_distribution_activate(receipt_path,
     lib.loc = library_path), error = identity)
   if (inherits(activation, "error")) {
     if (!identical(mode, "transferred_install")) stop(activation)
     cat("PHASE9_TRANSFER_UNSUPPORTED activation=",
       conditionMessage(activation), "\n", sep = "")
   } else {
-    stopifnot(nrow(activation$packs) == 7L, length(wb_list_ops()) == length(.scwb_profile_read_lock()$core_operations) + .scwb_profile_read_lock()$packed_operation_count)
+    stopifnot(nrow(activation$packs) == length(.scwb_profile_read_lock()$packs), length(wb_list_ops()) == length(.scwb_profile_read_lock()$core_operations) + .scwb_profile_read_lock()$packed_operation_count)
     target <- copy_bundle(source_path, file.path(work_root, "replay_source"))
     original <- wb_open_bundle(final_path, read_only = TRUE)
     destination <- wb_open_bundle(target)

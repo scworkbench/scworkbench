@@ -40,7 +40,7 @@ scwb_documentation_policy <- function(root = ".") {
     "docs/file_backed_dense_space_storage.md",
     "docs/file_backed_dense_space_pybench_interface.md",
     "docs/motif_contracts_and_chromvar.md", "docs/sparse_knn_operation_pack_boundary.md",
-    "inst/standard_profile/README.md",
+    "inst/distribution/README.md",
     "docs/CONTRIBUTING.md", "docs/SUPPORT.md", "docs/release_process.md",
     "docs/bundle_integrity_validation.md", "docs/bundle_path_containment_and_trust.md", "docs/bundle_state_contract.md", "docs/bundle_writer_lock.md", "docs/entity_lifecycle.md", "docs/durable_resumable_sessions.md", "docs/metadata_field_identity.md", "docs/metadata_cell_vector_diagnostics.md", "docs/pybench_op_protocol_v2.md", "docs/scvi_train.md", "docs/peakvi_fit.md", "docs/rna_map_ops.md", "docs/tabular_primitives.md", "docs/trajectory_fit_family_contract.md", "docs/trajectory_segment_contract.md", "docs/trajectory_segment_join_contract.md",
     "inst/protocol/operation-contract.schema.json",

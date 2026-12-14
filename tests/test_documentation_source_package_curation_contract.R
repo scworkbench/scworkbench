@@ -42,6 +42,8 @@ test_documentation_source_package_curation_contract <- function() {
   markdown <- entries$path[grepl("[.]md$", entries$path)]
   for (path in markdown) {
     text <- paste(readLines(file.path(root, path), warn = FALSE), collapse = "\n")
+    # Inline R callbacks such as readers[[name]](cells = ids) are not links.
+    text <- gsub("`[^`\n]*`", "", text)
     links <- regmatches(text, gregexpr("\\]\\(([^)#]+)(?:#[^)]*)?\\)", text, perl = TRUE))[[1L]]
     if (!length(links)) next
     targets <- sub("^.*\\]\\(([^)#]+).*$", "\\1", links, perl = TRUE)

@@ -21,7 +21,7 @@ Find these resources without a source checkout:
 library(scworkbench)
 system.file("onboarding", "README.md", package = "scworkbench")
 system.file("sdk", "operation-packs", "GUIDE.md", package = "scworkbench")
-system.file("standard_profile", "README.md", package = "scworkbench")
+system.file("distribution", "README.md", package = "scworkbench")
 wb_operation_pack_capabilities()
 ```
 
@@ -29,21 +29,20 @@ wb_operation_pack_capabilities()
 
 Core alone exposes five operations: `feature_set_import`,
 `feature_set_namespace_transfer`, `cell_set_derive`, `metadata_cell_vector`,
-and `slingshot_adopt`. The seven source-pinned standard-profile packs contain
-72 methods, for 77 with core after explicit process-local activation. Optional
-`scwbNetworks` adds nine methods separately and is not a standard-profile member.
-Exact source locks and installation receipts identify the qualified distribution;
-a count or package version alone does not establish compatibility.
+and `slingshot_adopt`. The table lists the packs in this distribution.
+Installation leaves the catalog unchanged. Each process chooses its packs.
 
 | Pack | Method area | Current methods | Contract |
 | --- | --- | --- | --- |
-| scwbStatistics | Statistical association | 12 | current |
+| scwbStatistics | Statistical association | 14 | current |
 | scwbGenePrograms | Gene programs and signatures | 12 | current |
 | scwbRNA | RNA preprocessing | 5 | current |
 | scwbRepresentation | Representations and neighbours | 7 | current |
-| scwbTrajectory | Trajectory analysis | 27 | current |
+| scwbTrajectory | Trajectory analysis | 33 | current |
 | scwbLatent | Model-bound latent spaces | 6 | current |
-| scwbATAC | Motif activity and reusable healthy-reference fit/apply | 3 | current |
+| scwbATAC | Peak selection, motif activity and reference projection | 4 | current |
+| scwbNetworks | Network analysis | 9 | current |
+| scwbReferenceMap | Calibration and transfer | 2 | current |
 
 For an explicitly installed compatible current R pack, activation is:
 

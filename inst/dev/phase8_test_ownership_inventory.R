@@ -36,7 +36,7 @@ paths <- git("ls-tree", "-r", "--name-only", baseline, "tests")
 representation_owner_commit <- "d0a25aacef000f52b211ee0e138d4c964c68cc77"
 paths <- sort(paths[grepl("^tests/test_.*\\.R$", paths)])
 stopifnot(length(paths) == 139L)
-profile <- jsonlite::read_json("inst/standard_profile/profile.json",
+profile <- jsonlite::read_json("inst/distribution/manifest.json",
   simplifyVector = FALSE)
 pack_root <- Sys.getenv("SCWB_PHASE8_PACK_ROOT",
   unset = "/home/dirk/Projects/operation_packs")
@@ -51,7 +51,7 @@ for (pack in profile$packs) {
   manifest <- jsonlite::read_json(file.path(source, "inst", "scworkbench",
     "operation-pack.json"), simplifyVector = FALSE)
   if (!identical(length(manifest$operations), as.integer(pack$operation_count)))
-    stop("Operation count differs from standard-profile lock: ", source)
+    stop("Operation count differs from distribution lock: ", source)
   for (operation in manifest$operations)
     operation_rows[[length(operation_rows) + 1L]] <- data.frame(
       package = pack$package, source_commit = pack$source_commit,
@@ -59,7 +59,7 @@ for (pack in profile$packs) {
       qualified_name = operation$qualified_name)
 }
 operations <- do.call(rbind, operation_rows)
-stopifnot(nrow(operations) == 56L, !anyDuplicated(operations$qualified_name))
+stopifnot(nrow(operations) == profile$packed_operation_count, !anyDuplicated(operations$qualified_name))
 write.csv(operations, args[[3L]], row.names = FALSE)
 op_names <- unique(c(operations$operation_name, operations$qualified_name))
 overrides <- list(

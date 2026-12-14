@@ -1,6 +1,6 @@
 args <- commandArgs(trailingOnly = TRUE)
 if (!length(args) %in% c(5L, 6L)) stop(paste(
-  "usage: Rscript tests/profile/run_standard_profile_matrix.R",
+  "usage: Rscript tests/profile/run_distribution_matrix.R",
   "CORE_SOURCE PYBENCH_SOURCE PACK_ROOT LATENT_PYTHON EVIDENCE_DIR",
   "[REPRESENTATION_SOURCE]"), call. = FALSE)
 core_source <- normalizePath(args[[1L]], winslash = "/", mustWork = TRUE)
@@ -13,14 +13,15 @@ latent_python <- file.path(normalizePath(dirname(args[[4L]]), winslash = "/",
 evidence <- normalizePath(args[[5L]], winslash = "/", mustWork = FALSE)
 dir.create(evidence, recursive = TRUE, showWarnings = FALSE)
 evidence <- normalizePath(evidence, winslash = "/", mustWork = TRUE)
+profile_lock <- jsonlite::read_json(file.path(core_source,"inst/distribution/manifest.json"))
+expected <- setNames(vapply(profile_lock$packs, `[[`, character(1), "source_commit"),
+  vapply(profile_lock$packs, `[[`, character(1), "package"))
 if (length(args) == 6L) {
   representation_source <- normalizePath(args[[6L]], winslash = "/",
     mustWork = TRUE)
   source_links <- file.path(evidence, "pinned_pack_sources")
   dir.create(source_links, recursive = TRUE, showWarnings = FALSE)
-  for (package in c("scwbStatistics", "scwbGenePrograms", "scwbRNA",
-                    "scwbRepresentation", "scwbTrajectory", "scwbLatent",
-                    "scwbATAC")) {
+  for (package in names(expected)) {
     target <- if (identical(package, "scwbRepresentation"))
       representation_source else file.path(pack_root, package)
     link <- file.path(source_links, package)
@@ -30,9 +31,6 @@ if (length(args) == 6L) {
   pack_root <- source_links
 }
 
-profile_lock <- jsonlite::read_json(file.path(core_source,"inst/standard_profile/profile.json"))
-expected <- setNames(vapply(profile_lock$packs, `[[`, character(1), "source_commit"),
-  vapply(profile_lock$packs, `[[`, character(1), "package"))
 catalog_only <- identical(Sys.getenv("SCWB_PROFILE_CATALOG_ONLY"),"1")
 for (package in names(expected)) {
   path <- file.path(pack_root, package)
@@ -48,14 +46,14 @@ for (package in names(expected)) {
 libraries <- file.path(evidence, "libraries")
 dir.create(libraries, recursive = TRUE, showWarnings = FALSE)
 core_library <- file.path(libraries, "core")
-full_library <- file.path(libraries, "standard")
-receipt_path <- file.path(evidence, "standard_profile_installation_receipt.json")
+full_library <- file.path(libraries, "distribution")
+receipt_path <- file.path(evidence, "distribution_installation_receipt.json")
 dir.create(core_library, recursive = TRUE, showWarnings = FALSE)
 dir.create(full_library, recursive = TRUE, showWarnings = FALSE)
 r_binary <- file.path(R.home("bin"), "R")
 rscript_binary <- file.path(R.home("bin"), "Rscript")
 process_script <- file.path(core_source, "tests", "profile", "profile_process.R")
-profile_source <- file.path(core_source, "inst", "standard_profile", "activate.R")
+profile_source <- file.path(core_source, "inst", "distribution", "activate.R")
 
 run_gate <- function(label, command, arguments, environment = character()) {
   log <- file.path(evidence, paste0(label, ".log"))
@@ -99,12 +97,12 @@ for (package in names(expected)) {
     library, core_library)
   process(paste0("activate_", package), paste0("pack:", package), library)
 }
-run_gate("standard_installer", rscript_binary, c("--vanilla",
-  shQuote(file.path(core_source, "inst", "standard_profile", "install.R")),
+run_gate("distribution_installer", rscript_binary, c("--vanilla",
+  shQuote(file.path(core_source, "inst", "distribution", "install.R")),
   shQuote(core_source), shQuote(pybench_source), shQuote(pack_root),
   shQuote(latent_python), shQuote(full_library), shQuote(receipt_path)))
 process("missing_pack", "missing_pack", full_library)
-process("standard_profile", if(catalog_only)"profile_catalog"else"profile", full_library)
+process("distribution", if(catalog_only)"profile_catalog"else"profile", full_library)
 lifecycle_script <- file.path(core_source, "tests", "profile",
   "profile_lifecycle_process.R")
 lifecycle_root <- file.path(evidence, "lifecycle_fixture")
@@ -127,7 +125,7 @@ run_gate("generate_current_collision_fixture",rscript_binary,c("--vanilla","-e",
   paste0("R_LIBS=",shQuote(core_library)))
 install("install_collision_fixture",fixture_source, full_library, core_library)
 process("active_collision", "active_collision", full_library)
-cat("STANDARD_PROFILE_MATRIX_PASS packs=",length(profile_lock$packs),
+cat("DISTRIBUTION_MATRIX_PASS packs=",length(profile_lock$packs),
     " operations=",length(profile_lock$core_operations)+profile_lock$packed_operation_count,
     " individual_activations=",length(expected),
     " negatives=missing,wrong_pin,receipt,tree,Python,count,lock_collision,publication_rollback,active_collision",

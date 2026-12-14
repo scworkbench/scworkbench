@@ -171,7 +171,7 @@ test_operation_pack_v2_composite_protocol_contract <- function() {
     identical(revision, .wb_phase2c_pybench_commit),
     identical(read.dcf("inst/release/composite_release.dcf")[[1,
       "PyBenchCommit"]], jsonlite::read_json(
-        "inst/standard_profile/profile.json")$pybench_source_commit))
+        "inst/distribution/manifest.json")$pybench_source_commit))
   TRUE
 }
 

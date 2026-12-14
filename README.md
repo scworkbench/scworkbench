@@ -22,7 +22,7 @@ Follow [First analysis](inst/onboarding/FIRST_ANALYSIS.md) to create a
 The bundle remains in the host directory printed by `echo "$work"` after R exits.
 [Make and revise an RNA map](inst/onboarding/RNA_MAP_TUTORIAL.md) uses additional packs.
 
-For a new installation, follow the [source and image instructions](containers/apptainer/STANDARD_PROFILE.md).
+For a new installation, follow the [source and image instructions](containers/apptainer/DISTRIBUTION.md).
 [GitHub source checks](https://github.com/scworkbench/scworkbench/actions/workflows/source-checks.yml)
 cover pinned inputs, staging and shared protocols. The [release policy](inst/release/gate_policy.json)
 also calls for separate runtime, GPU and large-data checks.
@@ -30,7 +30,7 @@ also calls for separate runtime, GPU and large-data checks.
 | Goal | Documentation |
 | --- | --- |
 | Analyse data | [Operator onboarding](inst/onboarding/AGENT_OPERATOR_GUIDE.md) |
-| Install and activate the seven-pack profile | [Standard profile](inst/standard_profile/README.md) |
+| Install and activate the distribution | [Distribution](inst/distribution/README.md) |
 | Build a new operation pack | [SDK tutorial](docs/operation_pack_sdk.md) |
 | Change an engine capability | [Extension engineering](docs/extension_engineering.md) |
 | Inspect a transferred bundle | [Recipient audit](docs/recipient_audit.md) |
@@ -109,7 +109,7 @@ tests/                     focused contract and smoke tests
 docs/                      contract docs, semantic catalogs, graph exports
 inst/onboarding/           installed operator documentation
 inst/sdk/operation-packs/  author guide, templates, capabilities, and lifecycle tests
-inst/standard_profile/     source lock, installer, and explicit activation
+inst/distribution/     source lock, installer, and explicit activation
 src/                      native scaffold support; source installation needs a C toolchain
 inst/golden_bundle/        generated tiny cross-repo fixture
 inst/fullstack/            cross-repo contract check script
@@ -126,7 +126,7 @@ by git (`reports/`, `scripts/`, container `.sif` files).
 This section is for engine source development. Pack authors should instead use
 an installed scworkbench and the SDK tutorial; analysts should follow the
 operator guide and explicitly activate required packs. Source loading is not
-profile activation or a production installation.
+pack activation or a production installation.
 
 Work from the repository root:
 
@@ -273,12 +273,9 @@ scientific dependencies; the independent PyBench bridge is a separate contract.
 
 The no-pack core exposes exactly five operations: `feature_set_import`,
 `feature_set_namespace_transfer`, `cell_set_derive`, `metadata_cell_vector`,
-and `slingshot_adopt`. The explicitly activated
-[standard profile](inst/standard_profile/README.md) installs seven pinned R
-packs and exposes 77 operations (five core and 72 packed). The optional
-`scwbNetworks` pack adds nine operations and is installed and activated
-separately; it is not an eighth standard-profile member. Inspect the actual
-process catalog with `wb_list_ops()` after activation.
+and `slingshot_adopt`. The [distribution manifest](inst/distribution/manifest.json)
+records which pack versions ship together. Load any installed pack with
+`wb_operation_pack_load()` and inspect the process catalog with `wb_list_ops()`.
 
 Contribution, support, and composite-release policies are documented in
 [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md),

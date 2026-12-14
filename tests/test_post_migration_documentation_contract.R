@@ -4,7 +4,7 @@ test_post_migration_documentation_contract <- function() {
   read_doc <- function(path) paste(readLines(file.path(root, path), warn = FALSE),
                                  collapse = "\n")
   overview <- read_doc("inst/onboarding/SYSTEM_OVERVIEW.md")
-  profile <- jsonlite::read_json(file.path(root, "inst/standard_profile/profile.json"))
+  profile <- jsonlite::read_json(file.path(root, "inst/distribution/manifest.json"))
   for (pack in profile$packs) {
     rows <- readLines(file.path(root, "inst/onboarding/SYSTEM_OVERVIEW.md"))
     row <- rows[startsWith(rows, paste0("| ", pack$package, " |"))]
@@ -54,10 +54,10 @@ test_post_migration_documentation_contract <- function() {
     "inst/sdk/operation-packs/MATRIX_SELECTIONS.md",
     "inst/sdk/operation-packs/GRAPH_GUIDE.md",
     "inst/sdk/operation-packs/MODEL_COMPOSITION_GUIDE.md",
-    "inst/standard_profile/README.md")
+    "inst/distribution/README.md")
   code_guides <- c("docs/sessions_and_ops.md", "docs/source_ingestion.md",
     "docs/tabular_primitives.md", "inst/sdk/operation-packs/FIRST_OPERATION.md",
-    "inst/standard_profile/README.md")
+    "inst/distribution/README.md")
   examples <- c("inst/examples/public_getters_and_continuation.R",
     "inst/examples/public_session_lifecycles.R",
     "inst/sdk/operation-packs/scripts/tutorial.R")

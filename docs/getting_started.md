@@ -10,9 +10,8 @@ contracts and links only to maintained material.
 - **Engine developer:** read [extension engineering](extension_engineering.md) and [source ownership](source_ownership.md). Add core authority only when an existing primitive/capability cannot express the exchange.
 - **Recipient:** use [recipient audit](recipient_audit.md). Inspection is pack-free; running or replaying a method is not.
 
-The optional [standard profile](../inst/standard_profile/README.md) selects
-seven packs: five core operations plus 72 packed operations yield 77 after
-explicit activation. Installation alone leaves the core catalog unchanged.
+The [distribution manifest](../inst/distribution/README.md) records the packs shipped together.
+Load the packs your analysis needs with `wb_operation_pack_load()`.
 Dataset-specific collaborator workflows belong in their project documentation,
 not in generic package onboarding.
 
@@ -22,7 +21,7 @@ not in generic package onboarding.
 library(scworkbench)
 system.file("onboarding", "README.md", package = "scworkbench")
 system.file("sdk", "operation-packs", "GUIDE.md", package = "scworkbench")
-system.file("standard_profile", "README.md", package = "scworkbench")
+system.file("distribution", "README.md", package = "scworkbench")
 wb_operation_pack_capabilities()
 ```
 

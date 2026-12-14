@@ -1,7 +1,7 @@
 # scworkbench Agent Operator Guide
 
 Read [SYSTEM_OVERVIEW.md](SYSTEM_OVERVIEW.md) for the current core-plus-packs
-architecture, standard-profile activation, SDK, and supported backend boundaries.
+architecture, distribution activation, SDK, and supported backend boundaries.
 Opening a bundle and installing a pack do not activate scientific operations.
 Use qualified names from the process-local catalog; activate only trusted packs.
 
