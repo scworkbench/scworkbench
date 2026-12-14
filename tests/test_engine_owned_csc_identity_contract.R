@@ -45,6 +45,7 @@ test_engine_owned_csc_literal_bytes_and_source_purity_contract <- function() {
 }
 
 test_engine_owned_csc_complete_identity_and_callback_contract <- function() {
+  loadNamespace("Matrix")
   x <- methods::new("dgCMatrix", i = c(0L, 2L, 1L), p = c(0L, 2L, 2L, 3L),
     x = c(1.25, -3, 1e-307), Dim = c(3L, 3L))
   features <- c("f2", "雪\\\"", "f1"); cells <- c("c10", "c1\n", "c2")
@@ -85,6 +86,7 @@ test_engine_owned_csc_complete_identity_and_callback_contract <- function() {
 }
 
 test_engine_owned_csc_decline_before_emission_contract <- function() {
+  loadNamespace("Matrix")
   x <- methods::new("dgCMatrix", i = c(0L, 2L), p = c(0L, 2L),
     x = c(1.25, -3), Dim = c(3L, 1L))
   cases <- replicate(8L, x, simplify = FALSE)
