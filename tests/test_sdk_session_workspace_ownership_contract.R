@@ -18,7 +18,11 @@ test_sdk_failed_fresh_workspace_cleanup_contract <- function() {
  }
  caps <- wb_operation_pack_capabilities("R", "graph")
  guide <- system.file("sdk", "operation-packs", "GRAPH_GUIDE.md", package = "scworkbench")
- stopifnot(length(caps$capabilities) == 1L, any(grepl("completed staged graph", readLines(guide))))
+ # Check that both examples identify the producer output, independent of prose.
+ examples <- paste(readLines(guide), collapse = " ")
+ stopifnot(length(caps$capabilities) == 1L,
+   grepl('wb_ref_run(subgraph$run$run_id, "result")', examples, fixed = TRUE),
+   grepl('wb_ref_artifact(graph_id, "result")', examples, fixed = TRUE))
  TRUE
 }
 
