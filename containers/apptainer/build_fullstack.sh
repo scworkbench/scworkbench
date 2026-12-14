@@ -60,6 +60,10 @@ mkdir -p "${BUILD_CONTEXT}/scworkbench" "${BUILD_CONTEXT}/pybench"
 rsync -a \
   --exclude '.git' \
   --exclude '.git/' \
+  --exclude '/src/*.o' \
+  --exclude '/src/*.so' \
+  --exclude '/.ci/' \
+  --exclude '/.venv/' \
   --exclude '.Rproj.user/' \
   --exclude '.agents/' \
   --exclude '.codex/' \
