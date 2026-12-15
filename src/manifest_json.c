@@ -10,7 +10,7 @@
 /* Private, allocation-free eligibility followed by one bounded output buffer.
  * No translation/escaping/float formatting or row-sized metadata is needed. */
 static int plain(SEXP x, SEXPTYPE type) {
-    return TYPEOF(x) == type && !OBJECT(x) && !ALTREP(x) && ATTRIB(x) == R_NilValue;
+    return TYPEOF(x) == type && !Rf_isObject(x) && !ALTREP(x) && ATTRIB(x) == R_NilValue;
 }
 static int safe_text(SEXP x, int digits, int nonempty) {
     if (x == NA_STRING || Rf_getCharCE(x) != CE_NATIVE) return 0;
@@ -50,7 +50,7 @@ SEXP scwb_manifest_scalar_json(SEXP rows, SEXP keys, SEXP bound) {
     }
     if (attributes != 3 || !plain(cls, STRSXP) || XLENGTH(cls) != 1 ||
         STRING_ELT(cls, 0) == NA_STRING || strcmp(CHAR(STRING_ELT(cls, 0)), "data.frame") ||
-        !plain(names, STRSXP) || TYPEOF(keys) != STRSXP || OBJECT(keys) || ALTREP(keys)) return R_NilValue;
+        !plain(names, STRSXP) || TYPEOF(keys) != STRSXP || Rf_isObject(keys) || ALTREP(keys)) return R_NilValue;
     for (SEXP a = ATTRIB(keys); a != R_NilValue; a = CDR(a))
         if (TAG(a) != R_NamesSymbol) return R_NilValue;
     R_xlen_t nc = XLENGTH(rows);
@@ -59,7 +59,7 @@ SEXP scwb_manifest_scalar_json(SEXP rows, SEXP keys, SEXP bound) {
     for (R_xlen_t j = 0; j < nc; ++j) {
         columns[j] = VECTOR_ELT(rows, j); types[j] = TYPEOF(columns[j]);
         if ((types[j] != STRSXP && types[j] != INTSXP && types[j] != LGLSXP) ||
-            OBJECT(columns[j]) || ALTREP(columns[j]) || ATTRIB(columns[j]) != R_NilValue)
+            Rf_isObject(columns[j]) || ALTREP(columns[j]) || ATTRIB(columns[j]) != R_NilValue)
             return R_NilValue;
     }
     R_xlen_t nr = XLENGTH(columns[0]);

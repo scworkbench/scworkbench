@@ -321,7 +321,8 @@
         }
         selected[[length(selected) + 1L]] <- dependency
         if (kind == "r_package") {
-            available <- requireNamespace(as.character(dependency$name)[1], quietly = TRUE)
+            package_name <- as.character(dependency$name)[1]
+            available <- requireNamespace(package_name, quietly = TRUE)
             if (!available)
                 .wb_operation_pack_v2_error("OPERATION_PACK_DEPENDENCY_MISSING", paste0("Required R package '", dependency$name,
                   "' is unavailable."), "preflight", requirement_id = id)
@@ -924,28 +925,28 @@
 # authenticity. Full validation remains explicit and in consuming getters.
 .wb_operation_pack_open_inventory <- function(bundle) {
   root <- .wb_operation_pack_v2_store(bundle)
-  require <- function(ok, message) .wb_operation_pack_assert(isTRUE(ok),
+  assert_record <- function(ok, message) .wb_operation_pack_assert(isTRUE(ok),
     "PRIMITIVE_OUTPUT_INVALID", paste0("Invocation readiness refused; state preserved: ",message))
   status <- .wb_path_status(bundle$dir,"operation_calls",expected_type="directory",must_exist=FALSE,purpose="invocation readiness")
-  require(isTRUE(status$ok) && (!file.exists(root) || !nzchar(Sys.readlink(root))),"unsafe invocation root")
+  assert_record(isTRUE(status$ok) && (!file.exists(root) || !nzchar(Sys.readlink(root))),"unsafe invocation root")
   entries <- if (dir.exists(root)) list.files(root,full.names=TRUE,all.files=TRUE,no..=TRUE) else character()
   pending_root <- file.path(root,".pending")
   records <- setdiff(entries,pending_root)
   if (length(entries)) {
     info <- fs::file_info(entries,follow=FALSE,fail=FALSE)
-    require(all(!is.na(info$type) & as.character(info$type)=="directory"),"unknown or unsafe invocation entry")
+    assert_record(all(!is.na(info$type) & as.character(info$type)=="directory"),"unknown or unsafe invocation entry")
   }
   pending <- if (dir.exists(pending_root)) list.files(pending_root,full.names=TRUE,all.files=TRUE,no..=TRUE) else character()
   if (length(pending)) {
     info <- fs::file_info(pending,follow=FALSE,fail=FALSE)
-    require(all(!is.na(info$type) & as.character(info$type)=="directory") &&
+    assert_record(all(!is.na(info$type) & as.character(info$type)=="directory") &&
       all(grepl("^transition_[A-Za-z0-9]+$",basename(pending))),"unrecognized pending generation")
   }
   private_root <- file.path(bundle$dir,"provenance",".pending")
   private_link <- Sys.readlink(private_root)
   if (file.exists(private_root) || dir.exists(private_root) || (!is.na(private_link) && nzchar(private_link))) {
     private_type <- fs::file_info(private_root,follow=FALSE,fail=FALSE)$type[[1L]]
-    require(!is.na(private_type) && as.character(private_type)=="directory" &&
+    assert_record(!is.na(private_type) && as.character(private_type)=="directory" &&
       (is.na(private_link) || !nzchar(private_link)),"unsafe private promotion root")
   }
   # Existing session overlays may read through a source provenance directory.
@@ -979,7 +980,7 @@
     "AND m.registry_type='operation_pack_cell_set_family';"))
   registry_slots <- vapply(seq_len(nrow(registry_rows)),function(i) {
     key <- tryCatch(jsonlite::fromJSON(registry_rows$registry_key_json[[i]],simplifyVector=FALSE),error=identity)
-    require(is.list(key) && !inherits(key,"error") && is.character(key$output_name) &&
+    assert_record(is.list(key) && !inherits(key,"error") && is.character(key$output_name) &&
       length(key$output_name)==1L && !is.na(key$output_name) && nzchar(key$output_name),
       "registry output key is malformed")
     paste(registry_rows$run_id[[i]],key$output_name,sep="\034")
@@ -994,35 +995,35 @@
     ledger <- if (!is.na(info$type[[1L]]) && as.character(info$type[[1L]])=="file")
       tryCatch(jsonlite::read_json(metadata,simplifyVector=FALSE),error=identity) else NULL
     scalar <- function(x) is.character(x) && length(x)==1L && !is.na(x) && nzchar(x)
-    require(is.list(ledger) && !inherits(ledger,"error") &&
+    assert_record(is.list(ledger) && !inherits(ledger,"error") &&
       identical(ledger$schema,"scworkbench.operation.invocation") && identical(ledger$completion,"published") &&
       scalar(ledger$run_id) && scalar(ledger$operation) && !ledger$run_id %in% committed &&
       is.list(ledger$outputs) && length(ledger$outputs)>0L &&
       all(vapply(ledger$outputs,is.list,logical(1))),"pending generation is unknown, incomplete or already committed")
     names_out <- vapply(ledger$outputs,function(x) if(scalar(x$name))x$name else "",character(1))
-    require(all(grepl("^[A-Za-z][A-Za-z0-9_]*$",names_out)) && !anyDuplicated(names_out),
+    assert_record(all(grepl("^[A-Za-z][A-Za-z0-9_]*$",names_out)) && !anyDuplicated(names_out),
       "pending generation has invalid output names")
     expected_files <- c("invocation.json",file.path("outputs",names_out,"payload.rds"))
-    require(all(vapply(seq_along(ledger$outputs),function(i) {
+    assert_record(all(vapply(seq_along(ledger$outputs),function(i) {
       output <- ledger$outputs[[i]]
       scalar(output$path) && identical(output$path,expected_files[[i+1L]]) && scalar(output$payload_sha256)
     },logical(1))),"pending generation has incomplete output ownership")
     contained <- .wb_path_status(bundle$dir,file.path("operation_calls",".pending",basename(entry)),
       expected_type="directory",must_exist=TRUE,purpose="abandoned invocation generation")
-    require(isTRUE(contained$ok),"unsafe pending generation")
+    assert_record(isTRUE(contained$ok),"unsafe pending generation")
     contents <- as.character(fs::dir_ls(entry,recurse=TRUE,all=TRUE,follow=FALSE))
     types <- fs::file_info(contents,follow=FALSE,fail=FALSE)$type
-    require(all(!is.na(types) & as.character(types) %in% c("file","directory")),
+    assert_record(all(!is.na(types) & as.character(types) %in% c("file","directory")),
       "pending generation contains unsafe entries")
     relative <- substring(contents,nchar(entry)+2L)
     expected_dirs <- c("outputs",file.path("outputs",names_out))
     # A payload seal alone does not authorize deleting arbitrary sibling files.
     # Extra sidecar/read trees without this exact ownership closure stay intact.
-    require(setequal(relative[as.character(types)=="file"],expected_files) &&
+    assert_record(setequal(relative[as.character(types)=="file"],expected_files) &&
       setequal(relative[as.character(types)=="directory"],expected_dirs),
       "pending generation contains unrecognized files or directories")
     checked <- tryCatch(.wb_operation_pack_record_validate(entry),error=identity)
-    require(is.list(checked) && !inherits(checked,"error") && isTRUE(checked$ok),
+    assert_record(is.list(checked) && !inherits(checked,"error") && isTRUE(checked$ok),
       paste0("pending generation failed existing invocation validation: ",
         if(inherits(checked,"error"))conditionMessage(checked) else checked$code %||% "invalid_invocation"))
   }
@@ -1030,45 +1031,45 @@
   retained <- character(); parents <- character()
   if (length(records)) {
     info <- fs::file_info(file.path(records,"invocation.json"),follow=FALSE,fail=FALSE)
-    require(all(!is.na(info$type) & as.character(info$type)=="file"),"missing or unsafe current invocation ledger")
+    assert_record(all(!is.na(info$type) & as.character(info$type)=="file"),"missing or unsafe current invocation ledger")
   }
   native_kinds <- c("cell_vector","cell_vector_family","feature_table","obs_table","relation_family",
     "path_2d_family","space_path_family","model_ref","graph")
   for (i in seq_along(records)) {
     record <- records[[i]]; file <- file.path(record,"invocation.json")
-    require(file.exists(file) && !nzchar(Sys.readlink(file)),paste0(basename(record)," has no safe current ledger"))
+    assert_record(file.exists(file) && !nzchar(Sys.readlink(file)),paste0(basename(record)," has no safe current ledger"))
     ledger <- tryCatch(jsonlite::read_json(file,simplifyVector=FALSE),error=identity)
     scalar <- function(x) is.character(x) && length(x)==1L && !is.na(x) && nzchar(x)
-    require(is.list(ledger) && !inherits(ledger,"error") && identical(ledger$schema,"scworkbench.operation.invocation") &&
+    assert_record(is.list(ledger) && !inherits(ledger,"error") && identical(ledger$schema,"scworkbench.operation.invocation") &&
       scalar(ledger$run_id) && scalar(ledger$operation) && scalar(ledger$completion) && ledger$completion %in% c("complete","published") &&
       is.list(ledger$outputs) && length(ledger$outputs)>0L && all(vapply(ledger$outputs,is.list,logical(1))),paste0(basename(record)," has malformed/unsupported invocation metadata"))
     names_out <- vapply(ledger$outputs,function(x) if(scalar(x$name))x$name else "",character(1))
-    require(all(grepl("^[A-Za-z][A-Za-z0-9_]*$",names_out)) && !anyDuplicated(names_out),"invalid output names")
+    assert_record(all(grepl("^[A-Za-z][A-Za-z0-9_]*$",names_out)) && !anyDuplicated(names_out),"invalid output names")
     published <- character()
     is_committed <- ledger$run_id %in% committed
     for (output in ledger$outputs) {
-      require(scalar(output$kind) && output$kind %in% c(native_kinds,"space","space_2d","matrix","cell_set_family_admission"),"unknown output kind")
+      assert_record(scalar(output$kind) && output$kind %in% c(native_kinds,"space","space_2d","matrix","cell_set_family_admission"),"unknown output kind")
       key <- paste(ledger$run_id,output$name,sep="\034")
       rows <- outputs[groups[[key]] %||% integer(),,drop=FALSE]
-      require(!is_committed || nrow(rows)>0L ||
+      assert_record(!is_committed || nrow(rows)>0L ||
         (output$kind=="cell_set_family_admission" && key %in% registry_slots),
         "completed invocation output occurrence is missing")
       if (is_committed && nrow(rows)) {
-        require(length(unique(rows$primitive_kind))==1L && identical(rows$primitive_kind[[1L]],output$kind),"ambiguous output kind")
+        assert_record(length(unique(rows$primitive_kind))==1L && identical(rows$primitive_kind[[1L]],output$kind),"ambiguous output kind")
         if (output$kind %in% native_kinds) {
           ids <- unique(rows$artifact_id[!is.na(rows$artifact_id) & nzchar(rows$artifact_id)])
-          require(length(ids)<=1L,"ambiguous native output slot")
+          assert_record(length(ids)<=1L,"ambiguous native output slot")
           if (length(ids)) {
             anchored <- rows[!is.na(rows$native_kind) & rows$native_kind==output$kind &
               !is.na(rows$provenance_snapshot_id) & rows$provenance_snapshot_id==rows$snapshot_id,,drop=FALSE]
-            require(nrow(anchored)>0L,"native output anchor is missing or inconsistent")
+            assert_record(nrow(anchored)>0L,"native output anchor is missing or inconsistent")
             published <- c(published,output$name)
           }
         } else if (output$kind %in% c("space","space_2d")) {
           bindings <- spaces[space_groups[[key]] %||% integer(),,drop=FALSE]
-          require(length(unique(bindings$entity_id))<=1L,"ambiguous space output slot")
+          assert_record(length(unique(bindings$entity_id))<=1L,"ambiguous space output slot")
           if (nrow(bindings)) {
-            require(identical(bindings$entity_id[[1L]],output$space_id),"space output ID differs from its binding")
+            assert_record(identical(bindings$entity_id[[1L]],output$space_id),"space output ID differs from its binding")
             published <- c(published,output$name)
           }
         }
@@ -1076,11 +1077,11 @@
       if (output$kind=="cell_set_family_admission" && key %in% registry_slots)
         published <- c(published,output$name)
       if (is.null(output$path)) {
-        require(is_committed && output$kind!="matrix" &&
+        assert_record(is_committed && output$kind!="matrix" &&
           (nrow(rows)>0L || (output$kind=="cell_set_family_admission" && key %in% registry_slots)) &&
           (!output$kind %in% native_kinds || output$name %in% published),"reference has no completed output occurrence")
       } else {
-        require(identical(output$path,file.path("outputs",output$name,"payload.rds")),"unsafe retained output declaration")
+        assert_record(identical(output$path,file.path("outputs",output$name,"payload.rds")),"unsafe retained output declaration")
         if (!output$name %in% published) retained <- c(retained,file.path(record,output$path))
       }
       parents <- c(parents,file.path(record,"outputs"),file.path(record,"outputs",output$name))
@@ -1090,19 +1091,19 @@
   }
   if (length(parents)) {
     info <- fs::file_info(unique(parents),follow=FALSE,fail=FALSE)
-    require(all(is.na(info$type) | as.character(info$type)=="directory"),"unsafe output directory")
+    assert_record(all(is.na(info$type) | as.character(info$type)=="directory"),"unsafe output directory")
   }
   if (length(retained)) {
     info <- fs::file_info(retained,follow=FALSE,fail=FALSE)
-    require(all(!is.na(info$type) & as.character(info$type)=="file"),"missing or unsafe retained primary payload")
+    assert_record(all(!is.na(info$type) & as.character(info$type)=="file"),"missing or unsafe retained primary payload")
   }
   if (length(private)) for (entry in private) {
     state <- DBI::dbGetQuery(bundle$con,"SELECT state FROM prov_commits WHERE commit_id=?;",params=list(basename(entry)))
-    require(nrow(state)==1L && identical(state$state[[1L]],"complete") && !nzchar(Sys.readlink(entry)),"unknown/incomplete private promotion workspace")
+    assert_record(nrow(state)==1L && identical(state$state[[1L]],"complete") && !nzchar(Sys.readlink(entry)),"unknown/incomplete private promotion workspace")
     contained <- .wb_path_status(bundle$dir,file.path("provenance",".pending",basename(entry)),expected_type="directory",must_exist=TRUE,purpose="completed private promotion workspace")
-    require(isTRUE(contained$ok),"unsafe private promotion workspace")
+    assert_record(isTRUE(contained$ok),"unsafe private promotion workspace")
     contents <- as.character(fs::dir_ls(entry,recurse=TRUE,all=TRUE,follow=FALSE))
-    require(all(dir.exists(contents)) && !any(nzchar(Sys.readlink(contents))),"private promotion workspace contains unresolved payloads")
+    assert_record(all(dir.exists(contents)) && !any(nzchar(Sys.readlink(contents))),"private promotion workspace contains unresolved payloads")
   }
   list(records=records,recover=unique(recover),pending=pending,private=private)
 }

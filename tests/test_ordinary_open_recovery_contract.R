@@ -1,7 +1,10 @@
 # Generic open/recovery authority, with only tiny existing-pack arithmetic.
 .oo_source <- Sys.getenv("SCWORKBENCH_SOURCE_ROOT",unset=".")
 .oo_helpers <- new.env(parent=environment())
-sys.source(file.path(.oo_source,"tests/test_repeated_recovery_validation_contract.R"),.oo_helpers)
+.oo_file <- file.path(.oo_source,"tests/test_repeated_recovery_validation_contract.R")
+if (!file.exists(.oo_file) && !nzchar(Sys.getenv("SCWORKBENCH_SOURCE_ROOT")))
+  .oo_file <- "test_repeated_recovery_validation_contract.R"
+sys.source(.oo_file,.oo_helpers)
 .oo_fixture <- .oo_helpers$.rr_fixture
 .oo_error <- .oo_helpers$.rr_error
 .oo_files <- .oo_helpers$.rr_files

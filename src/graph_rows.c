@@ -17,13 +17,13 @@ static const char *edge_keys[] = {"direction", "edge_id", "kind"};
 static const char *attr_value_keys[] = {"entity_ordinal", "field_ordinal", "scope", "value"};
 static const char *inc_keys[] = {"edge_id", "incidence_id", "node_id", "ordinal", "role"};
 static int component(SEXP x) {
-    if (TYPEOF(x)!=STRSXP || OBJECT(x) || ALTREP(x) || ATTRIB(x)!=R_NilValue || XLENGTH(x)!=1 || STRING_ELT(x,0)==NA_STRING) return 0;
+    if (TYPEOF(x)!=STRSXP || Rf_isObject(x) || ALTREP(x) || ATTRIB(x)!=R_NilValue || XLENGTH(x)!=1 || STRING_ELT(x,0)==NA_STRING) return 0;
     const char *s=CHAR(STRING_ELT(x,0));
     return !strcmp(s,"nodes") ? 1 : !strcmp(s,"edges") ? 3 : !strcmp(s,"incidences") ? 5 : !strcmp(s,"attribute_values") ? 4 : 0;
 }
 static const char **keys(int nf) {return nf==1 ? node_keys : nf==3 ? edge_keys : nf==4 ? attr_value_keys : inc_keys;}
 static int plain(SEXP x, SEXPTYPE type) {
-    return TYPEOF(x)==type && !OBJECT(x) && !ALTREP(x) && ATTRIB(x)==R_NilValue;
+    return TYPEOF(x)==type && !Rf_isObject(x) && !ALTREP(x) && ATTRIB(x)==R_NilValue;
 }
 static int ascii(SEXP x, const char **out, int *len) {
     if (!plain(x,STRSXP) || XLENGTH(x)!=1) return 0;
@@ -46,7 +46,7 @@ static int ordinal_text(double x, char *out) {
     out[at++]='e';int exp=nd-1;if(exp>=10)out[at++]='1';out[at++]=(char)('0'+exp%10);out[at]=0;return at;
 }
 static int number(SEXP x,graph_row *r) {
-    if(OBJECT(x)||ALTREP(x)||XLENGTH(x)!=1 || (TYPEOF(x)!=INTSXP && TYPEOF(x)!=REALSXP))return 0;
+    if(Rf_isObject(x)||ALTREP(x)||XLENGTH(x)!=1 || (TYPEOF(x)!=INTSXP && TYPEOF(x)!=REALSXP))return 0;
     double value=TYPEOF(x)==INTSXP ? (INTEGER_ELT(x,0)==NA_INTEGER ? NA_REAL : INTEGER_ELT(x,0)) : REAL_ELT(x,0);
     int n=ordinal_text(value,r->number);if(!n)return 0;
     if(ATTRIB(x)!=R_NilValue) {
@@ -102,7 +102,7 @@ static int enums(int nf,const graph_row *r) {
     return 1;
 }
 static int row_value(SEXP x,int nf,graph_row *r) {
-    if(TYPEOF(x)!=VECSXP||OBJECT(x)||ALTREP(x)||XLENGTH(x)!=nf)return 0;
+    if(TYPEOF(x)!=VECSXP||Rf_isObject(x)||ALTREP(x)||XLENGTH(x)!=nf)return 0;
     SEXP names=Rf_getAttrib(x,R_NamesSymbol);
     if(!plain(names,STRSXP)||XLENGTH(names)!=nf)return 0;
     for(SEXP a=ATTRIB(x);a!=R_NilValue;a=CDR(a))if(TAG(a)!=R_NamesSymbol)return 0;

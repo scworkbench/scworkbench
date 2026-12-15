@@ -833,9 +833,9 @@
   if (!length(output) || (!is.null(status) && status != 0L))
     .wb_operation_pack_v3_error("PYBENCH_CAPABILITY_MISMATCH",
       "Private projection spill capacity is unavailable (requires POSIX df -Pk).", "execution")
-  fields <- regmatches(tail(output, 1L), regexec(paste0(
+  fields <- regmatches(utils::tail(output, 1L), regexec(paste0(
     "[[:space:]]([0-9]+)[[:space:]]+([0-9]+)[[:space:]]+",
-    "([0-9]+)[[:space:]]+[0-9]+%[[:space:]]"), tail(output, 1L), perl = TRUE))[[1L]]
+    "([0-9]+)[[:space:]]+[0-9]+%[[:space:]]"), utils::tail(output, 1L), perl = TRUE))[[1L]]
   available <- if (length(fields) == 4L) suppressWarnings(as.double(fields[[4L]]) * 1024) else NA_real_
   if (length(available) != 1L || !is.finite(available) || available < 0)
     .wb_operation_pack_v3_error("PYBENCH_CAPABILITY_MISMATCH",

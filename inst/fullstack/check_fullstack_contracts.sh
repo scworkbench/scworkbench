@@ -98,14 +98,15 @@ stopifnot(nrow(wb_matrices(b)) >= 1)
 stopifnot(nrow(wb_spaces(b)) >= 1)
 stopifnot(length(wb_cells(b, 'core')) == 600)
 stopifnot(nrow(wb_feature_sets(b, matrix_id = 'RNA_counts')) >= 2)
-stopifnot(length(wb_list_ops()) == 34L, !'de_wilcox' %in% wb_list_ops())
+stopifnot(setequal(wb_list_ops(), jsonlite::read_json(
+  '$SCWORKBENCH_ROOT/inst/distribution/manifest.json', simplifyVector=TRUE)\$core_operations), !'de_wilcox' %in% wb_list_ops())
 missing_statistics <- tryCatch(scworkbench:::.wb_op('de_wilcox'), error = identity)
 stopifnot(inherits(missing_statistics, 'wb_operation_pack_error'),
           identical(as.character(missing_statistics\$code), 'OPERATION_PACK_REQUIRED'))
 arts <- wb_art_list(b)
 stopifnot(is.data.frame(arts), nrow(arts) >= 1)
 golden_art <- arts[
-  as.character(arts\$source_op %||% '') == 'leiden' &
+  as.character(arts\$source_op %||% '') == 'metadata_cell_vector' &
     as.character(arts\$type %||% '') == 'cell_vector',
   ,
   drop = FALSE

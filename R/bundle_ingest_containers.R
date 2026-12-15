@@ -1464,7 +1464,7 @@ wb_bundle_from_h5ad <- function(input,
       .wb_h5ad_fault("before_outer_report_publication", bundle = bundle)
       # Preserve the nested import's actual dispositions without rereading labels.
       reports <- wb_art_list(bundle)
-      report_id <- tail(reports$artifact_id[reports$name == "container_ingest_report"], 1L)
+      report_id <- utils::tail(reports$artifact_id[reports$name == "container_ingest_report"], 1L)
       nested_report <- wb_art_load(bundle, report_id, expected_kind = "obs_table")$table
       categorical_dispositions <- jsonlite::fromJSON(
         nested_report$categorical_dispositions_json[[1]], simplifyVector = FALSE

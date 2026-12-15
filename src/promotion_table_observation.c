@@ -5,7 +5,7 @@
 /* Non-dispatch metadata admission: no scientific value scan or ALTREP force.
  * Borrowed ordinary values obey R COW, not a new persistent seal. */
 static int plain(SEXP x) {
-    return !OBJECT(x) && !IS_S4_OBJECT(x) && !ALTREP(x) && ATTRIB(x) == R_NilValue;
+    return !Rf_isObject(x) && !Rf_isS4(x) && !ALTREP(x) && ATTRIB(x) == R_NilValue;
 }
 static int text(SEXP x, size_t *bytes) {
     if (x == NA_STRING || LENGTH(x) > 256) return 0;
@@ -19,7 +19,7 @@ static int names_ok(SEXP x, R_xlen_t n, size_t *bytes) {
     return 1;
 }
 static int metadata(SEXP x, int depth, int *nodes, size_t *bytes) {
-    if (depth > 8 || ++*nodes > 256 || OBJECT(x) || IS_S4_OBJECT(x) || ALTREP(x)) return 0;
+    if (depth > 8 || ++*nodes > 256 || Rf_isObject(x) || Rf_isS4(x) || ALTREP(x)) return 0;
     if (x == R_NilValue) return 1;
     SEXPTYPE type = TYPEOF(x);
     if (type != VECSXP && type != STRSXP && type != INTSXP && type != REALSXP && type != LGLSXP) return 0;
@@ -46,7 +46,7 @@ static int scalar(SEXP x, size_t *bytes) {
     return plain(x) && TYPEOF(x) == STRSXP && XLENGTH(x) == 1 && text(STRING_ELT(x, 0), bytes);
 }
 static int admitted(SEXP prim) {
-    if (TYPEOF(prim) != VECSXP || ALTREP(prim) || IS_S4_OBJECT(prim)) return 0;
+    if (TYPEOF(prim) != VECSXP || ALTREP(prim) || Rf_isS4(prim)) return 0;
     SEXP names = R_NilValue, cls = R_NilValue;
     int attrs = 0; size_t bytes = 0;
     for (SEXP a = ATTRIB(prim); a != R_NilValue; a = CDR(a)) {
@@ -73,7 +73,7 @@ static int admitted(SEXP prim) {
     if (!scalar(VECTOR_ELT(prim, 1), &bytes) ||
         (!feature && !scalar(VECTOR_ELT(prim, 2), &bytes))) return 0;
     SEXP table = VECTOR_ELT(prim, base - 2);
-    if (TYPEOF(table) != VECSXP || ALTREP(table) || IS_S4_OBJECT(table)) return 0;
+    if (TYPEOF(table) != VECSXP || ALTREP(table) || Rf_isS4(table)) return 0;
     SEXP tn = R_NilValue, tc = R_NilValue, rn = R_NilValue;
     attrs = 0;
     for (SEXP a = ATTRIB(table); a != R_NilValue; a = CDR(a)) {

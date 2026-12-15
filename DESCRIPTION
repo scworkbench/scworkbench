@@ -26,6 +26,7 @@ RoxygenNote: 7.3.3
 LazyData: true
 NeedsCompilation: yes
 SystemRequirements: SQLite3 development headers (RSQLite extension API for incremental read-only TEXT I/O)
+Depends: R (>= 4.1.0)
 Imports:
     bit64,
     DBI,

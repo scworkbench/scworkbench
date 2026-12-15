@@ -346,7 +346,7 @@
           resolved_ordinal, "/", slot_name, "/ancestry.json")
         ancestry_path <- file.path(stage_root, ancestry_relative)
         if (!current) .wb_operation_pack_v3_atomic_canonical_json(ancestry, ancestry_path)
-        bytes <- if (current) as.numeric(object.size(private_primitive)) else as.numeric(file.info(path)$size) +
+        bytes <- if (current) as.numeric(utils::object.size(private_primitive)) else as.numeric(file.info(path)$size) +
           as.numeric(file.info(ancestry_path)$size)
         if (bytes > as.numeric(declaration$maximum_single_payload_bytes))
           .wb_operation_pack_v3_error("PYBENCH_CAPABILITY_MISMATCH",

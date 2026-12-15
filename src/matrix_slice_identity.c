@@ -11,7 +11,7 @@
 /* Do not force deferred string carriers while deciding whether a whole batch
  * can be observed before its ordered state fold. */
 SEXP scwb_table_row_hash_eligible(SEXP value) {
-    if (TYPEOF(value) != STRSXP || OBJECT(value) || ATTRIB(value) != R_NilValue ||
+    if (TYPEOF(value) != STRSXP || Rf_isObject(value) || ATTRIB(value) != R_NilValue ||
         ALTREP(value)) return Rf_ScalarLogical(0);
     R_xlen_t n = XLENGTH(value);
     if (n < 1 || n > 1000) return Rf_ScalarLogical(0);
@@ -55,7 +55,7 @@ static void number(double x, char *out) {
         *q++ = '.';
         for (int i = first + 1; i <= last; ++i) *q++ = digits[i];
     }
-    sprintf(q, "e%d", adjusted);
+    snprintf(q, 64 - (size_t)(q - out), "e%d", adjusted);
 }
 
 /* Same canonical number rule for ordinary R numeric scalars in downstream
@@ -88,7 +88,7 @@ static int numeric_token_item(SEXP value, R_xlen_t index, double *out) {
     if (TYPEOF(value) == VECSXP) {
         SEXP item = VECTOR_ELT(value, index);
         if ((TYPEOF(item) != INTSXP && TYPEOF(item) != REALSXP) ||
-            OBJECT(item) || ATTRIB(item) != R_NilValue || XLENGTH(item) != 1)
+            Rf_isObject(item) || ATTRIB(item) != R_NilValue || XLENGTH(item) != 1)
             return 0;
         return numeric_token_value(item, 0, out);
     }
@@ -96,7 +96,7 @@ static int numeric_token_item(SEXP value, R_xlen_t index, double *out) {
 }
 
 SEXP scwb_canonical_numeric_tokens(SEXP value) {
-    if (OBJECT(value) || ATTRIB(value) != R_NilValue ||
+    if (Rf_isObject(value) || ATTRIB(value) != R_NilValue ||
         (TYPEOF(value) != INTSXP && TYPEOF(value) != REALSXP &&
          TYPEOF(value) != VECSXP)) return R_NilValue;
     R_xlen_t n = XLENGTH(value);
@@ -130,7 +130,7 @@ SEXP scwb_canonical_numeric_tokens(SEXP value) {
  * inspect or force their values, or admit custom extraction/ALTREP carriers. */
 SEXP scwb_canonical_numeric_partitionable(SEXP value) {
     if ((TYPEOF(value) != INTSXP && TYPEOF(value) != REALSXP) ||
-        OBJECT(value) || IS_S4_OBJECT(value) || ALTREP(value))
+        Rf_isObject(value) || Rf_isS4(value) || ALTREP(value))
         return Rf_ScalarLogical(0);
     for (SEXP attr = ATTRIB(value); attr != R_NilValue; attr = CDR(attr)) {
         if (TAG(attr) != R_DimSymbol && TAG(attr) != R_DimNamesSymbol &&
@@ -139,7 +139,7 @@ SEXP scwb_canonical_numeric_partitionable(SEXP value) {
          * or custom metadata extraction even when numeric storage is ordinary.
          * Check carriers only, never traverse or materialize their strings. */
         SEXP meta = CAR(attr);
-        if (OBJECT(meta) || IS_S4_OBJECT(meta) || ALTREP(meta) ||
+        if (Rf_isObject(meta) || Rf_isS4(meta) || ALTREP(meta) ||
             ATTRIB(meta) != R_NilValue) return Rf_ScalarLogical(0);
         if (TAG(attr) == R_NamesSymbol && TYPEOF(meta) != STRSXP)
             return Rf_ScalarLogical(0);
@@ -151,7 +151,7 @@ SEXP scwb_canonical_numeric_partitionable(SEXP value) {
             for (R_xlen_t i = 0; i < XLENGTH(meta); ++i) {
                 SEXP axis = VECTOR_ELT(meta, i);
                 if (axis != R_NilValue && (TYPEOF(axis) != STRSXP ||
-                    OBJECT(axis) || IS_S4_OBJECT(axis) || ALTREP(axis) ||
+                    Rf_isObject(axis) || Rf_isS4(axis) || ALTREP(axis) ||
                     ATTRIB(axis) != R_NilValue)) return Rf_ScalarLogical(0);
             }
         }
@@ -164,7 +164,7 @@ SEXP scwb_canonical_numeric_partitionable(SEXP value) {
  * row-major space preimage; flat mode preserves ordinary array framing. */
 SEXP scwb_canonical_numeric_array(SEXP value, SEXP rows) {
     if (TYPEOF(rows) != LGLSXP || XLENGTH(rows) != 1 ||
-        LOGICAL_ELT(rows, 0) == NA_LOGICAL || OBJECT(value)) return R_NilValue;
+        LOGICAL_ELT(rows, 0) == NA_LOGICAL || Rf_isObject(value)) return R_NilValue;
     int row_mode = LOGICAL_ELT(rows, 0);
     R_xlen_t n = XLENGTH(value), nr = 0, nc = 0;
     if (n > (R_xlen_t)131072 || n > (R_xlen_t)INT_MAX / 256)
@@ -393,7 +393,7 @@ SEXP scwb_matrix_slice_append(SEXP path, SEXP rows, SEXP columns, SEXP values, S
  * selection and error behavior for every unsupported carrier. No values are
  * copied, sorted, aggregated or materialized while making this decision. */
 static int ordinary_csc(SEXP matrix, SEXP nr, SEXP nc) {
-    if (!IS_S4_OBJECT(matrix) || TYPEOF(nr) != INTSXP || XLENGTH(nr) != 1 ||
+    if (!Rf_isS4(matrix) || TYPEOF(nr) != INTSXP || XLENGTH(nr) != 1 ||
         TYPEOF(nc) != INTSXP || XLENGTH(nc) != 1) return 0;
     int nrow = INTEGER(nr)[0], ncol = INTEGER(nc)[0];
     if (nrow <= 0 || ncol <= 0) return 0; /* Empty axes keep legacy behavior. */
@@ -433,7 +433,7 @@ static int ordinary_csc(SEXP matrix, SEXP nr, SEXP nc) {
     for (int j = 0; j < 2; ++j) {
         SEXP names = VECTOR_ELT(dn, j);
         if (names != R_NilValue && (TYPEOF(names) != STRSXP || ALTREP(names) ||
-            OBJECT(names) || ATTRIB(names) != R_NilValue ||
+            Rf_isObject(names) || ATTRIB(names) != R_NilValue ||
             XLENGTH(names) != (j ? ncol : nrow))) return 0;
     }
     const int *ptr = INTEGER(p), *index = INTEGER(rows);
@@ -472,7 +472,7 @@ SEXP scwb_matrix_slice_csc_append(SEXP path, SEXP matrix, SEXP nr, SEXP nc) {
  * entry-point contracts unchanged. Unknown carriers decline before opening a
  * target, translating strings, forcing deferred data or emitting entries. */
 static int ordinary_dense(SEXP matrix, SEXP nr, SEXP nc) {
-    if (TYPEOF(matrix) != REALSXP || OBJECT(matrix) || IS_S4_OBJECT(matrix) ||
+    if (TYPEOF(matrix) != REALSXP || Rf_isObject(matrix) || Rf_isS4(matrix) ||
         ALTREP(matrix) || TYPEOF(nr) != INTSXP || XLENGTH(nr) != 1 ||
         TYPEOF(nc) != INTSXP || XLENGTH(nc) != 1) return 0;
     int nrow = INTEGER(nr)[0], ncol = INTEGER(nc)[0];
@@ -485,17 +485,17 @@ static int ordinary_dense(SEXP matrix, SEXP nr, SEXP nc) {
         else return 0;
     }
     if (!seen_dim || TYPEOF(dims) != INTSXP || ALTREP(dims) ||
-        OBJECT(dims) || ATTRIB(dims) != R_NilValue || XLENGTH(dims) != 2 ||
+        Rf_isObject(dims) || ATTRIB(dims) != R_NilValue || XLENGTH(dims) != 2 ||
         INTEGER(dims)[0] != nrow || INTEGER(dims)[1] != ncol) return 0;
     /* Both factors are positive int32, so their widened product fits int64. */
     if ((R_xlen_t)nrow > R_XLEN_T_MAX / (R_xlen_t)ncol ||
         (R_xlen_t)nrow * (R_xlen_t)ncol != XLENGTH(matrix)) return 0;
     if (dn != R_NilValue) {
-        if (TYPEOF(dn) != VECSXP || OBJECT(dn) || ALTREP(dn) ||
+        if (TYPEOF(dn) != VECSXP || Rf_isObject(dn) || ALTREP(dn) ||
             ATTRIB(dn) != R_NilValue || XLENGTH(dn) != 2) return 0;
         for (int j = 0; j < 2; ++j) {
             SEXP names = VECTOR_ELT(dn, j);
-            if (names != R_NilValue && (TYPEOF(names) != STRSXP || OBJECT(names) ||
+            if (names != R_NilValue && (TYPEOF(names) != STRSXP || Rf_isObject(names) ||
                 ALTREP(names) || ATTRIB(names) != R_NilValue ||
                 XLENGTH(names) != (j ? ncol : nrow))) return 0;
         }

@@ -33,7 +33,7 @@ static int graph_spill_path_kind_bytes(const char *start, size_t length)
 
 SEXP scwb_graph_spill_path_kind(SEXP value)
 {
-    if (TYPEOF(value) != STRSXP || XLENGTH(value) != 1 || OBJECT(value) ||
+    if (TYPEOF(value) != STRSXP || XLENGTH(value) != 1 || Rf_isObject(value) ||
         ATTRIB(value) != R_NilValue || ALTREP(value) ||
         STRING_ELT(value, 0) == NA_STRING)
         return R_NilValue;

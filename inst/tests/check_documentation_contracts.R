@@ -52,6 +52,12 @@ public_text <- setdiff(
 )
 for (path in public_text) {
   text <- paste(readLines(file.path(package_root, path), warn = FALSE), collapse = "\n")
+  # This negative test message must declare exactly the rejected protocol.
+  if (identical(path, "inst/protocol/fixtures/invalid/v1_request.json")) {
+    request <- jsonlite::fromJSON(text)
+    stopifnot(identical(request$protocol_version, "pybench-op-v1"))
+    text <- sub('"protocol_version":"pybench-op-v1"', "", text, fixed = TRUE)
+  }
   for (pattern in policy$forbidden_public_text_patterns) {
     if (grepl(pattern, text, perl = TRUE)) {
       stop("Forbidden public text in ", path, ": ", pattern, call. = FALSE)
