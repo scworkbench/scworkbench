@@ -20,6 +20,12 @@ if (length(missing)) stop("Composite release metadata missing: ", paste(missing,
 value <- function(field) as.character(metadata[1L, field])
 
 description <- read.dcf(file.path(root, "DESCRIPTION"))
+r_versions <- read.csv(file.path(root, "containers", "apptainer",
+  "fullstack_r_versions.lock.csv"), stringsAsFactors = FALSE)
+if (!identical(r_versions$version[r_versions$package == "scworkbench"],
+    value("ScworkbenchVersion"))) {
+  stop("Fullstack R lock must match the release scworkbench version")
+}
 profile <- jsonlite::read_json(file.path(root, "inst", "distribution",
   "manifest.json"), simplifyVector = FALSE)
 profile_packs <- profile$packs

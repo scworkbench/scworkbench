@@ -32,6 +32,10 @@ SCWORKBENCH_REPO_ROOT="${REPO_ROOT}" Rscript -e '
   lock <- read_fullstack_r_dependency_lock(lock_path)
   classes <- fullstack_source_classes(lock, file.path(root, "DESCRIPTION"))
   versions <- fullstack_read_version_lock(lock, lock_path)
+  core_version <- read.dcf(file.path(root, "DESCRIPTION"))[1L, "Version"]
+  if (!identical(versions$version[versions$package == "scworkbench"], as.character(core_version))) {
+    stop("Fullstack R lock must match the scworkbench version in DESCRIPTION before building")
+  }
   missing <- setdiff(names(classes), versions$package)
   if (length(missing)) {
     stop("Product dependencies missing from R version lock: ", paste(missing, collapse = ", "))

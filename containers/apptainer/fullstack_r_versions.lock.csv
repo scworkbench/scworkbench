@@ -256,7 +256,7 @@
 "scattermore","CRAN","https://cloud.r-project.org","1.2"
 "sctransform","CRAN","https://cloud.r-project.org","0.4.3"
 "scuttle","Bioconductor release","Bioconductor 3.21","1.18.0"
-"scworkbench","qualified base image","pinned OCI base image","0.1.0"
+"scworkbench","source checkout","DESCRIPTION","0.1.14"
 "seqLogo","Bioconductor release","Bioconductor 3.21","1.74.0"
 "sessioninfo","qualified base image","pinned OCI base image","1.2.3"
 "Seurat","CRAN","https://cloud.r-project.org","5.5.1"

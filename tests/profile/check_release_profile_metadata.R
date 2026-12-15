@@ -35,6 +35,20 @@ test_release_metadata_profile_contract <- function() {
     c("--vanilla", shQuote(validator), shQuote(scratch)),
     stdout = FALSE, stderr = FALSE))
   stopifnot(identical(validate(), 0L))
+  # A valid checksum alone cannot detect an obsolete core version.
+  lock <- file.path(scratch, "containers/apptainer/fullstack_r_versions.lock.csv")
+  bytes <- readLines(lock)
+  stale <- bytes
+  row <- grep('^"scworkbench",', bytes)
+  stopifnot(length(row) == 1L)
+  stale[row] <- sub(',"[^"]+"$', ',"0.0.0"', stale[row])
+  writeLines(stale, lock)
+  sha <- sub(" .*", "", system2("sha256sum", shQuote(lock), stdout = TRUE))
+  writeLines(sub("^RVersionLockSHA256:.*", paste("RVersionLockSHA256:", sha), original), metadata)
+  stopifnot(validate() != 0L)
+  writeLines(bytes, lock)
+  writeLines(original, metadata)
+  stopifnot(validate() == 0L)
   replace_field <- function(field, value) {
     lines <- original
     index <- grep(paste0("^", field, ": "), lines)
