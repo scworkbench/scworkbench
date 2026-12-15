@@ -19,6 +19,15 @@ done
 Rscript --vanilla scworkbench/inst/ci/validate_release_metadata.R scworkbench pybench
 ```
 
+## Stage enrichment dependencies
+
+The distribution builder uses curl to fetch fastmatch 1.1-8 from CRAN and
+fgsea 1.34.2 from Bioconductor for the scwbTrajectory enrichment operation.
+It checks both SHA-256 digests and compiles the packages on the build host's
+native architecture inside the image. For offline builds, copy the verified
+`r_sources` directory from an earlier build context to the build host and
+set `SCWB_R_SOURCE_DIR` to its absolute path before running the builder.
+
 ## Choose a dependency base
 
 For an existing qualified SIF, set `base` to its absolute path and skip

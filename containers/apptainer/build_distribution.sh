@@ -54,6 +54,27 @@ read -r BASE_SHA _ < <(sha256sum "${BASE}")
 mkdir -p "$(dirname "${OUTPUT}")" "$(dirname "${CONTEXT}")"
 mkdir "${CONTEXT}"
 mkdir "${CONTEXT}/operation_packs"
+# scwbTrajectory's registered enrichment operation needs these additional
+# R sources even on a fresh dependency base. Stage before entering fakeroot.
+mkdir "${CONTEXT}/r_sources"
+stage_source() {
+  local name="$1" digest="$2" url dest="${CONTEXT}/r_sources/$1"
+  shift 2
+  if [[ -n "${SCWB_R_SOURCE_DIR:-}" ]]; then
+    cp "${SCWB_R_SOURCE_DIR}/${name}" "${dest}"
+  else
+    for url in "$@"; do
+      if curl --fail --silent --show-error --location --retry 2 "${url}" -o "${dest}"; then break; fi
+    done
+  fi
+  printf '%s  %s\n' "${digest}" "${name}" >> "${CONTEXT}/r_sources/SHA256SUMS"
+}
+stage_source fastmatch_1.1-8.tar.gz 2661c01bdc2383f4a30bf940e6bc3b68f1329db5f0e837df8160eb893f748d54 \
+  https://cran.r-project.org/src/contrib/fastmatch_1.1-8.tar.gz \
+  https://cran.r-project.org/src/contrib/Archive/fastmatch/fastmatch_1.1-8.tar.gz
+stage_source fgsea_1.34.2.tar.gz aee075a834c46de3edda4762534c8cc4d5f2fd9cae4886e4478e5589efb003f3 \
+  https://bioconductor.org/packages/3.21/bioc/src/contrib/fgsea_1.34.2.tar.gz
+(cd "${CONTEXT}/r_sources" && sha256sum -c SHA256SUMS)
 clone_pin() {
   git clone --quiet --no-local "$1" "$2"
   git -C "$2" checkout --quiet --detach "$3"
