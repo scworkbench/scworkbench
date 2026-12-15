@@ -49,6 +49,24 @@ test_large_payload_native_sha256_contract <- function() {
   cross <- system2(file.path(R.home("bin"),"Rscript"),c("-e",shQuote(expr)),stdout=TRUE,stderr=TRUE)
   stopifnot(is.null(attr(cross,"status")),identical(as.character(cross[[length(cross)]]),raw_a))
 
+  # Simulate another R patch release without changing the payload.
+  prim <- list(kind = "model_ref", model_type = "fixture")
+  bytes <- serialize(prim, NULL, version = 3)
+  bytes[10] <- as.raw(bitwXor(as.integer(bytes[10]), 1L))
+  path <- tempfile(fileext = ".rds")
+  on.exit(unlink(path), add = TRUE)
+  con <- gzfile(path, "wb")
+  tryCatch(writeBin(bytes, con), finally = close(con))
+  check <- scworkbench:::.wb_materialization_expected_hash
+  for (legacy in c(FALSE, TRUE)) {
+    saved <- if (legacy) scworkbench:::.wb_hash_text_legacy_v1(bytes) else
+      scworkbench:::.wb_sha256_raw(bytes, domain = "materialization-v2")
+    changed <- readRDS(path)
+    changed$model_type <- "changed"
+    stopifnot(identical(check(readRDS(path), path, saved, legacy), saved),
+      !identical(check(changed, path, saved, legacy), saved))
+  }
+
   r_files <- list.files(file.path(.large_hash_repo(),"R"),pattern="[.]R$",full.names=TRUE)
   production <- unlist(lapply(r_files,readLines,warn=FALSE),use.names=FALSE)
   production <- production[!grepl("^[[:space:]]*#",production)]

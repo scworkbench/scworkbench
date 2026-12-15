@@ -1403,7 +1403,9 @@ wb_bundle_validation_report <- function(bundle_dir,
             prim <- tryCatch(readRDS(checked$absolute),error=function(e)e)
             if (inherits(prim,"error")) add("MATERIALIZATION_PAYLOAD_UNREADABLE",check_class="provenance",entity_kind="materialization",entity_id=id,path=mats$path[i],observed=conditionMessage(prim),message="Materialization payload cannot be read for identity validation.")
             else {
-              expected_materialization_hash <- if (identical(materialization_scheme,unname(.wb_identity_schemes()[["legacy"]]))) .wb_hash_text_legacy_v1(serialize(prim,NULL,version=3)) else .wb_prov_materialization_hash(prim)
+              expected_materialization_hash <- .wb_materialization_expected_hash(
+                prim, checked$absolute, materialization_hash,
+                identical(materialization_scheme, unname(.wb_identity_schemes()[["legacy"]])))
               if (!identical(tolower(materialization_hash),tolower(expected_materialization_hash))) add("MATERIALIZATION_OUTPUT_HASH_MISMATCH",check_class="provenance",entity_kind="materialization",entity_id=id,path=mats$path[i],expected=expected_materialization_hash,observed=materialization_hash,message="Materialization payload contradicts its declared output identity.")
             }
           }

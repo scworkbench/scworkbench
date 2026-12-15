@@ -102,6 +102,25 @@
   .wb_sha256_raw(.wb_utf8_raw(as.character(contract_json %||% "")[1]), domain = "contract-integrity-v2")
 }
 
+# R embeds its writer version in bytes 7-10 of a version-3 XDR stream.
+# Reconstruct just that field when checking a materialization from another R.
+# Never use a stored digest as a substitute for hashing the decoded payload.
+.wb_materialization_expected_hash <- function(prim, path, observed, legacy) {
+  bytes <- serialize(prim, NULL, version = 3)
+  hash <- function(x) {
+    if (legacy) .wb_hash_text_legacy_v1(x) else
+      .wb_sha256_raw(x, domain = "materialization-v2")
+  }
+  expected <- hash(bytes)
+  if (identical(tolower(observed), expected)) return(expected)
+  con <- gzfile(path, "rb")
+  header <- tryCatch(readBin(con, "raw", 10L), finally = close(con))
+  if (length(header) != 10L || !identical(header[1:6], bytes[1:6]) ||
+      identical(header[7:10], bytes[7:10])) return(expected)
+  bytes[7:10] <- header[7:10]
+  hash(bytes)
+}
+
 .wb_prov_materialization_hash <- function(prim) {
   .wb_sha256_raw(serialize(prim, NULL, version = 3), domain = "materialization-v2")
 }
