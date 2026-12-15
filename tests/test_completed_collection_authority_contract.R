@@ -1,4 +1,4 @@
-# Install scwbTrajectory/tests/fixtures/output-provenance for this generic test.
+# The contract runner installs the local output-provenance fixture.
 test_completed_collection_authority_contract <- function(root = NULL) {
   wb_operation_pack_load('scwbOutputProvenanceFixture')
   if(is.null(root)){root<-tempfile('completed-collection-');on.exit(unlink(root,recursive=TRUE),add=TRUE)}

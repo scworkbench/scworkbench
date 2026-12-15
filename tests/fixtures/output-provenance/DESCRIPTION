@@ -1,0 +1,8 @@
+Package: scwbOutputProvenanceFixture
+Version: 0.0.1
+Title: Fixed Output Provenance Contract Fixture
+Description: Uses native writers to emit deterministic family and path outputs from counts without scientific fitting.
+Authors@R: person("Contract", "Fixture", email="fixture@example.org", role=c("aut","cre"))
+License: MIT
+Encoding: UTF-8
+Imports: scworkbench (>= 0.1.7)

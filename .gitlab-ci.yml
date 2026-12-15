@@ -28,8 +28,11 @@ static_release_contract:
 
 canonical_contracts_complete_discovery:
   stage: test
-  timeout: 2h
+  timeout: 6h
   script:
+    - inst/ci/provision_pinned_pybench.sh .ci/pybench
+    - export PYBENCH_PYTHON="$CI_PROJECT_DIR/.ci/pybench/.venv/bin/python" PYBENCH_PARITY_PYTHON="$CI_PROJECT_DIR/.ci/pybench/.venv/bin/python" PYBENCH_PARITY_PYTHONPATH="$CI_PROJECT_DIR/.ci/pybench/src"
+    - export SCWORKBENCH_PYBENCH_PYTHON="$PYBENCH_PYTHON" PYTHONPATH="$PYBENCH_PARITY_PYTHONPATH"
     - bash inst/ci/checkout_graph_rna_fixture.sh
     - inst/ci/run_canonical_gate.sh ci-evidence/canonical.log
   artifacts:
@@ -38,8 +41,12 @@ canonical_contracts_complete_discovery:
 
 source_package_check:
   stage: package
-  timeout: 2h
+  timeout: 6h
   script:
+    - inst/ci/provision_pinned_pybench.sh .ci/pybench
+    - export PYBENCH_PYTHON="$CI_PROJECT_DIR/.ci/pybench/.venv/bin/python" PYBENCH_PARITY_PYTHON="$CI_PROJECT_DIR/.ci/pybench/.venv/bin/python" PYBENCH_PARITY_PYTHONPATH="$CI_PROJECT_DIR/.ci/pybench/src"
+    - export SCWORKBENCH_PYBENCH_PYTHON="$PYBENCH_PYTHON" PYTHONPATH="$PYBENCH_PARITY_PYTHONPATH"
+    - bash inst/ci/checkout_graph_rna_fixture.sh
     - Rscript inst/tests/check_documentation_contracts.R
     - inst/ci/check_release_package.sh | tee ci-evidence/source-package.log
     - "grep -x 'Status: OK' ci-evidence/source-package.log"
@@ -71,7 +78,7 @@ fullstack_tripwire:
 
 existing_sif_qualification:
   stage: release
-  timeout: 3h
+  timeout: 6h
   script:
     - test -n "${SCWORKBENCH_QUALIFIED_SIF:-}"
     - inst/ci/provision_pinned_pybench.sh .ci/pybench

@@ -59,6 +59,8 @@ for (name in c(ls(ns, pattern = "^\\.wb_", all.names = TRUE), "%||%"))
   engine[[name]] <- get(name, envir = ns, inherits = FALSE)
 
 selected <- basename(inventory$files)
+if ("test_completed_collection_authority_contract.R" %in% selected)
+  install("tests/fixtures/output-provenance")
 if ("test_current_model_workflow_contract.R" %in% selected)
   install("tests/fixtures/current-model-pilot")
 if (any(selected %in% c("test_completed_producer_authority_contract.R",

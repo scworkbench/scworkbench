@@ -12,6 +12,11 @@ test -f "${IMAGE_PATH}"
 test -f "${CHECKOUT}/inst/ci/check_release_package.sh"
 test -f "${CHECKOUT}/inst/onboarding/AGENT_OPERATOR_GUIDE.md"
 
+# The graph contracts deliberately use a historical RNA fixture, separate
+# from the installed distribution. Check its revision before the long run.
+export SCWORKBENCH_SCWBRNA_ROOT="${SCWORKBENCH_SCWBRNA_ROOT:-${CHECKOUT}/.ci/scwbRNA}"
+bash "${CHECKOUT}/inst/ci/checkout_graph_rna_fixture.sh"
+
 echo "==> Candidate image"
 sha256sum "${IMAGE_PATH}"
 
@@ -96,6 +101,10 @@ singularity exec --cleanenv \
 
 echo "==> Non-forced release gate"
 singularity exec --cleanenv \
+  --bind "${SCWORKBENCH_SCWBRNA_ROOT}:/work/scwbRNA:ro" \
+  --env SCWORKBENCH_SCWBRNA_ROOT=/work/scwbRNA \
+  --env SCWORKBENCH_PYBENCH_PYTHON=/opt/pyenv/bin/python,PYBENCH_PYTHON=/opt/pyenv/bin/python,PYBENCH_PARITY_PYTHON=/opt/pyenv/bin/python,PYBENCH_PARITY_PYTHONPATH=/opt/pybench/src \
+  --env OPENBLAS_NUM_THREADS=1,OMP_NUM_THREADS=1,MKL_NUM_THREADS=1 \
   --bind "${CHECKOUT}:/work/scworkbench" \
   --pwd /work/scworkbench \
   "${IMAGE_PATH}" \

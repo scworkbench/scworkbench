@@ -25,3 +25,5 @@
 ^release-evidence$
 ^notes/generic_graph_implementation($|/)
 ^notes/engine_simplification($|/)
+^\.ci$
+^ci-evidence$

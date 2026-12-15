@@ -7,7 +7,7 @@ set -euo pipefail
 export R_LIBS="$(Rscript -e 'cat(paste(.libPaths(), collapse = .Platform$path.sep))')"
 Rscript inst/ci/check_declared_suggests.R --description DESCRIPTION
 Rscript -e 'stopifnot(as.character(packageVersion("roxygen2")) == "7.3.3"); devtools::document(roclets = c("rd", "namespace"), quiet = TRUE)'
-Rscript inst/tests/run_contract_tests.R
+bash inst/ci/run_canonical_gate.sh
 R CMD build .
 version=$(Rscript --vanilla -e 'cat(read.dcf("DESCRIPTION")[1L,"Version"])')
 R CMD check --no-manual "scworkbench_${version}.tar.gz"

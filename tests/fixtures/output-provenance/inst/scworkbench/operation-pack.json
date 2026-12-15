@@ -1,0 +1,267 @@
+{
+  "schema_version": "scworkbench.operation_pack.current",
+  "backend": "R",
+  "namespace": "provenancefixture",
+  "package": {
+    "name": "scwbOutputProvenanceFixture",
+    "version": "0.0.1"
+  },
+  "entry_point": "scwbOutputProvenanceFixture::register_operation_pack",
+  "operations": [
+    {
+      "name": "emit",
+      "qualified_name": "provenancefixture::emit",
+      "title": "emit",
+      "description": "Deterministic native contract fixture; no scientific fitting.",
+      "runner": ".emit",
+      "inputs": [
+        {
+          "name": "matrix",
+          "kind": "matrix",
+          "participation": "selected",
+          "reader_name": "chunks",
+          "block_size_parameter": "chunk_size",
+          "read_mode": "ordered_cells",
+          "value_policy": "nonnegative_integer_v1"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "signal",
+          "kind": "cell_vector_family",
+          "value_kind": "continuous",
+          "axis_source": "matrix"
+        },
+        {
+          "name": "pseudotime",
+          "kind": "cell_vector_family",
+          "value_kind": "continuous",
+          "axis_source": "matrix"
+        },
+        {
+          "name": "lineage_weights",
+          "kind": "cell_vector_family",
+          "value_kind": "continuous",
+          "axis_source": "matrix"
+        },
+        {
+          "name": "curves",
+          "kind": "path_2d_family"
+        },
+        {
+          "name": "summary",
+          "kind": "obs_table",
+          "table_type": "provenance_fixture_summary",
+          "entity_kind": "generic"
+        },
+        {
+          "name": "membership",
+          "kind": "cell_vector",
+          "value_kind": "categorical",
+          "axis_source": "matrix",
+          "cell_axis": "distinct_input_cells"
+        }
+      ],
+      "dependencies": [],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "chunk_size": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 16
+          },
+          "fit_id": {
+            "type": "string",
+            "default": "logical_fixture_fit"
+          }
+        }
+      },
+      "promotion_closure": {
+        "signal": [
+          "signal",
+          "pseudotime",
+          "lineage_weights",
+          "curves",
+          "summary",
+          "membership"
+        ],
+        "pseudotime": [
+          "signal",
+          "pseudotime",
+          "lineage_weights",
+          "curves",
+          "summary",
+          "membership"
+        ],
+        "lineage_weights": [
+          "signal",
+          "pseudotime",
+          "lineage_weights",
+          "curves",
+          "summary",
+          "membership"
+        ],
+        "curves": [
+          "signal",
+          "pseudotime",
+          "lineage_weights",
+          "curves",
+          "summary",
+          "membership"
+        ],
+        "summary": [
+          "signal",
+          "pseudotime",
+          "lineage_weights",
+          "curves",
+          "summary",
+          "membership"
+        ],
+        "membership": [
+          "signal",
+          "pseudotime",
+          "lineage_weights",
+          "curves",
+          "summary",
+          "membership"
+        ]
+      },
+      "dimension_policies": [
+        {
+          "output": "signal",
+          "policy": "data_dependent_family_v1"
+        },
+        {
+          "output": "pseudotime",
+          "policy": "data_dependent_family_v1"
+        },
+        {
+          "output": "lineage_weights",
+          "policy": "data_dependent_family_v1"
+        },
+        {
+          "output": "curves",
+          "policy": "data_dependent_family_v1"
+        }
+      ]
+    },
+    {
+      "name": "retained_collection",
+      "qualified_name": "provenancefixture::retained_collection",
+      "title": "retained_collection",
+      "description": "Native collection authority contract only; no scientific fit.",
+      "runner": ".retained_collection",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "kind": "obs_table",
+          "table_type": "collection_fixture_result",
+          "entity_kind": "generic"
+        }
+      ],
+      "dependencies": [],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        }
+      },
+      "artifact_collection_reads": [
+        {
+          "name": "members",
+          "parameter": "members",
+          "reader": "read_retained_artifact_collection_item",
+          "item_key_field": "id",
+          "order_field": "order",
+          "minimum_items": 2,
+          "maximum_items": 64,
+          "reference_slots": [
+            {
+              "slot": "signal",
+              "field": "signal",
+              "required": true,
+              "allowed_kinds": [
+                "cell_vector_family"
+              ],
+              "activation": "always",
+              "lifecycle_policy": "require_current",
+              "ancestry_policy": "require_content_verified_producer"
+            }
+          ],
+          "maximum_references": 256,
+          "maximum_single_payload_bytes": 268435456,
+          "maximum_total_payload_bytes": 1073741824,
+          "call_discipline": "resolved_ordinal_slot_exactly_once"
+        }
+      ]
+    },
+    {
+      "name": "completed_collection",
+      "qualified_name": "provenancefixture::completed_collection",
+      "title": "completed_collection",
+      "description": "Native collection authority contract only; no scientific fit.",
+      "runner": ".completed_collection",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "result",
+          "kind": "obs_table",
+          "table_type": "collection_fixture_result",
+          "entity_kind": "generic"
+        }
+      ],
+      "dependencies": [],
+      "params_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        }
+      },
+      "artifact_collection_reads": [
+        {
+          "name": "members",
+          "parameter": "members",
+          "reader": "read_completed_producer_collection_item",
+          "item_key_field": "id",
+          "order_field": "order",
+          "minimum_items": 2,
+          "maximum_items": 64,
+          "reference_slots": [
+            {
+              "slot": "signal",
+              "field": "signal",
+              "required": true,
+              "allowed_kinds": [
+                "cell_vector_family"
+              ],
+              "activation": "always",
+              "lifecycle_policy": "require_current",
+              "ancestry_policy": "require_content_verified_producer"
+            }
+          ],
+          "maximum_references": 256,
+          "maximum_single_payload_bytes": 268435456,
+          "maximum_total_payload_bytes": 1073741824,
+          "call_discipline": "resolved_ordinal_slot_exactly_once"
+        }
+      ]
+    }
+  ]
+}
