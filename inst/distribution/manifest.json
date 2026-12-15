@@ -24,7 +24,7 @@
       "package": "scwbGenePrograms",
       "namespace": "scwbgeneprograms",
       "version": "0.1.2",
-      "source_commit": "4aa4523aa6758db9268e3e382484e711e2ccc416",
+      "source_commit": "86b174ff2ea6f7ac2206d8a6217bb945de2ca88d",
       "manifest_source_sha256": "7c6c3c97656cf2c70c3d6e3ddf2fc1a94442bbf1cb390af0c3836f01249ba130",
       "operation_count": 12,
       "manifest_sha256": "1d619e244b7e39434c035e9f8180ffc741cb42186e458c9f24cb3f8a07626d09"
@@ -60,7 +60,7 @@
       "package": "scwbLatent",
       "namespace": "scwblatent",
       "version": "0.1.6",
-      "source_commit": "3e20e553d6d4e67c8bf31e6b5ea5bec1fb371e1a",
+      "source_commit": "f9d3a5345717d8d9c34d64a1a697268c5be6e40f",
       "manifest_source_sha256": "46482393fb5087837402458d4a3f5517375a4b44d1754aa7afb2b5a78ecfdbcc",
       "operation_count": 6,
       "manifest_sha256": "73cf7251f5910cda4a7de51d3b2c393dd1e45b13e938be03758597f869e3414b"
