@@ -7,7 +7,7 @@ PyBenchRepository: https://github.com/scworkbench/pybench.git
 ProtocolVersion: 2
 ProtocolSHA256: d5e80b58e4f18b37d0e906e7dac127fd17fbb88ea56dd83926406691303b655b
 DistributionSchemaVersion: scworkbench.distribution.v1
-DistributionSHA256: cbe39f74db32e6bde7564c9744a86f631fbb8b7a39706e58d2f9c6754bbe1a23
+DistributionSHA256: 55ba94443ccc71a92e15f0d0f726741ab5705696fb9768f7be28340f4f3987c3
 DistributionPackCount: 9
 DistributionPackedOperationCount: 92
 DistributionTotalOperationCount: 97
