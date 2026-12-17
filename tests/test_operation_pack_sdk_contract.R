@@ -162,3 +162,25 @@ test_operation_pack_sdk_installed_tutorial <- function() {
   stopifnot(status == 0L, any(grepl("SDK_CURRENT_INSTALLED_TUTORIAL_OK", readLines(log))))
   TRUE
 }
+
+test_operation_pack_sdk_documentation <- function() {
+  project <- .sdk_project()
+  path <- project$path
+  manifest <- jsonlite::read_json(project$manifest)
+  result <- wb_operation_pack_check(path)
+  stopifnot(isTRUE(result$checks$documentation$passed))
+  check <- getFromNamespace(".wb_sdk_help_check", "scworkbench")
+  for (placeholder in c("ABI v2 parameter chunk_size", "chunk size",
+                        "Scaling chunk_size parameter.", "TODO")) {
+    bad <- manifest
+    bad$operations[[1]]$public_interface$parameters[[1]]$help <- placeholder
+    stopifnot(inherits(try(check(path, bad), silent = TRUE), "try-error"))
+  }
+  file <- file.path(path, "inst", "examples", "scale.R")
+  marker <- tempfile()
+  writeLines(sprintf("file.create(%s)", deparse(marker)), file)
+  stopifnot(check(path, manifest)$passed, !file.exists(marker))
+  writeLines("broken(", file)
+  stopifnot(inherits(try(check(path, manifest), silent = TRUE), "try-error"))
+  TRUE
+}

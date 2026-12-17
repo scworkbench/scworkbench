@@ -1,0 +1,86 @@
+# Documenting a scientific operation
+
+The pack author owns the scientific explanation, the suggested choices and the
+example. The engine owns validation and execution. The client can read all
+three pieces without knowing the method or loading example code.
+
+## Write for a first analysis
+
+In `inst/scworkbench/operation-pack.json`, describe the question the operation
+answers, its method and the main limitation affecting interpretation. Keep the
+statistical choices in the declaration next to the runner they describe.
+
+* Use `public_interface.intent` for search terms a scientist might use.
+* Give every input a short label and help describing its population, scale,
+  orientation, required columns or keys and any required producer. State when
+  a staged reference works and when a retained artifact is necessary.
+* Explain each parameter's consequence, units and selection rule. State when
+  omission has a special meaning, when arguments go together and when they
+  conflict. Explain a NULL-only field explicitly. Preserve parameter types.
+  Put numeric bounds, enumerations and machine defaults in `params_schema`.
+  Use the property's `description` when a name such as `start.clus` cannot
+  appear in public interface metadata. A public help entry takes precedence.
+* Give each output a description identifying its observation unit, scale,
+  interpretation and downstream use. Explain which sibling results belong
+  together and when missing values indicate withholding.
+* Check the explanation against the implementation and one real result.
+  A spelling or placeholder check cannot establish scientific correctness.
+
+For example, “Remove every query cell from the candidate pool. Identical sets
+leave no candidates” allows the reader to predict the result of a filtering
+choice. A field name alone leaves the meaning of exclusion ambiguous.
+
+## Supply a complete example
+
+Create an R script in `inst/examples`. Start in a fresh R process, activate
+dependencies explicitly, create a temporary bundle, make the inputs and run
+the operation. Use public APIs. Show how to access an output and check the
+result. Declare external package requirements in the pack README. Keep small
+training and permutation budgets separate from scientific recommendations.
+Do not download data, run on the user's own bundle or deserialize an unverified
+model in an example.
+
+Index one example per operation in `inst/scworkbench/examples.tsv`. The header
+is `operation`, `file`, `arguments` separated by tabs. See the scaffold for
+the exact format. A script may cover a chain of related operations.
+
+* Use a fully qualified operation ID and a simple R filename.
+* Use a comma-separated list of additional inputs or parameters that the
+  reader should choose for this worked case, or a single hyphen for none.
+  For example, a two-group comparison can list `group_a,group_b`.
+* The client includes these choices alongside schema-required fields. They
+  do not change defaults or validation. If several valid alternatives exist,
+  show one and explain the others in the help.
+* Use the unqualified `wb_session_run_op` after `library(scworkbench)` so the
+  example checker can observe successful calls, including calls inside helpers.
+
+## Check the pack
+
+```r
+library(scworkbench)
+report <- wb_operation_pack_check("path/to/pack", level = "static")
+print(report$checks)
+stopifnot(report$qualified, isTRUE(report$checks$documentation$passed))
+```
+
+For indexed packs the static check detects incomplete coverage, recognized
+placeholder patterns, missing examples, R syntax errors and invalid choice names.
+Existing packs without an index remain loadable. Require the documentation
+result explicitly in release checks to catch a missing index. Static inspection
+does not run pack code.
+
+After installing a trusted package, run its example in a separate process.
+The SDK runner executes the installed script and checks that every indexed
+operation for that script returned outputs. For the generated scale example
+replace MyPack with the chosen R package name.
+
+```sh
+runner=$(Rscript -e 'cat(system.file("sdk/operation-packs/run_example.R",package="scworkbench",mustWork=TRUE))')
+Rscript --vanilla "$runner" MyPack scale.R
+```
+
+Check the presentation in a client with the pack activated. Read
+`wb$help("scale_matrix")` and `g <- wb$guide("scale_matrix")`. Inspect
+`g$call` and the script at `g$example$path`. Verify that a reader could supply
+the choices from the descriptions alone. Include a regression test for any
+failure that led to a new constraint or example.

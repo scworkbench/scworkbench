@@ -1,5 +1,7 @@
 # First operation: declaration and execution checks
 
+See the [documentation standard](DOCUMENTATION.md) for public_interface help, examples and checks.
+
 Start from the scaffold, edit its declaration and callback together, then run
 the public static check before installing. The current schema is installed at
 `protocol/operation-contract.schema.json`. JSON schema validation alone does not

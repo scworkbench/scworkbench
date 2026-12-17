@@ -4,6 +4,28 @@ This directory is the canonical, shipped onboarding library for human and AI
 operators of scworkbench. It is included in the source distribution and in an
 installed R package.
 
+## Inspect an operation before running it
+
+If scwbClient is installed, open an existing bundle with the trusted packs
+you intend to use. For example, inspect a two-group comparison without
+creating a working session.
+
+```r
+wb <- scwbClient::scwb_open("example.bundle", packs = "scwbStatistics", read_only = TRUE)
+wb$search("Wilcoxon")
+g <- wb$guide("scwbstatistics::de_wilcox")
+g$call
+if (!is.null(g$example)) cat(readLines(g$example$path), sep = "\n")
+wb$close()
+```
+
+Check the matrix scale, group membership, cell coverage and output meaning
+before choosing values. A candidate of the correct type can still be unsuitable.
+Pack examples create separate temporary bundles. Inspect a script before running
+it in a fresh R process. For the core API, activate the pack with
+`scworkbench::wb_operation_pack_load("scwbStatistics")` and inspect
+`scworkbench::wb_op_interface("scwbstatistics::de_wilcox")`.
+
 ## Find It
 
 From a repository checkout:

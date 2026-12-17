@@ -180,6 +180,11 @@ wb_operation_pack_check <- function(path, level = c("static", "installed", "cont
     return(report)
   }
   report$checks$static <- list(passed = TRUE)
+  if (file.exists(file.path(path, "inst", "scworkbench", "examples.tsv"))) {
+    report$checks$documentation <- tryCatch(.wb_sdk_help_check(path, validate$manifest),
+      error = function(e) list(passed = FALSE, reason = conditionMessage(e)))
+    if (!isTRUE(report$checks$documentation$passed)) return(report)
+  }
   report$identity <- validate$identity
   if (level == "static") { report$qualified <- TRUE; return(report) }
   library <- tempfile("scwb-sdk-check-library-"); dir.create(library)

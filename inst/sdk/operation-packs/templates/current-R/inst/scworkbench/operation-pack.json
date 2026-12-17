@@ -75,6 +75,57 @@
           "output_matrix_id",
           "features"
         ]
+      },
+      "public_interface": {
+        "intent": [
+          "scale",
+          "matrix"
+        ],
+        "inputs": [
+          {
+            "name": "matrix",
+            "label": "Matrix",
+            "help": "Feature-by-cell values to transform. Select rows with features and cells with cell_set."
+          }
+        ],
+        "parameters": [
+          {
+            "name": "chunk_size",
+            "type": "int",
+            "help": "Number of cells processed per block. Reduce this to use less working memory."
+          },
+          {
+            "name": "output_matrix_id",
+            "type": "string",
+            "help": "Identifier for the new matrix in the bundle. Choose an unused name."
+          },
+          {
+            "name": "output_mode",
+            "type": "choice",
+            "help": "Stream writes blocks as they are computed. Owned buffers the full result in memory."
+          },
+          {
+            "name": "factor",
+            "type": "dbl",
+            "help": "Multiply each selected value by this constant before adding the offset."
+          },
+          {
+            "name": "offset",
+            "type": "dbl",
+            "help": "Add this constant after multiplication. A nonzero value also shifts zeros."
+          },
+          {
+            "name": "features",
+            "type": "string_vec",
+            "help": "Unique feature IDs in the input matrix. Supply at least one."
+          }
+        ],
+        "outputs": [
+          {
+            "name": "matrix",
+            "description": "Scaled matrix on the requested axes. Each value is factor times the input plus offset."
+          }
+        ]
       }
     }
   ]
