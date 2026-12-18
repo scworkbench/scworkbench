@@ -1,6 +1,6 @@
 # Agent Biologist Onboarding
 
-Read [SYSTEM_OVERVIEW.md](SYSTEM_OVERVIEW.md) before starting: core owns the
+Start with the [scwbClient operator guide](AGENT_OPERATOR_GUIDE.md) to review an existing bundle. Read [SYSTEM_OVERVIEW.md](SYSTEM_OVERVIEW.md) before starting: core owns the
 bundle and evidence, while scientific methods normally live in explicitly
 activated packs. Use the current qualified operation interface, not historical
 names from an analysis script. For a new reusable method, start with the
@@ -49,35 +49,26 @@ may use its separately declared Python dependencies. Standalone PyBench Python
 pack APIs are not native R catalog activation. Missing runtime support never
 authorizes an external unrecorded calculation or direct bundle write.
 
-## Analysis Workflow
+## Review a result with scwbClient
 
-1. Verify inputs
-- Resolve set names, matrix/space IDs, namespace names.
-- Confirm group sizes and feature universe.
+Open the bundle read-only using the [operator guide](AGENT_OPERATOR_GUIDE.md).
+Pick a full key from `wb$results()`, retrieve it with `ref <- wb$get(key)`
+and inspect `wb$history(ref)`. Identify the starting assay, units, exclusions
+and the exact representation that produced the result. If the analysis is
+unfinished, ask which checkpoint to continue.
 
-2. Run compute
-- Use session workflow (`wb_session_new`, `wb_session_run_op`).
-- Keep notes clear and specific.
+For a map, use `wb$plot(ref, color_by = "sample")` if sample is a metadata
+column. Check whether groups separate by sample or quality before interpreting
+a cluster. For markers, check the expression scale, detection frequency,
+donor representation and plausible alternative identities. A visual pattern
+can motivate a test. It does not establish a lineage or causal effect.
 
-3. Promote intentionally
-- Promote only outputs needed for traceable results.
+## Record the decision
 
-4. Report reproducibly
-- Include run IDs and artifact IDs.
-- Include methods and thresholds.
-- Include plots with retained contract inputs/specifications and interpretation.
-- Emit replay script + run context + DAG exports.
-
-## Interpretation Standard
-
-Always provide:
-- Marker-level patterns.
-- Pathway/program-level interpretation.
-- At least one alternative biological explanation.
-- Confound/validation next steps.
-
-## Claim Discipline
-
-- Distinguish observed result vs speculation.
-- Tie each key conclusion to concrete artifact/run outputs.
-- Avoid unsupported mechanistic certainty.
+Write down what you observed, the evidence you used, the choice you made
+and what would make you revise it. Include the exact result keys and run
+IDs. If you exclude cells, preserve their membership and the reason.
+Keep competing interpretations as separate branches where useful. After
+a revision, check which earlier statements still apply. The
+[capsule guide](ANALYSIS_CAPSULES.md) explains how to preserve a decision
+and append a correction.

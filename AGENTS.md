@@ -46,6 +46,13 @@ Do not treat Shiny behavior as engine truth. Engine contracts are canonical.
 - Prefer symbolic references (`set:<name>`, refs) over huge literal payloads.
 - Do not break existing primitive contracts when adding new ops.
 
+## Start an analysis
+
+Use the [operator guide](inst/onboarding/AGENT_OPERATOR_GUIDE.md) for scwbClient
+discovery, plots, durable sessions and handoffs. Inspect retained results
+read-only before selecting a branch. For explicit core access, use the
+commands below with an open bundle handle `b` and session `s`.
+
 ## Immediate Orientation Commands
 
 ```r

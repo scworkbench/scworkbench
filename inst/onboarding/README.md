@@ -1,79 +1,43 @@
-# scworkbench Onboarding Library
+# Start with a question or a saved analysis
 
-This directory is the canonical, shipped onboarding library for human and AI
-operators of scworkbench. It is included in the source distribution and in an
-installed R package.
+**Have a bundle?** [Inspect it with scwbClient](AGENT_OPERATOR_GUIDE.md).
+Start read-only. Check what the existing results represent and which ones
+were retained. Choose the next operation after checking its inputs.
 
-## Inspect an operation before running it
+**Starting from counts?** [Make and revise an RNA map](RNA_MAP_TUTORIAL.md)
+imports an example dataset, fits a map, changes one upstream decision and
+checks both saved branches. It runs locally on CPU with scwbClient, scwbRNA,
+scwbRepresentation, SeuratObject and SingleCellExperiment.
 
-If scwbClient is installed, open an existing bundle with the trusted packs
-you intend to use. For example, inspect a two-group comparison without
-creating a working session.
+**Only core installed?** [First analysis](FIRST_ANALYSIS.md) creates a
+12-cell example and continues from a saved score. No additional packs or
+client are required. Both interfaces use the same bundle.
 
-```r
-wb <- scwbClient::scwb_open("example.bundle", packs = "scwbStatistics", read_only = TRUE)
-wb$search("Wilcoxon")
-g <- wb$guide("scwbstatistics::de_wilcox")
-g$call
-if (!is.null(g$example)) cat(readLines(g$example$path), sep = "\n")
-wb$close()
-```
-
-Check the matrix scale, group membership, cell coverage and output meaning
-before choosing values. A candidate of the correct type can still be unsuitable.
-Pack examples create separate temporary bundles. Inspect a script before running
-it in a fresh R process. For the core API, activate the pack with
-`scworkbench::wb_operation_pack_load("scwbStatistics")` and inspect
-`scworkbench::wb_op_interface("scwbstatistics::de_wilcox")`.
-
-## Find It
-
-From a repository checkout:
-
-```text
-inst/onboarding/
-```
-
-From an installed R package:
+## Check what is available
 
 ```r
-system.file("onboarding", package = "scworkbench")
+system.file("onboarding", package = "scworkbench", mustWork = TRUE)
+requireNamespace("scwbClient", quietly = TRUE)
 ```
 
-For example:
+The [system overview](SYSTEM_OVERVIEW.md) lists the scientific methods by
+pack. Choose trusted packs for the question. Installation alone does not
+activate them. The active catalog supplies parameters and output names.
+The client can suggest inputs, but cannot decide whether a comparison is valid.
 
-```r
-file.path(
-  system.file("onboarding", package = "scworkbench"),
-  "AGENT_OPERATOR_GUIDE.md"
-)
-```
+| Task | Guide |
+| --- | --- |
+| Choose inputs, fit a model or continue a checkpoint | [Operator guide](AGENT_OPERATOR_GUIDE.md) |
+| Define a comparison and assess evidence | [Biologist guide](AGENT_BIOLOGIST_GUIDE.md) |
+| Find a method or diagnose a common error | [Recipes](RECIPES.md) |
+| Add sample annotations by cell ID | [Metadata import](METADATA_IMPORT.md) |
+| Preserve a custom report, decision or figure | [Analysis capsules](ANALYSIS_CAPSULES.md) |
+| Validate a handoff or reproduce a target | [Playbook](PLAYBOOK.md) |
+| Record which environment ran an analysis | [Runtime attestation](RUNTIME_ATTESTATION.md) |
+| Understand bundle contents and provenance | [Shared foundation](SHARED_FOUNDATION.md) |
+| Implement a new scientific method | [Operation pack SDK](../sdk/operation-packs/GUIDE.md) |
+| Extend core or build a client | [Engineer guide](AGENT_ENGINEER_GUIDE.md) |
 
-## Start Here
-
-Run [First analysis](FIRST_ANALYSIS.md) to create a small bundle, promote
-results and continue the analysis from a retained score.
-Then run [Make and revise an RNA map](RNA_MAP_TUTORIAL.md) with real PBMC counts.
-
-Read [SYSTEM_OVERVIEW.md](SYSTEM_OVERVIEW.md) for the current core/pack
-partition, activation, twelve primitives, centralized chunking, and backend
-limitations. For reusable scientific methods, use the installed
-[Operation Pack SDK guide](../sdk/operation-packs/GUIDE.md), not the engine
-extension loop. Run its tutorial before implementing a new method.
-
-1. **Any scientific or computational operator:**
-   `AGENT_OPERATOR_GUIDE.md`
-2. **Scientific analysis role:** `AGENT_BIOLOGIST_GUIDE.md`
-3. **Engine or consumer development role:** `AGENT_ENGINEER_GUIDE.md`
-4. **Shared vocabulary and invariants:** `SHARED_FOUNDATION.md`
-5. **Operational analysis/development loop:** `PLAYBOOK.md`
-6. **Common analysis patterns:** `RECIPES.md`
-All roles begin with the auditable-transformation law in the operator guide,
-biologist guide, and playbook: scientific results must be recorded through
-engine contracts, while reports consume rather than create evidence.
-
-## Canonicality
-
-Do not create project-specific copies of these guides. Local projects may link
-to this directory and add data-specific constraints, but the engine operating
-model belongs here.
+The auditable-transformation law in the operator guide applies to every
+interface. A report should identify the retained inputs and decisions behind
+each claim. Verify those references when resuming an investigation.

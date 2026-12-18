@@ -1,5 +1,7 @@
 # Agent Engineer Onboarding
 
+scwbClient generates callable functions from the activated catalog. Pack authors own the argument descriptions, output meanings and installed examples. Follow the [documentation standard](../sdk/operation-packs/DOCUMENTATION.md) and check discovery, execution and readback after installation. Keep scientific logic in the pack.
+
 ## Op-first durable evidence policy
 
 Ad hoc analysis is permitted; unrecorded durable evidence is not. A capsule

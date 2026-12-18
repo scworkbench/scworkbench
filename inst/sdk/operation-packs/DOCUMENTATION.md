@@ -6,7 +6,7 @@ three pieces without knowing the method or loading example code.
 
 ## Write for a first analysis
 
-In `inst/scworkbench/operation-pack.json`, describe the question the operation
+In your pack’s [operation declaration](templates/current-R/inst/scworkbench/operation-pack.json), describe the question the operation
 answers, its method and the main limitation affecting interpretation. Keep the
 statistical choices in the declaration next to the runner they describe.
 

@@ -1,5 +1,7 @@
 # Checksummed cell-metadata import
 
+Close any writable scwbClient session with `wb$close()` before opening a core writer. After import, reopen the client and verify the field and the number of matched cells before using it.
+
 Use `wb_metadata_import()` to add ordinary externally supplied per-cell facts
 from a CSV or TSV to an existing bundle. The cell-ID column is always named
 explicitly. The importer verifies a structured `wb_source_input()` declaration

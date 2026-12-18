@@ -1,5 +1,7 @@
 # Core, operation packs, and the SDK
 
+For analysis in R, [scwbClient](AGENT_OPERATOR_GUIDE.md) exposes activated operations as functions. Core remains directly accessible. The [RNA map tutorial](RNA_MAP_TUTORIAL.md) uses both interfaces.
+
 scworkbench owns portable bundles, primitive contracts, authenticated access,
 sessions, atomic publication, provenance, and recipient inspection. Operation
 packs own scientific methods. Clients orchestrate those contracts; they do not

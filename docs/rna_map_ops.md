@@ -1,17 +1,20 @@
 # RNA Map Ops
 
+For a runnable scwbClient example, [fit two maps from one RNA matrix](../inst/onboarding/RNA_MAP_TUTORIAL.md). The reference below uses the direct core API.
+
 The independently installed `scwbRNA` operation pack supplies
 `scwbrna::matrix_log_normalize` and `scwbrna::hvg_select`; the
 `scwbRepresentation` pack supplies `scwbrepresentation::pca_fit`,
 `scwbrepresentation::umap_fit`, and `scwbrepresentation::umap_transform`.
 Core scworkbench supplies the generic authenticated slice, contained-model,
 staged publication, parameter-axis, promotion, and provenance boundaries. Pack
-installation is inert: activate each installed
-`inst/scworkbench/operation-pack.json` explicitly before execution.
+activation is process-local. For the calls below, load scworkbench and use
+`wb_operation_pack_load("scwbRNA")` and
+`wb_operation_pack_load("scwbRepresentation")`.
 
 Together they support a first-pass RNA map workflow for matrix-only bundles:
 
-```r
+```text
 RNA_counts -> matrix_log_normalize -> hvg_select -> pca_fit -> umap_fit
 ```
 

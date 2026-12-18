@@ -1,5 +1,7 @@
 # Agent Playbook
 
+For day-to-day work with scwbClient, start with the [operator guide](AGENT_OPERATOR_GUIDE.md). This reference covers verification, recovery and core administration.
+
 Operational workflow for reliable analysis and code changes.
 
 ## Auditable-Transformation Law
@@ -128,18 +130,16 @@ Extension boundary:
 - New scientific methods belong in operation packs through the SDK. Change core
   only when an authenticated primitive or generic capability is missing.
 
-## A. When Running Analysis
+## A. When running an analysis
 
-1. Verify inputs
-- Resolve required sets/matrix/space/namespace names.
-- Confirm coverage counts before expensive ops.
+Follow the [operator guide](AGENT_OPERATOR_GUIDE.md) for scwbClient.
+Check coverage and scale with the input history, inspect `wb$staged()`
+after each important step and inspect `wb$receipt()` after `wb$keep()`.
+A successful operation checkpoints the client's session. Only retained
+results travel with the portable bundle. To continue a checkpoint, preserve
+its workspace and use `wb$resume(workspace)`.
 
-2. Execute with session
-- Use `wb_session_new()` + `wb_session_run_op()` chain.
-- Keep notes fields meaningful.
-- Session outputs are staged and ephemeral until promotion. Inspect staged
-  matrices/spaces with `wb_session_view(session)`; do not expect them in the
-  portable bundle before promotion.
+The following instructions cover direct core session management.
 
 ### Long-running operation safety
 
@@ -249,16 +249,10 @@ Do not solve these in the client first.
 - Expose dangerous actions with preview + explicit confirmation.
 - Keep recursive/force modes explicit.
 
-## E. Quality Bar For Reports
+## E. Review a report
 
-Minimum:
-- Methods
-- Results
-- 2-3 plots
-- Artifact and run IDs
-- Caveats and next steps
-
-Preferred:
-- Alternative biological hypotheses
-- Confound checks proposed
-- Additional validation plan
+For each claim, trace the cited key to a retained result, check the run and
+inputs, and verify that the report describes the correct branch. Record the
+methods, exclusions and limitations needed to interpret it. Choose figures
+and exports appropriate to the question. For external delivery, run the
+recipient checks above.

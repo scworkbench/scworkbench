@@ -17,10 +17,15 @@ work=$(mktemp -d "$PWD/scworkbench.XXXXXX")
 singularity exec --cleanenv --bind "$work:/work" --pwd /work "$IMAGE" R --vanilla
 ```
 
-Follow [First analysis](inst/onboarding/FIRST_ANALYSIS.md) to create a
+For an existing bundle, [inspect it with scwbClient](inst/onboarding/AGENT_OPERATOR_GUIDE.md).
+The client is a separate R package. Check availability with
+`requireNamespace("scwbClient", quietly = TRUE)`. With the client and the
+RNA and representation packs installed, [make and revise an RNA map](inst/onboarding/RNA_MAP_TUTORIAL.md)
+to compare two branches on the same cells.
+
+With core alone, follow [First analysis](inst/onboarding/FIRST_ANALYSIS.md) to create a
 12-cell bundle and reopen it. The example uses only the core and runs on CPU.
 The bundle remains in the host directory printed by `echo "$work"` after R exits.
-[Make and revise an RNA map](inst/onboarding/RNA_MAP_TUTORIAL.md) uses additional packs.
 
 For a new installation, follow the [source and image instructions](containers/apptainer/DISTRIBUTION.md).
 [GitHub source checks](https://github.com/scworkbench/scworkbench/actions/workflows/source-checks.yml)

@@ -9,6 +9,12 @@ did not observe, control, sandbox, or scientifically validate the computation.
 A matching script/output hash is not replay-equivalence evidence. Declared
 runtime metadata is not engine-observed runtime attestation.
 
+If you used scwbClient, inspect `wb$receipt()` and `wb$history(ref)` for the
+retained inputs. A client key helps locate a result. Use the exact identifiers
+required by the capsule API when registering it. Close the client before
+opening the core writer. Exporting a graph or rendering a plot alone does
+not register a capsule.
+
 ## The op-first decision law
 
 1. Inspect registered operation, wrangler, and plotting contracts first.

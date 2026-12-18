@@ -5,7 +5,7 @@ second branch with PCA feature scaling disabled. Both maps remain available.
 This tutorial follows [First analysis](FIRST_ANALYSIS.md).
 
 Use the full scworkbench container, or an R environment with scworkbench,
-scwbRNA, scwbRepresentation, SeuratObject and SingleCellExperiment installed.
+scwbClient, scwbRNA, scwbRepresentation, SeuratObject and SingleCellExperiment installed.
 Run the blocks in order in a fresh R process with a writable working directory.
 The [operator guide](AGENT_OPERATOR_GUIDE.md) shows how to bind a writable
 parent directory when running in a container. No GPU or network is needed once
@@ -21,8 +21,6 @@ are not inputs to this workflow.
 
 ```r
 library(scworkbench)
-wb_operation_pack_load("scwbRNA")
-wb_operation_pack_load("scwbRepresentation")
 
 counts <- SeuratObject::LayerData(
   SeuratObject::pbmc_small, assay = "RNA", layer = "counts"
@@ -33,100 +31,82 @@ bundle_dir <- tempfile("scworkbench-pbmc-", tmpdir = getwd())
 b <- wb_bundle_from_sce(sce, bundle_dir, assays = "counts")
 counts_id <- wb_matrices(b)$matrix_id
 stopifnot(length(counts_id) == 1L)
-```
-
-## 2. Normalize once and select features
-
-Normalize each cell's counts to a total of 10,000 and apply `log1p`. Retain the
-normalized matrix by promoting the operation's summary. Select 50 variable
-genes from that matrix; the feature table will be the common input to both
-PCA fits.
-
-```r
-norm <- wb_session_run_op(wb_session_new(), b, "scwbrna::matrix_log_normalize",
-  inputs = list(matrix = counts_id, output_matrix_id = "pbmc_log",
-                scale_factor = 10000))
-saved_norm <- wb_session_promote_current(b, norm$session, outputs = "summary")
-s <- wb_session_discard(norm$session)
-
-hvg <- wb_session_run_op(wb_session_new(), b, "scwbrna::hvg_select",
-  inputs = list(matrix = "pbmc_log", n_features = 50L, method = "vst"))
-```
-
-## 3. Fit and retain the first map
-
-Pass the staged feature table to PCA, then pass the staged PCA coordinates to
-UMAP. The function below uses the same dimensions, UMAP settings and seed for
-both branches. Its arguments identify the feature table and the output spaces
-and specify whether PCA scales the features. Select the UMAP and feature table
-for promotion so the receipt gives you an explicit identifier to reuse.
-
-```r
-fit_map <- function(bundle, session, features, pca_id, umap_id, scale) {
-  pca <- wb_session_run_op(session, bundle, "scwbrepresentation::pca_fit",
-    inputs = list(matrix = "pbmc_log", features = features, n_components = 10L,
-                  center = TRUE, scale = scale, seed = 1L, space_id_out = pca_id))
-  wb_session_run_op(pca$session, bundle, "scwbrepresentation::umap_fit",
-    inputs = list(space = wb_ref_run(pca$run$run_id, "space"), dims = 1:10,
-                  n_neighbors = 10L, nn_method = "annoy",
-                  seed = 1L, space_id_out = umap_id))
-}
-
-original <- fit_map(b, hvg$session,
-  wb_ref_run(hvg$run$run_id, "selected_features"),
-  "pbmc_pca_scaled", "pbmc_umap_scaled", scale = TRUE)
-saved <- wb_session_promote_current(b, original$session, outputs = list(
-  wb_ref_run(hvg$run$run_id, "selected_features"),
-  wb_ref_run(original$run$run_id, "space_2d")
-))
-s <- wb_session_discard(original$session)
-feature_id <- saved$promoted$artifact_id[
-  saved$promoted$run_id == hvg$run$run_id &
-    saved$promoted$output == "selected_features"
-]
-stopifnot(length(feature_id) == 1L, !is.na(feature_id), nzchar(feature_id))
-original_map <- wb_space(b, "pbmc_umap_scaled")
 wb_close_bundle(b)
+```
+
+## 2. Choose the shared input
+
+We will vary one decision, whether PCA scales each gene. Hold the cells,
+normalization, feature selection, dimensions and random seeds fixed. Inspect
+the available inputs before fitting. Check the assay and its scale even when
+the client finds a compatible matrix.
+
+```r
+packs <- c("scwbRNA", "scwbRepresentation")
+wb <- scwbClient::scwb_open(bundle_dir, packs = packs)
+wb$inputs("matrix_log_normalize")
+wb$guide("pca_fit")$call
+norm <- wb$ops$scwbrna$matrix_log_normalize(
+  matrix = counts_id, output_matrix_id = "pbmc_log", scale_factor = 10000
+)
+hvg <- wb$ops$scwbrna$hvg_select(
+  matrix = norm$matrix, n_features = 50L, method = "vst"
+)
+```
+
+## 3. Keep the first map and the inputs for the next analyst
+
+The client passes references between operations. The feature table and
+normalized matrix will be reused. Give the two branches distinct space IDs.
+Names in `keep()` label the references returned to R. Save their full keys
+to identify the results after closing.
+
+```r
+fit_map <- function(client, matrix, features, label, scale) {
+  ops <- client$ops$scwbrepresentation
+  pca <- ops$pca_fit(matrix = matrix, features = features, n_components = 10L,
+                     center = TRUE, scale = scale, seed = 1L,
+                     space_id_out = paste0("pbmc_pca_", label))
+  map <- ops$umap_fit(space = pca$space, dims = 1:10, n_neighbors = 10L,
+                      nn_method = "annoy", seed = 1L,
+                      space_id_out = paste0("pbmc_umap_", label))
+  map$space_2d
+}
+first <- fit_map(wb, norm$matrix, hvg$selected_features, "scaled", TRUE)
+print(wb$staged())
+saved <- wb$keep(matrix = norm$matrix, genes = hvg$selected_features, map = first)
+print(wb$receipt())
+keys <- list(matrix = saved$matrix$key, genes = saved$genes$key, map = saved$map$key)
+original_map <- wb$load(saved$map)
+wb$close()
 ```
 
 ## 4. Reopen and change the PCA scaling choice
 
-Reuse the retained normalized matrix and feature table in a new session.
-Use distinct output IDs so the new PCA and UMAP are retained alongside, not
-in place of, the first branch.
+In a fresh R process, restore `bundle_dir`, `packs`, `keys` and the function
+above. The code here continues in the same R process so it can also check
+the original coordinates. Each open client needs its own references.
 
 ```r
-b <- wb_open_bundle(bundle_dir)
-revised <- fit_map(b, wb_session_new(),
-  wb_ref_artifact(feature_id, "selected_features"),
-  "pbmc_pca_unscaled", "pbmc_umap_unscaled", scale = FALSE)
-saved_revision <- wb_session_promote_current(b, revised$session, outputs = "space_2d")
-s <- wb_session_discard(revised$session)
-
-stopifnot(wb_finalize_recipient_bundle(b)$ready)
-wb_close_bundle(b)
+wb <- scwbClient::scwb_open(bundle_dir, packs = packs)
+genes <- wb$get(keys[["genes"]])
+print(wb$history(genes))
+second <- fit_map(wb, wb$get(keys[["matrix"]]), genes, "unscaled", FALSE)
+revision <- wb$keep(map = second)
+second_key <- revision$map$key
+wb$close()
 ```
 
-## 5. Inspect and plot both maps
-
-Read both spaces from a read-only handle. Check that the first map is
-unchanged and that the second map covers the same cells. Each UMAP has its own
-coordinate system: compare the maps as two retained outputs, not as evidence
-that one PCA setting is biologically preferable.
+## 5. Check the original and plot the two maps
 
 ```r
-recipient <- wb_open_bundle(bundle_dir, read_only = TRUE, validate = FALSE)
-stopifnot(wb_bundle_validation_report(bundle_dir, level = "recipient")$ok)
-scaled <- wb_space(recipient, "pbmc_umap_scaled")
-unscaled <- wb_space(recipient, "pbmc_umap_unscaled")
-stopifnot(
-  identical(scaled[c("cell_id", "x", "y")], original_map[c("cell_id", "x", "y")]),
-  identical(scaled$cell_id, unscaled$cell_id),
-  nrow(scaled) == 80L
-)
-print(wb_spaces(recipient))
-lineage <- wb_prov_bundle_dag(recipient)
-wb_close_bundle(recipient)
+wb <- scwbClient::scwb_open(bundle_dir, read_only = TRUE)
+scaled <- wb$load(wb$get(keys[["map"]]))
+unscaled <- wb$load(wb$get(second_key))
+stopifnot(identical(scaled, original_map), identical(scaled$cell_id, unscaled$cell_id),
+          nrow(scaled) == 80L, all(is.finite(unscaled$x)), all(is.finite(unscaled$y)))
+print(wb$history(wb$get(second_key)))
+wb$close()
 
 plot_file <- paste0(bundle_dir, "-maps.pdf")
 grDevices::pdf(plot_file, width = 8, height = 4)
@@ -145,3 +125,5 @@ either branch.
 
 ![Two PBMC UMAP scatterplots from the verified tutorial run: scaled PCA
 on the left and unscaled PCA on the right.](rna-map-preview.png)
+
+Each UMAP has its own coordinate system. A rotation or shift alone says nothing about which representation better supports a biological claim.

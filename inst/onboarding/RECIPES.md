@@ -1,12 +1,12 @@
 # Agent Recipes
 
-Canonical workflows as reusable patterns.
-
-Start with [SYSTEM_OVERVIEW.md](SYSTEM_OVERVIEW.md). Install and explicitly
-activate the named packs in each process before using these recipes; a standard
-profile installation alone does not change the catalog. Inspect
-`wb_op_interface()` for exact input names, defaults, outputs, and dependencies.
-These patterns are not a substitute for that live interface.
+For a runnable example, follow the [RNA map tutorial](RNA_MAP_TUTORIAL.md).
+For the patterns below, open your bundle as described in the
+[operator guide](AGENT_OPERATOR_GUIDE.md). Activate the named pack with
+`scwb_open(path, packs = ...)` after loading scwbClient, or add it to an
+open client with `wb$refresh("scwbStatistics")` for example. Use `wb$guide(operation)$call` to see
+which choices remain. With core alone use `wb_operation_pack_load()`
+and `wb_op_interface()`.
 
 ## 0. Mount a Bundle in a Container
 
@@ -41,54 +41,62 @@ singularity exec --cleanenv \
   '
 ```
 
-## 1. DE Between Two Sets
+## 1. Compare two cell populations
 
-Inputs:
-- `matrix` (e.g. `RNA_counts`)
-- `group_a` and `group_b` (`set:<name>`)
+Activate `scwbStatistics`. Inspect `wb$inputs("de_wilcox")` and
+`wb$guide("de_wilcox")`. Check the expression scale, which group defines
+the direction of change, membership, sample balance and the unit of
+replication. For two existing named sets and a suitable matrix, the call
+has this form. Replace all three IDs before running it.
 
-Pattern:
-1. Activate `scwbStatistics`, then use `wb_session_run_op(..., op_name = "scwbstatistics::de_wilcox", inputs = list(matrix=..., group_a=..., group_b=...))`.
-2. Promote `de_table`
-3. Export DE table + volcano + MA plot
+```r
+de <- wb$ops$scwbstatistics$de_wilcox(
+  matrix = "logrna", group_a = "set:treated", group_b = "set:control"
+)
+print(wb$staged())
+```
 
-## 2. Pathway Enrichment From DE
+Check the output names and the multiple-testing correction. Retain the
+table you report and record its full key. A cell-level comparison alone
+cannot establish reproducibility across donors.
 
-Inputs:
-- DE `feature_table`
-- namespace (e.g. `bcell_gsea`)
+## 2. Explore pathways
 
-Pattern:
-1. Build query table from significant genes (or top-N policy).
-2. Activate `scwbGenePrograms`, then run `scwbgeneprograms::pathway_enrich` for up and down branches.
-3. Promote pathway outputs.
-4. Plot top pathways (`-log10(adj p)` bars).
+Activate `scwbGenePrograms` and inspect `wb$guide("pathway_enrich")`.
+Verify gene identifiers, the tested background and the definition of each
+gene list. Record how you selected genes and whether you separated the
+two directions. A ranked enrichment analysis uses a different input.
+Search the catalog for `"gsea"` with the relevant pack activated.
 
-## 3. Cluster -> Markers -> Pathways
+## 3. Cluster and inspect markers
 
-Pattern:
-1. Activate `scwbRepresentation`; run `scwbrepresentation::leiden` on selected space.
-2. Activate `scwbStatistics`; run `scwbstatistics::markers_topn` with cluster vector.
-3. Per-cluster pathway enrichment using selected namespace.
-4. Emit summary manifest and pathway-per-cluster table.
+With `scwbRepresentation`, inspect `wb$guide("leiden", from = pca)`
+where `pca` is a space reference. Record which dimensions, neighbor settings
+and seed were used. With `scwbStatistics`, inspect `wb$guide("markers_topn")`.
+Check that the cluster vector and expression matrix cover the same cells.
+Use `wb$plot(map, color_by = groups)` and
+`wb$dotplot(matrix, features, group_by = groups)` with your own references.
+The plots use the supplied values. Verify the matrix scale and missing
+observations before comparing groups. Save the input keys and plot settings
+alongside exported figures.
 
-## 4. Neighbor-Based Pseudobulk
+## 4. Diagnose an empty neighbor search
 
-Pattern:
-1. Activate `scwbRepresentation`, then run
-   `scwbrepresentation::knn_neighbors` or
-   `scwbrepresentation::knn_pseudobulk` using latent space.
-2. Optional candidate pool defaults to all cells.
-3. Promote pseudobulk table + neighbor diagnostics.
+With `scwbRepresentation`, inspect `wb$help("knn_neighbors")`.
+When `include_query = FALSE`, **all query cells** are excluded from the
+candidate pool. If all cells are queries, this can leave no candidates.
+Use `include_query = TRUE` for overlapping populations and check for
+self matches. For pseudobulk, inspect `wb$guide("knn_pseudobulk")` and
+verify the aggregation and candidate population separately.
 
-## 5. Reporting Bundle
+## 5. Hand off a decision
 
-Always emit:
-- `report.md`
-- `report.html`
-- `analysis_script.R`
-- `run_context.json`
-- `dag_nodes.csv` + `dag_edges.csv`
+Record the result key, run ID, population, assumptions and unresolved
+question. Include a script or figure when it helps the next reader.
+A saved PDF does not update when another branch is retained. Use
+[analysis capsules](ANALYSIS_CAPSULES.md) to associate a decision or a
+custom report with its exact inputs. Check the recorded keys against
+`wb$results()` and `wb$history(wb$get(key))` on reopening.
 
 ## 6. Set Recovery
 

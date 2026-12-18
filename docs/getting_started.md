@@ -5,13 +5,14 @@ contracts and links only to maintained material.
 
 ## Start by Role
 
-- **Analyst or operator:** run [First analysis](../inst/onboarding/FIRST_ANALYSIS.md) to create and continue a small bundle, then [Make and revise an RNA map](../inst/onboarding/RNA_MAP_TUTORIAL.md) to compare two retained PCA/UMAP branches on real counts. Use the [system overview](../inst/onboarding/SYSTEM_OVERVIEW.md) and [operator guide](../inst/onboarding/AGENT_OPERATOR_GUIDE.md) when moving to your own data.
+- **Existing analysis** — [open a bundle with scwbClient](../inst/onboarding/AGENT_OPERATOR_GUIDE.md), inspect saved results and resume an unfinished checkpoint or branch from a retained result.
+- **New analysis** — run [First analysis](../inst/onboarding/FIRST_ANALYSIS.md) to create and continue a small bundle, then [Make and revise an RNA map](../inst/onboarding/RNA_MAP_TUTORIAL.md) to compare two retained PCA/UMAP branches on real counts. Use the [system overview](../inst/onboarding/SYSTEM_OVERVIEW.md) and [operator guide](../inst/onboarding/AGENT_OPERATOR_GUIDE.md) when moving to your own data.
 - **Pack author:** start with the [Operation Pack SDK](operation_pack_sdk.md). Scaffold a current R pack, declare primitive exchange, implement the calculation, and test the installed lifecycle. Do not copy engine internals from an official pack.
 - **Engine developer:** read [extension engineering](extension_engineering.md) and [source ownership](source_ownership.md). Add core authority only when an existing primitive/capability cannot express the exchange.
 - **Recipient:** use [recipient audit](recipient_audit.md). Inspection is pack-free; running or replaying a method is not.
 
 The [distribution manifest](../inst/distribution/README.md) records the packs shipped together.
-Load the packs your analysis needs with `wb_operation_pack_load()`.
+Choose trusted packages with the `packs` argument to `scwbClient::scwb_open()` or activate them directly with `wb_operation_pack_load()`.
 Dataset-specific collaborator workflows belong in their project documentation,
 not in generic package onboarding.
 

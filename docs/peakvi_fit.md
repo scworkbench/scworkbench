@@ -13,7 +13,28 @@ contained model tree and fit summary. The fitted space ID is allocated by
 core; it is not a caller-overwritable legacy `space_id_out`. The pack accepts
 CPU execution by default; explicit `use_gpu = TRUE` requires one visible,
 usable CUDA device and fails without it. Fit and projection summaries record
-requested and observed devices. `batch_key` remains restricted to null.
+requested and observed devices.
+
+## Batch conditioning and projection
+
+With scwbLatent 0.1.7, `batch_key` can name a categorical cell metadata
+field. Omit it for an unbatched fit. Check that the selected cells have
+nonblank labels and that the field represents the intended source of
+variation. If condition and batch coincide, conditioning may remove signal
+of interest. Inspect the fit summary for the field name and fitted level count.
+
+A frozen projection uses the same field and can contain a subset of the
+fitted levels. Unknown levels and missing labels are rejected. For a model
+trained without batches, leave the field unset. The projection summary
+counts fitted categories even when the query uses fewer levels.
+
+With scwbClient, open a bundle with `packs = "scwbLatent"` and inspect
+`wb$guide("peakvi_fit")` and `wb$guide("peakvi_project")`. Check the
+installed version with `packageVersion("scwbLatent")` when revisiting an
+older analysis. The installed example includes a two-batch fit and a
+single-batch query.
+
+## Model reuse
 
 `scwblatent::peakvi_project` consumes an authenticated promoted model and
 disjoint query-matrix cells, then publishes an immutable query latent space

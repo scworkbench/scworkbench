@@ -1,31 +1,102 @@
-# scworkbench Agent Operator Guide
+# Running an analysis with scworkbench
 
-Read [SYSTEM_OVERVIEW.md](SYSTEM_OVERVIEW.md) for the current core-plus-packs
-architecture, distribution activation, SDK, and supported backend boundaries.
-Opening a bundle and installing a pack do not activate scientific operations.
-Use qualified names from the process-local catalog; activate only trusted packs.
+Use **scwbClient** for discovery, execution, plots and handoffs when it is
+installed. Core creates or imports bundles and owns the scientific record.
+The same bundle works through either interface. To check your installation,
+run `requireNamespace("scwbClient", quietly = TRUE)`. With core alone, start
+with [First analysis](FIRST_ANALYSIS.md).
 
-## Inspect an operation before running it
+## Inspect an existing project
 
-If scwbClient is installed, open an existing bundle with the trusted packs
-you intend to use. For example, inspect a two-group comparison without
-creating a working session.
+Start a fresh R process. Replace the path below and choose trusted installed
+packs for your question from the [pack table](SYSTEM_OVERVIEW.md).
+You can omit `packs` to inspect retained results without activating a method.
+An installed package becomes available for computation when activated.
+Activation runs package code and lasts for the R process.
 
 ```r
-wb <- scwbClient::scwb_open("example.bundle", packs = "scwbStatistics", read_only = TRUE)
-wb$search("Wilcoxon")
-g <- wb$guide("scwbstatistics::de_wilcox")
-g$call
-if (!is.null(g$example)) cat(readLines(g$example$path), sep = "\n")
+path <- "example.bundle"
+packs <- c("scwbRNA", "scwbRepresentation")
+wb <- scwbClient::scwb_open(path, packs = packs, read_only = TRUE)
+print(wb$summary())
+print(wb$results())
+print(wb$history())
+print(wb$sessions())
+print(wb$search("pca"))
+print(wb$inputs("pca_fit"))
+wb$help("pca_fit")
+guide <- wb$guide("pca_fit")
+print(guide$call)
+if (!is.null(guide$example)) cat(readLines(guide$example$path), sep = "\n")
 wb$close()
 ```
 
-Check the matrix scale, group membership, cell coverage and output meaning
-before choosing values. A candidate of the correct type can still be unsuitable.
-Pack examples create separate temporary bundles. Inspect a script before running
-it in a fresh R process. For the core API, activate the pack with
-`scworkbench::wb_operation_pack_load("scwbStatistics")` and inspect
-`scworkbench::wb_op_interface("scwbstatistics::de_wilcox")`.
+Read the assay, scale, cell population and upstream decisions before choosing
+an input. A suggested input has a matching type. Its scientific suitability
+is your decision. Review examples before running them separately. Discovery
+does not run them. If a method is missing, check the owning package, activate
+it with `wb$refresh("scwbRepresentation")` on an open client, and search
+again. Reacquire functions after a refresh. Use qualified operation names
+such as `scwbrepresentation::pca_fit` to resolve ambiguous short names.
+
+## Run, check and retain a result
+
+[Make and revise an RNA map](RNA_MAP_TUTORIAL.md) is a runnable example
+from raw counts through two saved branches. For an existing project, follow
+the same sequence.
+
+1. Close the inspection client. Reopen a writable working copy with
+   `wb <- scwbClient::scwb_open(path, packs = packs)`. Keep the parent
+   directory writable. The default checkpoint location is `paste0(path, ".sessions")`.
+2. Use the exact field names shown by `wb$guide()`. Call the method under
+   `wb$ops` using its registered namespace. Core operations live under
+   `wb$ops$core`. A call such as `fit <- wb$ops$scwbrepresentation$pca_fit(matrix = "logrna", n_components = 5L, seed = 1L)`
+   assumes you verified a normalized matrix with ID `logrna`.
+3. Inspect `wb$staged()`. Pass a named output such as `fit$space` to the
+   next operation. Use `wb$suggest(from = fit$space)` for candidates and
+   `wb$plot(fit$space)` for a visual check with ggplot2. Check cell coverage
+   and parameters before continuing. Loading a large space can use substantial memory.
+4. Keep selected results together, for example `saved <- wb$keep(pca = fit$space)`.
+   Check `wb$receipt()` for dependencies and skipped outputs. Keeping ends
+   the active session. To preserve two alternatives, give their outputs
+   distinct IDs and select both before ending the session, or retain the
+   first and start a new branch from its shared inputs.
+5. Record `saved$pca$key` and the reason for choosing it. Close with
+   `wb$close()`. After reopening, use `ref <- wb$get(key)` with the recorded
+   key, inspect `wb$history(ref)` and verify the result with `wb$load(ref)`.
+   A reference belongs to the client that created it. The label `pca` in
+   `keep()` only names the returned list entry.
+
+## Resume unfinished work
+
+A checkpoint lets another process continue unfinished work while the
+workspace remains available. A portable bundle alone carries retained
+results. For a handoff, specify which of those two situations applies.
+
+- **Retained result.** Give the next analyst the bundle, full result keys,
+  relevant run IDs, assumptions and unresolved questions. Check the keys
+  and their histories against the bundle before relying on a written note.
+- **Open investigation.** Preserve the working bundle, session directory and
+  link targets together. Keep the same mounted paths for absolute links.
+  Reopen with compatible packs, inspect `wb$sessions()` and choose the
+  intended workspace explicitly. Call `wb$resume(workspace)`, then inspect
+  `wb$staged()` and recover references with `wb$get(key)`. Closing alone
+  leaves the checkpoint available. Avoid concurrent writers.
+- **Interrupted run.** Inspect the error and `wb$summary()$paused`. If a
+  save may have completed, check the retained results and history before
+  retrying. Use `wb$resume()` to revalidate a paused checkpoint. Resolve
+  the cause before repeating a call. See [the playbook](PLAYBOOK.md) for
+  recovery and recipient checks.
+
+## When to use core directly
+
+For source import, metadata, adoption, capsule registration, validation or
+explicit session control, use the public core APIs below. Close any writable
+client before opening another writer. After a core mutation, reopen the
+client and inspect the new state. For a Python-backed operation, inspect
+the pack's runtime requirements. The client calls its registered method
+through the same interface as other packs.
+
 
 ## Op-first durable evidence policy
 
@@ -35,21 +106,6 @@ five-step op-first decision law and minimum-custom-surface rule in
 normalization, PCA, UMAP, scVI, differential expression, and other catalogued
 methods remain registered operations; capsules are only externally executed,
 question-specific terminal evidence and registration is never replay proof.
-
-## Purpose
-
-This guide onboards any capable AI agent, script-driven assistant, or
-interactive computational operator to scworkbench. It is independent of the
-agent platform, the scientific domain, the bundle contents, and the user's
-question.
-
-scworkbench is not an agent and does not decide what science to perform. It is
-the persistent computational substrate on which an operator works: a portable
-bundle with typed scientific objects, explicit operations, promoted results,
-and inspectable provenance.
-
-Use this guide when you receive a bundle and a scientific task for the first
-time.
 
 ## The Operating Model
 
@@ -124,7 +180,7 @@ hidden analysis. Cosmetic report formatting is exempt, but any computation
 that changes a scientific value, membership, test, or
 interpretation-relevant summary must be an auditable engine transformation.
 
-## First Contact With a Bundle
+## Core reference and container setup
 
 Before asking a biological question, establish what the bundle actually
 contains.
@@ -182,7 +238,7 @@ singularity exec --cleanenv \
 
 ### 1. Open and inspect
 
-Use the supported client for your environment. In R, the minimal pattern is:
+Use the supported client for your environment. For direct core access in R, load `library(scworkbench)` first.
 
 ```r
 b <- wb_open_bundle("/path/to/bundle", read_only = TRUE, validate = TRUE)
@@ -236,10 +292,10 @@ Discover capabilities from the engine:
 
 ```r
 wb_list_ops()
-wb_op_interface("operation_name", bundle = b)
+wb_op_interface("metadata_cell_vector", bundle = b)
 ```
 
-`operation_name` is a placeholder: choose a name from the active catalog,
+For other methods choose a name from the active catalog,
 including its namespace for pack operations. Activate the required trusted
 pack explicitly with `wb_operation_pack_load()` before discovery/execution;
 an installed pack or an old SIF does not acquire new operations automatically.
@@ -249,7 +305,7 @@ parameters, outputs, runtime requirements, and promotion behavior. Semantic
 catalog/search clients may assist discovery, but the operation interface is the
 final execution contract.
 
-Supply every operation input and parameter exclusively through the named
+For direct calls to `wb_session_run_op()`, supply operation inputs and parameters through the named
 `inputs` list. `wb_session_run_op(..., top_n = 3)` is rejected; use
 `inputs = list(..., top_n = 3)` so the complete execution contract is visible
 and recorded with the run.
@@ -279,7 +335,7 @@ valid merely because it exists in a bundle. Inspect its source, membership,
 coverage, and provenance. When biology is ambiguous, state the ambiguity and
 propose a bounded analysis or request human judgment.
 
-## Execution Loop
+## Explicit sessions through core
 
 Use `wb_session_new()` only for bounded, cheaply repeatable work. For scVI,
 PeakVI, large embeddings, and any chain that is expensive to repeat, use
@@ -302,18 +358,17 @@ they are unavoidable source facts.
 
 ### 2. Create an explicit session
 
-In R, use the session API for connected analysis steps:
+For a writable bundle `b` with a numeric cell metadata column named `score`, start a short core session as follows.
 
 ```r
 s <- wb_session_new()
 result <- wb_session_run_op(
   session = s,
   bundle = b,
-  op_name = "operation_name",
-  inputs = list(
-    # operation-specific inputs and parameters from wb_op_interface()
-  ),
-  notes = "Scientific purpose and decision context"
+  op_name = "metadata_cell_vector",
+  inputs = list(source_column = "score", vector_name = "review_score",
+                value_type = "continuous", min_cells = 1L),
+  notes = "Inspect the existing numeric score column"
 )
 s <- result$session
 ```
@@ -350,11 +405,11 @@ Promotion turns selected session outputs into reusable artifacts and writes a
 provenance snapshot:
 
 ```r
-wb_session_promote_current(
+receipt <- wb_session_promote_current(
   bundle = b,
   session = s,
-  outputs = c("terminal_output"),
-  name_prefix = "analysis_name",
+  outputs = "vector",
+  name_prefix = "score_review",
   created_by = "operator",
   fail_fast = TRUE
 )
@@ -452,7 +507,7 @@ New generic capability should normally enter the engine as one of:
 | Error | Correct approach |
 | --- | --- |
 | Querying SQLite or files directly | Use getters and artifact APIs. |
-| Guessing operation names/parameters | Use `wb_list_ops()` and `wb_op_interface()`. |
+| Guessing operation names/parameters | Use `wb$search()` and `wb$guide()`, or core’s `wb_op_interface()`. |
 | Feeding an artifact id where a primitive reference is required | Follow the interface's accepted reference shape. |
 | Reusing a model with unrelated pseudotime or lineage weights | Use fit-family-compatible artifacts only. |
 | Replacing a map after changing an upstream setting | Create a named sibling branch. |

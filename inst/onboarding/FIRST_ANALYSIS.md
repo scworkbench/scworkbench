@@ -1,5 +1,7 @@
 # First analysis: continue from a bundle
 
+This walkthrough teaches the direct core API. For scwbClient, start with the [RNA map tutorial](RNA_MAP_TUTORIAL.md). To inspect the finished example through either interface, keep the bundle path printed by `print(bundle_dir)`.
+
 Create a bundle, stage two operations, and retain their results. Then reopen
 the bundle and use a retained score to define a new cell set. The example uses
 12 synthetic cells and scworkbench core: no downloads, GPU, Python or operation
@@ -108,6 +110,7 @@ stopifnot(setequal(high_cells, paste0("c", 7:12)))
 print(high_cells)
 lineage <- wb_prov_bundle_dag(recipient)
 wb_close_bundle(recipient)
+print(bundle_dir)
 ```
 
 You continued from a saved result without recomputing it, and checked that

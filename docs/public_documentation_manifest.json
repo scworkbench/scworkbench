@@ -585,6 +585,17 @@
       "installed_relative_path": "protocol/pybench-op-v2.schema.json"
     },
     {
+      "path": "inst/sdk/operation-packs/DOCUMENTATION.md",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/sdk/operation-packs/DOCUMENTATION.md",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "sdk/operation-packs/DOCUMENTATION.md"
+    },
+    {
       "path": "inst/sdk/operation-packs/FAMILY_IO.md",
       "class": "public_canonical",
       "audience": "public",
@@ -684,6 +695,17 @@
       "installed_relative_path": "sdk/operation-packs/REFERENCE_CONTEXT.md"
     },
     {
+      "path": "inst/sdk/operation-packs/run_example.R",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/sdk/operation-packs/run_example.R",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "sdk/operation-packs/run_example.R"
+    },
+    {
       "path": "inst/sdk/operation-packs/scripts/current_graph_tutorial.R",
       "class": "public_canonical",
       "audience": "public",
@@ -759,6 +781,28 @@
       "source_tarball": true,
       "installed_package": true,
       "installed_relative_path": "sdk/operation-packs/templates/current-R/DESCRIPTION"
+    },
+    {
+      "path": "inst/sdk/operation-packs/templates/current-R/inst/examples/scale.R",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/sdk/operation-packs/templates/current-R/inst/examples/scale.R",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "sdk/operation-packs/templates/current-R/inst/examples/scale.R"
+    },
+    {
+      "path": "inst/sdk/operation-packs/templates/current-R/inst/scworkbench/examples.tsv",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/sdk/operation-packs/templates/current-R/inst/scworkbench/examples.tsv",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "sdk/operation-packs/templates/current-R/inst/scworkbench/examples.tsv"
     },
     {
       "path": "inst/sdk/operation-packs/templates/current-R/inst/scworkbench/operation-pack.json",
