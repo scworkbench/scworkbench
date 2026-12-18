@@ -62,3 +62,49 @@
   if (length(problems)) stop(paste(problems, collapse = "\n"), call. = FALSE)
   list(passed = TRUE, operations = length(ids), examples = length(parsed))
 }
+
+# Read declarative method notes at static check and registration, without
+# executing pack code or extending the executable operation contract.
+.wb_pack_methods <- function(root, manifest) {
+  path <- file.path(root, "scworkbench", "methods.json")
+  if (!file.exists(path)) return(list())
+  local_file <- function(file) {
+    resolved <- normalizePath(file, winslash = "/", mustWork = TRUE)
+    if (!startsWith(resolved, paste0(normalizePath(root, winslash = "/"), "/")) ||
+        !utils::file_test("-f", resolved))
+      stop("Expected an ordinary method documentation file inside the pack.")
+    resolved
+  }
+  path <- local_file(path)
+  text <- readChar(path, nchars = file.info(path)$size, useBytes = TRUE)
+  .wb_operation_pack_v2_assert_strict_json(text)
+  notes <- jsonlite::parse_json(text, simplifyVector = FALSE)
+  ids <- vapply(manifest$operations, `[[`, "", "qualified_name")
+  if (!is.list(notes) || !length(notes) || is.null(names(notes)) ||
+      !all(names(notes) %in% ids))
+    stop("methods.json must map qualified pack operations to method records.")
+  index <- local_file(file.path(root, "scworkbench", "examples.tsv"))
+  entries <- strsplit(readLines(index, warn = FALSE, encoding = "UTF-8"), "\t", fixed = TRUE)
+  fields <- c("purpose", "assumptions", "algorithm", "definition", "outputs",
+              "computation", "reproducibility", "compatibility", "limitations", "references")
+  scalar <- function(s) is.character(s) && length(s) == 1L && !is.na(s) &&
+    nzchar(trimws(s)) && !grepl("^(TODO|TBD|MISSING)\\b", trimws(s), ignore.case = TRUE)
+  for (id in names(notes)) {
+    record <- notes[[id]]
+    if (!is.list(record) || !setequal(names(record), c(fields, "capabilities")) ||
+        !all(vapply(record[fields], scalar, logical(1))))
+      stop("Invalid or missing method documentation fields for ", id)
+    caps <- record$capabilities
+    if (!is.list(caps) || !length(caps) || is.null(names(caps)) ||
+        !all(grepl("^[a-z][a-z0-9_]*$", names(caps))) ||
+        !all(vapply(caps, scalar, logical(1))))
+      stop("Invalid method capabilities for ", id)
+    entry <- Filter(function(row) length(row) == 3L && row[[1L]] == id, entries)
+    if (length(entry) != 1L || !grepl("^[A-Za-z0-9_-]+[.]R$", entry[[1L]][2L]))
+      stop("Index exactly one installed method example for ", id)
+    file <- entry[[1L]][2L]
+    local_file(file.path(root, "examples", file))
+    notes[[id]]$example <- file
+  }
+  notes
+}

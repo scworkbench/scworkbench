@@ -173,6 +173,7 @@ wb_operation_pack_check <- function(path, level = c("static", "installed", "cont
     if (!identical(validated$manifest$package$name, dcf[[1L, "Package"]]) ||
         !identical(validated$manifest$package$version, dcf[[1L, "Version"]]))
       stop("DESCRIPTION and manifest package/version differ.")
+    .wb_pack_methods(file.path(path, "inst"), validated$manifest)
     validated
   }, error = identity)
   if (inherits(validate, "error")) {

@@ -14,6 +14,8 @@ wb_op_interface(op_name, bundle = NULL)
 \value{
 A JSON-serializable interface list containing title, intent, typed
 inputs, parameters, declared primitive outputs, and chunking metadata.
+A pack may provide a \code{method} list of scientific notes, named capabilities
+and an installed example filename. Omitted metadata means unknown support.
 }
 \description{
 JSON-serializable description of inputs/params/outputs.
