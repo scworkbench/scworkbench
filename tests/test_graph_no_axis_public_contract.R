@@ -39,6 +39,28 @@ test_graph_no_axis_public_lifecycle_contract <- function() {
   session <- result$session
   promoted <- wb_session_promote_current(bundle, session, outputs = "result")
   id <- as.character(promoted$promoted$artifact_id[[1L]])
+  # A graph-backed decision must survive relocation and read-only validation.
+  policy <- function() list(DBI::dbGetQuery(bundle$con, "PRAGMA temp_store;"),
+                            DBI::dbGetQuery(bundle$con, "PRAGMA cache_size;"))
+  before <- policy()
+  script <- file.path(root, "render.R")
+  report <- file.path(root, "note.md")
+  writeLines('writeLines("Keep this graph", "note.md")', script)
+  writeLines("Keep this graph", report)
+  note <- wb_capsule_register(bundle, "Retain the graph",
+    inputs = list(graph = wb_ref_entity("artifact", id)), script = script,
+    outputs = list(report = list(path = report, role = "report", media_type = "text/markdown")),
+    purpose = "dataset_specific_reporting", family_hint = "decision_note",
+    rationale = "Keep the evidence for the selected graph",
+    catalog_review = list(catalog_identity = "scworkbench.operation_catalog",
+      catalog_version = as.character(utils::packageVersion("scworkbench")),
+      reviewed_at = "2026-12-18T12:00:00Z", decision = "retain_as_capsule"))
+  stopifnot(identical(note$inputs$entity_id, id), identical(policy(), before),
+            !RSQLite::sqliteIsTransacting(bundle$con))
+  bad <- try(.wb_capsule_inputs_prepare(bundle, list(graph = wb_ref_entity("artifact", id),
+    absent = wb_ref_entity("artifact", "absent"))), silent = TRUE)
+  stopifnot(inherits(bad, "try-error"), identical(policy(), before),
+            !RSQLite::sqliteIsTransacting(bundle$con))
   info <- wb_art_graph_info(bundle, id)
   stopifnot(info$component_counts$nodes == "3", info$component_counts$bindings == "0",
     length(wb_cells(bundle, "all")) == 0L, nrow(wb_matrices(bundle)) == 0L,

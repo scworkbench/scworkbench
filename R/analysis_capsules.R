@@ -152,13 +152,24 @@ wb_ref_entity <- function(entity_kind, entity_id) {
   # One SQLite read snapshot, including any caller-owned uncommitted state.
   # SAVEPOINT does not commit or roll back the caller's transaction. Every pass
   # builds its own graph and independently observes each selected payload.
+  # Observing a graph may require disk-backed sorting. SQLite forbids
+  # switching temp_store under the savepoint. Reserve the existing graph
+  # policy first and restore only after release (including error rollback).
+  con <- bundle$con
+  if (!RSQLite::sqliteIsTransacting(con) &&
+      .wb_table_exists(con, "artifact_graph_meta") &&
+      nrow(DBI::dbGetQuery(con, "SELECT 1 FROM artifact_graph_meta LIMIT 1;")) &&
+      !nrow(DBI::dbGetQuery(con, "SELECT 1 FROM sqlite_temp_master LIMIT 1;"))) {
+    restore <- .wb_graph_scoped_connection_budget(con, .wb_graph_effective_budgets(con))
+    on.exit(restore(), add = TRUE)
+  }
   scope <- "scwb_capsule_inputs"
   DBI::dbExecute(bundle$con, paste0("SAVEPOINT ", scope, ";"))
   active <- TRUE
   on.exit(if (active) {
     try(DBI::dbExecute(bundle$con, paste0("ROLLBACK TO ", scope, ";")), silent = TRUE)
     try(DBI::dbExecute(bundle$con, paste0("RELEASE ", scope, ";")), silent = TRUE)
-  }, add = TRUE)
+  }, add = TRUE, after = FALSE)
   changes <- DBI::dbGetQuery(bundle$con, "SELECT CAST(total_changes() AS TEXT) n;")$n
   refs <- force(refs)
   graph <- NULL
