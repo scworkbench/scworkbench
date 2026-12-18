@@ -84,3 +84,45 @@ Check the presentation in a client with the pack activated. Read
 `g$call` and the script at `g$example$path`. Verify that a reader could supply
 the choices from the descriptions alone. Include a regression test for any
 failure that led to a new constraint or example.
+
+## Describe a scientific method
+
+For any subset of your operations, add `inst/scworkbench/methods.json`.
+Use qualified names as keys. Each record requires all ten text fields below
+and a nonempty object of named string capabilities. The SDK and installed
+pack loader validate these records. A pack without this file remains valid.
+The file contributes to the installed pack identity alongside examples.
+Changing notes does not change the runner or its operation declaration.
+
+```json
+{
+  "example::scale_matrix": {
+    "purpose": "Multiply every matrix value by one factor.",
+    "assumptions": "Use numeric values and a finite multiplier.",
+    "algorithm": "Scalar multiplication in R.",
+    "definition": "Each output equals the corresponding input times the multiplier.",
+    "outputs": "A matrix with the original feature and cell axes.",
+    "computation": "Process blocks of columns on CPU.",
+    "reproducibility": "No random sampling.",
+    "compatibility": "Preserves input units for a dimensionless multiplier.",
+    "limitations": "Does not center features or standardize variance.",
+    "references": "R base Arithmetic documentation.",
+    "capabilities": {"transformation": "scaling"}
+  }
+}
+```
+
+Declare a single unambiguous value per capability. Use lowercase keys beginning
+with a letter and containing letters, digits or underscores. Reuse existing
+terms such as `test`, `fold_change` and `distance` for equivalent methods.
+Omit uncertain capabilities. Explicitly describe formulas, input scales,
+correction populations, tie breaking, and differences from common conventions
+where relevant. Keep configurable defaults in the parameter schema. Verify
+claims against the runner and a small worked comparison.
+
+After activation, call `wb_op_interface("example::scale_matrix")$method`.
+The returned list includes `example`, the installed filename resolved from
+`examples.tsv`. Find it with `system.file("examples", method$example,
+package = package_name)` after assigning the list to `method`. The client
+can display the notes without executing that example. An absent method or
+capability means the pack makes no claim about it.

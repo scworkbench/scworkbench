@@ -455,6 +455,7 @@
     identical(names(formals(f)), c("readers", "writers", "params", "context")),
     "OPERATION_PACK_ENTRY_POINT_INVALID", "Runner requires readers, writers, params, context.")
   content <- .wb_operation_pack_v2_content_identity(context$installed_path)
+  methods <- .wb_pack_methods(context$installed_path, manifest)
   defs <- stats::setNames(lapply(manifest$operations, function(op)
     .wb_operation_pack_v2_id("scworkbench.operation.definition", op)), expected)
   mid <- .wb_operation_pack_v2_id("scworkbench.operation.declaration", manifest)
@@ -495,6 +496,7 @@
     op$replay_equivalence <- stats::setNames(lapply(op$outputs, function(x) if (x$kind == "model_ref") "loadable_reference" else if (x$kind == "graph") "exact_graph_descriptor" else "exact_canonical_value"), vapply(op$outputs, `[[`, character(1), "name"))
     attr(op, "current_contract") <- TRUE
     definition <- .wb_operation_pack_v2_catalog_definition(op)
+    definition$method <- methods[[op$qualified_name]]
     definition$current_definition <- op
     definition$replay_equivalence <- op$replay_equivalence
     # A table summary of reference spaces consumes their complete axes.

@@ -169,6 +169,28 @@ test_operation_pack_sdk_documentation <- function() {
   manifest <- jsonlite::read_json(project$manifest)
   result <- wb_operation_pack_check(path)
   stopifnot(isTRUE(result$checks$documentation$passed))
+  # Method notes are optional and use the same validated example index.
+  method_file <- file.path(path, "inst", "scworkbench", "methods.json")
+  id <- manifest$operations[[1L]]$qualified_name
+  example <- list(purpose="Scale a matrix.", assumptions="Numeric values.",
+    algorithm="Scalar multiplication.", definition="y = x * scale.",
+    outputs="Scaled values.", computation="Chunked reads.",
+    reproducibility="No random sampling.", compatibility="Scalar scaling.",
+    limitations="No centering.", references="R Arithmetic help.",
+    capabilities=list(transformation="scaling"))
+  save_note <- function(record, key=id) {
+    jsonlite::write_json(stats::setNames(list(record), key), method_file, auto_unbox=TRUE)
+    wb_operation_pack_check(path)$qualified
+  }
+  stopifnot(isTRUE(save_note(example)))
+  read_methods <- getFromNamespace(".wb_pack_methods", "scworkbench")
+  note <- read_methods(file.path(path, "inst"), manifest)[[id]]
+  stopifnot(identical(note$example, "scale.R"), identical(note$capabilities, example$capabilities))
+  stopifnot(!save_note(example, "unknown::operation"),
+    !save_note(example[-1L]), !save_note(utils::modifyList(example, list(definition="TODO"))),
+    !save_note(utils::modifyList(example, list(capabilities=list(transformation=FALSE)))))
+  writeLines('{"duplicate": 1, "duplicate": 2}', method_file)
+  stopifnot(!wb_operation_pack_check(path)$qualified, save_note(example))
   check <- getFromNamespace(".wb_sdk_help_check", "scworkbench")
   for (placeholder in c("ABI v2 parameter chunk_size", "chunk size",
                         "Scaling chunk_size parameter.", "TODO")) {

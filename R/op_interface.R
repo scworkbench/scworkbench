@@ -66,6 +66,7 @@
       replay_equivalence = replay_equivalence,
       chunking = x$chunking %||% NULL
     )
+    if (!is.null(x$method)) rec$method <- x$method
     if (!is.null(x$source_pack)) rec$source_pack <- x$source_pack
     if (!is.null(x$definition_sha256)) rec$operation_definition_sha256 <- x$definition_sha256
     rec
@@ -92,6 +93,8 @@ wb_list_ops <- function() {
 #'
 #' @return A JSON-serializable interface list containing title, intent, typed
 #'   inputs, parameters, declared primitive outputs, and chunking metadata.
+#'   A pack may provide a `method` list of scientific notes, named capabilities
+#'   and an installed example filename. Omitted metadata means unknown support.
 #' @export
 wb_op_interface <- function(op_name, bundle = NULL) {
   op_name <- .wb_operation_name_resolve(op_name)
