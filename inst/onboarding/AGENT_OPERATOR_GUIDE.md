@@ -6,6 +6,24 @@ The same bundle works through either interface. To check your installation,
 run `requireNamespace("scwbClient", quietly = TRUE)`. With core alone, start
 with [First analysis](FIRST_ANALYSIS.md).
 
+## If an operation may still be running
+
+In a second R process, first use `scwbClient::scwb_status(path)` with the
+bundle path and the writer's custom `workspace_root` if applicable. This reads
+session metadata without opening the database. Match the session and operation
+to the job you launched. For a live operation, wait with
+`scwbClient::scwb_wait(path, session_id = id, timeout = 600)`, using its
+session ID and the same workspace root. An unknown writer may be running on
+another host. A timeout, a WAL file or a locked database does not establish a
+failure. Avoid removing locks or launching a second fit.
+
+Between operations an active session can still have work to save. Check the
+background process exit and its logs, then inspect saved keys and history
+before repeating work. If exporting a table failed after retention, use the
+saved key to retry just the export. See the recovery steps below for an
+interrupted session. These monitoring functions require a client and core
+with live inspection support.
+
 ## Inspect an existing project
 
 Start a fresh R process. Replace the path below and choose trusted installed
@@ -66,6 +84,21 @@ the same sequence.
    key, inspect `wb$history(ref)` and verify the result with `wb$load(ref)`.
    A reference belongs to the client that created it. The label `pca` in
    `keep()` only names the returned list entry.
+
+## Check the method and retrieve results
+
+For packs that declare methods, inspect `wb$method("leiden")` for assumptions,
+graph construction and defaults. Use `wb$method("leiden", format = "list")`
+for a structured record. With a statistics pack active, a query such as
+`wb$search(test = "wilcoxon")` selects declared capabilities. A missing
+declaration leaves compatibility unverified. Check effect definitions and
+the set of tests used for multiplicity correction before comparing methods.
+
+Use `wb$describe(ref)` for metadata and `wb$preview(ref)` for a sample.
+Pass references to the next operation. Use `wb$data(ref)` when an R value
+is needed. For example, `wb$data(fit$fit_summary)` gives the PeakVI summary
+as a data frame. Use `wb$export(ref, "summary.tsv")` to create a new file
+outside the bundle. Keep the saved key so the table can be traced to its run.
 
 ## Resume unfinished work
 
