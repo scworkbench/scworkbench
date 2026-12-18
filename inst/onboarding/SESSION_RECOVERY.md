@@ -19,14 +19,15 @@ After the writer exits, [inspect results, history and sessions](CONTINUE_ANALYSI
 
 ## 3. Resume a known checkpoint
 
-On a writable copy with the original packs available, inspect `wb$sessions()`. The following example assumes exactly one session. With several, select the verified workspace by its full path. Keep custom workspace roots and mounted paths consistent.
+On a writable copy with the original packs available, inspect `wb$sessions()`. A promoted session already saved its results. This example assumes exactly one active checkpoint and a confirmed exit of its writer. If several are active, match the session ID to the original job and select its full workspace path. If none are active, inspect the reported states and the recovery playbook. Keep custom workspace roots and mounted paths consistent.
 
 ```r
 wb <- scwbClient::scwb_open("example.bundle", packs = "scwbRepresentation")
 sessions <- wb$sessions()
 print(sessions)
-stopifnot(nrow(sessions) == 1L)
-wb$resume(sessions$workspace[[1]])
+active <- sessions$workspace[sessions$state == "active"]
+stopifnot(length(active) == 1L)
+wb$resume(active[[1]])
 print(wb$staged())
 wb$close()
 ```

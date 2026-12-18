@@ -567,7 +567,7 @@ Before declaring an analysis complete, confirm:
 
 ## Further Reference
 
-This guide is the platform-neutral starting point. For detailed interfaces,
+For a new analysis, [choose a starting point](START_HERE.md). For detailed interfaces,
 consult the generated package reference and these repository documents:
 
 - [Import data](IMPORT_DATA.md) for supported source containers. In the full image the longer source guide is at `/opt/scworkbench/docs/ingestion.md`.
