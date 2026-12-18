@@ -8,6 +8,13 @@ This example reopens the PCA key saved in the [workflow](ANALYSIS_WORKFLOW.md). 
 wb <- scwbClient::scwb_open("example.bundle", read_only = TRUE)
 ref <- wb$get(readRDS("pca-key.rds"))
 print(wb$history(ref))
+choices <- wb$decisions(for_result = ref)
+print(choices)
+for (id in choices$capsule_id) {
+  note <- wb$decision(id)
+  print(note$inputs)
+  print(note$reports)
+}
 print(wb$describe(ref))
 print(wb$preview(ref, n = 3L))
 coords <- wb$data(ref)

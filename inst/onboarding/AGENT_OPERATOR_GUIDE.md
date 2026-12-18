@@ -40,6 +40,7 @@ packs <- c("scwbRNA", "scwbRepresentation")
 wb <- scwbClient::scwb_open(path, packs = packs, read_only = TRUE)
 print(wb$summary())
 print(wb$results())
+print(wb$decisions())
 print(wb$history())
 print(wb$sessions())
 print(wb$search("pca"))
@@ -126,7 +127,7 @@ results. For a handoff, specify which of those two situations applies.
 
 ## When to use core directly
 
-For source import, metadata, adoption, capsule registration, validation or
+For source import, metadata, adoption, custom report registration, validation or
 explicit session control, use the public core APIs below. Close any writable
 client before opening another writer. After a core mutation, reopen the
 client and inspect the new state. For a Python-backed operation, inspect
@@ -140,8 +141,9 @@ Ad hoc analysis is permitted; unrecorded durable evidence is not. Follow the
 five-step op-first decision law and minimum-custom-surface rule in
 `ANALYSIS_CAPSULES.md` before writing a custom terminal script. Standard
 normalization, PCA, UMAP, scVI, differential expression, and other catalogued
-methods remain registered operations; capsules are only externally executed,
-question-specific terminal evidence and registration is never replay proof.
+methods remain registered operations. Use a capsule for question-specific
+terminal evidence or a documentary decision. Registration alone cannot
+establish that a computation is reproducible.
 
 ## The Operating Model
 
@@ -463,12 +465,11 @@ trajectory endpoint, or other upstream assumption, preserve the original
 analysis and construct a named sibling branch. The provenance graph should
 make the common ancestor and changed decision visible.
 
-Record **why** you branched, not just what changed. Operators can write a short
-decision note (for example, `DECISIONS.md`) during analysis. Name who decided,
-what prompted the change, which alternatives were kept, and what is still
-uncertain. Include the relevant artifact or run IDs so the next operator can
-find the evidence. See [Retain decision notes](ANALYSIS_CAPSULES.md#retain-decision-notes)
-to make the note discoverable from the bundle.
+Record **why** you branched with `wb$decide()` after keeping the relevant
+results. Name who decided, why, which alternatives were considered and what
+remains uncertain. The bundle owns the decision and the evidence bindings.
+Before continuing, inspect `wb$decisions()` and `wb$decisions(for_result = ref)`.
+See [decision capsules](ANALYSIS_CAPSULES.md#retain-decision-notes).
 
 ## Reporting Standard
 

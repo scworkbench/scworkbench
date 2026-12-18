@@ -12,7 +12,7 @@ Retrieve the alternate input by key. Rerun dependent operations with that refere
 
 1. Reopen the bundle read-only in a fresh process. Resolve each promised key with `wb$get(key)` and inspect `wb$history(ref)`. Check completion, dimensions, identifiers and saved model availability.
 2. Connect figures and conclusions to exact keys, run IDs and the population analysed. Distinguish a requested setting from evidence of execution. A training summary can establish completed epochs.
-3. Reconcile notes with the saved record. Mark earlier failures as resolved when appropriate. Keep the decision, rationale, remaining uncertainty and next action together.
+3. Review `wb$decisions()` and look up each important result with `wb$decisions(for_result = ref)`. Check the bound inputs, rationale, decision maker and remaining uncertainty. [Register a decision capsule](ANALYSIS_CAPSULES.md#retain-decision-notes) for a consequential judgment. Preserve earlier decisions when recording a correction.
 4. Send the complete bundle with required linked data and environment information. For unfinished work include the [checkpoint workspace](SESSION_RECOVERY.md). Test access from the recipient's location.
 
 See the [shared foundation](SHARED_FOUNDATION.md) for storage and provenance, [runtime attestation](RUNTIME_ATTESTATION.md) for execution evidence and the [playbook](PLAYBOOK.md) for recipient checks.

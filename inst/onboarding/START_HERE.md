@@ -2,6 +2,8 @@
 
 scworkbench keeps a single-cell analysis in a **bundle**, a directory containing data, saved results and the records that connect them. A colleague can reopen a map, check which cells and parameters produced it, and try a different analysis while keeping the first one.
 
+The history records how a result was made. A **decision capsule** records why someone chose it, with links to the exact evidence. After keeping results, use `wb$decide()`. When taking over, read `wb$decisions()` before changing the analysis.
+
 ## What do you have?
 
 | Starting point | First action | R help topic |
@@ -23,6 +25,7 @@ An operation returns references to **staged** results. Inspect them and pass the
 | Check a method, parameter or statistical convention | [Discover methods](DISCOVERY.md) | `discovery` |
 | Get a table, plot or file | [Read results](RESULTS.md) | `results` |
 | Use work from R or Python, or handle a missing method | [External analysis](EXTERNAL_ANALYSIS.md) | `external_analysis` |
+| Record a judgment or review an earlier decision | [Decision capsules](ANALYSIS_CAPSULES.md) | `decisions` |
 | Compare branches or hand work to a colleague | [Scientific record](SCIENTIFIC_RECORD.md) | `record` |
 | Contribute a method | [Develop a pack](PACK_DEVELOPMENT.md) | `packs` |
 

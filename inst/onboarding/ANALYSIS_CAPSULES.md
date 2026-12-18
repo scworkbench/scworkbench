@@ -2,10 +2,70 @@
 
 [Start here](START_HERE.md)
 
-> Ad hoc analysis is permitted; unrecorded durable evidence is not.
+## Retain decision notes
 
-An analysis capsule is immutable bundle-owned evidence for one externally
-executed, question-specific terminal analysis. scworkbench verifies accepted
+**A decision capsule connects a judgment to the results that informed it.**
+Record choices that another analyst would need to understand, such as which
+populations to exclude, which branch to carry forward or which uncertainty
+still requires review. The bundle holds the authoritative record. There is
+no separate decision log to synchronize.
+
+With scwbClient 0.2.2 or later, keep the evidence first. In this example
+`map`, `groups` and `markers` are retained references from the open client.
+The illustration records a pending review without claiming a reviewer
+has approved an exclusion.
+
+```r
+note <- wb$decide(
+  title = "Defer population exclusions until marker review",
+  rationale = "The map alone cannot distinguish lineage from sequencing depth.",
+  evidence = list(map = map, partition = groups, markers = markers),
+  decided_by = "Example analyst",
+  alternatives = "Exclude the peripheral cluster immediately.",
+  uncertainty = "Check marker expression and depth by sample.")
+print(note$capsule_id)
+```
+
+Use a unique title. Supply the actual decision maker. If someone else
+records the judgment, set `recorded_by` to that person or agent. For a
+retrospective note, supply `decided_at` and distinguish original evidence
+from later checks. Include only information appropriate for recipients.
+The client creates the report and its rendering script temporarily. Core
+copies them into the bundle with the accepted input identities. The client
+removes its temporary files. The script renders the stated reasoning.
+It cannot validate the interpretation or reproduce the upstream analysis.
+
+### Read decisions before continuing
+
+```r
+print(wb$decisions())
+choices <- wb$decisions(for_result = groups)
+for (id in choices$capsule_id) {
+  entry <- wb$decision(id)
+  print(entry$reports)
+  print(entry$inputs)
+  print(entry$relationships)
+}
+```
+
+These lookups work read-only. After reopening, use a full retained key or
+retrieve a new reference with `wb$get(key)`. The filter matches direct
+evidence bindings. A result derived from the same data can have different
+decisions. Use the complete list when reviewing earlier branches.
+
+For a new choice, register another decision with its own evidence. If a
+previous statement was wrong, use a new title and pass
+`correction_of = note$capsule_id` to `wb$decide()`. The original remains
+readable. A correction does not change the computation or its result.
+
+With core alone, bind each accepted output using `wb_ref_entity()` and
+register a report with `purpose = "dataset_specific_reporting"` and
+`family_hint = "decision_note"`. The family is a discovery convention.
+Use `wb_capsules()` and `wb_capsule()` to inspect the record.
+
+## External analyses and reports
+
+An analysis capsule can also preserve an externally executed, question-specific terminal analysis. scworkbench verifies accepted
 input identities and the exact source/output bytes copied at registration. It
 did not observe, control, sandbox, or scientifically validate the computation.
 A matching script/output hash is not replay-equivalence evidence. Declared
@@ -27,7 +87,7 @@ not register a capsule.
    capability gap. Keep terminal capsule evidence, submit a portable op
    candidate to package maintainers, use a supported extension, or wait for a
    typed adoption boundary. Do not assume an operator can change core.
-4. Use a capsule only for a genuinely dataset- or question-specific terminal
+4. For computation, use a capsule only for a dataset- or question-specific terminal
    figure, report, or summary whose exact execution must remain attributable.
 5. Reports identify registered-op evidence separately from externally executed
    capsule evidence.
@@ -147,27 +207,6 @@ a maintainer or extension-development aid. Human review defines semantics,
 defaults, ranges, identity and determinism/equivalence behavior, resource
 guards, transactional materialization, and generalized tests. A terminal
 capsule remains valid evidence even if it never becomes an op.
-
-## Retain decision notes
-
-The provenance graph records what ran. Use a short Markdown note to record
-judgments the graph cannot explain, such as why you excluded a cell population
-from a reference trajectory or chose one branch as primary. Record the decision,
-author, date, evidence, alternatives and uncertainty. Label retrospective notes
-as such; separate what was known when the decision was made from later checks.
-
-To share the note in a bundle, use the documentary registration pattern below:
-bind the affected accepted outputs with `wb_ref_entity()` and register the note
-as a report with `purpose="dataset_specific_reporting"`. Use a descriptive name
-and, by convention, `family_hint="decision_note"` so a recipient can find it
-with `wb_capsules()`. An ordinary decision note does not need a correction or
-dispute relationship. In a read-only review, write the note outside the bundle
-and leave publication to the bundle owner.
-
-Share conversation excerpts only if they add useful context and are appropriate
-for the recipients. Leave private or unrelated discussion out. A decision note
-is documentary evidence, not a replacement for a registered operation or proof
-that the interpretation is correct.
 
 ## Append-only corrections and disputes
 

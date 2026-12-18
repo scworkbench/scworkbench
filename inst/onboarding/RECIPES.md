@@ -120,12 +120,23 @@ verify the aggregation and candidate population separately.
 
 ## 5. Hand off a decision
 
-Record the result key, run ID, population, assumptions and unresolved
-question. Include a script or figure when it helps the next reader.
-A saved PDF does not update when another branch is retained. Use
-[analysis capsules](ANALYSIS_CAPSULES.md) to associate a decision or a
-custom report with its exact inputs. Check the recorded keys against
-`wb$results()` and `wb$history(wb$get(key))` on reopening.
+After the graph example, record the choice that affects the next analyst.
+Use real names and reasons when applying this pattern.
+
+```r
+note <- wb$decide(
+  title = "Keep the current partition for review",
+  rationale = "Compare a second resolution on this same weighted graph.",
+  evidence = list(graph = saved$graph, partition = saved$groups),
+  decided_by = "Tutorial analyst",
+  uncertainty = "Population exclusions still need review.")
+print(wb$decisions(for_result = saved$groups))
+print(wb$decision(note$capsule_id)$reports$decision)
+```
+
+The report and its evidence links travel with the bundle. A later branch
+leaves this decision attached to the original results. See
+[decision capsules](ANALYSIS_CAPSULES.md#retain-decision-notes).
 
 ## 6. Set Recovery
 

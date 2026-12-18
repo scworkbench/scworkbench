@@ -9,10 +9,13 @@ path <- "example.bundle"
 wb <- scwbClient::scwb_open(path, read_only = TRUE)
 print(wb$summary())
 print(wb$results())
+print(wb$decisions())
 print(wb$history())
 print(wb$sessions())
 wb$close()
 ```
+
+**Before revising the analysis**, check [decision capsules](ANALYSIS_CAPSULES.md#retain-decision-notes). While the client is open, use `wb$decision(id)` with a listed capsule ID. Read the report, inspect its inputs and check for later corrections. An empty list means no decisions were registered under this convention. It says nothing about whether a reviewer approved an analysis.
 
 **Found a retained result?** Match its full key and run history to the question. Check the original cell population, matrix scale, dimensions, parameters and seed. [Retrieve it](RESULTS.md) on the client you intend to use.
 
