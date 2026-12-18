@@ -222,6 +222,13 @@
     axes <- vapply(op$parameter_axes %||% list(), `[[`, character(1), "name")
     .wb_operation_pack_assert(!anyDuplicated(axes), "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Duplicate parameter axis.")
     for (policy in op$dimension_policies %||% list()) {
+      # Key selection uses the source, while row validation uses the shape.
+      # Reject inconsistent declarations before either side executes.
+      .wb_operation_pack_assert(
+        identical(policy$shape, "bounded_grouped_cell_key_cartesian") ==
+          identical(policy$key_axis$source, "declared_bounded_key_groups_v1"),
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID",
+        "Bounded key groups and the bounded grouped cell-by-key shape must be declared together.")
       .wb_operation_pack_assert(policy$output %in% outs &&
         all(unlist(policy[c("parameter_axis", "dimension_axis")], use.names = FALSE) %in% axes) &&
         all(unlist(policy[c("query_space_read", "candidate_space_read")], use.names = FALSE) %in%

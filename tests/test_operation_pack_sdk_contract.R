@@ -73,6 +73,17 @@ test_operation_pack_sdk_manifest_negatives <- function() {
     mismatch = function(x) {x$operations[[1]]$qualified_name <- "other::scale_matrix"; x},
     duplicate_output = function(x) {x$operations[[1]]$outputs[[2]] <- x$operations[[1]]$outputs[[1]]; x},
     invalid_params = function(x) {x$operations[[1]]$params_schema <- "not a schema object"; x},
+    inconsistent_groups = function(x) {
+      x$operations[[1]]$dimension_policies <- list(list(
+        output = "matrix", policy = "authenticated_output_axes_v1",
+        shape = "cell_key_cartesian",
+        cell_axis = list(source = "effective_cells_v1", input = "matrix"),
+        key_axis = list(source = "declared_bounded_key_groups_v1",
+          required_keys = list("all"), optional_groups = list(),
+          selection_owner = "operation_pack_v1", group_order = "manifest_order_v1"),
+        row_order = "key_major_then_cell_v1", missing_values = "canonical_null_allowed"))
+      x
+    },
     dangling_closure = function(x) {x$operations[[1]]$promotion_closure <- list(matrix=list("matrix","ghost")); x},
     wrong_kind = function(x) {x$operations[[1]]$inputs[[1]]$kind <- "unknown"; x})
   for (change in mutations) {
