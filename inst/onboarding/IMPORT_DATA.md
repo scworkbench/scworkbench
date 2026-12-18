@@ -21,7 +21,7 @@ tryCatch({
 }, finally = scworkbench::wb_close_bundle(b))
 ```
 
-For paired RNA and chromatin counts, inspect the object with `names(object@assays)` and `SeuratObject::Layers(object[["RNA"]])`. If the assays are named RNA and peaks and share the same ordered cell IDs, use `assays = c("RNA", "peaks")` above and expect two matrices. Verify the count layers in both assays. Keep full barcode suffixes. When assays have different coverage, resolve the cell correspondence before combining them.
+For paired RNA and chromatin counts, inspect the object with `names(object@assays)` and `SeuratObject::Layers(object[["RNA"]])`. If the assays are named RNA and peaks and share the same ordered cell IDs, use `assays = c("RNA", "peaks")` above and expect two matrices. Verify the count layers in both assays. Check that the peak rows have feature type `peak` and inspect their coordinates with `wb_features(b, matrix_id = "peaks_counts")` while the handle is open. The importer recognizes ranges such as `chr1:100-200` and `chr1-100-200`. It preserves the original identifiers. Keep full barcode suffixes. When assays have different coverage, resolve the cell correspondence before combining them.
 
 ## Other starting materials
 

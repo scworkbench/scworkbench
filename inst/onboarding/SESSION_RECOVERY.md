@@ -13,6 +13,13 @@ print(scwbClient::scwb_status(path))
 
 Match the operation and session to the job you launched. For a live operation use `scwbClient::scwb_wait(path, session_id = id, timeout = 600)` with the reported ID. A timeout, WAL file, lock warning or unknown remote owner leaves the outcome unresolved. Leave the locks alone. Check the original process and logs. A missing operation marker alone cannot establish that a result was saved.
 
+If a read-only open reports unresolved WAL sidecars, leave the sidecars
+in place. Once all writers have finished, close other connections. On a
+complete writable copy open a core bundle handle `b`, check
+`scworkbench::wb_finalize_recipient_bundle(b)$ready` and close it with
+`scworkbench::wb_close_bundle(b)`. Retry the read-only open only after
+finalization succeeds. See the [transfer instructions](PLAYBOOK.md).
+
 ## 2. Did the result survive?
 
 After the writer exits, [inspect results, history and sessions](CONTINUE_ANALYSIS.md). If the result is retained, retrieve its key and retry only the failed step. If a session contains unfinished work, preserve its workspace beside the working bundle, including link targets.
