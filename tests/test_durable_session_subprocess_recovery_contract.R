@@ -71,8 +71,18 @@ test_durable_session_subprocess_recovery_contract <- function() {
     stop("child did not enter interrupted operation:\n", child_log, call. = FALSE)
   }
   assert_child_identity(first_identity)
+  live <- wb_session_status(root)
+  stopifnot(nrow(live) == 1L, live$session_id == "child_kill",
+            live$state == "running", live$owner_status == "live",
+            live$op_name == "metadata_cell_vector", nzchar(live$run_id),
+            is.finite(live$elapsed_seconds), live$elapsed_seconds >= 0,
+            identical(wb_session_list(root)$state, "running"),
+            wb_session_wait(root, "child_kill", timeout = 0.1, poll = 0.05)$timed_out)
   tools::pskill(as.integer(pid), signal = 9L)
   Sys.sleep(0.5)
+  stopped <- wb_session_wait(root, "child_kill", timeout = 3, poll = 0.1)
+  stopifnot(stopped$state == "interrupted", stopped$owner_status == "dead",
+            !stopped$timed_out, identical(stopped$run_id, live$run_id))
   # SIGKILL cannot execute on.exit handlers.  Recovery is explicit and only
   # accepted after the process identity is no longer live.
   for (target in c(tmp, s$durable$workspace, file.path(s$durable$workspace, "stage"))) {

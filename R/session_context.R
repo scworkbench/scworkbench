@@ -592,7 +592,8 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
   for (key in names(collection_values))
     .wb_completed_invocation_source(work_bundle, key, collection_values[[key]])
   if (!is.null(session$durable)) {
-    .wb_session_operation_marker(session, op_name = op_name, run_id = planned_run_id)
+    .wb_session_operation_marker(session, op_name = op_name, run_id = planned_run_id,
+                                 writer_token = session_lock$token)
     completed_operation <- FALSE
     on.exit(if (!isTRUE(completed_operation)) invisible(NULL), add = TRUE)
   }

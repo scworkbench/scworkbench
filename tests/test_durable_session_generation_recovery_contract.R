@@ -43,11 +43,24 @@ test_durable_session_generation_recovery_contract <- function() {
   .wb_session_operation_marker(committed_after_error, "metadata_cell_vector", "run_interrupted")
   listed_marker <- wb_session_list(root)
   stopifnot(identical(as.character(listed_marker$state[listed_marker$session_id == "generation_case"]), "interrupted"))
+  # A remote writer is unobservable. Inspection must leave its lock alone.
+  lock_path <- scworkbench:::.wb_writer_lock_path(s$durable$workspace)
+  stopifnot(dir.create(lock_path))
+  remote <- scworkbench:::.wb_writer_lock_metadata(s$durable$workspace, "fixture", "durable session operation")
+  remote$host <- paste0(remote$host, ".remote")
+  scworkbench:::.wb_writer_lock_write_metadata(lock_path, remote)
+  unknown <- wb_session_wait(root, "generation_case", timeout = 0)
+  stopifnot(unknown$state == "unknown", unknown$owner_status == "unknown",
+            unknown$timed_out, dir.exists(lock_path), nrow(wb_session_status(root)) == 1L)
+  unlink(lock_path, recursive = TRUE)
   recovered_marker <- wb_session_resume(b, s$durable$workspace)
   stopifnot(identical(names(recovered_marker$runs), names(committed_after_error$runs)))
   cleared <- run_vector(recovered_marker, "marker_cleared", "score")
   stopifnot(!file.exists(file.path(s$durable$workspace, "OPERATION.json")), length(cleared$session$runs) == length(committed_after_error$runs) + 1L)
 
+  idle <- wb_session_wait(root, "generation_case", timeout = 0)
+  stopifnot(idle$state == "active", !idle$timed_out, is.na(idle$op_name),
+            inherits(try(wb_session_wait(root, "missing"), silent = TRUE), "try-error"))
   # Publication metadata and bytes are independently integrity-bound before RDS is read.
   ptr <- .wb_session_pointer(s$durable$workspace)
   meta_path <- ptr$metadata_path

@@ -96,3 +96,32 @@ terminal promotion receipts and leaves their workspaces for inspection. After
 inspection, explicitly discard `example$first$session` and
 `example$second$session`. The [paired lifecycle examples](../inst/examples/public_session_lifecycles.R)
 perform their own cleanup and return retained IDs/tables rather than live handles.
+
+## Observe a running operation
+
+From a second process, inspect the workspace parent without opening the
+source bundle or its staging database. For example, after a worker starts
+a long operation in session `analysis_1`, use the same parent directory
+that the worker supplied to `wb_session_create()`.
+
+```r
+root <- "/durable/volume/sessions"
+live <- wb_session_status(root)
+print(live)
+if (any(live$session_id == "analysis_1" & live$state == "running", na.rm = TRUE)) {
+  observed <- wb_session_wait(root, "analysis_1", timeout = 600, poll = 5)
+  print(observed)
+}
+```
+
+A verified live operation writer gives `running`. The operation name,
+run identifier, start time and elapsed seconds are available after dispatch.
+A remote or unverifiable owner can give `unknown`. Waiting continues for
+both states until the timeout. A timeout leaves the worker untouched.
+Check the original job before considering a retry or explicit recovery.
+
+An unfinished marker with a dead or absent writer gives `interrupted`.
+An `active` checkpoint between operations is available for further work.
+Check the worker exit status and run history to confirm which results were
+produced and retained. Waiting observes the current operation only. A script
+can start a subsequent operation or promotion after the wait returns.

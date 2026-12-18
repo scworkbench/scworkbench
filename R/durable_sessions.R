@@ -110,7 +110,7 @@
   invisible(NULL)
 }
 
-.wb_session_operation_marker <- function(session, op_name = NULL, run_id = NULL, clear = FALSE) {
+.wb_session_operation_marker <- function(session, op_name = NULL, run_id = NULL, clear = FALSE, writer_token = NULL) {
   if (is.null(session$durable)) return(invisible(NULL))
   .wb_session_workspace_lock(session, "operation marker", {
     .wb_session_assert_mutation_owner(session)
@@ -119,7 +119,8 @@
       if (file.exists(path)) unlink(path, force = TRUE)
       return(invisible(NULL))
     }
-    .wb_session_atomic_json(list(schema = "scworkbench.durable_session.operation.v1", op_name = as.character(op_name)[1],
+    .wb_session_atomic_json(list(schema = "scworkbench.durable_session.operation.v1", writer_token = writer_token,
+                                 op_name = as.character(op_name)[1],
                                  run_id = as.character(run_id)[1], started_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS6%z")), path)
   })
   invisible(NULL)
@@ -443,25 +444,130 @@ wb_session_create <- function(bundle, workspace_root = .wb_session_workspace_roo
 #' @return Data frame of discovered durable-session checkpoints.
 #' @export
 wb_session_list <- function(workspace_root = .wb_session_workspace_root()) {
-  root <- normalizePath(as.character(workspace_root)[1], winslash = "/", mustWork = FALSE)
-  if (!dir.exists(root)) return(data.frame(workspace=character(), session_id=character(), state=character(), updated_at=character(), stringsAsFactors=FALSE))
-  dirs <- list.dirs(root, recursive = FALSE, full.names = TRUE)
-  out <- lapply(dirs, function(d) {
-    d <- try(.wb_session_contained_path(root, d, "listed workspace"), silent = TRUE)
-    if (inherits(d, "try-error")) return(data.frame(workspace=NA_character_, session_id=NA_character_, state="corrupt", updated_at=NA_character_, stringsAsFactors=FALSE))
-    pointer <- try(.wb_session_pointer(d), silent = TRUE)
-    if (inherits(pointer, "try-error")) {
-      partial <- dir.exists(file.path(d, "checkpoints"))
-      current <- file.exists(.wb_session_pointer_file(d))
-      return(data.frame(workspace=d, session_id=NA_character_, state=if (current) "corrupt" else if (partial) "partial" else "abandoned", updated_at=NA_character_, stringsAsFactors=FALSE))
+  wb_session_status(workspace_root)[c("workspace", "session_id", "state", "updated_at")]
+}
+
+.wb_session_inspect <- function(d) {
+  row <- data.frame(workspace = d, session_id = NA_character_, state = "corrupt",
+                    updated_at = NA_character_, op_name = NA_character_, run_id = NA_character_,
+                    started_at = NA_character_, elapsed_seconds = NA_real_, owner_status = NA_character_,
+                    stringsAsFactors = FALSE)
+  if (isTRUE(nzchar(Sys.readlink(d), keepNA = TRUE))) return(row)
+  pointer <- try(.wb_session_pointer(d), silent = TRUE)
+  if (inherits(pointer, "try-error")) {
+    if (!file.exists(.wb_session_pointer_file(d))) {
+      row$state <- if (dir.exists(file.path(d, "checkpoints"))) "partial" else "abandoned"
     }
-    x <- try(jsonlite::read_json(pointer$metadata_path, simplifyVector = TRUE), silent = TRUE)
-    if (inherits(x, "try-error")) return(data.frame(workspace=d, session_id=NA_character_, state="corrupt", updated_at=NA_character_, stringsAsFactors=FALSE))
-    state <- as.character(x$state %||% "corrupt")[1]
-    if (file.exists(file.path(d, "OPERATION.json")) && identical(state, "active")) state <- "interrupted"
-    data.frame(workspace=d, session_id=as.character(x$session_id %||% NA_character_)[1], state=state, updated_at=as.character(x$updated_at %||% NA_character_)[1], stringsAsFactors=FALSE)
-  })
-  out <- Filter(Negate(is.null), out); if (!length(out)) return(data.frame(workspace=character(), session_id=character(), state=character(), updated_at=character(), stringsAsFactors=FALSE)); do.call(rbind, out)
+    return(row)
+  }
+  read_json <- function(path) {
+    if (isTRUE(nzchar(Sys.readlink(path), keepNA = TRUE))) return(NULL)
+    tryCatch(suppressWarnings(jsonlite::read_json(path, simplifyVector = TRUE)),
+             error = function(e) NULL)
+  }
+  valid <- function(x) is.character(x) && length(x) == 1L && !is.na(x) && nzchar(x)
+  x <- read_json(pointer$metadata_path)
+  if (!is.list(x) || !valid(x$session_id) || !valid(x$state) || !valid(x$updated_at)) return(row)
+  row$session_id <- x$session_id
+  row$updated_at <- x$updated_at
+  row$state <- x$state
+  if (x$state != "active") return(row)
+
+  # An operation holds the workspace lock before writing its marker and
+  # through checkpoint publication. Never open the staging or source SQLite DB.
+  lock <- tryCatch(wb_bundle_writer_lock_info(d), error = function(e) NULL)
+  if (is.null(lock)) {
+    row$state <- row$owner_status <- "unknown"
+    return(row)
+  }
+  row$owner_status <- lock$owner_status
+  path <- file.path(d, "OPERATION.json")
+  if (!file.exists(path)) {
+    if (lock$locked && (is.null(lock$owner) ||
+        identical(lock$owner$operation, "durable session operation"))) {
+      row$state <- if (lock$owner_status == "live") "running" else "unknown"
+    }
+    return(row)
+  }
+  marker <- read_json(path)
+  row$state <- "unknown"
+  if (!is.list(marker) || !valid(marker$op_name) || !valid(marker$started_at) ||
+      !valid(marker$run_id)) return(row)
+  row$op_name <- marker$op_name
+  row$run_id <- marker$run_id
+  row$started_at <- marker$started_at
+  # A released operation lock with a remaining marker is an unfinished
+  # operation. Reject inconsistent snapshots across release or reacquisition.
+  if (!lock$locked) {
+    if (!dir.exists(lock$lock_path) && file.exists(path)) row$state <- "interrupted"
+  } else if (identical(lock$owner$operation, "durable session operation") &&
+             (is.null(marker$writer_token) || identical(marker$writer_token, lock$owner$owner_token))) {
+    row$state <- switch(lock$owner_status, live = "running", dead = "interrupted", "unknown")
+  }
+  if (row$state == "running") {
+    started <- as.POSIXct(marker$started_at, format = "%Y-%m-%dT%H:%M:%OS%z", tz = "UTC")
+    row$elapsed_seconds <- max(0, as.numeric(difftime(Sys.time(), started, units = "secs")))
+  }
+  row
+}
+
+#' Inspect durable sessions without opening a bundle
+#'
+#' Reads checkpoint metadata and operation and owner records only. Observation
+#' never claims a lock, opens a SQLite connection or attempts recovery.
+#' A running session has a verified live operation writer. An interrupted
+#' operation has an unfinished marker and a dead or absent writer. Unknown
+#' means the owner or marker could not be verified, including remote writers.
+#' Active is the checkpoint state between operations. It does not certify
+#' that any particular result was retained. Check the result history separately.
+#'
+#' @param workspace_root Durable session workspace parent.
+#' @return One row per workspace with workspace, session_id, state, updated_at,
+#'   op_name, run_id, started_at, elapsed_seconds and owner_status. Operation
+#'   fields are missing when unavailable. Elapsed time is reported while running.
+#' @export
+wb_session_status <- function(workspace_root) {
+  root <- normalizePath(workspace_root, winslash = "/", mustWork = FALSE)
+  dirs <- list.dirs(root, recursive = FALSE, full.names = TRUE)
+  dirs <- dirs[!grepl("^[.].+[.]scworkbench-writer-lock([.]|$)", basename(dirs))]
+  if (!length(dirs)) {
+    return(data.frame(workspace = character(), session_id = character(), state = character(),
+                      updated_at = character(), op_name = character(), run_id = character(),
+                      started_at = character(), elapsed_seconds = numeric(), owner_status = character(),
+                      stringsAsFactors = FALSE))
+  }
+  do.call(rbind, lapply(dirs, .wb_session_inspect))
+}
+
+#' Wait for a durable session operation to stop
+#'
+#' Polls [wb_session_status()] while the selected session is running or
+#' unknown. Call after observing the operation start. This is a snapshot
+#' of one session, not a guarantee of success or of future inactivity.
+#'
+#' @param workspace_root Durable session workspace parent.
+#' @param session_id Unique identifier of the session to observe.
+#' @param timeout Maximum waiting time in seconds, zero for one check.
+#' @param poll Positive interval in seconds between checks.
+#' @return One status row with an additional logical timed_out column.
+#'   A missing or ambiguous session raises an error.
+#' @export
+wb_session_wait <- function(workspace_root, session_id, timeout = 60, poll = 1) {
+  id <- .wb_session_safe_id(session_id)
+  .wb_assert(is.numeric(timeout) && length(timeout) == 1L && is.finite(timeout) && timeout >= 0,
+             "timeout must be a non-negative finite number of seconds.")
+  .wb_assert(is.numeric(poll) && length(poll) == 1L && is.finite(poll) && poll > 0,
+             "poll must be a positive finite number of seconds.")
+  deadline <- proc.time()[["elapsed"]] + timeout
+  repeat {
+    rows <- wb_session_status(workspace_root)
+    row <- rows[which(rows$session_id == id), , drop = FALSE]
+    .wb_assert(nrow(row) == 1L, "Expected exactly one matching durable session.")
+    row$timed_out <- row$state %in% c("running", "unknown")
+    left <- deadline - proc.time()[["elapsed"]]
+    if (!row$timed_out || left <= 0) return(row)
+    Sys.sleep(min(poll, left))
+  }
 }
 
 #' Open A Durable Session Checkpoint
