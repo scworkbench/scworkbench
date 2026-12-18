@@ -41,6 +41,35 @@ indexed_op$outputs <- list(list(name = "summary", kind = "obs_table",
   table_type = "generic", entity_kind = "generic"))
 indexed_op$params_schema$properties[c("output_matrix_id", "output_mode", "factor", "offset")] <- NULL
 indexed_op$params_schema$required <- list("features")
+# Keep help and executable examples aligned with the extended declaration.
+features_op$title <- "Scale feature blocks"
+features_op$description <- "Transform the selected matrix in ordered feature blocks."
+features_op$public_interface$parameters[[1]]$help <- "Number of feature rows per block."
+indexed_op$title <- "Read indexed features"
+indexed_op$description <- "Read values for the first selected cell in reverse feature order."
+indexed_op$public_interface$intent <- list("indexed", "summary")
+indexed_op$public_interface$parameters <- Filter(function(x)
+  x$name %in% names(indexed_op$params_schema$properties), features_op$public_interface$parameters)
+indexed_op$public_interface$outputs <- list(list(name="summary",
+  description="One row per selected feature with its value for the first selected cell."))
+cat("sdktutorial::scale_features\tscale.R\t-\nsdktutorial::index_summary\tscale.R\t-\n",
+    file = file.path(project$path, "inst/scworkbench/examples.tsv"), append = TRUE)
+example <- file.path(project$path,"inst/examples/scale.R")
+lines <- readLines(example)
+stopifnot(identical(tail(lines, 1L), "wb_close_bundle(f$bundle)"))
+writeLines(c(head(lines, -1L),
+  'y <- wb_session_run_op(wb_session_new(), f$bundle, "sdktutorial::scale_features",',
+  '  inputs = list(matrix = f$source, features = rows, cell_set = f$cell_set,',
+  '                min_cells = 1L, output_matrix_id = "by_feature", chunk_size = 1L))',
+  'stopifnot(identical(as.matrix(wb_slice(wb_session_view(y$session), "by_feature",',
+  '  features = rows, cells = f$selected)), as.matrix(values)))',
+  'invisible(wb_session_discard(y$session))',
+  'u <- wb_session_run_op(wb_session_new(), f$bundle, "sdktutorial::index_summary",',
+  '  inputs = list(matrix = f$source, features = rows, cell_set = f$cell_set,',
+  '                min_cells = 1L, chunk_size = 1L))',
+  'stopifnot(identical(u$run$outputs$summary$table$feature_id, rev(rows)))',
+  'invisible(wb_session_discard(u$session))',
+  'wb_close_bundle(f$bundle)'),example)
 declaration$operations <- c(declaration$operations, list(features_op, indexed_op))
 jsonlite::write_json(declaration, manifest, auto_unbox = TRUE, null = "null", pretty = TRUE)
 writeLines(c(
@@ -59,6 +88,12 @@ stopifnot(static$qualified, static$tests$executed == 0L)
 checked <- wb_operation_pack_check(project$path, "contract", trusted = TRUE)
 print(checked[c("qualified", "tests", "command_exits", "identity")])
 stopifnot(checked$qualified)
+runner <- system.file("sdk", "operation-packs", "run_example.R",
+                      package = "scworkbench", mustWork = TRUE)
+example_libs <- paste(c(checked$library, .libPaths()), collapse = .Platform$path.sep)
+stopifnot(system2(file.path(R.home("bin"), "Rscript"),
+  c("--vanilla", shQuote(runner), project$package, "scale.R"),
+  env = paste0("R_LIBS=", shQuote(example_libs))) == 0L)
 .libPaths(c(checked$library, .libPaths()))
 before <- wb_list_ops()
 loadNamespace(project$package)

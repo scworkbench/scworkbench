@@ -10,6 +10,9 @@ test_graph_sdk_inventory_and_public_scaffold_contract <- function() {
     "graphsdkprobe", "SDK Test Author", "author@example.org")
   stopifnot(identical(project$contract, catalog$contract), wb_operation_pack_check(project$path)$qualified,
     identical(before, wb_list_ops()))
+  # The graph-only fixture replaces the entire scale_matrix scaffold.
+  stopifnot(file.remove(file.path(project$path, "inst/examples/scale.R"),
+                        file.path(project$path, "inst/scworkbench/examples.tsv")))
   # Graph recipes extend the single R scaffold with declared graph callbacks.
   graph <- "tests/fixtures/ordinary-open-graph"
   manifest <- readLines(file.path(graph, "inst/scworkbench/operation-pack.json"))

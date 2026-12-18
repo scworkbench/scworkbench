@@ -150,16 +150,16 @@ test_operation_pack_sdk_installed_contract <- function() {
   TRUE
 }
 
-test_operation_pack_sdk_installed_tutorial <- function() {
+.sdk_run_tutorial <- function(filename, marker) {
   lib <- .sdk_installed_library()
-  script <- file.path(lib, "scworkbench", "sdk", "operation-packs", "scripts", "tutorial.R")
+  script <- file.path(lib, "scworkbench", "sdk", "operation-packs", "scripts", filename)
   log <- tempfile("sdk-installed-tutorial-", fileext = ".log")
   old <- setwd(tempdir()); on.exit(setwd(old), add = TRUE)
   status <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(script)),
     env = paste0("R_LIBS=", shQuote(paste(c(lib, .libPaths()), collapse = .Platform$path.sep))),
     stdout = log, stderr = log)
   cat(readLines(log), sep = "\n")
-  stopifnot(status == 0L, any(grepl("SDK_CURRENT_INSTALLED_TUTORIAL_OK", readLines(log))))
+  stopifnot(status == 0L, marker %in% readLines(log))
   TRUE
 }
 
@@ -183,4 +183,12 @@ test_operation_pack_sdk_documentation <- function() {
   writeLines("broken(", file)
   stopifnot(inherits(try(check(path, manifest), silent = TRUE), "try-error"))
   TRUE
+}
+
+test_operation_pack_sdk_installed_tutorial <- function() {
+  .sdk_run_tutorial("tutorial.R", "SDK_CURRENT_INSTALLED_TUTORIAL_OK")
+}
+
+test_operation_pack_sdk_installed_space_tutorial <- function() {
+  .sdk_run_tutorial("space_tutorial.R", "SDK_INSTALLED_SPACE_ORDINARY_ROLE_AND_GETTER_OK")
 }

@@ -48,6 +48,28 @@ center_op <- list(name = "center_space", qualified_name = "sdkspace::center_spac
       display_id = list(type = "string", minLength = 1L),
       chunk_size = list(type = "integer", minimum = 1L, default = 2L)),
     required = list("target_id", "display_id")))
+# Keep help and executable examples aligned with the extended declaration.
+center_op$public_interface <- list(
+  intent=list("center", "coordinates"),
+  inputs=list(list(name="query",label="Query",help="Coordinates of the cells to center."),
+              list(name="display",label="Display",help="Two-dimensional view aligned to the query."),
+              list(name="space_role",label="Reference",help="Cells used to estimate each dimension mean.")),
+  parameters=list(list(name="target_id",type="string",help="New identifier for centered coordinates."),
+                  list(name="display_id",type="string",help="New identifier for the two-dimensional view."),
+                  list(name="chunk_size",type="int",help="Maximum reference cells read in each block.")),
+  outputs=list(list(name="result",description="Coordinates centered on the reference means."),
+               list(name="display_result",description="Display centered using the first two reference means.")))
+cat("sdkspace::center_space\tcenter.R\t-\n",file=file.path(project$path,"inst/scworkbench/examples.tsv"),append=TRUE)
+writeLines(c('library(scworkbench)','wb_operation_pack_load("scwbSdkSpace")',
+  'f <- wb_operation_pack_sdk_fixture(tempfile())', 'b <- f$bundle',
+  'coords <- t(f$values)', 'colnames(coords) <- c("one","two","three")',
+  'xy <- coords[,1:2]', 'colnames(xy) <- c("x","y")',
+  'wb_add_space(b,"frame",coords)', 'wb_add_space(b,"display",xy)',
+  'result <- wb_session_run_op(wb_session_new(),b,"sdkspace::center_space",',
+  ' inputs=list(query="frame",display="display",space_role="frame",cell_ids=f$cells[c(5,3,1)],',
+  ' min_cells=1L,target_id="centered",display_id="centered_xy",chunk_size=2L))',
+  'invisible(wb_session_discard(result$session))','wb_close_bundle(b)'),
+  file.path(project$path,"inst/examples/center.R"))
 declaration$operations <- c(declaration$operations, list(center_op))
 jsonlite::write_json(declaration, manifest, auto_unbox = TRUE, null = "null", pretty = TRUE)
 writeLines(c(
@@ -61,6 +83,12 @@ writeLines(c(
 
 installed <- wb_operation_pack_check(project$path, "contract", trusted = TRUE)
 stopifnot(installed$qualified)
+runner <- system.file("sdk", "operation-packs", "run_example.R",
+                      package = "scworkbench", mustWork = TRUE)
+example_libs <- paste(c(installed$library, .libPaths()), collapse = .Platform$path.sep)
+stopifnot(system2(file.path(R.home("bin"), "Rscript"),
+  c("--vanilla", shQuote(runner), project$package, "center.R"),
+  env = paste0("R_LIBS=", shQuote(example_libs))) == 0L)
 .libPaths(c(installed$library, .libPaths()))
 wb_operation_pack_load(project$package)
 
