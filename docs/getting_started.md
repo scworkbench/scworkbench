@@ -1,5 +1,7 @@
 # Getting Started and Documentation
 
+[Start here](../inst/onboarding/START_HERE.md) to import data, continue a bundle or recover a session.
+
 This is the public documentation index. It describes the current package
 contracts and links only to maintained material.
 

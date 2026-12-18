@@ -1,5 +1,7 @@
 # Running an analysis with scworkbench
 
+[Start here](START_HERE.md) · [Import a source file](IMPORT_DATA.md) · [Continue a bundle](CONTINUE_ANALYSIS.md) · [Recover a session](SESSION_RECOVERY.md)
+
 Use **scwbClient** for discovery, execution, plots and handoffs when it is
 installed. Core creates or imports bundles and owns the scientific record.
 The same bundle works through either interface. To check your installation,
@@ -568,7 +570,7 @@ Before declaring an analysis complete, confirm:
 This guide is the platform-neutral starting point. For detailed interfaces,
 consult the generated package reference and these repository documents:
 
-- `docs/ingestion.md` for supported source-container paths;
+- [Import data](IMPORT_DATA.md) for supported source containers. In the full image the longer source guide is at `/opt/scworkbench/docs/ingestion.md`.
 - `docs/getter_catalog_reference.md` for stable read surfaces;
 - `docs/op_catalog_reference.md` for the no-pack core snapshot; use
   `wb_list_ops()` and `wb_op_interface()` for the currently activated catalog;

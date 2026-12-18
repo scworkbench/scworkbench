@@ -1,5 +1,7 @@
 # First analysis: continue from a bundle
 
+[Start here](START_HERE.md)
+
 This walkthrough teaches the direct core API. For scwbClient, start with the [RNA map tutorial](RNA_MAP_TUTORIAL.md). To inspect the finished example through either interface, keep the bundle path printed by `print(bundle_dir)`.
 
 Create a bundle, stage two operations, and retain their results. Then reopen

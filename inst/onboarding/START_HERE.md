@@ -1,0 +1,29 @@
+# Start here
+
+scworkbench keeps a single-cell analysis in a **bundle**, a directory containing data, saved results and the records that connect them. A colleague can reopen a map, check which cells and parameters produced it, and try a different analysis while keeping the first one.
+
+## What do you have?
+
+| Starting point | First action | R help topic |
+|---|---|---|
+| A Seurat object, counts, H5AD or 10x files | [Create a bundle and check the import](IMPORT_DATA.md) | `import` |
+| A bundle from a colleague | [Inspect saved work read-only](CONTINUE_ANALYSIS.md) | `continue` |
+| A running job or results missing after a restart | [Check the session before repeating work](SESSION_RECOVERY.md) | `sessions` |
+| No data yet | [Try the small RNA map tutorial](RNA_MAP_TUTORIAL.md) | `tutorial` |
+
+## How an analysis works
+
+**Core** imports data and maintains the record. **Operation packs** supply scientific methods. **scwbClient** is the usual R interface for finding and running those methods. Use the same bundle across scripts, notebooks and agent sessions.
+
+An operation returns references to **staged** results. Inspect them and pass them to the next step. **Keep** the results you want to share, record their keys and check them after reopening. Closing the client alone leaves unfinished work in a separate session.
+
+| What do you need next? | Read | R help topic |
+|---|---|---|
+| Run a method and save its outputs | [Analysis workflow](ANALYSIS_WORKFLOW.md) | `workflow` |
+| Check a method, parameter or statistical convention | [Discover methods](DISCOVERY.md) | `discovery` |
+| Get a table, plot or file | [Read results](RESULTS.md) | `results` |
+| Use work from R or Python, or handle a missing method | [External analysis](EXTERNAL_ANALYSIS.md) | `external_analysis` |
+| Compare branches or hand work to a colleague | [Scientific record](SCIENTIFIC_RECORD.md) | `record` |
+| Contribute a method | [Develop a pack](PACK_DEVELOPMENT.md) | `packs` |
+
+Call `scwbClient::scwb_help("import")` to read one topic in R. Use `scwbClient::scwb_help()` to return here. With core alone, try [First analysis](FIRST_ANALYSIS.md). The [reference index](README.md) lists the longer guides.

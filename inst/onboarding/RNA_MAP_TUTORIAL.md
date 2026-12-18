@@ -1,5 +1,7 @@
 # Make and revise an RNA map
 
+[Start here](START_HERE.md)
+
 Import real RNA counts, fit a PCA and UMAP, then reopen the bundle and fit a
 second branch with PCA feature scaling disabled. Both maps remain available.
 This tutorial follows [First analysis](FIRST_ANALYSIS.md).

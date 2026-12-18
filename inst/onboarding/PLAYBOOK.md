@@ -1,5 +1,7 @@
 # Agent Playbook
 
+[Start here](START_HERE.md)
+
 For day-to-day work with scwbClient, start with the [operator guide](AGENT_OPERATOR_GUIDE.md). This reference covers verification, recovery and core administration.
 
 Operational workflow for reliable analysis and code changes.

@@ -1,6 +1,8 @@
 # Agent Biologist Onboarding
 
-Start with the [scwbClient operator guide](AGENT_OPERATOR_GUIDE.md) to review an existing bundle. Read [SYSTEM_OVERVIEW.md](SYSTEM_OVERVIEW.md) before starting: core owns the
+[Start here](START_HERE.md)
+
+For an existing bundle, [inspect the retained results](CONTINUE_ANALYSIS.md). Read [SYSTEM_OVERVIEW.md](SYSTEM_OVERVIEW.md) before starting: core owns the
 bundle and evidence, while scientific methods normally live in explicitly
 activated packs. Use the current qualified operation interface, not historical
 names from an analysis script. For a new reusable method, start with the

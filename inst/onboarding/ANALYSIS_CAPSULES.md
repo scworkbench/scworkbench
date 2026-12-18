@@ -1,5 +1,7 @@
 # Provenance-bound analysis capsules
 
+[Start here](START_HERE.md)
+
 > Ad hoc analysis is permitted; unrecorded durable evidence is not.
 
 An analysis capsule is immutable bundle-owned evidence for one externally

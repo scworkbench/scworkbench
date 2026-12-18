@@ -1,5 +1,7 @@
 # Runtime attestation
 
+[Start here](START_HERE.md)
+
 Exact container/image binding is optional, higher-assurance runtime evidence.
 It is not part of scworkbench's minimum scientific-state contract. The required
 scientific identities remain the operation and operation-pack definitions,

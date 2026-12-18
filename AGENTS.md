@@ -1,5 +1,7 @@
 # scworkbench Agent Brief
 
+[Start here](inst/onboarding/START_HERE.md) to import data, continue a bundle or recover a session.
+
 Read this first at session start.
 
 ## Project Identity

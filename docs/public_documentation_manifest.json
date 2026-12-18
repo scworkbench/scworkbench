@@ -1179,6 +1179,50 @@
       "installed_relative_path": "onboarding/ANALYSIS_CAPSULES.md"
     },
     {
+      "path": "inst/onboarding/ANALYSIS_WORKFLOW.md",
+      "class": "public_canonical",
+      "audience": "operator",
+      "status": "current",
+      "canonical_source": "inst/onboarding/ANALYSIS_WORKFLOW.md",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "onboarding/ANALYSIS_WORKFLOW.md"
+    },
+    {
+      "path": "inst/onboarding/CONTINUE_ANALYSIS.md",
+      "class": "public_canonical",
+      "audience": "operator",
+      "status": "current",
+      "canonical_source": "inst/onboarding/CONTINUE_ANALYSIS.md",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "onboarding/CONTINUE_ANALYSIS.md"
+    },
+    {
+      "path": "inst/onboarding/DISCOVERY.md",
+      "class": "public_canonical",
+      "audience": "operator",
+      "status": "current",
+      "canonical_source": "inst/onboarding/DISCOVERY.md",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "onboarding/DISCOVERY.md"
+    },
+    {
+      "path": "inst/onboarding/EXTERNAL_ANALYSIS.md",
+      "class": "public_canonical",
+      "audience": "operator",
+      "status": "current",
+      "canonical_source": "inst/onboarding/EXTERNAL_ANALYSIS.md",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "onboarding/EXTERNAL_ANALYSIS.md"
+    },
+    {
       "path": "inst/onboarding/FIRST_ANALYSIS.md",
       "class": "public_canonical",
       "audience": "operator",
@@ -1190,6 +1234,17 @@
       "installed_relative_path": "onboarding/FIRST_ANALYSIS.md"
     },
     {
+      "path": "inst/onboarding/IMPORT_DATA.md",
+      "class": "public_canonical",
+      "audience": "operator",
+      "status": "current",
+      "canonical_source": "inst/onboarding/IMPORT_DATA.md",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "onboarding/IMPORT_DATA.md"
+    },
+    {
       "path": "inst/onboarding/METADATA_IMPORT.md",
       "class": "public_canonical",
       "audience": "operator",
@@ -1199,6 +1254,17 @@
       "source_tarball": true,
       "installed_package": true,
       "installed_relative_path": "onboarding/METADATA_IMPORT.md"
+    },
+    {
+      "path": "inst/onboarding/PACK_DEVELOPMENT.md",
+      "class": "public_canonical",
+      "audience": "operator",
+      "status": "current",
+      "canonical_source": "inst/onboarding/PACK_DEVELOPMENT.md",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "onboarding/PACK_DEVELOPMENT.md"
     },
     {
       "path": "inst/onboarding/PLAYBOOK.md",
@@ -1234,6 +1300,17 @@
       "installed_relative_path": "onboarding/RECIPES.md"
     },
     {
+      "path": "inst/onboarding/RESULTS.md",
+      "class": "public_canonical",
+      "audience": "operator",
+      "status": "current",
+      "canonical_source": "inst/onboarding/RESULTS.md",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "onboarding/RESULTS.md"
+    },
+    {
       "path": "inst/onboarding/RNA_MAP_TUTORIAL.md",
       "class": "public_canonical",
       "audience": "operator",
@@ -1267,6 +1344,28 @@
       "installed_relative_path": "onboarding/RUNTIME_ATTESTATION.md"
     },
     {
+      "path": "inst/onboarding/SCIENTIFIC_RECORD.md",
+      "class": "public_canonical",
+      "audience": "operator",
+      "status": "current",
+      "canonical_source": "inst/onboarding/SCIENTIFIC_RECORD.md",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "onboarding/SCIENTIFIC_RECORD.md"
+    },
+    {
+      "path": "inst/onboarding/SESSION_RECOVERY.md",
+      "class": "public_canonical",
+      "audience": "operator",
+      "status": "current",
+      "canonical_source": "inst/onboarding/SESSION_RECOVERY.md",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "onboarding/SESSION_RECOVERY.md"
+    },
+    {
       "path": "inst/onboarding/SHARED_FOUNDATION.md",
       "class": "public_canonical",
       "audience": "operator",
@@ -1276,6 +1375,17 @@
       "source_tarball": true,
       "installed_package": true,
       "installed_relative_path": "onboarding/SHARED_FOUNDATION.md"
+    },
+    {
+      "path": "inst/onboarding/START_HERE.md",
+      "class": "public_canonical",
+      "audience": "operator",
+      "status": "current",
+      "canonical_source": "inst/onboarding/START_HERE.md",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "onboarding/START_HERE.md"
     },
     {
       "path": "inst/onboarding/SYSTEM_OVERVIEW.md",

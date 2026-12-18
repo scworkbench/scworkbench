@@ -1,5 +1,7 @@
 # Agent Recipes
 
+[Start here](START_HERE.md)
+
 For a runnable example, follow the [RNA map tutorial](RNA_MAP_TUTORIAL.md).
 For the patterns below, open your bundle as described in the
 [operator guide](AGENT_OPERATOR_GUIDE.md). Activate the named pack with

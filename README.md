@@ -1,5 +1,7 @@
 # scworkbench
 
+[Start here](inst/onboarding/START_HERE.md) to import data, continue a bundle or recover a session.
+
 Portable, provenance-bound analysis with a small core engine and independently
 installed scientific operation packs. Start with the
 [documentation index](docs/getting_started.md) or the installed

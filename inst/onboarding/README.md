@@ -1,17 +1,6 @@
-# Start with a question or a saved analysis
+# Reference index
 
-**Have a bundle?** [Inspect it with scwbClient](AGENT_OPERATOR_GUIDE.md).
-Start read-only. Check what the existing results represent and which ones
-were retained. Choose the next operation after checking its inputs.
-
-**Starting from counts?** [Make and revise an RNA map](RNA_MAP_TUTORIAL.md)
-imports an example dataset, fits a map, changes one upstream decision and
-checks both saved branches. It runs locally on CPU with scwbClient, scwbRNA,
-scwbRepresentation, SeuratObject and SingleCellExperiment.
-
-**Only core installed?** [First analysis](FIRST_ANALYSIS.md) creates a
-12-cell example and continues from a saved score. No additional packs or
-client are required. Both interfaces use the same bundle.
+[Start here](START_HERE.md) to choose a task. In R use `scwbClient::scwb_help()` or `scwbClient::scwb_help("import")`.
 
 ## Check what is available
 

@@ -1,0 +1,34 @@
+# Recover work without repeating a fit
+
+[Start here](START_HERE.md) · Next [check and save results](RESULTS.md)
+
+## 1. Is another process working?
+
+In a second R process, inspect status before opening the database. Use the same path and any custom `workspace_root` as the original process.
+
+```r
+path <- "example.bundle"
+print(scwbClient::scwb_status(path))
+```
+
+Match the operation and session to the job you launched. For a live operation use `scwbClient::scwb_wait(path, session_id = id, timeout = 600)` with the reported ID. A timeout, WAL file, lock warning or unknown remote owner leaves the outcome unresolved. Leave the locks alone. Check the original process and logs. A missing operation marker alone cannot establish that a result was saved.
+
+## 2. Did the result survive?
+
+After the writer exits, [inspect results, history and sessions](CONTINUE_ANALYSIS.md). If the result is retained, retrieve its key and retry only the failed step. If a session contains unfinished work, preserve its workspace beside the working bundle, including link targets.
+
+## 3. Resume a known checkpoint
+
+On a writable copy with the original packs available, inspect `wb$sessions()`. The following example assumes exactly one session. With several, select the verified workspace by its full path. Keep custom workspace roots and mounted paths consistent.
+
+```r
+wb <- scwbClient::scwb_open("example.bundle", packs = "scwbRepresentation")
+sessions <- wb$sessions()
+print(sessions)
+stopifnot(nrow(sessions) == 1L)
+wb$resume(sessions$workspace[[1]])
+print(wb$staged())
+wb$close()
+```
+
+This inspection closes without keeping. To continue, retrieve the desired staged reference with `wb$get(key)` while the resumed client is open. Verify the output, then use `saved <- wb$keep(result = ref)`, inspect `wb$receipt()` and record `saved$result$key`. If a client reports a paused checkpoint, resolve the reported error before using `wb$resume()` to revalidate it. See [recovery details](PLAYBOOK.md).

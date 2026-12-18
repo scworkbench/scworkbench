@@ -1,5 +1,7 @@
 # Agent Shared Foundation
 
+[Start here](START_HERE.md)
+
 With scwbClient, a reference identifies an output in the current client. Save the full key and acquire a fresh reference with `wb$get(key)` after reopening. Checkpoints live outside the bundle. Retained data and lineage live in it. See [handoffs](AGENT_OPERATOR_GUIDE.md#resume-unfinished-work).
 
 For externally supplied per-cell tables, use the checksummed public boundary in
