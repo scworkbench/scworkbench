@@ -87,7 +87,8 @@ failure that led to a new constraint or example.
 
 ## Describe a scientific method
 
-For any subset of your operations, add `inst/scworkbench/methods.json`.
+In your pack source tree, create `methods.json` inside the
+`inst/scworkbench` directory. You may document any subset of your operations.
 Use qualified names as keys. Each record requires all ten text fields below
 and a nonempty object of named string capabilities. The SDK and installed
 pack loader validate these records. A pack without this file remains valid.
