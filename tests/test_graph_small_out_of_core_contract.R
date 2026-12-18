@@ -35,7 +35,8 @@ test_graph_small_forced_out_of_core_public_lifecycle_contract <- function() {
     "graphsmallfixture", "Infrastructure Fixture", "fixture@example.org")
   # The graph-only fixture replaces the entire scale_matrix scaffold.
   stopifnot(file.remove(file.path(pack$path, "inst/examples/scale.R"),
-                        file.path(pack$path, "inst/scworkbench/examples.tsv")))
+                        file.path(pack$path, "inst/scworkbench/examples.tsv"),
+                        file.path(pack$path, "inst/scworkbench/methods.json")))
   stopifnot(file.copy("tests/fixtures/graph_small_out_of_core_pack_register.R",
     file.path(pack$path, "R", "register.R"), overwrite = TRUE),
     file.copy("tests/fixtures/graph_small_out_of_core_manifest.json", pack$manifest, overwrite = TRUE),

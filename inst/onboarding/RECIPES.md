@@ -85,7 +85,7 @@ nn <- wb$ops$scwbrepresentation$knn_neighbors(space = space,
 g <- nets$graph_from_neighbors(neighbors = nn$neighbors, k = 20L,
   symmetrize = "union", weighting = "inverse_distance")
 cl <- nets$graph_communities(source = g$result, weight_attribute = "weight",
-  resolution = 1.2, iterations = 2L, seed = 4L)
+  resolution = 1.2, iterations = 2L, seed = 4L, memory_bytes = 1610612736L)
 groups <- nets$communities_to_cells(memberships = cl$memberships,
                                      space = space)$clusters
 saved <- wb$keep(graph = g$result, groups = groups)
