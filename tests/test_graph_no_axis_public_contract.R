@@ -11,6 +11,9 @@ test_graph_no_axis_public_lifecycle_contract <- function() {
   }, add = TRUE)
   pack <- wb_operation_pack_scaffold(file.path(root, "pack"), "scwbGraphOnlyFixture",
     "graphonlyfixture", "Graph Fixture Author", "fixture@example.org")
+  # These graph fixtures replace the scaffold's entire operation list.
+  stopifnot(all(file.remove(file.path(pack$path, "inst",
+    c("examples/scale.R", "scworkbench/examples.tsv", "scworkbench/methods.json")))))
   manifest <- jsonlite::read_json(pack$manifest, simplifyVector = FALSE)
   operation <- jsonlite::read_json(
     "tests/fixtures/ordinary-open-graph/inst/scworkbench/operation-pack.json")$operations[[1L]]
