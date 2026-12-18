@@ -127,3 +127,24 @@ The returned list includes `example`, the installed filename resolved from
 package = package_name)` after assigning the list to `method`. The client
 can display the notes without executing that example. An absent method or
 capability means the pack makes no claim about it.
+
+## Qualify the public interface
+
+Run `wb_operation_pack_check(path)` and inspect `method_coverage`. For a documented distribution require `all(report$method_coverage$documented)` as well as a qualified report. A legacy operation with no notes has level `interface`. A complete method record with an indexed example has level `documented`. Static checks verify structure. Execute the examples and review the scientific definitions separately.
+
+To link evidence to a method add a nonempty `validation` array inside its record. The scaffold provides a working example.
+
+```json
+"validation": [{
+  "reference": "R multiplication and addition on a dense matrix",
+  "scope": "Selected rows and cells in the SDK matrix fixture",
+  "check": "logical_matrix_lifecycle",
+  "result": "Requires exact agreement of values and axes",
+  "tolerance": "Exact equality",
+  "limitations": "Does not exercise nonfinite inputs"
+}]
+```
+
+All fields are nonempty strings. Only `tolerance` and `limitations` are optional. Name the reference package, version and function when comparing implementations. State the tested scales, filtering rules, exceptional inputs and numerical tolerances. The `check` value must match the name of an executable case in `wb_operation_pack_sdk_cases()`. Use distinct check names within each operation.
+
+Run `wb_operation_pack_check(path, level = "contract", trusted = TRUE)` only on trusted code. The report awards `validated` for the declared scope only when the entire contract suite qualifies and all named cases passed in that invocation. Read the assertions and preserve the report with the package identity. A reader inspecting an installed declaration sees what the author claims, without evidence that those checks ran locally. Never infer equivalence outside the tested scope.

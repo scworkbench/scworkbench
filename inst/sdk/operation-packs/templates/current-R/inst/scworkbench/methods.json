@@ -1,0 +1,22 @@
+{
+  "@NAMESPACE@::scale_matrix": {
+    "purpose": "Apply the same linear rescaling and offset to each selected entry.",
+    "assumptions": "Supply a numeric matrix and finite coefficients on a compatible scale.",
+    "algorithm": "Multiply each block by factor and then add offset.",
+    "definition": "y = x * factor + offset. Zero entries become offset.",
+    "outputs": "The selected features and cells retain their order in the new matrix.",
+    "computation": "The CPU runner densifies one block at a time and may collect blocks in memory.",
+    "reproducibility": "No random draws. Keep the coefficients and axis selections.",
+    "compatibility": "Uses R matrix arithmetic with scalar coefficients.",
+    "limitations": "A nonzero offset may remove sparsity. No training or variance estimation occurs.",
+    "references": "R base Arithmetic documentation.",
+    "capabilities": {"transformation": "affine"},
+    "validation": [{
+      "reference": "R multiplication and addition on a dense matrix",
+      "scope": "Selected rows and cells of a fragmented matrix at factor 2 and offset 1",
+      "check": "logical_matrix_lifecycle",
+      "result": "Requires identical transformed entries and axes before retention.",
+      "tolerance": "Exact equality"
+    }]
+  }
+}

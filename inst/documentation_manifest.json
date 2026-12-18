@@ -805,6 +805,17 @@
       "installed_relative_path": "sdk/operation-packs/templates/current-R/inst/scworkbench/examples.tsv"
     },
     {
+      "path": "inst/sdk/operation-packs/templates/current-R/inst/scworkbench/methods.json",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "inst/sdk/operation-packs/templates/current-R/inst/scworkbench/methods.json",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "sdk/operation-packs/templates/current-R/inst/scworkbench/methods.json"
+    },
+    {
       "path": "inst/sdk/operation-packs/templates/current-R/inst/scworkbench/operation-pack.json",
       "class": "public_canonical",
       "audience": "public",

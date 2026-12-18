@@ -193,9 +193,13 @@ wb_publish_app_bundle <- function(
   unique(chosen)
 }
 
+# Accept chr-prefixed Signac ranges while keeping hyphenated gene names
+# (e.g. AC-1-2) out of peak inference. Preserve the source identifiers.
+.wb_peak_id_pattern <- "^([^:]+(?=:)|chr[^:]+(?=-))[:-]([0-9]+)-([0-9]+)$"
+
 .wb_guess_feature_type <- function(feature_ids) {
   sample_ids <- feature_ids[seq_len(min(2000L, length(feature_ids)))]
-  peakish <- mean(grepl("^[^:]+:[0-9]+-[0-9]+$", sample_ids))
+  peakish <- mean(grepl(.wb_peak_id_pattern, sample_ids, perl = TRUE))
   if (is.finite(peakish) && peakish > 0.5) return("peak")
   "gene"
 }
@@ -256,7 +260,7 @@ wb_matrix_spec <- function(matrix_id,
 
 .wb_parse_peak_ids <- function(peak_ids) {
   parsed <- do.call(rbind, lapply(peak_ids, function(peak_id) {
-    match <- regexec("^([^:]+):([0-9]+)-([0-9]+)$", peak_id)
+    match <- regexec(.wb_peak_id_pattern, peak_id, perl = TRUE)
     fields <- regmatches(peak_id, match)[[1]]
     if (length(fields) == 4L) {
       c(chr = fields[2], start = fields[3], end = fields[4])

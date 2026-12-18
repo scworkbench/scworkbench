@@ -353,6 +353,9 @@ test_bundle_ingest_containers_contract <- function(bundle_dir = NULL) {
   if (requireNamespace("Seurat", quietly = TRUE) && requireNamespace("SeuratObject", quietly = TRUE)) {
     seurat_counts <- counts
     so <- Seurat::CreateSeuratObject(counts = seurat_counts, assay = "RNA")
+    peaks <- seurat_counts
+    rownames(peaks) <- paste0("chr1-", seq_len(nrow(peaks)), "-", 20 + seq_len(nrow(peaks)))
+    so[["peaks"]] <- SeuratObject::CreateAssayObject(counts = peaks)
     so$cluster <- factor(c("naive", "naive", "activated", "activated"))
     emb <- matrix(
       c(1, 0, 0, 1, 2, 0, 0, 2),
@@ -366,7 +369,7 @@ test_bundle_ingest_containers_contract <- function(bundle_dir = NULL) {
     bs <- wb_bundle_from_seurat(
       so,
       bundle_dir = out_seurat,
-      assays = "RNA",
+      assays = c("RNA", "peaks"),
       layers = "counts",
       categorical_cols = "cluster",
       overwrite = TRUE,
@@ -374,8 +377,14 @@ test_bundle_ingest_containers_contract <- function(bundle_dir = NULL) {
     )
     on.exit(wb_close_bundle(bs), add = TRUE)
     smats <- wb_matrices(bs)
-    stopifnot("RNA" %in% smats$matrix_id)
-    smi <- smats[smats$matrix_id == "RNA", , drop = FALSE]
+    stopifnot(setequal(smats$matrix_id, c("RNA_counts", "peaks_counts")),
+              identical(smats$feature_type[smats$matrix_id == "peaks_counts"], "peak"),
+              identical(smats$feature_type[smats$matrix_id == "RNA_counts"], "gene"))
+    peaks_parsed <- .wb_parse_peak_ids(c("chr1-3-9", "chr1:3-9", "AC-1-2"))
+    stopifnot(identical(peaks_parsed$start, c(3L, 3L, NA_integer_)),
+              identical(peaks_parsed$end, c(9L, 9L, NA_integer_)),
+              identical(.wb_guess_feature_type(c("AC-1-2", "HLA-A")), "gene"))
+    smi <- smats[smats$matrix_id == "RNA_counts", , drop = FALSE]
     stopifnot(smi$n_cells[[1]] == 4L, smi$n_features[[1]] == 5L)
     stopifnot("pca" %in% wb_spaces(bs)$space_id)
     stopifnot("set:seurat_cluster__activated" %in% wb_cell_sets(bs))

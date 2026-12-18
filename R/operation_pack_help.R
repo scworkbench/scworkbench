@@ -91,9 +91,21 @@
     nzchar(trimws(s)) && !grepl("^(TODO|TBD|MISSING)\\b", trimws(s), ignore.case = TRUE)
   for (id in names(notes)) {
     record <- notes[[id]]
-    if (!is.list(record) || !setequal(names(record), c(fields, "capabilities")) ||
+    if (!is.list(record) || !setequal(setdiff(names(record), "validation"), c(fields, "capabilities")) ||
         !all(vapply(record[fields], scalar, logical(1))))
       stop("Invalid or missing method documentation fields for ", id)
+    if ("validation" %in% names(record)) {
+      evidence <- record$validation
+      required <- c("reference", "scope", "check", "result")
+      allowed <- c(required, "tolerance", "limitations")
+      valid <- function(item) is.list(item) && all(required %in% names(item)) &&
+        all(names(item) %in% allowed) && all(vapply(item, scalar, logical(1)))
+      if (!is.list(evidence) || !length(evidence) || !is.null(names(evidence)) ||
+          !all(vapply(evidence, valid, logical(1))) ||
+          anyDuplicated(vapply(evidence, `[[`, "", "check")))
+        stop("Invalid method validation evidence for ", id,
+             ". Supply an array with distinct check names, reference, scope and result.")
+    }
     caps <- record$capabilities
     if (!is.list(caps) || !length(caps) || is.null(names(caps)) ||
         !all(grepl("^[a-z][a-z0-9_]*$", names(caps))) ||
@@ -107,4 +119,19 @@
     notes[[id]]$example <- file
   }
   notes
+}
+
+
+# Static metadata describes a claim. Only a complete contract run can link a
+# declaration to passing cases in that invocation. Do not execute check names.
+.wb_pack_method_coverage <- function(manifest, notes, passed = character()) {
+  ids <- vapply(manifest$operations, `[[`, "", "qualified_name")
+  checks <- lapply(ids, function(id) vapply(notes[[id]]$validation, `[[`, "", "check"))
+  documented <- ids %in% names(notes)
+  verified <- vapply(checks, function(x) length(x) > 0L && all(x %in% passed), logical(1))
+  data.frame(operation = ids, documented = documented,
+    declared_checks = lengths(checks), verified_checks = vapply(checks, function(x)
+      as.integer(sum(x %in% passed)), integer(1)),
+    level = ifelse(verified, "validated", ifelse(documented, "documented", "interface")),
+    stringsAsFactors = FALSE, row.names = NULL)
 }

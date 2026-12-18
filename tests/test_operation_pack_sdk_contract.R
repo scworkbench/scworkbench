@@ -141,7 +141,7 @@ test_operation_pack_sdk_installed_contract <- function() {
     "p <- wb_operation_pack_scaffold(tempfile('SDK installed project '), 'scwbSdkAcceptance', 'sdkacceptance', 'SDK Author', 'sdk@example.org')",
     "r <- wb_operation_pack_check(p$path, 'contract', trusted=TRUE)",
     "for (path in r$logs) cat(readLines(path), sep='\\n')",
-    "stopifnot(r$qualified, r$tests$discovered == 1L, r$tests$passed == 1L, r$tests$skipped == 0L, r$tests$failed == 0L)"), script)
+    "stopifnot(r$qualified, r$method_coverage$level == 'validated', r$tests$discovered == 1L, r$tests$passed == 1L, r$tests$skipped == 0L, r$tests$failed == 0L)"), script)
   status <- system2(file.path(R.home("bin"), "Rscript"), c("--vanilla", shQuote(script)),
     env = paste0("R_LIBS=", shQuote(paste(c(lib, .libPaths()), collapse = .Platform$path.sep))),
     stdout = log, stderr = log)
@@ -169,6 +169,9 @@ test_operation_pack_sdk_documentation <- function() {
   manifest <- jsonlite::read_json(project$manifest)
   result <- wb_operation_pack_check(path)
   stopifnot(isTRUE(result$checks$documentation$passed))
+  stopifnot(result$method_coverage$level == "documented",
+            result$method_coverage$declared_checks == 1L,
+            result$method_coverage$verified_checks == 0L)
   # Method notes are optional and use the same validated example index.
   method_file <- file.path(path, "inst", "scworkbench", "methods.json")
   id <- manifest$operations[[1L]]$qualified_name
@@ -182,7 +185,14 @@ test_operation_pack_sdk_documentation <- function() {
     jsonlite::write_json(stats::setNames(list(record), key), method_file, auto_unbox=TRUE)
     wb_operation_pack_check(path)$qualified
   }
-  stopifnot(isTRUE(save_note(example)))
+  evidence <- list(reference="R arithmetic", scope="Dense example", check="fixture",
+                   result="Equal after scaling")
+  stopifnot(save_note(c(example, list(validation=list(evidence)))),
+    !save_note(c(example, list(validation=evidence))),
+    !save_note(c(example, list(validation=list(evidence, evidence)))),
+    !save_note(c(example, list(validation=list(evidence[-1L])))),
+    !save_note(c(example, list(validation=list(c(evidence, tolerance="TODO"))))),
+    isTRUE(save_note(example)))
   read_methods <- getFromNamespace(".wb_pack_methods", "scworkbench")
   note <- read_methods(file.path(path, "inst"), manifest)[[id]]
   stopifnot(identical(note$example, "scale.R"), identical(note$capabilities, example$capabilities))

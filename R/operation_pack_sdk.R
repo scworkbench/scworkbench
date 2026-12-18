@@ -173,7 +173,7 @@ wb_operation_pack_check <- function(path, level = c("static", "installed", "cont
     if (!identical(validated$manifest$package$name, dcf[[1L, "Package"]]) ||
         !identical(validated$manifest$package$version, dcf[[1L, "Version"]]))
       stop("DESCRIPTION and manifest package/version differ.")
-    .wb_pack_methods(file.path(path, "inst"), validated$manifest)
+    validated$notes <- .wb_pack_methods(file.path(path, "inst"), validated$manifest)
     validated
   }, error = identity)
   if (inherits(validate, "error")) {
@@ -186,6 +186,7 @@ wb_operation_pack_check <- function(path, level = c("static", "installed", "cont
       error = function(e) list(passed = FALSE, reason = conditionMessage(e)))
     if (!isTRUE(report$checks$documentation$passed)) return(report)
   }
+  report$method_coverage <- .wb_pack_method_coverage(validate$manifest, validate$notes)
   report$identity <- validate$identity
   if (level == "static") { report$qualified <- TRUE; return(report) }
   library <- tempfile("scwb-sdk-check-library-"); dir.create(library)
@@ -248,5 +249,9 @@ wb_operation_pack_check <- function(path, level = c("static", "installed", "cont
   report$qualified <- identical(as.integer(status), 0L) &&
     report$tests$executed > 0L && report$tests$failed == 0L &&
     report$tests$skipped == 0L && report$tests$executed == report$tests$discovered
+  if (report$qualified) {
+    passed <- vapply(report$cases, function(x) x$name %||% "", "")
+    report$method_coverage <- .wb_pack_method_coverage(validate$manifest, validate$notes, passed)
+  }
   report
 }

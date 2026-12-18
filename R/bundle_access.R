@@ -55,7 +55,7 @@ wb_open_bundle <- function(bundle_dir, validate = FALSE, read_only = FALSE) {
     # It is safe only after finalization has proved no uncheckpointed WAL
     # state exists; otherwise immutable could silently omit WAL frames.
     if (file.exists(paste0(db_path, "-wal")) || file.exists(paste0(db_path, "-shm"))) {
-      stop("Bundle is not recipient-finalized: unresolved SQLite WAL sidecars are present. Open writable and run wb_finalize_recipient_bundle() before read-only transfer.", call.=FALSE)
+      stop("Bundle is not recipient-finalized: unresolved SQLite WAL sidecars are present. Check the writer first. Wait for active work to finish and close other connections. On a writable copy run wb_finalize_recipient_bundle() before read-only transfer. Do not delete sidecars.", call.=FALSE)
     }
     .wb_sqlite_connect_immutable(db_path, cache_size = -cache_kib)
   } else DBI::dbConnect(RSQLite::SQLite(), db_path,cache_size=-cache_kib)
