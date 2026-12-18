@@ -22,6 +22,9 @@ wb_operation_pack_check(
 }
 \value{
 Report with checks, test counts, exits, logs, identities, and qualified.
+For a valid manifest, method_coverage describes each operation as interface,
+documented or validated. Validated requires a qualified contract run and
+passing cases for every declared validation check.
 A zero helper exit does not mean \verb{R CMD check} Status OK or scientific validity.
 }
 \description{

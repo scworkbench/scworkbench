@@ -15,6 +15,11 @@ CPU execution by default; explicit `use_gpu = TRUE` requires one visible,
 usable CUDA device and fails without it. Fit and projection summaries record
 requested and observed devices.
 
+These qualified names identify catalog entries. In an open client with
+scwbLatent active, inspect `wb$guide("peakvi_fit")` and call
+`wb$ops$scwblatent$peakvi_fit(...)`. Use `wb$method("peakvi_fit")` for
+assumptions and `wb$inputs("peakvi_project")` before reusing a model.
+
 ## Batch conditioning and projection
 
 With scwbLatent 0.1.7, `batch_key` can name a categorical cell metadata

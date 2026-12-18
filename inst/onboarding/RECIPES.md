@@ -72,10 +72,37 @@ Search the catalog for `"gsea"` with the relevant pack activated.
 
 ## 3. Cluster and inspect markers
 
-With `scwbRepresentation`, inspect `wb$guide("leiden", from = pca)`
-where `pca` is a space reference. Record which dimensions, neighbor settings
-and seed were used. With `scwbStatistics`, inspect `wb$guide("markers_topn")`.
-Check that the cluster vector and expression matrix cover the same cells.
+With scwbRepresentation and scwbNetworks active, start from a space
+reference `space` with more than 21 cells. For example, use the fitted
+PeakVI space. Choose the dimensions and settings for your question.
+
+```r
+ids <- rownames(wb$data(space))
+nets <- wb$ops$scwbnetworks
+nn <- wb$ops$scwbrepresentation$knn_neighbors(space = space,
+  query_cells = ids, candidate_cells = ids, k = 21L,
+  include_query = TRUE, backend = "rann_exact")
+g <- nets$graph_from_neighbors(neighbors = nn$neighbors, k = 20L,
+  symmetrize = "union", weighting = "inverse_distance")
+cl <- nets$graph_communities(source = g$result, weight_attribute = "weight",
+  resolution = 1.2, iterations = 2L, seed = 4L)
+groups <- nets$communities_to_cells(memberships = cl$memberships,
+                                     space = space)$clusters
+saved <- wb$keep(graph = g$result, groups = groups)
+```
+
+The extra candidate allows removal of self matches. For another resolution,
+supply `saved$graph` as `source` and keep the weight choice fixed. Record
+both keys. For large graphs check the memory limit in the guide.
+
+With scwbStatistics active, use `de_wilcox_seurat` for two groups and
+`markers_wilcox_seurat` for each cluster against the rest when your RNA
+matrix has Seurat LogNormalize values. Both use a two-sided test and
+Bonferroni correction across all features. The earlier `de_wilcox` has
+different conventions. Check `wb$method("markers_wilcox_seurat")`
+for the precise fold change, filtering and direction. Check that the
+cluster vector and expression matrix cover the same cells.
+
 Use `wb$plot(map, color_by = groups)` and
 `wb$dotplot(matrix, features, group_by = groups)` with your own references.
 The plots use the supplied values. Verify the matrix scale and missing

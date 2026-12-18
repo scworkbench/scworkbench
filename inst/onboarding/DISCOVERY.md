@@ -2,23 +2,29 @@
 
 [Start here](START_HERE.md) · Next [run an analysis](ANALYSIS_WORKFLOW.md)
 
-Use the [pack inventory](SYSTEM_OVERVIEW.md) to choose trusted packages. Activation runs package code. An installed pack can be absent from the current client until activated. This example needs scwbRepresentation and an existing bundle.
+Use the [pack inventory](SYSTEM_OVERVIEW.md) to choose trusted packages. Activation runs package code. An installed pack can be absent from the current client until activated. Open a quiet bundle and ask the client about the installed methods.
 
 ```r
 wb <- scwbClient::scwb_open("example.bundle",
-  packs = "scwbRepresentation", read_only = TRUE)
+  packs = c("scwbRepresentation", "scwbNetworks", "scwbStatistics"),
+  read_only = TRUE)
+print(wb$overview())
 print(wb$search("leiden"))
-print(wb$inputs("leiden"))
-guide <- wb$guide("leiden")
-print(guide$call)
-print(wb$method("leiden"))
+print(wb$inputs("graph_from_neighbors"))
+print(wb$guide("graph_communities")$call)
+print(wb$method("graph_from_neighbors", section = "definition"))
+print(wb$search(test = "wilcoxon", fold_change = "seurat_lognormalize",
+                adjustment_scope = "all_features", explain = TRUE))
+print(wb$method("markers_wilcox_seurat"))
+print(wb$validation("markers_wilcox_seurat"))
+print(wb$example("markers_wilcox_seurat"))
 wb$close()
 ```
 
-- **Can I call it?** Check exact parameter names, defaults, required inputs and returned fields. A compatible type alone says little about scientific suitability.
-- **Does it answer my question?** Inspect the algorithm, units and conventions. For marker testing check the effect definition, direction, detection filter and genes included in the adjustment. With scwbStatistics active, try `wb$search(test = "wilcoxon")` and `wb$method("de_wilcox")`.
-- **Does it save what I need?** The representation pack's Leiden method builds a graph internally and returns cluster labels. A prior neighbour call repeats the search. If the graph itself matters, check the graph inputs and outputs of candidate methods before committing to a route.
+- **Can I call it?** With an open client and a space reference named `space`, try `wb$search("neighbor", from = space, produces = "obs_table")`. Check the guide for the required columns, population, defaults and returned fields.
+- **Does it answer my question?** Check the effect definition, direction, detection filter and genes included in the adjustment. Validation records describe specific checks. An absent record leaves that comparison unverified.
+- **Can I reuse the graph?** Follow the [clustering recipe](RECIPES.md) and retain the graph. The deprecated `scwbrepresentation::leiden` builds a private graph. Use `wb$search("leiden", include_deprecated = TRUE)` to investigate older runs.
 
-Only declared capabilities appear in capability searches. If no match appears, check active packs, search by name, and read `wb$help("leiden")` or the example exposed by the guide. On a working client use `wb$refresh("scwbRepresentation")` to activate a trusted pack and reacquire its functions. Qualify ambiguous names, for example `scwbrepresentation::leiden`.
+Only declared capabilities appear in capability searches. If no match appears, check active packs, search by name and read the guide. On a working client use `wb$refresh("scwbRepresentation")` to activate a trusted pack and reacquire its functions. Qualified names identify operations in the catalog. Call the corresponding functions through `wb$ops`.
 
 If a required convention or output remains unavailable, [handle that gap explicitly](EXTERNAL_ANALYSIS.md).

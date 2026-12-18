@@ -89,12 +89,13 @@ the same sequence.
 
 ## Check the method and retrieve results
 
-For packs that declare methods, inspect `wb$method("leiden")` for assumptions,
-graph construction and defaults. Use `wb$method("leiden", format = "list")`
-for a structured record. With a statistics pack active, a query such as
-`wb$search(test = "wilcoxon")` selects declared capabilities. A missing
-declaration leaves compatibility unverified. Check effect definitions and
-the set of tests used for multiplicity correction before comparing methods.
+Start with `wb$overview()` and `wb$search("leiden")`. Inspect
+`wb$method("graph_from_neighbors", section = "definition")` for graph
+construction and `wb$method("graph_communities", format = "list")` for a
+structured record. The [recipes](RECIPES.md) show how to reuse one graph.
+For marker comparisons, narrow `wb$search(test = "wilcoxon")` by effect
+definition and adjustment scope. Check `wb$validation("markers_wilcox_seurat")`
+for the comparisons covered. See [discovery](DISCOVERY.md) for examples.
 
 Use `wb$describe(ref)` for metadata and `wb$preview(ref)` for a sample.
 Pass references to the next operation. Use `wb$data(ref)` when an R value

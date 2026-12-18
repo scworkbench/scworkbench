@@ -135,6 +135,9 @@ wb_operation_pack_map_partitions <- function(reader, grant, FUN) {
 #' @param trusted Explicit permission to execute target code.
 #' @param lib.loc Optional core dependency library paths used by child processes.
 #' @return Report with checks, test counts, exits, logs, identities, and qualified.
+#'   For a valid manifest, method_coverage describes each operation as interface,
+#'   documented or validated. Validated requires a qualified contract run and
+#'   passing cases for every declared validation check.
 #'   A zero helper exit does not mean `R CMD check` Status OK or scientific validity.
 #' @export
 wb_operation_pack_check <- function(path, level = c("static", "installed", "contract"),
@@ -250,7 +253,9 @@ wb_operation_pack_check <- function(path, level = c("static", "installed", "cont
     report$tests$executed > 0L && report$tests$failed == 0L &&
     report$tests$skipped == 0L && report$tests$executed == report$tests$discovered
   if (report$qualified) {
-    passed <- vapply(report$cases, function(x) x$name %||% "", "")
+    passed <- vapply(report$cases, function(x) {
+      if (is.character(x$name) && length(x$name) == 1L && !is.na(x$name)) x$name else ""
+    }, "")
     report$method_coverage <- .wb_pack_method_coverage(validate$manifest, validate$notes, passed)
   }
   report

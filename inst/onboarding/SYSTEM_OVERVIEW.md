@@ -33,7 +33,9 @@ wb_operation_pack_capabilities()
 
 Core alone exposes five operations: `feature_set_import`,
 `feature_set_namespace_transfer`, `cell_set_derive`, `metadata_cell_vector`,
-and `slingshot_adopt`. The table lists the packs in this distribution.
+and `slingshot_adopt`. The table records the pinned distribution manifest.
+Newer packs can add or deprecate methods. Use `wb$search(include_deprecated = TRUE)`
+for the active catalog, including historical methods.
 Installation leaves the catalog unchanged. Each process chooses its packs.
 
 | Pack | Method area | Current methods | Contract |
