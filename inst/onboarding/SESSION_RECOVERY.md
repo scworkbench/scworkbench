@@ -4,6 +4,12 @@
 
 ## 1. Is another process working?
 
+For long operations scwbClient 0.2.4 prints the operation, phase and elapsed
+time to standard error every 30 seconds. Retention reports publication time.
+Use `scwb_open(path, interval = 10)` to change the interval or `progress = FALSE`
+to disable the observer. An unchanged phase during training gives no estimate
+of the remaining epochs. If your launcher buffers output, check status separately.
+
 In a second R process, inspect status before opening the database. Use the same path and any custom `workspace_root` as the original process.
 
 ```r

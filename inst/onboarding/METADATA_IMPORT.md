@@ -11,6 +11,51 @@ and full file SHA-256, aligns exact cell IDs, resolves stable metadata-field
 identities, writes through the canonical scalable metadata writer, and records
 one durable ingestion run and loadable evidence artifact.
 
+## Import a complete sample column
+
+This example uses three full barcodes in a deliberately different row order.
+For real data, replace the temporary bundle and file setup with your existing
+bundle path and TSV. Keep the complete barcode, including any sample suffix.
+
+```r
+library(scworkbench)
+path <- tempfile("metadata-bundle-")
+b <- wb_init_bundle(path)
+wb_define_cells(b, c("AA-1", "AA-2", "CC-1"))
+wb_close_bundle(b)
+tsv <- tempfile(fileext = ".tsv")
+writeLines(c("cell_id\tsample", "CC-1\tLSK", "AA-2\tFLT3", "AA-1\tLSK"), tsv)
+
+src <- wb_source_input(path = tsv, source_id = "sorted_samples",
+  role = "cell_metadata", format = "tsv", scope = "external_file")
+stopifnot(identical(src$sha256, wb_source_sha256(tsv)))
+b <- wb_open_bundle(path)
+tryCatch({
+  plan <- wb_metadata_import(b, tsv, "cell_id", src, fields = "sample",
+                             validate_only = TRUE)
+  print(plan$counts)
+  stopifnot(plan$valid, plan$counts$unknown == 0L,
+            plan$counts$unsupplied_known == 0L,
+            plan$counts$matched == length(wb_cells(b, cell_set = "all")))
+  imported <- wb_metadata_import(b, tsv, "cell_id", src, fields = "sample")
+  print(imported$report_artifact_id)
+}, finally = wb_close_bundle(b))
+b <- wb_open_bundle(path, read_only = TRUE)
+observed <- tryCatch(wb_meta(b, cols = c("cell_id", "sample")),
+                     finally = wb_close_bundle(b))
+expected <- read.delim(tsv, colClasses = "character")
+stopifnot(!anyDuplicated(expected$cell_id),
+          setequal(observed$cell_id, expected$cell_id),
+          identical(observed$sample, expected$sample[match(observed$cell_id, expected$cell_id)]))
+print(table(observed$sample))
+```
+
+For a local external file, `wb_source_input()` computes SHA-256 automatically.
+The validation above requires full coverage because every cell needs a sample.
+For a planned partial import, review the unsupplied cells explicitly.
+
+## Provenance and alignment
+
 scworkbench preserves lineage from declared bundle inputs onward. It verifies
 the imported metadata file, alignment, field identities, and downstream
 filtering, but does not claim to have executed the external process that

@@ -37,6 +37,15 @@ Preview can read the entire table or space before subsetting. Large count matric
 
 ## Hand off a selection
 
+Use `wb$handoff()` before closing and again after reopening. For a specific
+delivery, pass its saved keys to `wb$handoff(required = keys)`. Check each
+required key for availability. Staged outputs belong to the current session.
+Unresolved outputs are historical records without a reusable binding. They
+can be intentional omissions. A closed session's unresolved outputs cannot
+be recovered by calling `keep()` on their history rows. The inventory also
+shows decisions and session states. It does not validate scientific claims
+or replace recipient integrity validation.
+
 Before publication use `wb$plan_keep(...)` with the same references you intend to keep. Check the unselected outputs across the entire session. Add the exact staged keys you want with `.include`, as in the [graph recipe](RECIPES.md). The warning lists unselected outputs that may remain unresolved. Core can retain required dependencies or companions automatically. Check `wb$receipt()` and `wb$results()` after publication.
 
 Save `wb$keys(saved)` for the complete named collection returned by `keep()`. Use `wb$reopen(keys)` with the same bundle in a fresh R process. Keys locate results in the bundle. They do not contain the data or the reasoning behind an analysis choice. Record that reasoning with the retained evidence in a [decision capsule](ANALYSIS_CAPSULES.md).

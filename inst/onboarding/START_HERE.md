@@ -9,6 +9,7 @@ The history records how a result was made. A **decision capsule** records why so
 | Starting point | First action | R help topic |
 |---|---|---|
 | A Seurat object, counts, H5AD or 10x files | [Create a bundle and check the import](IMPORT_DATA.md) | `import` |
+| A per-cell table with barcodes and sample labels | [Check and import metadata](METADATA_IMPORT.md) | `metadata` |
 | A bundle from a colleague | [Inspect saved work read-only](CONTINUE_ANALYSIS.md) | `continue` |
 | A running job or results missing after a restart | [Check the session before repeating work](SESSION_RECOVERY.md) | `sessions` |
 | No data yet | [Try the small RNA map tutorial](RNA_MAP_TUTORIAL.md) | `tutorial` |
