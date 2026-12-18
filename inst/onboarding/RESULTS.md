@@ -6,7 +6,7 @@ This example reopens the PCA key saved in the [workflow](ANALYSIS_WORKFLOW.md). 
 
 ```r
 wb <- scwbClient::scwb_open("example.bundle", read_only = TRUE)
-ref <- wb$get(readRDS("pca-key.rds"))
+ref <- wb$reopen(readRDS("pca-key.rds"))
 print(wb$history(ref))
 choices <- wb$decisions(for_result = ref)
 print(choices)
@@ -30,6 +30,13 @@ wb$close()
 | Cluster labels | `wb$data(cl$clusters)` gives values named by cell ID |
 | UMAP coordinates | `wb$data(map$space_2d)` gives cell_id, x and y |
 | Labelled plot | `wb$plot(map$space_2d, color_by = cl$clusters, labels = TRUE)` with ggplot2 |
+| Retained ordinary graph | `wb$edges(ref)` returns an edge list. Use `wb$export(ref, "edges.tsv.gz")` for a file. |
 | Low-level typed result | `wb$load(ref)` for supported types |
 
 Preview can read the entire table or space before subsetting. Large count matrices can stay disk-backed. Models remain references. Match by full cell ID before combining results. Choose a new export path outside the bundle and its workspace. Keep the underlying result separately. If a plot needs to travel with the analysis, see [external analysis](EXTERNAL_ANALYSIS.md).
+
+## Hand off a selection
+
+Before publication use `wb$plan_keep(...)` with the same references you intend to keep. Check the unselected outputs across the entire session. Add the exact staged keys you want with `.include`, as in the [graph recipe](RECIPES.md). The warning lists unselected outputs that may remain unresolved. Core can retain required dependencies or companions automatically. Check `wb$receipt()` and `wb$results()` after publication.
+
+Save `wb$keys(saved)` for the complete named collection returned by `keep()`. Use `wb$reopen(keys)` with the same bundle in a fresh R process. Keys locate results in the bundle. They do not contain the data or the reasoning behind an analysis choice. Record that reasoning with the retained evidence in a [decision capsule](ANALYSIS_CAPSULES.md).

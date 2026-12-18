@@ -119,11 +119,19 @@
       if (file.exists(path)) unlink(path, force = TRUE)
       return(invisible(NULL))
     }
-    .wb_session_atomic_json(list(schema = "scworkbench.durable_session.operation.v1", writer_token = writer_token,
+    .wb_session_atomic_json(list(phase = "executing", schema = "scworkbench.durable_session.operation.v1", writer_token = writer_token,
                                  op_name = as.character(op_name)[1],
                                  run_id = as.character(run_id)[1], started_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS6%z")), path)
   })
   invisible(NULL)
+}
+
+.wb_session_phase <- function(session, phase) {
+  path <- file.path(session$durable$workspace, "OPERATION.json")
+  marker <- jsonlite::read_json(path, simplifyVector = TRUE)
+  marker$phase <- phase
+  marker$last_activity <- format(Sys.time(), "%Y-%m-%dT%H:%M:%OS6%z")
+  .wb_session_atomic_json(marker, path)
 }
 
 .wb_session_atomic_json <- function(value, path) {
@@ -451,6 +459,7 @@ wb_session_list <- function(workspace_root = .wb_session_workspace_root()) {
   row <- data.frame(workspace = d, session_id = NA_character_, state = "corrupt",
                     updated_at = NA_character_, op_name = NA_character_, run_id = NA_character_,
                     started_at = NA_character_, elapsed_seconds = NA_real_, owner_status = NA_character_,
+                    phase = NA_character_, last_activity = NA_character_,
                     stringsAsFactors = FALSE)
   if (isTRUE(nzchar(Sys.readlink(d), keepNA = TRUE))) return(row)
   pointer <- try(.wb_session_pointer(d), silent = TRUE)
@@ -469,7 +478,7 @@ wb_session_list <- function(workspace_root = .wb_session_workspace_root()) {
   x <- read_json(pointer$metadata_path)
   if (!is.list(x) || !valid(x$session_id) || !valid(x$state) || !valid(x$updated_at)) return(row)
   row$session_id <- x$session_id
-  row$updated_at <- x$updated_at
+  row$last_activity <- row$updated_at <- x$updated_at
   row$state <- x$state
   if (x$state != "active") return(row)
 
@@ -496,6 +505,8 @@ wb_session_list <- function(workspace_root = .wb_session_workspace_root()) {
   row$op_name <- marker$op_name
   row$run_id <- marker$run_id
   row$started_at <- marker$started_at
+  row$phase <- if (valid(marker$phase)) marker$phase else "executing"
+  row$last_activity <- if (valid(marker$last_activity)) marker$last_activity else marker$started_at
   # A released operation lock with a remaining marker is an unfinished
   # operation. Reject inconsistent snapshots across release or reacquisition.
   if (!lock$locked) {
@@ -523,8 +534,9 @@ wb_session_list <- function(workspace_root = .wb_session_workspace_root()) {
 #'
 #' @param workspace_root Durable session workspace parent.
 #' @return One row per workspace with workspace, session_id, state, updated_at,
-#'   op_name, run_id, started_at, elapsed_seconds and owner_status. Operation
+#'   op_name, run_id, started_at, elapsed_seconds, owner_status, phase and last_activity. Operation
 #'   fields are missing when unavailable. Elapsed time is reported while running.
+#'   Last activity is the latest operation phase transition or checkpoint, not a periodic heartbeat.
 #' @export
 wb_session_status <- function(workspace_root) {
   root <- normalizePath(workspace_root, winslash = "/", mustWork = FALSE)
@@ -534,6 +546,7 @@ wb_session_status <- function(workspace_root) {
     return(data.frame(workspace = character(), session_id = character(), state = character(),
                       updated_at = character(), op_name = character(), run_id = character(),
                       started_at = character(), elapsed_seconds = numeric(), owner_status = character(),
+                      phase = character(), last_activity = character(),
                       stringsAsFactors = FALSE))
   }
   do.call(rbind, lapply(dirs, .wb_session_inspect))

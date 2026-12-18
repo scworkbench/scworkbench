@@ -74,6 +74,7 @@ test_durable_session_subprocess_recovery_contract <- function() {
   live <- wb_session_status(root)
   stopifnot(nrow(live) == 1L, live$session_id == "child_kill",
             live$state == "running", live$owner_status == "live",
+            live$phase == "executing", identical(live$last_activity, live$started_at),
             live$op_name == "metadata_cell_vector", nzchar(live$run_id),
             is.finite(live$elapsed_seconds), live$elapsed_seconds >= 0,
             identical(wb_session_list(root)$state, "running"),

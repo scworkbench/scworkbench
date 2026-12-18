@@ -11,6 +11,8 @@ path <- "example.bundle"
 print(scwbClient::scwb_status(path))
 ```
 
+Check `owner_status`, `phase`, `elapsed_seconds` and `last_activity`. A live operation progresses through execution, validation and checkpointing. The timestamp records a phase change or checkpoint. It can remain unchanged during a long fit. On supported Linux filesystems the writer holds a kernel lock visible across local container PID namespaces. An unverifiable worker can still be active.
+
 Match the operation and session to the job you launched. For a live operation use `scwbClient::scwb_wait(path, session_id = id, timeout = 600)` with the reported ID. A timeout, WAL file, lock warning or unknown remote owner leaves the outcome unresolved. Leave the locks alone. Check the original process and logs. A missing operation marker alone cannot establish that a result was saved.
 
 If a read-only open reports unresolved WAL sidecars, leave the sidecars

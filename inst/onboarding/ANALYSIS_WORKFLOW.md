@@ -11,7 +11,7 @@ ids <- scworkbench::wb_matrices(b)$matrix_id
 scworkbench::wb_close_bundle(b)
 stopifnot(length(ids) == 1L)
 wb <- scwbClient::scwb_open(path, packs = c("scwbRNA", "scwbRepresentation"))
-wb$guide("matrix_log_normalize")
+wb$guide("scwbrna::matrix_log_normalize")
 norm <- wb$ops$scwbrna$matrix_log_normalize(
   matrix = ids[[1]], output_matrix_id = "logrna"
 )
@@ -20,6 +20,8 @@ fit <- wb$ops$scwbrepresentation$pca_fit(
 )
 print(wb$staged())
 print(wb$preview(fit$space, n = 3L))
+plan <- wb$plan_keep(normalized = norm$matrix, pca = fit$space)
+print(plan[!plan$selected, c("operation", "output")])
 saved <- wb$keep(normalized = norm$matrix, pca = fit$space)
 print(wb$receipt())
 note <- wb$decide(
@@ -28,7 +30,7 @@ note <- wb$decide(
   evidence = list(baseline = saved$pca), decided_by = "Tutorial analyst",
   uncertainty = "The number of useful components remains open.")
 print(note$capsule_id)
-saveRDS(saved$pca$key, "pca-key.rds")
+saveRDS(wb$keys(saved$pca), "pca-key.rds")
 wb$close()
 ```
 

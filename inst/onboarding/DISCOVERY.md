@@ -2,6 +2,8 @@
 
 [Start here](START_HERE.md) · Next [run an analysis](ANALYSIS_WORKFLOW.md)
 
+Use the exact qualified operation name from `wb$search()` when several packs offer the same short name. The ambiguity error includes runnable suggestions and a `candidates` field. In a script, `format = "list"` returns a guide quietly. Read `call_text` for display, `call` for the R expression and `interface` for the complete contract.
+
 Use the [pack inventory](SYSTEM_OVERVIEW.md) to choose trusted packages. Activation runs package code. An installed pack can be absent from the current client until activated. Open a quiet bundle and ask the client about the installed methods.
 
 ```r
@@ -11,7 +13,10 @@ wb <- scwbClient::scwb_open("example.bundle",
 print(wb$overview())
 print(wb$search("leiden"))
 print(wb$inputs("graph_from_neighbors"))
-print(wb$guide("graph_communities")$call)
+guide <- wb$guide("scwbnetworks::graph_communities", format = "list")
+print(guide$call_text)
+print(names(guide$parameters))
+print(names(guide$outputs))
 print(wb$method("graph_from_neighbors", section = "definition"))
 print(wb$search(test = "wilcoxon", fold_change = "seurat_lognormalize",
                 adjustment_scope = "all_features", explain = TRUE))

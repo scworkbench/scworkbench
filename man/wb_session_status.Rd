@@ -11,8 +11,9 @@ wb_session_status(workspace_root)
 }
 \value{
 One row per workspace with workspace, session_id, state, updated_at,
-op_name, run_id, started_at, elapsed_seconds and owner_status. Operation
+op_name, run_id, started_at, elapsed_seconds, owner_status, phase and last_activity. Operation
 fields are missing when unavailable. Elapsed time is reported while running.
+Last activity is the latest operation phase transition or checkpoint, not a periodic heartbeat.
 }
 \description{
 Reads checkpoint metadata and operation and owner records only. Observation

@@ -604,6 +604,7 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
     op_name = op_name,
     code = runner(bundle = work_bundle, resolved = resolved, effective_cells = effective_cells, inputs = inputs)
   )
+  if (!is.null(session$durable)) .wb_session_phase(session, "validating")
   res <- .wb_assert_op_result(op_name, res)
 
 
@@ -691,6 +692,7 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
   if (!is.null(session$durable)) {
     session$durable$runtime_attestations[[run$run_id]] <- .wb_prov_runtime_fingerprint(
       op_name, operation_pack_runtime = run$operation_pack_runtime %||% NULL)
+    .wb_session_phase(session, "checkpointing")
     session <- .wb_session_record_payload_identities(session, run)
     session <- .wb_session_checkpoint(session, "active", allow_uncheckpointed_state = TRUE)
     .wb_session_operation_marker(session, clear = TRUE)

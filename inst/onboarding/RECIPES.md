@@ -6,7 +6,7 @@ For a runnable example, follow the [RNA map tutorial](RNA_MAP_TUTORIAL.md).
 For the patterns below, open your bundle as described in the
 [operator guide](AGENT_OPERATOR_GUIDE.md). Activate the named pack with
 `scwb_open(path, packs = ...)` after loading scwbClient, or add it to an
-open client with `wb$refresh("scwbStatistics")` for example. Use `wb$guide(operation)$call` to see
+open client with `wb$refresh("scwbStatistics")` for example. Use `wb$guide(operation, format = "list")$call_text` to see
 which choices remain. With core alone use `wb_operation_pack_load()`
 and `wb_op_interface()`.
 
@@ -88,12 +88,21 @@ cl <- nets$graph_communities(source = g$result, weight_attribute = "weight",
   resolution = 1.2, iterations = 2L, seed = 4L, memory_bytes = 1610612736L)
 groups <- nets$communities_to_cells(memberships = cl$memberships,
                                      space = space)$clusters
-saved <- wb$keep(graph = g$result, groups = groups)
+plan <- wb$plan_keep(graph = g$result, groups = groups)
+print(plan[!plan$selected, c("operation", "output", "key")])
+extra <- plan$key[plan$output %in% c("memberships", "communities", "run_summary")]
+saved <- wb$keep(graph = g$result, groups = groups, .include = extra)
+saveRDS(wb$keys(saved), "cluster-keys.rds")
+wb$export(saved$graph, "edges.tsv.gz")
 ```
 
 The extra candidate allows removal of self matches. For another resolution,
 supply `saved$graph` as `source` and keep the weight choice fixed. Record
-both keys. For large graphs check the memory limit in the guide.
+the retained keys. In a new client on the same bundle use
+`saved <- wb$reopen(readRDS("cluster-keys.rds"))`. A saved reference belongs
+to its original client. The graph export includes both endpoint IDs, edge
+ID, direction and recorded weights and distances. Isolated nodes remain
+in the bundle. For large graphs check the memory limit in the guide.
 
 With scwbStatistics active, use `de_wilcox_seurat` for two groups and
 `markers_wilcox_seurat` for each cluster against the rest when your RNA

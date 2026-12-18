@@ -284,6 +284,18 @@ wb_bundle_writer_lock_info <- function(bundle_or_dir, stale_after_seconds = 3600
   locked <- dir.exists(lock_path)
   metadata <- if (locked) .wb_writer_lock_read_metadata(lock_path) else NULL
   owner_status <- if (locked) .wb_writer_lock_pid_status(metadata) else "absent"
+  if (isTRUE(metadata$operation_guard)) {
+    held <- .Call(C_scwb_operation_owner, lock_path, FALSE)
+    # A probe racing another owner or on a different host cannot prove death.
+    same <- identical(.wb_writer_lock_read_metadata(lock_path)$owner_token, metadata$owner_token)
+    local <- identical(metadata$host, Sys.info()[["nodename"]]) &&
+      identical(metadata$process_birth$boot_id, .wb_writer_lock_linux_birth()$boot_id) &&
+      !is.null(metadata$process_birth$boot_id)
+    owner_status <- if (!same || is.null(held) || !local) "unknown" else if (held) "live" else "dead"
+  } else if (!is.null(metadata$pid_namespace) &&
+             !identical(metadata$pid_namespace, Sys.readlink("/proc/self/ns/pid"))) {
+    owner_status <- "unknown"
+  }
   age <- if (locked) .wb_writer_lock_age(lock_path, metadata) else NA_real_
   stale_after_seconds <- suppressWarnings(as.numeric(stale_after_seconds)[1])
   .wb_assert(is.finite(stale_after_seconds) && stale_after_seconds >= 0,
@@ -436,8 +448,15 @@ wb_bundle_writer_lock_info <- function(bundle_or_dir, stale_after_seconds = 3600
     if (isTRUE(acquired)) {
       token <- .wb_writer_lock_token()
       metadata <- .wb_writer_lock_metadata(target, token, operation)
+      guard <- NULL
+      if (identical(operation, "durable session operation") && identical(Sys.info()[["sysname"]], "Linux")) {
+        metadata$pid_namespace <- Sys.readlink("/proc/self/ns/pid")
+        guard <- .Call(C_scwb_operation_owner, lock_path, TRUE)
+        metadata$operation_guard <- !is.null(guard)
+      }
       ok <- try(.wb_writer_lock_write_metadata(lock_path, metadata), silent = TRUE)
       if (inherits(ok, "try-error")) {
+        if (!is.null(guard)) .Call(C_scwb_operation_owner, guard, FALSE)
         retired <- .wb_writer_lock_retire_shared(
           lock_path, token, action = "acquire-failure", allow_pending = TRUE
         )
@@ -449,7 +468,7 @@ wb_bundle_writer_lock_info <- function(bundle_or_dir, stale_after_seconds = 3600
         )
       }
       entry <- list(
-        key = key, target = target, lock_path = lock_path, token = token,
+        key = key, target = target, lock_path = lock_path, token = token, guard = guard,
         pid = as.integer(Sys.getpid()), depth = 1L,
         operations = as.character(operation)[1]
       )
@@ -479,6 +498,7 @@ wb_bundle_writer_lock_info <- function(bundle_or_dir, stale_after_seconds = 3600
     return(invisible(TRUE))
   }
   rm(list = key, envir = .wb_writer_lock_state$held)
+  if (!is.null(entry$guard)) on.exit(.Call(C_scwb_operation_owner, entry$guard, FALSE), add = TRUE)
   retired <- .wb_writer_lock_retire_shared(
     entry$lock_path, entry$token, action = "release", allow_pending = FALSE
   )
