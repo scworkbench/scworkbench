@@ -65,6 +65,16 @@
         }
       }
     }, error = function(e) NULL)
+    # Amortize EVP provider lookup over larger batches. Never commit a
+    # partial digest on failure. The ordered R loop remains the fallback.
+    if (length(hashes) >= 64L) {
+      next_state <- tryCatch(.wb_prov_table_digest_batch(state, hashes,
+        c(first[[1L]], rest[[1L]], rest[[2L]])), error = function(e) NULL)
+      if (!is.null(next_state)) {
+        state <<- next_state
+        return(state)
+      }
+    }
     if (is.null(hashes)) {
       for (text in row_json) {
         sha <- digest::digest(text, algo = "sha256", serialize = FALSE)
@@ -77,4 +87,13 @@
     }
     state
   }
+}
+
+.wb_prov_table_digest_batch <- function(state, hashes, parts) {
+  sink <- .wb_operation_pack_matrix_digest_open()
+  if (is.null(sink)) return(NULL)
+  on.exit(.Call(C_scwb_matrix_digest_close, sink))
+  # unclass(as.character(openssl::sha256(...))) can be an ALTREP wrapper.
+  # The row digests already passed the bounded hexadecimal checks above.
+  .Call(C_scwb_table_digest_fold, sink, state, c(hashes), parts)
 }

@@ -150,3 +150,56 @@ SEXP scwb_matrix_digest_close(SEXP pointer) {
 #endif
     return R_NilValue;
 }
+
+/* Replay an ordered chain over a bounded batch of already computed row
+ * digests. The caller supplies the same literal jsonlite fragments used by
+ * the portable loop. Keep the chain local until the whole batch succeeds. */
+SEXP scwb_table_digest_fold(SEXP pointer, SEXP state, SEXP hashes, SEXP parts) {
+#ifdef SCWB_MATRIX_EVP_LOADER
+    if (TYPEOF(state) != STRSXP || XLENGTH(state) != 1 ||
+        TYPEOF(hashes) != STRSXP || ALTREP(hashes) ||
+        XLENGTH(hashes) < 1 || XLENGTH(hashes) > 1000 ||
+        TYPEOF(parts) != STRSXP || XLENGTH(parts) != 3)
+        return R_NilValue;
+    const char *literal[3];
+    size_t sizes[3];
+    for (int i = 0; i < 3; ++i) {
+        SEXP s = STRING_ELT(parts, i);
+        if (s == NA_STRING || LENGTH(s) > 1024) return R_NilValue;
+        literal[i] = CHAR(s);
+        sizes[i] = LENGTH(s);
+        for (size_t j = 0; j < sizes[i]; ++j)
+            if ((unsigned char)literal[i][j] > 127) return R_NilValue;
+    }
+    static const char hex[] = "0123456789abcdef";
+    for (R_xlen_t i = -1; i < XLENGTH(hashes); ++i) {
+        SEXP s = i < 0 ? STRING_ELT(state, 0) : STRING_ELT(hashes, i);
+        if (s == NA_STRING || LENGTH(s) != 64 || strspn(CHAR(s), hex) != 64)
+            return R_NilValue;
+    }
+    matrix_digest *sink = digest_require(pointer);
+    const EVP_MD *algorithm = sink->sha256();
+    if (!algorithm) return R_NilValue;
+    char previous[65];
+    memcpy(previous, CHAR(STRING_ELT(state, 0)), 65);
+    for (R_xlen_t i = 0; i < XLENGTH(hashes); ++i) {
+        unsigned char bytes[64];
+        unsigned int length = 0;
+        if (sink->init(sink->context, algorithm, NULL) != 1 ||
+            sink->update(sink->context, literal[0], sizes[0]) != 1 ||
+            sink->update(sink->context, previous, 64) != 1 ||
+            sink->update(sink->context, literal[1], sizes[1]) != 1 ||
+            sink->update(sink->context, CHAR(STRING_ELT(hashes,i)), 64) != 1 ||
+            sink->update(sink->context, literal[2], sizes[2]) != 1 ||
+            sink->final(sink->context, bytes, &length) != 1 || length != 32)
+            return R_NilValue;
+        for (int j = 0; j < 32; ++j) {
+            previous[2*j] = hex[bytes[j] >> 4];
+            previous[2*j+1] = hex[bytes[j] & 15];
+        }
+    }
+    return Rf_mkString(previous);
+#else
+    return R_NilValue;
+#endif
+}

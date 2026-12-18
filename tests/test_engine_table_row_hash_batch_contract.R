@@ -109,6 +109,23 @@ test_engine_table_row_hash_partition_memory_and_rng_contract <- function() {
       actual <- fold(rows[seq.int(start, min(length(rows), start + size - 1L))])
     stopifnot(identical(actual, expected))
   }
+  # Bounded batches can use EVP, but an unavailable provider or a failed
+  # batch must continue from the previous complete state exactly once.
+  batch <- scworkbench:::.wb_prov_table_digest_batch
+  attempts <- 0L
+  reset <- .engine_row_hash_replace("scworkbench", ".wb_prov_table_digest_batch",
+    function(...) {
+      attempts <<- attempts + 1L
+      if (attempts == 1L) return(batch(...))
+      if (attempts == 2L) stop("SYNTHETIC_PROVIDER_FAULT")
+      NULL
+    })
+  tryCatch({
+    fold <- scworkbench:::.wb_prov_table_fold(initial)
+    for (chunk in list(1:1000, 1001:1500, 1501:2003)) actual <- fold(rows[chunk])
+    stopifnot(identical(actual, expected), attempts == 3L)
+  }, finally = reset())
+  stopifnot(is.null(batch(initial, rep("!", 64), c("[", ",", "]"))))
   calls <- 0L
   restore <- .engine_row_hash_replace("openssl", "sha256", function(...) {
     calls <<- calls + 1L; stop("MEMORY_FALLBACK_MUST_NOT_HASH_BATCH")

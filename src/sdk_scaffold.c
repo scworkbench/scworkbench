@@ -54,6 +54,7 @@ extern SEXP scwb_matrix_market_projection(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SE
 extern SEXP scwb_canonical_numeric(SEXP);
 extern SEXP scwb_canonical_numeric_tokens(SEXP);
 extern SEXP scwb_table_row_hash_eligible(SEXP);
+extern SEXP scwb_table_digest_fold(SEXP, SEXP, SEXP, SEXP);
 extern SEXP scwb_promotion_table_observable(SEXP);
 extern SEXP scwb_manifest_scalar_json(SEXP, SEXP, SEXP);
 extern SEXP scwb_canonical_numeric_array(SEXP, SEXP);
@@ -98,6 +99,7 @@ static const R_CallMethodDef sdk_calls[] = {
     {"scwb_canonical_numeric", (DL_FUNC) &scwb_canonical_numeric, 1},
     {"scwb_canonical_numeric_tokens", (DL_FUNC) &scwb_canonical_numeric_tokens, 1},
     {"scwb_table_row_hash_eligible", (DL_FUNC) &scwb_table_row_hash_eligible, 1},
+    {"scwb_table_digest_fold", (DL_FUNC) &scwb_table_digest_fold, 4},
     {"scwb_promotion_table_observable", (DL_FUNC) &scwb_promotion_table_observable, 1},
     {"scwb_manifest_scalar_json", (DL_FUNC) &scwb_manifest_scalar_json, 3},
     {"scwb_canonical_numeric_array", (DL_FUNC) &scwb_canonical_numeric_array, 2},
