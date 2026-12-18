@@ -170,6 +170,21 @@
 # executor's freshly issued native-R predispatch call selects the light guard.
 
 
+# Authenticate group order before using run lengths. Empty query groups
+# contribute no ranks, and each nonempty group starts at one.
+.wb_sparse_membership_ranks <- function(query, queries, rank, bound) {
+  counts <- tabulate(match(query, queries), nbins = length(queries))
+  if (!identical(query, rep(queries, times = counts)))
+    .wb_operation_pack_v3_error("PYBENCH_OUTPUT_INVALID",
+      "Sparse membership rows are not grouped in authenticated query order.",
+      "audit")
+  expected <- sequence(counts)
+  if (any(counts > bound) || (!is.null(rank) && !identical(rank, expected)))
+    .wb_operation_pack_v3_error("PYBENCH_OUTPUT_INVALID",
+      "Sparse membership exceeds its bound or has invalid ranks.", "audit")
+  expected
+}
+
 .wb_operation_pack_v3_sparse_ledger <- function(value, grant) {
   representation <- as.character(grant$representation)[1]
   if (identical(representation, "obs_table")) {
@@ -186,33 +201,21 @@
     query <- as.character(value$key %||% character())
     cell <- as.character(value$cell_id %||% character())
     distance <- as.numeric(value$value %||% numeric())
-    rank <- ave(seq_along(query), query, FUN = seq_along)
-    rank <- as.integer(rank)
+    # A vector family carries ranks implicitly in its row order.
+    rank <- NULL
   }
   queries <- attr(grant, "operation_pack_v3_query_cells")
   candidates <- attr(grant, "operation_pack_v3_candidate_cells")
   if (length(query) != length(cell) || length(query) != length(distance) ||
-      length(query) != length(rank) || anyNA(query) || anyNA(cell) ||
+      (!is.null(rank) && length(query) != length(rank)) || anyNA(query) || anyNA(cell) ||
       anyNA(rank) || any(!is.finite(distance)) || any(distance < 0) ||
       length(setdiff(query, queries)) || length(setdiff(cell, candidates)) ||
       anyDuplicated(paste(query, cell, sep = "\034")))
     .wb_operation_pack_v3_error("PYBENCH_OUTPUT_INVALID",
       "Sparse membership has invalid, duplicate, or unauthorized edges.",
       "audit")
-  expected_query <- rep(queries, times = tabulate(match(query, queries),
-    nbins = length(queries)))
-  if (!identical(query, expected_query)) .wb_operation_pack_v3_error(
-    "PYBENCH_OUTPUT_INVALID",
-    "Sparse membership rows are not grouped in authenticated query order.",
-    "audit")
-  for (q in queries) {
-    index <- which(query == q)
-    if (length(index) > min(as.integer(grant$maximum_per_query),
-        length(candidates)) ||
-        (length(index) && !identical(rank[index], seq_along(index))))
-      .wb_operation_pack_v3_error("PYBENCH_OUTPUT_INVALID",
-        "Sparse membership exceeds its bound or has invalid ranks.", "audit")
-  }
+  rank <- .wb_sparse_membership_ranks(query, queries, rank,
+    min(as.integer(grant$maximum_per_query), length(candidates)))
   ledger <- unname(Map(function(q, r, c, d) list(query_cell_id = q,
     neighbor_rank = as.integer(r), cell_id = c, distance = unname(d)),
     query, rank, cell, distance))
