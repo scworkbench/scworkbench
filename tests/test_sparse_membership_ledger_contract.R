@@ -40,6 +40,27 @@ test_sparse_membership_ledger_contract <- function() {
   for (r in list(c(1L, 3L, 1L), c(1L, 2L, 3L), c(2L, 1L, 1L)))
     reject(run(transform(rows, neighbor_rank = r), "obs_table"), "invalid ranks")
 
+  # Cross a canonical table batch boundary. Recompute both hashes from
+  # the public shape of the result, independently of the columnar encoding.
+  sha <- getFromNamespace(".wb_operation_pack_sha256", "scworkbench")
+  ids <- paste0("q\n", 1001:1)
+  attr(grant, "operation_pack_v3_query_cells") <- ids
+  attr(grant, "operation_pack_v3_candidate_cells") <- c("a\\b", "\u00e9\"")
+  many <- data.frame(query_cell_id = ids, neighbor_rank = 1L,
+    cell_id = rep_len(c("a\\b", "\u00e9\""), length(ids)),
+    distance = rep_len(c(0, pi, 1e-306, .Machine$double.xmax), length(ids)))
+  for (repr in c("obs_table", "cell_vector_family")) {
+    obs <- run(many, repr)
+    identity_hash <- obs$observation_identity$sha256
+    obs$observation_identity <- NULL
+    stopifnot(identical(obs$edge_ledger_identity$sha256, sha(obs$edge_ledger)),
+      identical(identity_hash, sha(obs)))
+    many_bad <- many
+    many_bad$distance[1001L] <- 1e-310
+    err <- tryCatch(run(many_bad, repr), error = identity)
+    stopifnot(identical(err$code, "OPERATION_PACK_CANONICAL_NUMBER_RANGE"))
+  }
+
   # Many non-lexicographic keys, including empty groups. Exercise the rank
   # check separately so this test never has to serialize a large edge ledger.
   ranks <- getFromNamespace(".wb_sparse_membership_ranks", "scworkbench")

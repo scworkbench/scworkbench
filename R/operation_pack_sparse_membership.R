@@ -219,16 +219,31 @@
   ledger <- unname(Map(function(q, r, c, d) list(query_cell_id = q,
     neighbor_rank = as.integer(r), cell_id = c, distance = unname(d)),
     query, rank, cell, distance))
+  # These same four normalized vectors define the returned row lists. Encode
+  # their columnar view once, using the canonical encoder's bounded batches.
+  # Keep the bytes local to this validation, including for sibling outputs.
+  canonical <- .wb_operation_pack_canonical_json
+  edges <- canonical(data.frame(query_cell_id = query, neighbor_rank = rank,
+    cell_id = cell, distance = distance, stringsAsFactors = FALSE, row.names = NULL))
+  hash <- function(bytes) {
+    .wb_require_pkg("digest", "operation-pack canonical identity")
+    digest::digest(bytes, algo = "sha256", serialize = FALSE)
+  }
   out <- list(schema = "scworkbench.operation_pack.sparse_membership_observation.v1",
     grant_identity = .wb_operation_pack_v3_unscoped_identity(
       grant$grant_identity), edge_count = as.integer(length(ledger)),
     edge_ledger = ledger,
-    edge_ledger_identity = .wb_operation_pack_v2_identity_plain(
-      "scworkbench.operation_pack.sparse_edge_ledger.v1", ledger),
+    edge_ledger_identity = list(
+      scheme = "scworkbench.operation_pack.sparse_edge_ledger.v1", sha256 = hash(edges)),
     status = "validated")
-  out$observation_identity <- .wb_operation_pack_v2_identity_scoped(
-    "scworkbench.operation_pack.sparse_membership_observation.v1",
-    "observation excluding observation_identity", out)
+  # The observation covers the complete array as well as its identity.
+  # Keys are fixed ASCII schema fields. Encode all other values normally.
+  fields <- vapply(sort(names(out), method = "radix"), function(key)
+    paste0(canonical(key), ":", if (key == "edge_ledger") edges else canonical(out[[key]])),
+    character(1))
+  observation <- enc2utf8(paste0("{", paste(fields, collapse = ","), "}"))
+  out$observation_identity <- list(scheme = out$schema,
+    scope = "observation excluding observation_identity", sha256 = hash(observation))
   out
 }
 
