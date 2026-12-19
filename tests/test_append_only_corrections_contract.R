@@ -12,7 +12,7 @@ test_append_only_corrections_contract <- function() {
   original <- wb_art_load(b, aid)
   original_identity <- wb_entity_certificate(b, "artifact", aid)$identity
   external <- file.path(root, "external"); dir.create(external)
-  register <- function(name, text, type = NULL, related = NULL) {
+  register <- function(name, text, type = NULL, related = NULL, decision = FALSE) {
     work <- file.path(external, name); dir.create(work)
     script <- file.path(work, "report.R")
     writeLines(paste0("writeLines(", deparse(text), ", 'report.md')"), script)
@@ -25,7 +25,7 @@ test_append_only_corrections_contract <- function() {
       purpose = "dataset_specific_reporting", rationale = "Documentary statement about retained evidence; no scientific transformation",
       catalog_review = list(catalog_identity = "scworkbench.operation_catalog", catalog_version = "0.1.0",
         reviewed_at = "2026-10-24T08:00:00Z", candidate_op_names = list(), decision = "retain_as_capsule"),
-      family_hint = if (is.null(type)) "terminal-report" else "correction",
+      family_hint = if (decision) "decision_note" else if (is.null(type)) "terminal-report" else "correction",
       relationships = if (is.null(type)) list() else list(list(type = type, capsule_id = related)),
       limitations = list("Operator declaration; content registration does not establish that this statement is scientifically true."))
   }
@@ -37,6 +37,15 @@ test_append_only_corrections_contract <- function() {
     identical(wb_entity_certificate(b, "artifact", aid)$identity, original_identity),
     identical(wb_capsule(b, initial$capsule_id)$manifest_sha256, initial$manifest_sha256),
     identical(wb_entity_certificate(b, "artifact", aid)$lifecycle$state, "current"))
+  first <- register("choice", "Original choice", decision = TRUE)
+  revised <- register("revised", "Revised choice", "supersedes", first$capsule_id, TRUE)
+  reject <- function(expr, expected) {
+    msg <- tryCatch({force(expr); ""}, error = conditionMessage)
+    stopifnot(grepl(expected, msg, fixed = TRUE))
+  }
+  reject(register("fork", "Stale", "supersedes", first$capsule_id, TRUE), "already superseded")
+  reject(register("invalid", "Report", "supersedes", initial$capsule_id, TRUE), "Only a decision")
+  reject(register("wrong", "Report", "supersedes", revised$capsule_id), "one local decision")
   stopifnot(wb_finalize_recipient_bundle(b)$ready)
   wb_close_bundle(b); unlink(external, recursive = TRUE)
   ro <- wb_open_bundle(path, read_only = TRUE)
@@ -44,7 +53,11 @@ test_append_only_corrections_contract <- function() {
   discovered <- wb_capsules(ro)
   correction_ids <- discovered$capsule_id[discovered$family_hint == "correction"]
   stopifnot(setequal(correction_ids, c(correction$capsule_id, dispute$capsule_id)))
+  stopifnot(nrow(discovered) == 5L,
+    discovered$superseded_by[discovered$capsule_id == first$capsule_id] == revised$capsule_id,
+    discovered$supersedes[discovered$capsule_id == revised$capsule_id] == first$capsule_id)
   dag <- wb_prov_bundle_dag(ro)
+  stopifnot(any(dag$edges$edge_type == "SUPERSEDES"))
   stopifnot(any(dag$edges$edge_type == "CORRECTION_OF"), any(dag$edges$edge_type == "DISPUTE_OF"))
   for (id in correction_ids) {
     cap <- wb_capsule(ro, id)

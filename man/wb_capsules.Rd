@@ -10,7 +10,7 @@ wb_capsules(bundle)
 \item{bundle}{Open bundle.}
 }
 \value{
-Data frame of lower-assurance terminal evidence records.
+All capsule records with direct supersedes and superseded_by IDs (NA if absent).
 }
 \description{
 List registered analysis capsules

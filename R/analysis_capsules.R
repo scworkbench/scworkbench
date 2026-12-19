@@ -4,7 +4,7 @@
 .wb_capsule_file_scheme <- function() "scworkbench.content.raw-file.sha256.v1"
 .wb_capsule_signature_scheme <- function(kind) paste0("scworkbench.analysis_capsule.", kind, ".sha256.v1")
 .wb_capsule_purposes <- function() c("dataset_specific_reporting", "custom_visualization", "custom_terminal_summary")
-.wb_capsule_relationship_types <- function() c("reproduction_of", "variant_of", "correction_of", "dispute_of")
+.wb_capsule_relationship_types <- function() c("reproduction_of", "variant_of", "correction_of", "dispute_of", "supersedes")
 .wb_capsule_decisions <- function() c("retain_as_capsule", "use_existing_op", "split_standard_and_custom", "propose_new_op")
 
 .wb_ensure_analysis_capsule_tables <- function(con) {
@@ -250,7 +250,9 @@ wb_ref_entity <- function(entity_kind, entity_id) {
   .wb_assert(is.list(relationships), "relationships must be a list.")
   lapply(seq_along(relationships), function(i) {
     x <- relationships[[i]]; .wb_assert(is.list(x), "Each capsule relationship must be a list.")
-    type <- match.arg(.wb_capsule_scalar(x$type, "relationship type"), .wb_capsule_relationship_types())
+    type <- .wb_capsule_scalar(x$type, "relationship type")
+    if (!identical(type, "supersedes"))
+      type <- match.arg(type, setdiff(.wb_capsule_relationship_types(), "supersedes"))
     local <- as.character(x$capsule_id %||% "")[1L]; external <- as.character(x$external_manifest_identity %||% "")[1L]
     .wb_assert(xor(nzchar(local), nzchar(external)), "A capsule relationship requires exactly one local capsule_id or complete external_manifest_identity.")
     if (nzchar(local)) .wb_assert(nrow(DBI::dbGetQuery(bundle$con, "SELECT 1 FROM analysis_capsules WHERE capsule_id=?;", params=list(local))) == 1L, paste0("Related capsule not found: ", local))
@@ -503,8 +505,9 @@ wb_ref_entity <- function(entity_kind, entity_id) {
 #' @param language Source language.
 #' @param family_hint Optional operator-declared discovery hint.
 #' @param relationships Optional typed capsule relationships: `reproduction_of`,
-#'   `variant_of`, `correction_of`, or `dispute_of`. These are operator-declared
-#'   associations and do not supersede or scientifically invalidate the target.
+#'   `variant_of`, `correction_of` and `dispute_of` are documentary.
+#'   A `decision_note` may explicitly declare `supersedes` for one current
+#'   local decision. This preserves its evidence and excludes it from current decisions.
 #' @param limitations Optional recipient-facing limitations.
 #' @return Registered capsule inspection record.
 #' @export
@@ -530,6 +533,21 @@ wb_capsule_register <- function(bundle, name, description = NULL, inputs, script
     observed_parameters <- .wb_capsule_parameters(parameters)
     review <- .wb_capsule_catalog_review(catalog_review)
     rels <- .wb_capsule_relationships(bundle, relationships)
+    # Check the expected predecessor under the same writer lock as publication.
+    types <- vapply(rels, function(x) x$type, character(1))
+    if ("supersedes" %in% types) {
+      prior <- rels[[match("supersedes", types)]]$capsule_id
+      .wb_assert(sum(types == "supersedes") == 1L && !"correction_of" %in% types &&
+                 identical(family_hint, "decision_note") && !is.null(prior),
+                 "Supersession requires one local decision predecessor and no correction_of.")
+      target <- DBI::dbGetQuery(bundle$con, paste(
+        "SELECT c.family_hint, r.capsule_id AS successor FROM analysis_capsules c",
+        "LEFT JOIN analysis_capsule_relationships r ON r.related_capsule_id=c.capsule_id",
+        "AND r.relationship_type='supersedes' WHERE c.capsule_id=?"), params=list(prior))
+      .wb_assert(identical(target$family_hint, "decision_note"), "Only a decision can be superseded.")
+      .wb_assert(is.na(target$successor), paste0("Decision ", prior, " already superseded by ",
+                 target$successor, ". Review the current decision before revising it."))
+    }
     command <- .wb_capsule_command(command)
     .wb_assert(is.list(runtime), "runtime must be a list declaration.")
 
@@ -627,12 +645,23 @@ wb_capsule_register <- function(bundle, name, description = NULL, inputs, script
 
 #' List registered analysis capsules
 #' @param bundle Open bundle.
-#' @return Data frame of lower-assurance terminal evidence records.
+#' @return All capsule records with direct supersedes and superseded_by IDs (NA if absent).
 #' @export
 wb_capsules <- function(bundle) {
   .wb_assert(inherits(bundle,"scworkbench_bundle"),"bundle must be scworkbench_bundle")
-  if (!.wb_table_exists(bundle$con,"analysis_capsules")) return(data.frame(capsule_id=character(),name=character(),purpose=character(),assurance_level=character(),replay_status=character(),registered_at=character(),stringsAsFactors=FALSE))
-  DBI::dbGetQuery(bundle$con,"SELECT capsule_id,name,description,purpose,assurance_level,replay_status,family_hint,registered_at,script_sha256,input_shape_signature,parameter_shape_signature,output_shape_signature,similarity_signature FROM analysis_capsules ORDER BY registered_at,capsule_id;")
+  if (!.wb_table_exists(bundle$con,"analysis_capsules"))
+    return(data.frame(capsule_id=character(),name=character(),purpose=character(),
+      assurance_level=character(),replay_status=character(),family_hint=character(),
+      registered_at=character(),supersedes=character(),superseded_by=character()))
+  DBI::dbGetQuery(bundle$con, paste(
+    "SELECT c.capsule_id,c.name,c.description,c.purpose,c.assurance_level,c.replay_status,",
+    "c.family_hint,c.registered_at,c.script_sha256,c.input_shape_signature,",
+    "c.parameter_shape_signature,c.output_shape_signature,c.similarity_signature,",
+    "p.related_capsule_id AS supersedes, n.capsule_id AS superseded_by FROM analysis_capsules c",
+    "LEFT JOIN analysis_capsule_relationships p ON p.capsule_id=c.capsule_id AND p.relationship_type='supersedes'",
+    "LEFT JOIN analysis_capsule_relationships n ON n.related_capsule_id=c.capsule_id AND n.relationship_type='supersedes'",
+    "ORDER BY c.registered_at,c.capsule_id;"))
+
 }
 
 #' Inspect one registered analysis capsule

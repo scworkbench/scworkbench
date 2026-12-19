@@ -53,10 +53,34 @@ retrieve a new reference with `wb$get(key)`. The filter matches direct
 evidence bindings. A result derived from the same data can have different
 decisions. Use the complete list when reviewing earlier branches.
 
-For a new choice, register another decision with its own evidence. If a
-previous statement was wrong, use a new title and pass
-`correction_of = note$capsule_id` to `wb$decide()`. The original remains
-readable. A correction does not change the computation or its result.
+### Revise a decision when the evidence changes
+
+Recomputing a result leaves every decision bound to its original evidence.
+Before handoff, find all affected decisions with `wb$decisions(old_markers)`.
+Review each report and its inputs. Leave unrelated decisions alone.
+If the revised result replaces the original basis for a decision, give the
+current ID to `supersedes` and supply the complete evidence, including
+unchanged inputs. Here `updated_markers` is the newly retained result.
+
+```r
+previous <- wb$decision(note$capsule_id)
+revision <- wb$decide(
+  title = previous$title,
+  rationale = "The marker threshold changed. Review the corrected table before excluding cells.",
+  evidence = list(map = map, partition = groups, markers = updated_markers),
+  decided_by = "Example analyst",
+  supersedes = previous$capsule_id)
+stopifnot(revision$capsule_id %in% wb$decisions(updated_markers)$capsule_id,
+          wb$decision(previous$capsule_id)$superseded_by == revision$capsule_id)
+print(wb$decisions(include_history = TRUE))
+```
+
+The default list and handoff show current decisions. History includes
+direct predecessor and successor IDs. The old report and evidence stay
+readable. A duplicate title or stale predecessor means registration failed.
+Inspect the current record before retrying. Never report a failed write
+as a completed revision. A separate comment with a unique title and
+`correction_of = note$capsule_id` leaves both entries current.
 
 With core alone, bind each accepted output using `wb_ref_entity()` and
 register a report with `purpose = "dataset_specific_reporting"` and

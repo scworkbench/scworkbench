@@ -2,7 +2,7 @@
 
 scworkbench keeps a single-cell analysis in a **bundle**, a directory containing data, saved results and the records that connect them. A colleague can reopen a map, check which cells and parameters produced it, and try a different analysis while keeping the first one.
 
-The history records how a result was made. A **decision capsule** records why someone chose it, with links to the exact evidence. After keeping results, use `wb$decide()`. When taking over, read `wb$decisions()` before changing the analysis.
+The history records how a result was made. A **decision capsule** records why someone chose it, with links to the exact evidence. After keeping results, use `wb$decide()`. When taking over, read `wb$decisions()` before changing the analysis. If the evidence changes, [revise affected decisions](ANALYSIS_CAPSULES.md#revise-a-decision-when-the-evidence-changes) with `supersedes`.
 
 ## What do you have?
 
