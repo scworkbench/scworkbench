@@ -4,7 +4,7 @@
 
 Generated at: source-controlled
 
-Getter count: 87
+Getter count: 88
 
 This document summarizes safe bundle getter and inspection functions for humans, agents, and semantic indexing.
 The machine-readable companion is `docs/getter_catalog_semantic.json`.
@@ -1085,6 +1085,21 @@ Arguments: bundle, capsule_id
 
 Use when:
 - audit externally executed terminal evidence
+
+### `wb_decision_candidates`
+
+Title: Decision Review Candidates
+
+Description: Find later results with matching operation, output and direct inputs.
+
+Returns: data.frame
+
+Payload level: metadata
+
+Arguments: bundle
+
+Use when:
+- check for changed decision evidence before handoff
 
 ### `wb_capsule_inputs`
 

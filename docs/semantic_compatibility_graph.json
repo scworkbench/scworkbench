@@ -1,7 +1,7 @@
 {
   "schema_version": "scworkbench.semantic_compatibility_graph.v1",
   "generated_at": "source-controlled",
-  "node_count": 279,
+  "node_count": 280,
   "edge_count": 390,
   "nodes": [
     {
@@ -531,6 +531,12 @@
       "record_type": "getter",
       "name": "wb_capsule",
       "title": "Analysis Capsule"
+    },
+    {
+      "record_id": "getter:wb_decision_candidates",
+      "record_type": "getter",
+      "name": "wb_decision_candidates",
+      "title": "Decision Review Candidates"
     },
     {
       "record_id": "getter:wb_capsule_inputs",

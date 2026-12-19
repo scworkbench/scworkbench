@@ -1036,6 +1036,17 @@
       "installed_relative_path": "protocol/fixtures/graph-v1/scenario-roundtrip-vectors.json"
     },
     {
+      "path": "man/wb_decision_candidates.Rd",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "man/wb_decision_candidates.Rd",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": false,
+      "installed_relative_path": null
+    },
+    {
       "path": "man/wb_import_table.Rd",
       "class": "public_canonical",
       "audience": "public",

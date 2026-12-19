@@ -1,10 +1,10 @@
 {
   "schema_version": "scworkbench.semantic_catalog.v1",
   "generated_at": "source-controlled",
-  "record_count": 279,
+  "record_count": 280,
   "record_type_counts": {
     "artifact_type": 79,
-    "getter": 87,
+    "getter": 88,
     "op": 5,
     "parameter": 59,
     "plot": 12,
@@ -2703,6 +2703,26 @@
         "payload_level": "metadata",
         "arguments": ["bundle", "capsule_id"],
         "use_when": "audit externally executed terminal evidence",
+        "mutates": false
+      }
+    },
+    {
+      "record_id": "getter:wb_decision_candidates",
+      "record_type": "getter",
+      "name": "wb_decision_candidates",
+      "title": "Decision Review Candidates",
+      "description": "Find later results with matching operation, output and direct inputs.",
+      "search_text": "Decision Review Candidates\nFind later results with matching operation, output and direct inputs.\nprovenance\ndata.frame\nbundle\ncheck for changed decision evidence before handoff",
+      "tags": ["getter", "provenance"],
+      "payload": {
+        "function_name": "wb_decision_candidates",
+        "title": "Decision Review Candidates",
+        "category": "provenance",
+        "description": "Find later results with matching operation, output and direct inputs.",
+        "returns": "data.frame",
+        "payload_level": "metadata",
+        "arguments": "bundle",
+        "use_when": "check for changed decision evidence before handoff",
         "mutates": false
       }
     },
@@ -6849,7 +6869,7 @@
   "graph": {
     "schema_version": "scworkbench.semantic_compatibility_graph.v1",
     "generated_at": "source-controlled",
-    "node_count": 279,
+    "node_count": 280,
     "edge_count": 390,
     "nodes": [
       {
@@ -7379,6 +7399,12 @@
         "record_type": "getter",
         "name": "wb_capsule",
         "title": "Analysis Capsule"
+      },
+      {
+        "record_id": "getter:wb_decision_candidates",
+        "record_type": "getter",
+        "name": "wb_decision_candidates",
+        "title": "Decision Review Candidates"
       },
       {
         "record_id": "getter:wb_capsule_inputs",

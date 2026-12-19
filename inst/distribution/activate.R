@@ -63,6 +63,9 @@
 }
 
 .scwb_profile_preflight <- function(lock, receipt, lib.loc = NULL) {
+  release <- read.dcf(system.file("release", "composite_release.dcf",
+    package = "scworkbench", mustWork = TRUE))
+  expected_pybench <- release[1L, "PyBenchCommit"]
   if (!identical(lock$schema_version, "scworkbench.distribution.v1") ||
       !is.list(lock$packs) || !length(lock$packs) ||
       !is.list(lock$core_operations) || !length(lock$core_operations) ||
@@ -72,8 +75,8 @@
        lock$packed_operation_count != floor(lock$packed_operation_count)) ||
       !identical(lock$core_start_commit,
         "e5622ddb4983e61ca0c9470dd1ea352a67f77cd3") ||
-      !identical(lock$pybench_source_commit,
-        "d3ab1792bca5a8437c8e47f546abfc4ba66a331b")) {
+      !isTRUE(grepl("^[0-9a-f]{40}$", expected_pybench)) ||
+      !identical(lock$pybench_source_commit, unname(expected_pybench))) {
     .scwb_profile_fail("LOCK_INVALID", "manifest shape or declared operation totals differ")
   }
   counts <- vapply(lock$packs, function(entry) {

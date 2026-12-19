@@ -106,6 +106,7 @@
 "getter:wb_client_inspect","getter","wb_client_inspect","Client Inspect","Client facade for inspecting session and bundle runtime state."
 "getter:wb_client_load","getter","wb_client_load","Client Load","Client facade for loading primitives by reference."
 "getter:wb_client_load_table","getter","wb_client_load_table","Client Load Table","Client facade for loading and wrangling references into normalized tables."
+"getter:wb_decision_candidates","getter","wb_decision_candidates","Decision Review Candidates","Find later results with matching operation, output and direct inputs."
 "getter:wb_entity_certificate","getter","wb_entity_certificate","Entity Provenance Certificate","Project deterministic identity and lineage metadata for any durable scientific entity, including exact cell-set membership and consuming-run roles."
 "getter:wb_entity_lifecycle","getter","wb_entity_lifecycle","Durable Entity Lifecycle","List current, superseded, rejected, retracted, and ephemeral durable entity identities without reading physical storage tables."
 "getter:wb_entity_supersessions","getter","wb_entity_supersessions","Entity Supersessions","List explicit SUPERSEDES relationships between immutable durable identities."

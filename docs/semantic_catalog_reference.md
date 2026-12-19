@@ -4,7 +4,7 @@
 
 Generated at: source-controlled
 
-Record count: 279
+Record count: 280
 
 Graph edges: 390
 
@@ -983,6 +983,12 @@ Description: List externally executed terminal evidence registrations without im
 Title: Analysis Capsule
 
 Description: Inspect normalized capsule source, inputs, parameters, outputs, signatures, assurance, and declarations.
+
+### `getter:wb_decision_candidates`
+
+Title: Decision Review Candidates
+
+Description: Find later results with matching operation, output and direct inputs.
 
 ### `getter:wb_capsule_inputs`
 

@@ -1,7 +1,7 @@
 {
   "schema_version": "scworkbench.getter_catalog.semantic.v1",
   "generated_at": "source-controlled",
-  "getter_count": 87,
+  "getter_count": 88,
   "getters": [
     {
       "function_name": "wb_status",
@@ -914,6 +914,17 @@
       "payload_level": "metadata",
       "arguments": ["bundle", "capsule_id"],
       "use_when": "audit externally executed terminal evidence",
+      "mutates": false
+    },
+    {
+      "function_name": "wb_decision_candidates",
+      "title": "Decision Review Candidates",
+      "category": "provenance",
+      "description": "Find later results with matching operation, output and direct inputs.",
+      "returns": "data.frame",
+      "payload_level": "metadata",
+      "arguments": "bundle",
+      "use_when": "check for changed decision evidence before handoff",
       "mutates": false
     },
     {
