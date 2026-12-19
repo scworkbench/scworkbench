@@ -261,6 +261,7 @@
     pointer <- list(schema = "scworkbench.durable_session.pointer.v2", generation = generation,
                     metadata_sha256 = .wb_prov_sha256_file(file.path(dir, "session.json")))
     .wb_session_fault("before_generation_publication")
+    if (identical(state, "active")) .wb_graph_snapshot_save(session)
     .wb_session_atomic_json(pointer, .wb_session_pointer_file(session$durable$workspace))
     session$durable$checkpoint_metadata_sha256 <- pointer$metadata_sha256
     .wb_session_fault("after_generation_publication")
@@ -689,6 +690,10 @@ wb_session_open <- function(workspace) {
       if (is.environment(.recovered) && length(owned) < 64L && is.null(original$artifact_id)) {
         recovery <- new.env(parent = emptyenv())
         recovery$name <- name
+        recovery$workspace <- session$durable$workspace
+        previous <- attr(original, "graph_stage", exact = TRUE)
+        recovery$snapshot <- previous$snapshot
+        recovery$observations <- previous$observations
       }
       checked <- .wb_operation_pack_record_validate(
         .wb_pack_call_path(session$staging_bundle, run_id), load_payloads = TRUE,

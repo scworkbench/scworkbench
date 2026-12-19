@@ -379,15 +379,31 @@
       .wb_operation_pack_canonical_json(observation)), "GRAPH_SEAL_MISMATCH", "Compact graph payload disagrees with receipt.")
   .wb_graph_require(sum(file.info(c(parts, path))$size) <= as.numeric(grant$resource_budgets$max_staged_bytes),
     "GRAPH_RESOURCE_EXCEEDED", "Complete graph stage including descriptor exceeds admitted storage budget.")
+  # A snapshot can substitute only for the exact previously decoded transport,
+  # including partition observations and the complete producing grant.
+  binding <- if (is.null(.compare_stage)) list(
+    transport = .wb_prov_sha256_file(parts),
+    receipt = digest::digest(list(observation, grant), algo = "sha256"),
+    available = as.numeric(grant$resource_budgets$max_staged_bytes) -
+      sum(file.info(c(parts, path))$size))
   staged <- .wb_graph_import_parts(parts,
     .wb_operation_pack_v4_graph_budgets(grant$resource_budgets), expected = observation,
     connections = connections, cache_slots = cache_slots,
     .immutable_seal = .immutable_seal, .compare_stage = .compare_stage,
-    .recovery = .recovery)
+    .recovery = .recovery, .snapshot_binding = binding)
   observed <- if (!is.null(.compare_stage)) staged else NULL
   if (!is.null(observed)) staged <- observed$stage
   succeeded <- FALSE
   on.exit(if (!succeeded && is.null(observed)) .wb_graph_stage_discard(staged), add = TRUE)
+  if (!is.null(binding)) {
+    .wb_graph_require(identical(binding$transport, .wb_prov_sha256_file(parts)),
+      "GRAPH_SEAL_MISMATCH", "Graph transport changed during import.")
+    size <- file.info(staged$path)$size
+    if (size <= binding$available) {
+      staged$snapshot <- list(schema = "graph_sqlite_v1", binding = binding,
+        size = size, database = .wb_prov_sha256_file(staged$path))
+    }
+  }
   # Independently enforce the manifest-issued ceilings for Python admission
   # and retained reopen; native writer checks are not publication authority.
   for (component in c("nodes", "edges", "incidences", "attribute_fields"))

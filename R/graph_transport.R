@@ -93,7 +93,7 @@
 
 .wb_graph_import_parts <- function(path, budgets = list(), expected = NULL,
   connections = list(), cache_slots = 1L, .immutable_seal = FALSE,
-  .compare_stage = NULL, .recovery = NULL) {
+  .compare_stage = NULL, .recovery = NULL, .snapshot_binding = NULL) {
   producer_budgets <- .wb_graph_budgets(budgets)
   budgets <- producer_budgets
   if (!is.null(.compare_stage)) connections <- c(connections, list(.compare_stage$con))
@@ -116,8 +116,11 @@
   frame_budgets$partition_bytes <- min(producer_budgets$partition_bytes,
     floor((as.numeric(budgets$memory_bytes) - budgets$sqlite_cache_kib * 1024) / 8))
   frame_budgets <- .wb_graph_budgets(frame_budgets)
-  reader <- .wb_graph_ndjson_reader(path, frame_budgets$partition_bytes)
-  state <- NULL; succeeded <- FALSE
+  state <- if (is.environment(.recovery) && isTRUE(.immutable_seal) && is.null(.compare_stage))
+    .wb_graph_snapshot_restore(.recovery, budgets, cache_kib, .snapshot_binding)
+  restored <- !is.null(state)
+  reader <- if (!restored) .wb_graph_ndjson_reader(path, frame_budgets$partition_bytes)
+  succeeded <- FALSE
   comparing <- !is.null(.compare_stage)
   .wb_graph_require(!comparing || !isTRUE(.immutable_seal), "GRAPH_PAYLOAD_INVALID",
     "Promotion comparison cannot issue a fresh handoff.")
@@ -126,10 +129,15 @@
     "Promotion comparison requires the actual immutable completed source.")
   counts_seen <- stats::setNames(rep("0", length(.wb_graph_components())), .wb_graph_components())
   component_seen <- 1L
-  on.exit({reader$close(); if (!succeeded && !comparing && !is.null(state)) .wb_graph_stage_discard(state)}, add = TRUE)
-  observations <- .wb_graph_observations_new()
-  first <- TRUE
-  repeat {
+  on.exit({
+    if (!restored) reader$close()
+    if (!succeeded && !comparing && !is.null(state)) .wb_graph_stage_discard(state)
+  }, add = TRUE)
+  # Transport and receipt digests bind the partition chain. Independently
+  # recompute SQL identities and check actual row counts on both routes.
+  observations <- if (restored) .recovery$observations else .wb_graph_observations_new()
+  first <- !restored
+  while (!restored) {
     line <- reader$next_line()
     if (is.null(line)) break
     part <- .wb_graph_parse_partition(line, frame_budgets$partition_bytes)
@@ -216,7 +224,7 @@
     observations <- .wb_graph_observe_part(observations, part)
   }
   .wb_graph_require(!first, "GRAPH_READER_INCOMPLETE", "Missing graph header.")
-  if (isTRUE(.immutable_seal)) {
+  if (isTRUE(.immutable_seal) && !restored) {
     # Fresh handoffs and private recovery imports opt in. Quiesce BEFORE computing actual
     # semantic identities, not after hashing an already-claimed mutable stage.
     # Immutable SQLite uses no POSIX locks, so raw-byte observation cannot
@@ -234,7 +242,11 @@
     .wb_graph_configure(state$con, state$budgets, cache_kib)
     state$con@ref$wb_graph_policy <- policy
     state$con@ref$wb_graph_cache_kib <- share
+  }
+  if (isTRUE(.immutable_seal)) {
     handoff_bytes <- .wb_operation_pack_v4_graph_stage_guard(state)
+    if (restored) .wb_graph_require(identical(handoff_bytes$sha256, .recovery$snapshot$database),
+      "GRAPH_SEAL_MISMATCH", "Graph snapshot changed before verification.")
     .wb_graph_require(!is.null(handoff_bytes), "GRAPH_PAYLOAD_INVALID",
       "Cannot observe the quiescent graph stage before semantic validation.")
   }
