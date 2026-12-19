@@ -93,7 +93,7 @@
 
 .wb_graph_import_parts <- function(path, budgets = list(), expected = NULL,
   connections = list(), cache_slots = 1L, .immutable_seal = FALSE,
-  .compare_stage = NULL) {
+  .compare_stage = NULL, .recovery = NULL) {
   producer_budgets <- .wb_graph_budgets(budgets)
   budgets <- producer_budgets
   if (!is.null(.compare_stage)) connections <- c(connections, list(.compare_stage$con))
@@ -217,7 +217,7 @@
   }
   .wb_graph_require(!first, "GRAPH_READER_INCOMPLETE", "Missing graph header.")
   if (isTRUE(.immutable_seal)) {
-    # Only the fresh private handoff opts in. Quiesce BEFORE computing actual
+    # Fresh handoffs and private recovery imports opt in. Quiesce BEFORE computing actual
     # semantic identities, not after hashing an already-claimed mutable stage.
     # Immutable SQLite uses no POSIX locks, so raw-byte observation cannot
     # cancel the owning SQLite connection's advisory locks.
@@ -266,7 +266,14 @@
     .wb_graph_require(identical(handoff_bytes,
       .wb_operation_pack_v4_graph_stage_guard(state)), "GRAPH_PAYLOAD_INVALID",
       "Graph stage bytes changed during semantic validation.")
-  if (isTRUE(.immutable_seal)) state$handoff_bytes <- handoff_bytes
+  if (isTRUE(.immutable_seal)) {
+    if (is.environment(.recovery)) {
+      # Keep the verified bytes and computed identity off the mutable stage
+      # and out of serialized sessions. Only this resume owns the observation.
+      .recovery$observation <- list(stage = state, guard = handoff_bytes,
+        identity = identity, budgets = state$budgets)
+    } else state$handoff_bytes <- handoff_bytes
+  }
   if (comparing) {
     succeeded <- TRUE
     return(list(stage = .compare_stage, identity = identity, guard = before,

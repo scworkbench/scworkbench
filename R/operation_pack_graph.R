@@ -362,7 +362,7 @@
 # in place of the actual contained partitions.
 .wb_operation_pack_v4_graph_payload <- function(root, name, observation, grant,
   connections = list(), cache_slots = 1L, .immutable_seal = FALSE,
-  .compare_stage = NULL) {
+  .compare_stage = NULL, .recovery = NULL) {
   path <- file.path(root, "outputs", name, "payload.json")
   parts <- file.path(root, "outputs", name, "graph.parts.ndjson")
   for (target in c(path, parts)) .wb_graph_require(file.exists(target) &&
@@ -382,7 +382,8 @@
   staged <- .wb_graph_import_parts(parts,
     .wb_operation_pack_v4_graph_budgets(grant$resource_budgets), expected = observation,
     connections = connections, cache_slots = cache_slots,
-    .immutable_seal = .immutable_seal, .compare_stage = .compare_stage)
+    .immutable_seal = .immutable_seal, .compare_stage = .compare_stage,
+    .recovery = .recovery)
   observed <- if (!is.null(.compare_stage)) staged else NULL
   if (!is.null(observed)) staged <- observed$stage
   succeeded <- FALSE

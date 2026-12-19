@@ -134,7 +134,7 @@
 }
 
 .wb_pack_graph_record_value <- function(path, output, .compare_stage = NULL,
-  .connections = list()) {
+  .connections = list(), .recovery = NULL) {
   value <- readRDS(file.path(path, output$path))
   .wb_graph_require(identical(value$kind, "graph") && is.null(attr(value, "graph_stage", exact = TRUE)),
     "GRAPH_PAYLOAD_INVALID", "Graph payload must be an identity-only reference header.")
@@ -147,7 +147,8 @@
     .wb_graph_require(identical(.wb_operation_pack_canonical_json(value[[field]]),
       .wb_operation_pack_canonical_json(seal[[field]])), "GRAPH_SEAL_MISMATCH", "Graph header differs from actual output.")
   stage <- .wb_operation_pack_v4_graph_payload(path, output$name, seal, grant,
-    .compare_stage = .compare_stage, connections = .connections)
+    .compare_stage = .compare_stage, connections = .connections,
+    .immutable_seal = is.environment(.recovery), .recovery = .recovery)
   observed <- if (!is.null(.compare_stage)) stage else NULL
   if (!is.null(observed)) stage <- observed$stage
   okay <- FALSE

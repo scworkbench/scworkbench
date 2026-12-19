@@ -697,7 +697,8 @@
 # Current native scientific invocation record owner.
 
 .wb_operation_pack_record_validate <- function(path, load_payloads = FALSE, bundle = NULL,
-  .graph_sources = list(), .read_connection = NULL, .graph_connections = list()) {
+  .graph_sources = list(), .read_connection = NULL, .graph_connections = list(),
+  .recovery = NULL) {
     fail <- function(code) list(ok = FALSE, code = code)
     ledger <- tryCatch(jsonlite::read_json(file.path(path, "invocation.json"), simplifyVector = FALSE), error = identity)
     if (inherits(ledger, "error") || !identical(ledger$schema, "scworkbench.operation.invocation") || !ledger$completion %in%
@@ -780,7 +781,8 @@
             return(fail("output_payload_mismatch"))
         if (output$kind == "graph") {
             value <- tryCatch(.wb_pack_graph_record_value(path, output, .compare_stage = .graph_sources[[output$name]],
-                .connections = .graph_connections), error = identity)
+                .connections = .graph_connections,
+                .recovery = if (identical(output$name, .recovery$name)) .recovery), error = identity)
             if (inherits(value, "error"))
                 return(fail("invalid_graph_output"))
             if (load_payloads)

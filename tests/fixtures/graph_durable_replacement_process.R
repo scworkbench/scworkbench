@@ -101,8 +101,19 @@ if (mode %in% c("writer", "writer_two")) {
   } else if (mode == "resume") {
     b <- wb_open_bundle(p$source)
     checkpoint_before <- checkpoint_hashes(p$workspace)
+    scans <- 0L
+    options(scworkbench.graph_storage_test_hook = function(event, state) {
+      if (event == "identity_budget" && identical(state$artifact_id, "staged"))
+        scans <<- scans + 1L
+    })
     first <- wb_session_resume(b, p$workspace)
+    stopifnot(scans == 1L)
     second <- wb_session_resume(b, p$workspace)
+    stopifnot(scans == 2L)
+    # A later payload check must still compute a fresh graph identity.
+    scworkbench:::.wb_session_validate_payloads(second)
+    stopifnot(scans == 3L)
+    options(scworkbench.graph_storage_test_hook = NULL)
     stopifnot(identical(first$durable$checkpoint_generation, second$durable$checkpoint_generation),
       identical(first$runs[[p$run_id]]$outputs$result$content_identity, expected),
       identical(checkpoint_before, checkpoint_hashes(p$workspace)))
@@ -147,6 +158,21 @@ if (mode %in% c("writer", "writer_two")) {
   } else if (mode == "multi_failure") {
     b <- wb_open_bundle(p$source)
     checkpoint_before <- checkpoint_hashes(p$workspace)
+    # Change an imported private stage after checkpoint comparison. The
+    # original connection may still have the untampered pages in its cache.
+    observations <- new.env(parent = emptyenv())
+    probe <- scworkbench:::.wb_session_open(p$workspace, b, observations)
+    stage <- attr(probe$runs[[p$run_id]]$outputs$result, "graph_stage")
+    stopifnot(is.null(stage$handoff_bytes), !is.null(observations$graphs[[p$run_id]]$result))
+    cat("changed", file = stage$path, append = TRUE)
+    failure <- try(scworkbench:::.wb_session_validate_payloads(probe,
+      .recovered = observations), silent = TRUE)
+    stopifnot(inherits(failure, "try-error"), grepl("PAYLOAD_CORRUPT", failure))
+    for (run in probe$runs) for (value in run$outputs) {
+      owned <- attr(value, "graph_stage", exact = TRUE)
+      if (is.environment(owned)) scworkbench:::.wb_graph_stage_discard(owned)
+    }
+    wb_close_bundle(probe$staging_bundle)
     parts <- file.path(p$stage, "operation_calls", p$transition_id, "outputs", "result", "graph.parts.ndjson")
     original <- readBin(parts, "raw", n = file.info(parts)$size)
     scratch <- function() sort(list.files(tempdir(), pattern = "^scwb_graph_stage_", full.names = TRUE))

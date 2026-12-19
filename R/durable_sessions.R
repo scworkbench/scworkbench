@@ -294,7 +294,7 @@
 }
 
 .wb_session_validate_payloads <- function(session, run_ids = NULL, .collect_tables = FALSE,
-                                           .outputs = NULL) {
+                                           .outputs = NULL, .recovered = NULL) {
   observations <- list(); observation_bytes <- 0; observation_count <- 0L
   if (is.null(session$durable) || !length(session$durable$payload_identities %||% list()))
     return(if (isTRUE(.collect_tables)) observations else invisible(TRUE))
@@ -325,7 +325,9 @@
             is.null(attributes(nm)) && !is.na(nm) && nzchar(nm) &&
             nchar(rid, type = "bytes") <= 256L && nchar(nm, type = "bytes") <= 256L &&
             .wb_promotion_table_observable(prim)) borrowed <- prim
-        .wb_prov_payload_identity(session$staging_bundle, prim)
+        observed <- if (is.environment(.recovered)) .recovered$graphs[[rid]][[nm]]
+        if (is.null(observed)) .wb_prov_payload_identity(session$staging_bundle, prim)
+        else .wb_session_verified_graph(prim, observed)
       }, silent = TRUE)
       .wb_assert(!inherits(actual, "try-error") &&
                    identical(as.character(recorded[[nm]]$content_sha256), as.character(actual$content_sha256)) &&
@@ -591,7 +593,7 @@ wb_session_open <- function(workspace) {
   .wb_session_open(workspace)
 }
 
-.wb_session_open <- function(workspace, source_bundle = NULL) {
+.wb_session_open <- function(workspace, source_bundle = NULL, .recovered = NULL) {
   workspace <- normalizePath(as.character(workspace)[1], winslash = "/", mustWork = TRUE)
   lock <- .wb_bundle_writer_lock_acquire(workspace, operation = "durable session open")
   on.exit(.wb_bundle_writer_lock_release(lock), add = TRUE)
@@ -649,15 +651,27 @@ wb_session_open <- function(workspace) {
     # Its live cache is included in every following graph import admission.
     s$staging_bundle$staging_source_bundle <- source_bundle
   }
-  s <- .wb_session_rehydrate_graph_outputs(s)
+  s <- .wb_session_rehydrate_graph_outputs(s, .recovered)
   restored <- TRUE
   s
+}
+
+# Reuse only identities measured during this import, with an immutable
+# connection and fresh byte/file/policy guard at each original comparison.
+.wb_session_verified_graph <- function(prim, observed) {
+  stage <- attr(prim, "graph_stage", exact = TRUE)
+  .wb_assert(!is.null(observed$guard) && identical(stage, observed$stage) &&
+    isTRUE(stage$finished) && identical(prim$kind, "graph") && is.null(prim$artifact_id) &&
+    identical(stage$budgets, observed$budgets) &&
+    identical(observed$guard, .wb_operation_pack_v4_graph_stage_guard(stage)),
+    "DURABLE_SESSION_PAYLOAD_CORRUPT: recovered graph changed during validation.")
+  .wb_prov_graph_payload_identity(prim, observed$identity)
 }
 
 # Called only AFTER wb_session_open authenticated original checkpoint bytes,
 # generation/metadata and the OLD checkpoint-state SHA. Never a generic repair
 # of a caller-supplied mutable session or a persisted freshness claim.
-.wb_session_rehydrate_graph_outputs <- function(session) {
+.wb_session_rehydrate_graph_outputs <- function(session, .recovered = NULL) {
   owned <- list()
   complete <- FALSE
   on.exit(if (!complete) for (stage in owned)
@@ -671,8 +685,14 @@ wb_session_open <- function(workspace) {
           is.null(attr(original, "graph_stage", exact = TRUE))) next
       .wb_assert(.wb_pack_current(run$operation_pack),
         "DURABLE_SESSION_PAYLOAD_CORRUPT: graph lacks its current producer.")
+      recovery <- NULL
+      if (is.environment(.recovered) && length(owned) < 64L && is.null(original$artifact_id)) {
+        recovery <- new.env(parent = emptyenv())
+        recovery$name <- name
+      }
       checked <- .wb_operation_pack_record_validate(
-        .wb_pack_call_path(session$staging_bundle, run_id), load_payloads = TRUE)
+        .wb_pack_call_path(session$staging_bundle, run_id), load_payloads = TRUE,
+        .recovery = recovery)
       .wb_assert(isTRUE(checked$ok) && identical(checked$ledger$completion, "complete") &&
         identical(checked$ledger$run_id, run_id) && identical(checked$ledger$operation, run$op_name),
         "DURABLE_SESSION_PAYLOAD_CORRUPT: graph producer is incomplete or differs.")
@@ -692,7 +712,12 @@ wb_session_open <- function(workspace) {
       .wb_assert(identical(old_data, new_data, attrib.as.set = FALSE),
         "DURABLE_SESSION_PAYLOAD_CORRUPT: recovered graph primitive differs from checkpoint.")
       expected <- session$durable$payload_identities[[run_id]][[name]]
-      observed <- .wb_prov_payload_identity(session$staging_bundle, value)
+      if (is.null(recovery)) {
+        observed <- .wb_prov_payload_identity(session$staging_bundle, value)
+      } else {
+        observed <- .wb_session_verified_graph(value, recovery$observation)
+        .recovered$graphs[[run_id]][[name]] <- recovery$observation
+      }
       .wb_assert(!is.null(expected) && identical(expected, observed),
         "DURABLE_SESSION_PAYLOAD_CORRUPT: recovered graph content or bindings differ from checkpoint.")
       # Preserve every original data field/attribute; replace ONLY the dead
@@ -715,7 +740,8 @@ wb_session_open <- function(workspace) {
 #' @export
 wb_session_resume <- function(bundle, workspace) {
   .wb_session_source_forget(bundle$con)
-  s <- .wb_session_open(workspace, source_bundle = bundle)
+  recovered <- new.env(parent = emptyenv())
+  s <- .wb_session_open(workspace, source_bundle = bundle, .recovered = recovered)
   validated <- FALSE
   on.exit({
     if (!validated && !is.null(s$staging_bundle) && inherits(s$staging_bundle, "scworkbench_bundle")) {
@@ -726,7 +752,7 @@ wb_session_resume <- function(bundle, workspace) {
       try(wb_close_bundle(s$staging_bundle), silent = TRUE)
     }
   }, add = TRUE)
-  .wb_session_validate_payloads(s)
+  .wb_session_validate_payloads(s, .recovered = recovered)
   validated <- TRUE
   s
 }
