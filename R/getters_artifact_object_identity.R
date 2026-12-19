@@ -13,10 +13,11 @@
   on.exit(unlink(metadata_file),add=TRUE)
   sink <- file(metadata_file,'wb')
   on.exit(try(close(sink),silent=TRUE),add=TRUE)
-  cursor <- DBI::dbSendQuery(selector,paste0('SELECT payload_ordinal,cell_id',
+  cursor <- NULL
+  on.exit(if (!is.null(cursor)) DBI::dbClearResult(cursor), add=TRUE)
+  open_cursor <- function() DBI::dbSendQuery(selector,paste0('SELECT payload_ordinal,cell_id',
     if(kind=='cell_vector_family')',lineage_id' else '', ' FROM ',table,' ',
     'WHERE artifact_id=? ORDER BY payload_ordinal;'),params=list(artifact_id))
-  on.exit(DBI::dbClearResult(cursor),add=TRUE)
   rows <- data.frame(); index <- 1L; count <- 0; current <- ''; fields <- list()
   row_open <- FALSE; row_array <- FALSE; descriptor <- FALSE; meta_bytes <- 0
   next_key <- function() {
@@ -37,7 +38,11 @@
     name <- path[[2L]]
     if(name=='row_order') {
       if(length(path)==2L) {
-        if(event=='open') {stopifnot(!row_array,value=='array');row_array <<- TRUE}
+        if(event=='open') {
+          stopifnot(!row_array,value=='array')
+          row_array <<- TRUE
+          cursor <<- open_cursor()
+        } else stopifnot(event=='close',row_array)
       } else {
         stopifnot(length(path)==3L,as.numeric(path[[3L]])==count)
         if(event=='string_start') {stopifnot(!row_open);row_open <<- TRUE;current <<- ''}
@@ -72,8 +77,17 @@
   }
   .wb_getter_sqlite_json_walk(con,as.character(row$rowid[[1L]]),'provenance_json','artifacts',callback,budgets)
   close(sink)
-  stopifnot(descriptor,row_array,!row_open,index>nrow(rows),nrow(DBI::dbFetch(cursor,n=1L))==0L,
-    fields$schema=='scworkbench.artifact.object-payload.v1',fields$kind==header$kind,
+  if (identical(fields$schema, .wb_ordinal_object_schema)) {
+    # The closure above independently reads every ordered key and validates
+    # contiguous ordinals. Reconstruct the original object hash below.
+    stopifnot(!row_array)
+    count <- DBI::dbGetQuery(selector,paste0('SELECT COUNT(*) n FROM ',table,
+      ' WHERE artifact_id=?;'),params=list(artifact_id))$n[[1L]]
+  } else {
+    stopifnot(identical(fields$schema,'scworkbench.artifact.object-payload.v1'),
+      row_array,!row_open,index>nrow(rows),nrow(DBI::dbFetch(cursor,n=1L))==0L)
+  }
+  stopifnot(descriptor,fields$kind==header$kind,
     identical(fields$value_type,header$value_type[[1L]]),identical(fields$meta_present,header$meta_present[[1L]]==1L),
     meta_bytes==as.numeric(metadata$bytes),identical(digest::digest(file=metadata_file,algo='sha256',serialize=FALSE),metadata$sha256))
   list(rows=count,metadata_bytes=meta_bytes,metadata_sha256=metadata$sha256,closure=closure)

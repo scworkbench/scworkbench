@@ -4,15 +4,19 @@
   .wb_assert(type %in% c("cell_vector", "cell_vector_family"),
     "Cell payload decoder requires a cell primitive kind.")
   legacy_object_identity_required <- FALSE
+  payload_descriptor <- .wb_artifact_object_descriptor(art$provenance_json[[1L]], type, artifact_id)
+  ordinal <- identical(payload_descriptor$schema, .wb_ordinal_object_schema)
+  attested <- .wb_graph_object_has_attestation(con, artifact_id, type)
+  .wb_assert(!ordinal || attested, "Missing attestation for ordered cell payload.")
   prim <- switch(type,
     # ---- cell_vector stored as artifact_labels (cell_id, label) ----
     "cell_vector" = {
-      payload_descriptor <- .wb_artifact_object_descriptor(
-        art$provenance_json[[1L]], "cell_vector", artifact_id
-      )
       has_value_type <- .wb_db_has_column(con, "artifact_labels", "value_type")
       has_value_num  <- .wb_db_has_column(con, "artifact_labels", "value_num")
-      q <- if (has_value_type || has_value_num) {
+      q <- if (ordinal) {
+        "SELECT cell_id, label, value_type, value_num FROM artifact_labels
+         WHERE artifact_id = ? ORDER BY payload_ordinal;"
+      } else if (has_value_type || has_value_num) {
         paste0(
           "SELECT al.cell_id, al.label, ",
           if (has_value_type) "al.value_type" else "NULL AS value_type", ", ",
@@ -31,10 +35,10 @@
       }
       df <- DBI::dbGetQuery(con, q, params = list(artifact_id))
       .wb_assert(nrow(df) > 0, paste0("wb_art_load(): no rows in artifact_labels for ", artifact_id))
-      df <- .wb_artifact_restore_object_row_order(
+      if (!ordinal) df <- .wb_artifact_restore_object_row_order(
         df, payload_descriptor, "cell_vector", artifact_id
       )
-      durable_meta <- if (.wb_graph_object_has_attestation(con, artifact_id, "cell_vector")) {
+      durable_meta <- if (attested) {
         .wb_graph_object_restore(con, artifact_id, df, payload_descriptor, "cell_vector")
       } else {
         legacy_object_identity_required <- TRUE
@@ -62,11 +66,10 @@
 
     # ---- cell_vector_family stored as artifact_pseudotime (cell_id, lineage_id, pseudotime) ----
     "cell_vector_family" = {
-      payload_descriptor <- .wb_artifact_object_descriptor(
-        art$provenance_json[[1L]], "cell_vector_family", artifact_id
-      )
       df <- DBI::dbGetQuery(
         con,
+        if (ordinal) "SELECT cell_id, lineage_id, pseudotime FROM artifact_pseudotime
+         WHERE artifact_id = ? ORDER BY payload_ordinal;" else
         "SELECT cell_id, lineage_id, pseudotime
          FROM artifact_pseudotime
          WHERE artifact_id = ?
@@ -74,10 +77,10 @@
         params = list(artifact_id)
       )
       .wb_assert(nrow(df) > 0, paste0("wb_art_load(): no rows in artifact_pseudotime for ", artifact_id))
-      df <- .wb_artifact_restore_object_row_order(
+      if (!ordinal) df <- .wb_artifact_restore_object_row_order(
         df, payload_descriptor, "cell_vector_family", artifact_id
       )
-      durable_meta <- if (.wb_graph_object_has_attestation(con, artifact_id, "cell_vector_family")) {
+      durable_meta <- if (attested) {
         .wb_graph_object_restore(con, artifact_id, df, payload_descriptor, "cell_vector_family")
       } else {
         legacy_object_identity_required <- TRUE

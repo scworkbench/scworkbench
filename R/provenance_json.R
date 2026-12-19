@@ -299,7 +299,7 @@
 
 # This is equality of already loaded ordered scientific keys, not construction
 # of a retained identity. Keep the original typed comparator for nonordinary
-# columns; descriptors still serialize every row with the original function.
+# columns and legacy row-order tokens.
 .wb_object_row_keys_identical <- function(left, right) {
   ordinary <- function(keys) is.data.frame(keys) && nrow(keys) > 0L &&
     all(vapply(keys, function(column) is.character(column) &&
@@ -314,17 +314,23 @@
   identical(.wb_object_row_key_tokens(left), .wb_object_row_key_tokens(right))
 }
 
+.wb_ordinal_object_schema <- "scworkbench.artifact.ordinal-object-payload.v1"
+
 .wb_object_primitive_payload_descriptor <- function(prim,
     sealed_content_identity = FALSE) {
   kind <- as.character(prim$kind)[1L]
   .wb_assert(kind %in% .wb_object_primitive_kinds(),
              paste0("Unsupported durable object primitive kind: ", kind))
+  # Cell payloads already persist authenticated zero-based payload_ordinal
+  # columns. The ordinal schema requires those rows and their attestation.
+  ordinal <- kind %in% c("cell_vector", "cell_vector_family")
   descriptor <- list(
-    schema = "scworkbench.artifact.object-payload.v1",
-    kind = kind,
-    row_order = as.list(.wb_object_row_key_tokens(.wb_object_primitive_row_keys(prim))),
-    meta_present = "meta" %in% names(unclass(prim))
+    schema = if (ordinal) .wb_ordinal_object_schema else "scworkbench.artifact.object-payload.v1",
+    kind = kind
   )
+  if (!ordinal)
+    descriptor$row_order <- as.list(.wb_object_row_key_tokens(.wb_object_primitive_row_keys(prim)))
+  descriptor$meta_present <- "meta" %in% names(unclass(prim))
   if (isTRUE(descriptor$meta_present)) {
     descriptor$meta_r_json <- jsonlite::serializeJSON(prim$meta, digits = NA)
   }
@@ -358,8 +364,10 @@
   descriptor <- provenance$primitive_payload %||% NULL
   if (is.null(descriptor)) return(NULL)
   .wb_assert(
-    identical(as.character(descriptor$schema %||% ""),
-              "scworkbench.artifact.object-payload.v1") &&
+    (identical(descriptor$schema, "scworkbench.artifact.object-payload.v1") ||
+       (identical(descriptor$schema, .wb_ordinal_object_schema) &&
+          expected_kind %in% c("cell_vector", "cell_vector_family") &&
+          !"row_order" %in% names(descriptor))) &&
       identical(as.character(descriptor$kind %||% ""), as.character(expected_kind)),
     paste0("wb_art_load(): invalid durable ", expected_kind,
            " payload descriptor for ", artifact_id)

@@ -72,6 +72,19 @@ test_graph_authentic_legacy_object_content_load_contract <- function() {
 }
 
 test_graph_object_proof_removal_content_and_authority_contract <- function() {
+  # Increasing the row count alone must not expand provenance. Keep the
+  # ordinary family path distinct from the existing rectangular file format.
+  for (n in c(1L, 26723L)) {
+    ids <- sprintf("AAACAGCCAA%06d-1", seq_len(n))
+    for (x in list(wb_prim_cell_vector(setNames(rep("a", n), ids)),
+      wb_prim_cell_vector_family(rep(c("A", "B"), each = n), rep(ids, 2L),
+        as.double(seq_len(2L*n))))) {
+      desc <- scworkbench:::.wb_object_primitive_payload_descriptor(x)
+      stopifnot(identical(desc$schema, scworkbench:::.wb_ordinal_object_schema),
+        !"row_order" %in% names(desc),
+        nchar(jsonlite::toJSON(desc, auto_unbox = TRUE), type = "bytes") < 512L)
+    }
+  }
   root <- tempfile("object_proof_removal_");dir.create(root)
   on.exit(unlink(root,recursive=TRUE),add=TRUE)
   b <- wb_init_bundle(file.path(root,"modern.bundle"))
@@ -89,14 +102,25 @@ test_graph_object_proof_removal_content_and_authority_contract <- function() {
     DBI::dbExecute(con,"UPDATE prov_run_outputs SET retained_payload_identity_json=NULL WHERE artifact_id=?;",params=list(id))
     DBI::dbExecute(con,"UPDATE artifact_pseudotime SET payload_ordinal=NULL WHERE artifact_id=?;",params=list(id))
   }
-  cases <- c("header","chunks","ordinals","retained_certificate","all","all_value",
+  source("tests/fixtures/historical_schema_payload_order_support.R", local=TRUE)
+  cases <- c("ordinal_stripped","reordered","header","chunks","ordinals","retained_certificate","all","all_value",
     "all_metadata","all_order","all_missing_content","all_missing_both","all_missing_row","all_unsupported_scheme")
   for(case in cases) {
     path <- file.path(root,paste0(case,".bundle"));fs::dir_copy(file.path(root,"modern.bundle"),path)
     current <- wb_open_bundle(path)
     tryCatch({
       con <- current$con
-      if(startsWith(case,"all"))remove_all(con)
+      if(startsWith(case,"all")) {
+        fixture_restore_object_order_tokens(con)
+        remove_all(con)
+      } else if(case=="ordinal_stripped")remove_all(con)
+      else if(case=="reordered") {
+        # Swap two positions without introducing gaps or duplicates.
+        for (pair in list(c(0, 4), c(1, 0), c(4, 1))) {
+          DBI::dbExecute(con, "UPDATE artifact_pseudotime SET payload_ordinal=?
+            WHERE artifact_id=? AND payload_ordinal=?;", params=list(pair[2],id,pair[1]))
+        }
+      }
       else if(case=="header") {
         DBI::dbExecute(con,"DELETE FROM artifact_object_metadata_chunks WHERE artifact_id=?;",params=list(id))
         DBI::dbExecute(con,"DELETE FROM artifact_object_payload_meta WHERE artifact_id=?;",params=list(id))
@@ -125,5 +149,18 @@ test_graph_object_proof_removal_content_and_authority_contract <- function() {
   original <- wb_open_bundle(file.path(root,"modern.bundle"),read_only=TRUE)
   stopifnot(identical(unclass(wb_art_load(original,id)),unclass(primitive)))
   wb_close_bundle(original)
+
+  # A previous producer with both tokens and ordinals still has to verify
+  # each token on the bounded getter path, even if the payload is untouched.
+  prior <- wb_open_bundle(file.path(root,"modern.bundle"))
+  on.exit(wb_close_bundle(prior), add=TRUE, after=FALSE)
+  fixture_restore_object_order_tokens(prior$con)
+  expected <- scworkbench:::.wb_prov_payload_identity(prior, primitive)$content_sha256
+  observed <- scworkbench:::.wb_getter_legacy_object_identity(prior,id)
+  stopifnot(identical(observed$content_sha256, expected))
+  DBI::dbExecute(prior$con, "UPDATE artifacts SET provenance_json=json_set(provenance_json,
+    '$.primitive_payload.row_order[0]', 'altered') WHERE artifact_id=?;", params=list(id))
+  stopifnot(inherits(tryCatch(scworkbench:::.wb_getter_legacy_object_identity(prior,id),
+    error=identity), "wb_graph_error"))
   TRUE
 }
