@@ -40,14 +40,14 @@ Installation leaves the catalog unchanged. Each process chooses its packs.
 
 | Pack | Method area | Current methods | Contract |
 | --- | --- | --- | --- |
-| scwbStatistics | Statistical association | 14 | current |
+| scwbStatistics | Statistical association | 16 | current |
 | scwbGenePrograms | Gene programs and signatures | 12 | current |
 | scwbRNA | RNA preprocessing | 5 | current |
 | scwbRepresentation | Representations and neighbours | 7 | current |
 | scwbTrajectory | Trajectory analysis | 33 | current |
 | scwbLatent | Model-bound latent spaces | 6 | current |
 | scwbATAC | Peak selection, motif activity and reference projection | 4 | current |
-| scwbNetworks | Network analysis | 9 | current |
+| scwbNetworks | Network analysis | 11 | current |
 | scwbReferenceMap | Calibration and transfer | 2 | current |
 
 For an explicitly installed compatible current R pack, activation is:
