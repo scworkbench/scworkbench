@@ -469,7 +469,10 @@ Record **why** you branched with `wb$decide()` after keeping the relevant
 results. Name who decided, why, which alternatives were considered and what
 remains uncertain. The bundle owns the decision and the evidence bindings.
 Before continuing, inspect `wb$decisions()` and `wb$decisions(for_result = ref)`.
-After replacing evidence, review every decision bound to the old result.
+Inspect `wb$review_decisions()` before handoff. Compare the original and
+candidate evidence. Use `wb$resolve_decision()` to reaffirm, revise or
+preserve a separate branch. Refresh after each action. For changes to
+methods or inputs, review each decision bound to the old result manually.
 Use `wb$decide(..., supersedes = current_id)` with complete evidence for each
 replacement and verify the returned ID against the new result before handoff.
 See [decision capsules](ANALYSIS_CAPSULES.md#retain-decision-notes).

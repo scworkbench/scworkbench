@@ -4,7 +4,7 @@
 .wb_capsule_file_scheme <- function() "scworkbench.content.raw-file.sha256.v1"
 .wb_capsule_signature_scheme <- function(kind) paste0("scworkbench.analysis_capsule.", kind, ".sha256.v1")
 .wb_capsule_purposes <- function() c("dataset_specific_reporting", "custom_visualization", "custom_terminal_summary")
-.wb_capsule_relationship_types <- function() c("reproduction_of", "variant_of", "correction_of", "dispute_of", "supersedes")
+.wb_capsule_relationship_types <- function() c("reproduction_of", "variant_of", "correction_of", "dispute_of", "supersedes", "preserves")
 .wb_capsule_decisions <- function() c("retain_as_capsule", "use_existing_op", "split_standard_and_custom", "propose_new_op")
 
 .wb_ensure_analysis_capsule_tables <- function(con) {
@@ -251,8 +251,8 @@ wb_ref_entity <- function(entity_kind, entity_id) {
   lapply(seq_along(relationships), function(i) {
     x <- relationships[[i]]; .wb_assert(is.list(x), "Each capsule relationship must be a list.")
     type <- .wb_capsule_scalar(x$type, "relationship type")
-    if (!identical(type, "supersedes"))
-      type <- match.arg(type, setdiff(.wb_capsule_relationship_types(), "supersedes"))
+    if (!type %in% c("supersedes", "preserves"))
+      type <- match.arg(type, setdiff(.wb_capsule_relationship_types(), c("supersedes","preserves")))
     local <- as.character(x$capsule_id %||% "")[1L]; external <- as.character(x$external_manifest_identity %||% "")[1L]
     .wb_assert(xor(nzchar(local), nzchar(external)), "A capsule relationship requires exactly one local capsule_id or complete external_manifest_identity.")
     if (nzchar(local)) .wb_assert(nrow(DBI::dbGetQuery(bundle$con, "SELECT 1 FROM analysis_capsules WHERE capsule_id=?;", params=list(local))) == 1L, paste0("Related capsule not found: ", local))
@@ -508,6 +508,8 @@ wb_ref_entity <- function(entity_kind, entity_id) {
 #'   `variant_of`, `correction_of` and `dispute_of` are documentary.
 #'   A `decision_note` may explicitly declare `supersedes` for one current
 #'   local decision. This preserves its evidence and excludes it from current decisions.
+#'   A `decision_review` may declare `preserves` with `original` and `candidate`
+#'   inputs to keep a separate branch without replacing the decision.
 #' @param limitations Optional recipient-facing limitations.
 #' @return Registered capsule inspection record.
 #' @export
@@ -535,11 +537,13 @@ wb_capsule_register <- function(bundle, name, description = NULL, inputs, script
     rels <- .wb_capsule_relationships(bundle, relationships)
     # Check the expected predecessor under the same writer lock as publication.
     types <- vapply(rels, function(x) x$type, character(1))
-    if ("supersedes" %in% types) {
-      prior <- rels[[match("supersedes", types)]]$capsule_id
-      .wb_assert(sum(types == "supersedes") == 1L && !"correction_of" %in% types &&
-                 identical(family_hint, "decision_note") && !is.null(prior),
-                 "Supersession requires one local decision predecessor and no correction_of.")
+    actions <- which(types %in% c("supersedes", "preserves"))
+    if (length(actions)) {
+      prior <- rels[[actions[1L]]]$capsule_id
+      preserve <- "preserves" %in% types
+      .wb_assert(length(actions) == 1L && !"correction_of" %in% types &&
+                 identical(family_hint, if (preserve) "decision_review" else "decision_note") &&
+                 !is.null(prior), "A review requires one local decision predecessor and no correction_of.")
       target <- DBI::dbGetQuery(bundle$con, paste(
         "SELECT c.family_hint, r.capsule_id AS successor FROM analysis_capsules c",
         "LEFT JOIN analysis_capsule_relationships r ON r.related_capsule_id=c.capsule_id",
@@ -547,6 +551,17 @@ wb_capsule_register <- function(bundle, name, description = NULL, inputs, script
       .wb_assert(identical(target$family_hint, "decision_note"), "Only a decision can be superseded.")
       .wb_assert(is.na(target$successor), paste0("Decision ", prior, " already superseded by ",
                  target$successor, ". Review the current decision before revising it."))
+      if (preserve) {
+        labels <- vapply(in_rows, function(x) x$name, "")
+        .wb_assert(length(labels)==2L && setequal(labels,c("original","candidate")),
+                   "Preserving a branch requires original and candidate evidence.")
+        old <- in_rows[[match("original", labels)]]
+        new <- in_rows[[match("candidate", labels)]]
+        ins <- wb_capsule_inputs(bundle, prior)
+        .wb_assert(any(ins$entity_kind==old$entity_kind & ins$entity_id==old$entity_id) &&
+                   identical(old$entity_kind,new$entity_kind) && old$entity_id!=new$entity_id,
+                   "Expected bound original evidence and a distinct candidate.")
+      }
     }
     command <- .wb_capsule_command(command)
     .wb_assert(is.list(runtime), "runtime must be a list declaration.")

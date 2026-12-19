@@ -58,7 +58,9 @@ wb_capsule_register(
 \item{relationships}{Optional typed capsule relationships: \code{reproduction_of},
 \code{variant_of}, \code{correction_of} and \code{dispute_of} are documentary.
 A \code{decision_note} may explicitly declare \code{supersedes} for one current
-local decision. This preserves its evidence and excludes it from current decisions.}
+local decision. This preserves its evidence and excludes it from current decisions.
+A \code{decision_review} may declare \code{preserves} with \code{original} and \code{candidate}
+inputs to keep a separate branch without replacing the decision.}
 
 \item{limitations}{Optional recipient-facing limitations.}
 }

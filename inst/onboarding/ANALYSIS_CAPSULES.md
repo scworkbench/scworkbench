@@ -53,6 +53,49 @@ retrieve a new reference with `wb$get(key)`. The filter matches direct
 evidence bindings. A result derived from the same data can have different
 decisions. Use the complete list when reviewing earlier branches.
 
+### Review possible changes to decision evidence
+
+After `wb$keep()`, a message can flag decisions that cite earlier results.
+Check `wb$handoff()$decision_reviews` before sharing a bundle. Review is
+advisory. A new run can be a deliberate alternative.
+
+```r
+pending <- wb$review_decisions()
+print(pending)
+# After choosing the relevant row, inspect both results and the judgment.
+item <- pending[1, , drop = FALSE]
+print(wb$decision(item$capsule_id)$reports)
+print(wb$history(wb$get(item$original)))
+print(wb$history(wb$get(item$candidate)))
+```
+
+Choose one action per row after checking the evidence. For example, if
+the interpretation still holds with the new result, record that explicitly.
+
+```r
+note <- wb$resolve_decision(item, action = "reaffirm",
+  reason = "The corrected table supports the same interpretation.",
+  decided_by = "Example analyst")
+print(wb$review_decisions())
+```
+
+- `"reaffirm"` carries the rationale forward with the new evidence.
+- `"revise"` requires a new `rationale`. Both actions supersede the
+  previous note and retain its other evidence, alternatives and uncertainty.
+  Use `wb$decide(..., supersedes = id)` for a more extensive rewrite.
+- `"preserve"` keeps the original decision current and records the two
+  results as separate branches. Read the record with
+  `wb$decision(item$capsule_id)$preserved_branches`.
+
+Refresh the list after each action. Stale rows are rejected. The detector
+looks for later commits with the same operation, output, primitive and
+nonempty set of named input entities. Parameters may differ. Commit times
+are compared to the second, so ties can prompt review. An empty list
+does not establish that all judgments are up to date. Check changes of
+method, changed upstream inputs and indirect evidence separately.
+A missing review service returns `NULL` in the handoff and reports an error
+when queried directly.
+
 ### Revise a decision when the evidence changes
 
 Recomputing a result leaves every decision bound to its original evidence.

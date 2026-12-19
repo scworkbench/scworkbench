@@ -825,6 +825,12 @@
       use_when = c("audit externally executed terminal evidence")
     ),
     list(
+      function_name = "wb_decision_candidates", title = "Decision Review Candidates", category = "provenance",
+      description = "Find later results with matching operation, output and direct inputs.",
+      returns = "data.frame", payload_level = "metadata", arguments = c("bundle"),
+      use_when = c("check for changed decision evidence before handoff")
+    ),
+    list(
       function_name = "wb_capsule_inputs", title = "Capsule Inputs", category = "provenance",
       description = "List ordered typed accepted entity bindings for a capsule.",
       returns = "data.frame", payload_level = "metadata", arguments = c("bundle", "capsule_id"),
