@@ -6,6 +6,24 @@ Use `wb_operation_pack_scaffold(path, package, namespace, author, email)` to cre
 
 Edit `<project>/inst/scworkbench/operation-pack.json` and the callback together. Declare named scientific inputs and outputs, parameter constraints, selected or reference participation, source axes and any mandatory promotion closure. Resolve the declaration schema with `system.file("protocol", "operation-contract.schema.json", package = "scworkbench")`. JSON paths in the SDK inventories are relative to the installed package root. `wb_operation_pack_capabilities()` inventories all twelve primitive kinds; it does not grant execution authority. The example implements matrix scaling; support for other kinds does not imply additional scaffold templates.
 
+## Resource estimates and optional limits
+
+Keep memory policies explicit. Omit the schema default for a working-memory
+ceiling such as `memory_bytes`. An omitted parameter should allow execution
+without a pack-imposed ceiling. When a caller supplies a budget, validate
+the units and range, check the estimate before expensive allocation where
+possible, and report the estimate and limit if the operation cannot proceed.
+Document what the estimate covers and whether inputs have already been read.
+Peak process memory can differ from an estimate.
+
+Use sparse or chunked processing where appropriate. Preserve identity checks,
+numeric validity, reader and writer grants, output quotas and scheduler limits.
+Test omitted, sufficient and insufficient budgets. Confirm that accepted runs
+produce the same scientific outputs. Keep explicit limits out of introductory
+examples unless the example teaches resource management.
+
+## First extension
+
 For a first extension, see [declaration and execution checks](FIRST_OPERATION.md):
 matrix-derived vector axes, self-inclusive output closures, exact input names,
 registered fixtures and assertions that distinguish a successful process from a
