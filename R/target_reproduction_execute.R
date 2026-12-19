@@ -407,11 +407,23 @@ wb_target_execute_plan <- function(plan, execution_bundle_dir) {
       execution_inputs, replay_map = replay_map,
       artifact_replay_map = artifact_replay_map
     )
-    dispatch <- function() wb_session_run_op(
-      session, bundle, as.character(row$op_name[1]),
-      inputs = execution_inputs,
-      notes = as.character(row$notes[1] %||% "")[1]
-    )
+    dispatch <- function() {
+      # The terminal table's recorded identity controls its representation.
+      # Never substitute a different hash scheme or relax exact comparison.
+      if (identical(run_id,as.character(plan$target$producing_run_id)[1])) {
+        schemes <- plan$terminal_outputs$content_identity_scheme
+        table_schemes <- .wb_content_identity_schemes()[c("table_sql","table_typed")]
+        if (any(schemes %in% table_schemes)) {
+          old <- options(scworkbench.native_tables=table_schemes[["table_sql"]] %in% schemes)
+          on.exit(options(old))
+        }
+      }
+      wb_session_run_op(
+        session, bundle, as.character(row$op_name[1]),
+        inputs = execution_inputs,
+        notes = as.character(row$notes[1] %||% "")[1]
+      )
+    }
     if (is.null(space_targets[[run_id]])) result <- dispatch() else {
       staged <- .wb_session_stage_bundle(bundle, session)
       session <- staged$session

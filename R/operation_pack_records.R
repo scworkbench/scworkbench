@@ -590,7 +590,7 @@
             if (!"feature_id" %in% names(value$table)) {
                 .wb_operation_pack_assert(nrow(value$table) == length(axis), "PRIMITIVE_OUTPUT_AXIS_INVALID", "Feature output cannot inherit an axis with different row count.")
                 value$table <- data.frame(feature_id = axis, value$table, check.names = FALSE)
-                value$table_storage <- .wb_table_storage_declaration(value$table)
+                value$table_storage <- .wb_sql_table_declaration(value$table,value$meta)
             }
             .wb_operation_pack_assert(identical(value$table$feature_id, axis), "PRIMITIVE_OUTPUT_AXIS_INVALID", "Feature output differs from its declared inherited ordered axis.")
             if (!is.null(source$meta$matrix_id)) {

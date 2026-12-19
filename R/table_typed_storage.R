@@ -11,8 +11,8 @@
 .wb_table_storage <- function(prim) {
   storage <- prim$table_storage
   if (is.null(storage)) return(NULL)
-  .wb_assert(is.list(storage) && identical(storage$format,
-    "scworkbench.table.typed-json.v1"), "Unsupported table storage version")
+  .wb_assert(is.list(storage) && (identical(storage$format,
+    "scworkbench.table.typed-json.v1") || identical(storage$format,.wb_sql_table_format)), "Unsupported table storage version")
   .wb_assert(!anyDuplicated(names(prim$table)) && !anyNA(names(prim$table)) &&
     all(nzchar(names(prim$table))), "Typed tables require unique non-empty column names")
   .wb_assert(!any(vapply(prim$table, function(x) is.list(x) || !is.null(dim(x)), logical(1))),
@@ -30,8 +30,8 @@
 
 .wb_table_decode_meta <- function(meta, typed = FALSE) {
   if (!isTRUE(typed)) return(list(meta = meta, storage = NULL))
-  .wb_assert(is.list(meta) && identical(meta$storage_format,
-      "scworkbench.table.typed-json.v1") &&
+  .wb_assert(is.list(meta) && (identical(meta$storage_format,
+      "scworkbench.table.typed-json.v1") || identical(meta$storage_format,.wb_sql_table_format)) &&
       identical(names(meta), c("storage_format", "columns", "meta")),
     "Missing or invalid typed table metadata envelope")
   storage <- meta$columns
@@ -50,9 +50,17 @@
     "SELECT provenance_json FROM artifacts WHERE artifact_id=?;", params = list(artifact_id))
   .wb_assert(nrow(row) == 1L, "Missing table artifact provenance")
   text <- row$provenance_json[[1L]]
-  if (is.na(text) || !nzchar(text)) return(FALSE)
-  provenance <- jsonlite::fromJSON(text, simplifyVector = FALSE)
+  provenance <- if (is.na(text) || !nzchar(text)) list() else jsonlite::fromJSON(text, simplifyVector = FALSE)
   format <- provenance$table_storage
+  native <- identical(format,.wb_sql_table_format)
+  physical <- nrow(DBI::dbGetQuery(con,"SELECT 1 FROM main.sqlite_master WHERE type='table' AND name=?",
+    params=list(.wb_sql_table_name(artifact_id))))==1L
+  .wb_assert(identical(native,physical),"SQL table storage marker differs from physical layout")
+  if (native) {
+    header <- DBI::dbGetQuery(con,"SELECT meta_json FROM artifact_tables WHERE artifact_id=?",params=list(artifact_id))
+    .wb_assert(nrow(header)==1L && .wb_sql_table_info(header),"Missing native SQL table layout")
+    return(TRUE)
+  }
   if (is.null(format)) return(FALSE)
   .wb_assert(identical(format, "scworkbench.table.typed-json.v1"),
     "Unsupported stored table storage version")
@@ -70,6 +78,8 @@
   text <- row$meta_json[[1L]]
   meta <- if (is.na(text) || !nzchar(text)) list() else
     jsonlite::fromJSON(text, simplifyVector = TRUE)
+  if (is.list(meta) && identical(meta$storage_format,.wb_sql_table_format) && .wb_table_artifact_is_typed(con,artifact_id))
+    return(unname(.wb_content_identity_schemes()[["table_sql"]]))
   .wb_table_identity_scheme(.wb_table_decode_meta(meta, .wb_table_artifact_is_typed(con, artifact_id))$storage)
 }
 

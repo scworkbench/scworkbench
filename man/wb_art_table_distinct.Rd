@@ -17,7 +17,7 @@ wb_art_table_distinct(
 
 \item{artifact_id}{Artifact id for a promoted \code{feature_table} or \code{obs_table}.}
 
-\item{column}{Column name to extract from \code{row_json}.}
+\item{column}{Column name to query.}
 
 \item{filters}{Optional named list of equality filters applied before taking
 distinct values. NULL or an empty list leaves the query unrestricted; a named
@@ -30,6 +30,6 @@ are ignored. Names must be unique, non-empty existing columns.}
 Character vector of distinct non-empty values.
 }
 \description{
-Query distinct values for one JSON-backed table column without loading the
-full artifact payload.
+Query distinct values for one table column without materializing the
+full artifact payload. Native SQL tables verify all rows before filtering.
 }

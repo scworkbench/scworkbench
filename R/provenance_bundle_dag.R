@@ -346,16 +346,16 @@
   for (aid in unique(as.character(info$artifact_id))) {
     table_type <- as.character(info$table_type[as.character(info$artifact_id) == aid][1])
     table_meta <- .wb_prov_json_read(as.character(info$meta_json[as.character(info$artifact_id) == aid][1] %||% "{}"))
-    table_meta <- .wb_table_decode_meta(table_meta,
-      .wb_table_artifact_is_typed(con, aid))$meta
-    rows <- DBI::dbGetQuery(
-      con,
-      "SELECT row_json FROM artifact_table_rows WHERE artifact_id = ? ORDER BY row_idx;",
-      params = list(aid)
-    )
-    if (!nrow(rows)) next
-    for (txt in as.character(rows$row_json)) {
-      obj <- .wb_prov_json_read(txt)
+    typed <- .wb_table_artifact_is_typed(con, aid)
+    table_meta <- .wb_table_decode_meta(table_meta, typed)$meta
+    native <- typed && .wb_sql_table_info(info[info$artifact_id==aid,,drop=FALSE])
+    rows <- if (native) .wb_sql_table_scan(con,aid,load=TRUE) else
+      DBI::dbGetQuery(con,
+        "SELECT row_json FROM artifact_table_rows WHERE artifact_id=? ORDER BY row_idx",
+        params=list(aid))
+    for (i in seq_len(nrow(rows))) {
+      obj <- if (native) lapply(rows,function(v) if (!is.na(v[i])) v[i]) else
+        .wb_prov_json_read(rows$row_json[i])
       if (identical(table_type, "winner_cell_set_manifest") || identical(table_type, "derived_cell_set_manifest")) {
         cs <- as.character(obj$cell_set %||% "")[1]
         if (!nzchar(cs)) next

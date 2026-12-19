@@ -1504,6 +1504,7 @@ wb_promote_analysis <- function(bundle,
   if (!is.null(storage)) {
     provenance <- jsonlite::fromJSON(prov_json, simplifyVector = FALSE)
     provenance$table_storage <- prim$table_storage$format
+    if (.wb_sql_table_native(prim)) provenance$table_sql_sha256 <- .wb_sql_table_content(prim)
     prov_json <- as.character(.wb_execution_settings_json(provenance))
   }
 
@@ -1533,7 +1534,8 @@ wb_promote_analysis <- function(bundle,
   meta <- .wb_json_sanitize(prim$meta %||% list())
   if (!is.null(storage)) meta <- list(storage_format = "scworkbench.table.typed-json.v1",
     columns = storage, meta = meta)
-  meta_json <- jsonlite::toJSON(meta, auto_unbox = TRUE, null = "null")
+  meta_json <- if (.wb_sql_table_native(prim)) .wb_sql_table_meta(storage,prim$meta) else
+    jsonlite::toJSON(meta, auto_unbox = TRUE, null = "null")
 
   DBI::dbExecute(con, "
     INSERT INTO artifact_tables(
@@ -1546,6 +1548,7 @@ wb_promote_analysis <- function(bundle,
     as.character(meta_json)
   ))
 
+  if (.wb_sql_table_native(prim)) .wb_sql_table_write(con,artifact_id,prim,storage) else
   if (nrow(tbl)) for (start in seq.int(1L, nrow(tbl), by = 1000L)) {
     rows <- seq.int(start, min(nrow(tbl), start + 999L))
     row_df <- data.frame(artifact_id = rep(artifact_id, length(rows)),

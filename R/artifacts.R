@@ -259,12 +259,12 @@ wb_art_table_info <- function(bundle, artifact_id) {
 
 #' List Distinct Values From A Table Artifact Column
 #'
-#' Query distinct values for one JSON-backed table column without loading the
-#' full artifact payload.
+#' Query distinct values for one table column without materializing the
+#' full artifact payload. Native SQL tables verify all rows before filtering.
 #'
 #' @param bundle Open `scworkbench_bundle`.
 #' @param artifact_id Artifact id for a promoted `feature_table` or `obs_table`.
-#' @param column Column name to extract from `row_json`.
+#' @param column Column name to query.
 #' @param filters Optional named list of equality filters applied before taking
 #'   distinct values. NULL or an empty list leaves the query unrestricted; a named
 #'   empty or all-NA selection matches no rows. NA values in mixed selections
@@ -288,6 +288,8 @@ wb_art_table_distinct <- function(bundle, artifact_id, column, filters = NULL, l
   where_bits <- c("artifact_id = ?", filt$sql)
   member <- .wb_art_table_member(column)
   .wb_art_table_assert_columns(column, .wb_art_table_query_columns(bundle, info, storage))
+  if (!is.null(storage) && .wb_sql_table_info(info))
+    return(.wb_sql_table_query(bundle$con,aid,storage,filters,lim,column))
   sql <- paste0(
     "SELECT DISTINCT ", member$sql, " AS value
      FROM artifact_table_rows
@@ -306,17 +308,17 @@ wb_art_table_distinct <- function(bundle, artifact_id, column, filters = NULL, l
 #' Slice Rows From A Table Artifact Without Full Load
 #'
 #' Read a bounded row slice from a promoted `feature_table` or `obs_table`
-#' artifact by filtering directly against the JSON-backed row store.
+#' artifact. Native SQL tables verify all rows before filtering.
 #'
 #' @param bundle Open `scworkbench_bundle`.
 #' @param artifact_id Artifact id for a promoted `feature_table` or `obs_table`.
-#' @param filters Optional named list of equality filters applied to row JSON.
+#' @param filters Optional named list of equality filters applied to table rows.
 #'   NULL or an empty list leaves the query unrestricted; a named empty or
 #'   all-NA selection matches no rows. NA values in mixed selections are ignored.
 #'   Names must be unique, non-empty existing columns.
 #' @param limit Optional limit on the number of rows returned.
 #'
-#' @return A data frame reconstructed from the matching `artifact_table_rows`.
+#' @return A data frame containing the matching rows.
 #'
 #' @export
 wb_art_table_slice <- function(bundle, artifact_id, filters = NULL, limit = NULL) {
@@ -331,6 +333,8 @@ wb_art_table_slice <- function(bundle, artifact_id, filters = NULL, limit = NULL
   if (length(filters)) .wb_art_table_assert_columns(names(filters),
     .wb_art_table_query_columns(bundle, info, storage))
   where_bits <- c("artifact_id = ?", filt$sql)
+  if (!is.null(storage) && .wb_sql_table_info(info))
+    return(.wb_sql_table_query(bundle$con,aid,storage,filters,lim))
   sql <- paste0(
     "SELECT row_json
      FROM artifact_table_rows
@@ -1257,6 +1261,8 @@ wb_art_delete_plan <- function(bundle, artifact_id, recursive = FALSE) {
       }
     }
   } else if (type %in% c("feature_table", "obs_table")) {
+    if (DBI::dbExistsTable(con,.wb_sql_table_name(artifact_id)))
+      DBI::dbExecute(con,paste0("DROP TABLE main.",.wb_sql_table_name(artifact_id)))
     DBI::dbExecute(con, "DELETE FROM artifact_table_rows WHERE artifact_id = ?;", params = list(artifact_id))
     DBI::dbExecute(con, "DELETE FROM artifact_tables WHERE artifact_id = ?;", params = list(artifact_id))
   }

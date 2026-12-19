@@ -274,7 +274,7 @@ wb_prim_feature_table <- function(table, table_type = "generic", meta = list()) 
       table_type = as.character(table_type)[1],
       table = table,
       meta = meta,
-      table_storage = .wb_table_storage_declaration(table)
+      table_storage = .wb_sql_table_declaration(table,meta)
     ),
     class = "wb_primitive"
   )
@@ -305,7 +305,7 @@ wb_prim_obs_table <- function(table, table_type = "generic", entity_kind = "gene
       entity_kind = as.character(entity_kind)[1],
       table = table,
       meta = meta,
-      table_storage = .wb_table_storage_declaration(table)
+      table_storage = .wb_sql_table_declaration(table,meta)
     ),
     class = "wb_primitive"
   )

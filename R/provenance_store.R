@@ -393,6 +393,7 @@
     object = "scworkbench.content.object.canonical-json.v1",
     graph = "scworkbench.graph.content.canonical-json.v1",
     table = "scworkbench.content.table.row-json-fold.v1",
+    table_sql = "scworkbench.content.table.sql-column-fold.v1",
     table_typed = "scworkbench.content.table.typed-row-json-fold.v1",
     matrix = "scworkbench.content.matrix.fragment-tree.v2",
     space = "scworkbench.content.space.canonical-json.v1",
@@ -490,6 +491,7 @@
 }
 
 .wb_prov_table_content_sha256 <- function(prim) {
+  if (.wb_sql_table_native(prim)) return(.wb_sql_table_content(prim))
   storage <- .wb_table_storage(prim)
   header <- list(
     identity_version = if (is.null(storage)) "scworkbench.payload.table.stream.v1" else
@@ -518,6 +520,8 @@
   .wb_assert(nrow(info)==1L, paste0("Missing stored table artifact identity header: ",artifact_id))
   meta_text <- as.character(info$meta_json[1] %||% "{}")[1]
   meta <- if (!is.na(meta_text) && nzchar(meta_text)) jsonlite::fromJSON(meta_text,simplifyVector=TRUE) else list()
+  if (is.list(meta) && identical(meta$storage_format,.wb_sql_table_format) &&
+      .wb_table_artifact_is_typed(con,artifact_id)) return(.wb_sql_table_scan(con,artifact_id))
   decoded <- .wb_table_decode_meta(meta, .wb_table_artifact_is_typed(con, artifact_id))
   storage <- decoded$storage
   meta <- decoded$meta
@@ -680,7 +684,7 @@
     return(.wb_prov_graph_payload_identity(prim, identity))
   }
   if (kind %in% c("feature_table", "obs_table")) {
-    return(list(structural_fingerprint = structural, content_sha256 = .wb_prov_table_content_sha256(prim), content_identity_scheme = .wb_table_identity_scheme(.wb_table_storage(prim)), verification_level = "content", verification_status = "content_verified"))
+    return(list(structural_fingerprint = structural, content_sha256 = .wb_prov_table_content_sha256(prim), content_identity_scheme = if (.wb_sql_table_native(prim)) unname(.wb_content_identity_schemes()[["table_sql"]]) else .wb_table_identity_scheme(.wb_table_storage(prim)), verification_level = "content", verification_status = "content_verified"))
   }
   if (.wb_family_rectangular(prim)) {
     return(list(structural_fingerprint = structural, content_sha256 = .wb_family_hash(bundle, prim, verify = !.wb_family_owned(prim)),

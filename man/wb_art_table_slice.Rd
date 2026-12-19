@@ -11,7 +11,7 @@ wb_art_table_slice(bundle, artifact_id, filters = NULL, limit = NULL)
 
 \item{artifact_id}{Artifact id for a promoted \code{feature_table} or \code{obs_table}.}
 
-\item{filters}{Optional named list of equality filters applied to row JSON.
+\item{filters}{Optional named list of equality filters applied to table rows.
 NULL or an empty list leaves the query unrestricted; a named empty or
 all-NA selection matches no rows. NA values in mixed selections are ignored.
 Names must be unique, non-empty existing columns.}
@@ -19,9 +19,9 @@ Names must be unique, non-empty existing columns.}
 \item{limit}{Optional limit on the number of rows returned.}
 }
 \value{
-A data frame reconstructed from the matching \code{artifact_table_rows}.
+A data frame containing the matching rows.
 }
 \description{
 Read a bounded row slice from a promoted \code{feature_table} or \code{obs_table}
-artifact by filtering directly against the JSON-backed row store.
+artifact. Native SQL tables verify all rows before filtering.
 }
