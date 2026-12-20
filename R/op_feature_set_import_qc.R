@@ -256,8 +256,9 @@ wb_op_feature_set_import <- function(bundle,
     if (format == "auto") format <- if (ext %in% c("gmt", "rds")) ext else "table"
     source_identity <- list(path = as.character(source_path),
       sha256 = digest::digest(file = parsed_path, algo = "sha256"),
-      format = format, set_id_col = set_id_col, set_name_col = set_name_col,
-      gene_col = gene_col, description_col = description_col)
+      format = format, parser_settings = list(
+        set_id_col = set_id_col, set_name_col = set_name_col,
+        gene_col = gene_col, description_col = description_col))
   }
   tab <- .wb_fset_parse_source(
     source_path = parsed_path,

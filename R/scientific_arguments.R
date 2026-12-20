@@ -4,7 +4,7 @@
   result <- list()
   schema <- op$params_schema
   fields <- schema$properties
-  parameters <- op$public_interface$parameters
+  parameters <- op$public_interface$parameters %||% list()
   named <- function(x) stats::setNames(x, vapply(x, `[[`, character(1), "name"))
   ports <- named(op$inputs)
   outputs <- named(op$outputs)
