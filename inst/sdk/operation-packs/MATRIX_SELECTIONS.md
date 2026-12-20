@@ -4,7 +4,11 @@ Declare a selected or reference matrix input. A
 `feature_selection_parameter` can specify the admitted ordered features.
 `context$inputs[[input_name]]` gives the admitted `features`, `cells`,
 `chunk_axis`, `requested_chunk_size`, `max_block_cells` and `call_discipline`.
-Selected inputs use the effective session cells. Reference inputs have their
+Selected inputs follow the session's effective cell order. Explicit
+`cell_ids` supply the requested order. Otherwise the session uses the
+requested cell set in bundle order. Coverage drops unavailable cells while
+preserving that order. A matrix stored in a different column order is read
+by cell ID. Its stored axis stays unchanged. Reference inputs retain their
 own admitted axis. Callback blocks follow the logical axes across fragments.
 
 For numerical modes the signature is

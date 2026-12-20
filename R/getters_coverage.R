@@ -79,7 +79,7 @@ wb_cells_with_space <- function(bundle, space_id, dims = NULL) {
 #' @param bundle scworkbench bundle handle.
 #' @param matrix_id Matrix identifier.
 #'
-#' @return Character vector of `cell_id` in canonical order, or empty if
+#' @return Character vector of `cell_id` in registered matrix order, or empty if
 #'   `matrix_id` is unknown.
 #' @export
 wb_cells_with_matrix <- function(bundle, matrix_id) {

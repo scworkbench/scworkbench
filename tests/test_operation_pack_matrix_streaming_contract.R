@@ -171,3 +171,48 @@ test_operation_pack_matrix_streaming_alignment_contract <- function() {
     "PYBENCH_INPUT_IDENTITY_MISMATCH"))
   TRUE
 }
+
+test_operation_pack_selected_order_discipline_contract <- function() {
+  bind <- scworkbench:::.wb_operation_pack_v5_bind_matrix
+  features <- c("f3", "f1", "f2")
+  cells <- c("c4", "c1", "c3", "c2")
+  x <- matrix(as.double(1:12), 3L, dimnames = list(features, rev(cells)))
+  source <- list(kind = "matrix", matrix_id = "m", values = x,
+    cell_id = colnames(x), feature_id = features)
+  chosen <- cells[c(1, 4, 3)]
+  selected <- bind(NULL, source, chosen)
+  stopifnot(identical(bind(NULL, source)$cell_id, colnames(x)),
+    identical(selected$cell_id, chosen),
+    identical(selected$values, x[, chosen, drop = FALSE]))
+  rejects <- function(expr, message) {
+    err <- tryCatch({force(expr); NULL}, error = identity)
+    stopifnot(inherits(err, "error"), grepl(message, conditionMessage(err), fixed = TRUE))
+  }
+  for (bad in list(character(), c("c1", "c1"), NA_character_, "unknown"))
+    rejects(bind(NULL, source, bad), "invalid axes")
+
+  # The operation may read one feature at a time with all admitted cells.
+  # A failed read must neither advance the cursor nor weaken alignment.
+  op <- structure(list(), primitive_contract = list(inputs = list(list(
+    name = "m", read_mode = "ordered_features", block_size_parameter = "width"))))
+  request <- list(inputs = list(list(name = "m", descriptor = list(kind = "matrix"))),
+    input_contracts = list(list(name = "m")), params = list(width = 1L), outputs = list())
+  adapter <- scworkbench:::.wb_operation_pack_v5_native_adapter(
+    list(state = new.env(parent = emptyenv()), readers = list()), request,
+    op, list(m = selected), NULL, NULL)
+  read <- adapter$readers$m
+  complete <- adapter$state$native_readers$m$completion
+  for (bad in list(rev(chosen), chosen[-1L], c(chosen, "c1"), rep(chosen[1], 3L)))
+    rejects(read(features[1], bad), "bounded selection discipline")
+  rejects(read(features[2], chosen), "bounded selection discipline")
+  rejects(read(features[1:2], chosen), "bounded selection discipline")
+  rejects(complete(), "not completely consumed")
+  for (id in features) {
+    block <- read(id, chosen)
+    stopifnot(identical(block$cell_id, chosen), identical(block$feature_id, id),
+      identical(block$values, x[id, chosen, drop = FALSE]))
+  }
+  stopifnot(identical(complete()$call_count, 3L))
+  rejects(read(features[1], chosen), "complete or closed")
+  TRUE
+}

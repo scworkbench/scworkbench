@@ -243,3 +243,47 @@ test_computed_matrix_semantic_tamper_rejection <- function() {
   .computed_error(.wb_operation_pack_v2_assert_recipient(b))
   TRUE
 }
+
+test_computed_matrix_permuted_subset_contract <- function() {
+  cleanup <- .computed_pack()
+  on.exit(cleanup(), add = TRUE)
+  f <- .computed_fixture(scoped = TRUE)
+  b <- f$bundle
+  s <- NULL
+  on.exit(.computed_close(f, s), add = TRUE)
+
+  # A noncanonical row order and a reversed, incomplete cell axis expose
+  # implementations that only relabel columns or reorder both dimensions.
+  cells <- colnames(f$x)[c(1, 3, 4, 6)]
+  raw <- f$x[c(3, 1, 4, 2), rev(cells), drop = FALSE]
+  wb_attach_matrix(b, "permuted", Matrix::Matrix(raw, sparse = TRUE),
+    feature_type = "gene", cell_ids = colnames(raw))
+  stopifnot(identical(wb_cells_with_matrix(b, "permuted"), rev(cells)))
+  explicit <- cells[c(3, 1, 4)]
+  wb_set_create(b, "part", cells[c(4, 2, 1)])
+  orders <- list(implicit = cells, explicit = explicit, named = cells[c(1, 2, 4)])
+  for (target in names(orders)) {
+    run <- .computed_run(b, target = target, matrix = "permuted",
+      cell_set = if (target == "named") "set:part" else "all",
+      cell_ids = if (target == "explicit") explicit else NULL)
+    s <- run$session
+    axis <- orders[[target]]
+    expected <- raw[, axis, drop = FALSE] * .25 - .5
+    stopifnot(identical(wb_cells_with_matrix(s$staging_bundle, target), axis),
+      identical(as.matrix(wb_slice(s$staging_bundle, target)), expected))
+    wb_session_promote_current(b, s, outputs = "summary")
+    wb_session_discard(s)
+    s <- NULL
+  }
+  path <- b$dir
+  wb_close_bundle(b)
+  f$bundle <- b <- wb_open_bundle(path, read_only = TRUE)
+  stopifnot(identical(wb_cells_with_matrix(b, "permuted"), rev(cells)),
+    identical(as.matrix(wb_slice(b, "permuted")), raw))
+  for (target in names(orders)) {
+    axis <- orders[[target]]
+    stopifnot(identical(wb_cells_with_matrix(b, target), axis),
+      identical(as.matrix(wb_slice(b, target)), raw[, axis, drop = FALSE] * .25 - .5))
+  }
+  TRUE
+}

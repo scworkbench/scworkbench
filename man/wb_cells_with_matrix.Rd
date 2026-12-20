@@ -12,7 +12,7 @@ wb_cells_with_matrix(bundle, matrix_id)
 \item{matrix_id}{Matrix identifier.}
 }
 \value{
-Character vector of \code{cell_id} in canonical order, or empty if
+Character vector of \code{cell_id} in registered matrix order, or empty if
 \code{matrix_id} is unknown.
 }
 \description{

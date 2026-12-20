@@ -642,10 +642,9 @@
       features <- if (is.null(input$feature_selection_parameter) ||
         is.null(inputs[[input$feature_selection_parameter]])) NULL else
         as.character(unlist(inputs[[input$feature_selection_parameter]], use.names = FALSE))
-      selection <- if (input$participation == "reference") NULL else if (is.null(inputs$cell_ids)) {
-        intrinsic <- wb_cells_with_matrix(bundle, value$matrix_id)
-        intrinsic[intrinsic %in% effective_cells]
-      } else effective_cells
+      # Coverage already intersects selected inputs in the requested order.
+      # Keep that axis for every reader, even when stored columns are permuted.
+      selection <- if (input$participation == "reference") NULL else effective_cells
       .wb_operation_pack_v5_bind_matrix(bundle, value, selection, features)
     }), vapply(op$inputs, `[[`, character(1), "name"))
     for (input in op$inputs) if (!is.null(input$feature_associations))
