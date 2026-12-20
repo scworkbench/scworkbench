@@ -1,0 +1,130 @@
+# A preflight narrows direct slot candidates; it never runs the method or
+# authorizes its invocation. Preserve NULLs and unresolved siblings as unknown.
+.wb_compat_text <- function(x) is.character(x) && length(x) == 1L &&
+  !is.na(x) && nzchar(trimws(x))
+
+.wb_compat_result <- function(status, reason) list(status = status, reason = reason)
+
+.wb_compat_slot <- function(slot, value) {
+  unknown <- function(why) .wb_compat_result("unknown", why)
+  reject <- function(why) .wb_compat_result("incompatible", why)
+  if (is.null(value) || !.wb_compat_text(value$kind)) return(unknown("Unresolved output"))
+  if (!identical(slot$kind, "obs_table"))
+    return(unknown("Unsupported input kind"))
+  if (!identical(value$kind, slot$kind)) return(reject("Different primitive kind"))
+  if (is.null(slot$table_contract))
+    return(unknown("No consumer table contract"))
+  supported <- c("name", "kind", "participation", "required", "reference_policy", "table_contract")
+  if (length(setdiff(names(slot), supported)) ||
+      !identical(slot$participation, "reference") ||
+      !identical(slot$reference_policy, "completed_producer_bound_v1"))
+    return(unknown("Unsupported input requirements"))
+  if (!.wb_compat_text(value$table_type) || identical(value$table_type, "generic"))
+    return(unknown("Missing scientific table role"))
+  if (!is.data.frame(value$table) || anyDuplicated(names(value$table)))
+    return(unknown("Unavailable or ambiguous column schema"))
+  errors <- .wb_pack_table_contract_errors(slot$table_contract, value)
+  if (length(errors)) return(reject(paste(errors, collapse = " / ")))
+  .wb_compat_result("compatible", "Declared table role and columns match")
+}
+
+.wb_compat_choice <- function(checks) {
+  ok <- checks$status == "compatible"
+  status <- if (sum(ok) > 1L) "ambiguous" else if (any(checks$status == "unknown"))
+    "unknown" else if (sum(ok) == 1L) "unique" else "incompatible"
+  list(status = status, selected = if (status == "unique") checks$candidate[ok] else NULL,
+       checks = checks, runtime_validation_required = TRUE)
+}
+
+.wb_compat_value <- function(bundle, session, ref, input) {
+  if (inherits(ref, "wb_entity_ref") && ref$entity_kind %in% c("matrix", "space")) {
+    ref <- .wb_capsule_normalize_ref(ref, "candidate")
+    life <- wb_entity_lifecycle(bundle, ref$entity_kind, ref$entity_id)
+    if (any(life$lifecycle_state != "current")) return(NULL)
+    info <- if (ref$entity_kind == "space") wb_space_info(bundle, ref$entity_id) else
+      wb_matrix_info(bundle, ref$entity_id)
+    if (nrow(info) == 1L) return(list(kind = ref$entity_kind))
+    return(NULL)
+  }
+  if (!is.list(ref) || anyDuplicated(names(ref)) || !.wb_compat_text(ref[["output"]]))
+    return(NULL)
+  if (.wb_is_ref_run(ref) && .wb_compat_text(ref[["run_id"]])) {
+    if (!identical(ref, wb_ref_run(ref$run_id, ref$output)) ||
+        !inherits(session, "wb_session") || is.null(session$staging_bundle) ||
+        !identical(normalizePath(bundle$dir, mustWork = TRUE), session$staging_source_dir))
+      return(NULL)
+    run <- .wb_get_run(session, ref$run_id)
+    value <- run$outputs[[ref$output]]
+    if (!.wb_is_primitive(value)) return(NULL)
+    if (!identical(value$kind, "obs_table")) return(list(kind = value$kind))
+    # Reuse the same completed invocation validation as the input reader.
+    stage <- session$staging_bundle
+    binding <- list(session_id = session$session_id, run_id = run$run_id,
+      operation = run$op_name, source_schema = run$operation_pack$schema_version,
+      params = run$params, inputs = run$inputs, source_pack = run$operation_pack,
+      output = ref$output)
+    stage$pybench_session_binding <- list(session_id = session$session_id,
+      source_runs = stats::setNames(list(binding), input))
+    verified <- .wb_completed_invocation_source(stage, input, value)
+    if (is.null(verified)) return(NULL)
+    return(value)
+  }
+  if (!.wb_is_ref_artifact(ref) || !.wb_compat_text(ref[["artifact_id"]]) ||
+      !identical(ref, wb_ref_artifact(ref$artifact_id, ref$output))) return(NULL)
+  id <- ref$artifact_id
+  if (!id %in% wb_art_list(bundle)$artifact_id) return(NULL)
+  # Use only the subject's anchored producer. Do not construct an entire DAG
+  # or load a retained scientific payload to recover a column declaration.
+  producer <- .wb_certificate_producer(bundle$con, "artifact", id)
+  if (!identical(producer$status, "available") ||
+      !identical(producer$output$output_name, ref$output)) return(NULL)
+  kind <- producer$output$primitive_kind
+  if (!identical(kind, "obs_table")) return(list(kind = kind))
+  info <- wb_art_table_info(bundle, id)
+  storage <- .wb_art_table_query_storage(bundle, info)
+  if (is.null(storage)) return(NULL)
+  schema <- .wb_table_typed_rows_to_df(data.frame(row_json = character()), storage)
+  list(kind = kind, table_type = info$table_type[[1L]], table = schema)
+}
+
+#' Check direct output candidates against a declared input slot
+#'
+#' Checks a single reference-only observation table slot with a completed
+#' producer policy. Other contracts, inaccessible references and missing
+#' evidence remain unknown. Selection requires exactly one compatible output
+#' and all others incompatible. The result is limited to declared table role
+#' and column eligibility. Actual execution must still validate provenance,
+#' values, axes, parameters and relationships to other inputs.
+#'
+#' @param bundle Open bundle owning these references.
+#' @param operation Qualified name of an activated pack operation.
+#' @param input Exact direct input slot name.
+#' @param candidates Nonempty uniquely named list of [wb_ref_run()] or
+#'   [wb_ref_artifact()] references. Use [wb_ref_entity()] for retained spaces
+#'   and matrices, and NULL entries for unresolved alternatives. Include all
+#'   outputs in the collection under consideration.
+#' @param session Live session for staged references.
+#' @return List containing status (unique, ambiguous, unknown or incompatible),
+#'   selected candidate name or NULL, per-candidate checks and reasons, and
+#'   runtime_validation_required (always TRUE).
+#' @export
+wb_client_compatibility <- function(bundle, operation, input, candidates, session = NULL) {
+  .wb_assert(inherits(bundle, "scworkbench_bundle") && .wb_compat_text(operation) &&
+    .wb_compat_text(input), "Supply an open bundle, qualified operation and direct input name.")
+  .wb_assert(is.list(candidates) && !is.data.frame(candidates) && length(candidates) > 0L &&
+    !is.null(names(candidates)) && !anyDuplicated(names(candidates)) &&
+    all(vapply(names(candidates), .wb_compat_text, logical(1))),
+    "Supply a nonempty uniquely named list of candidates.")
+  op <- .wb_operation_pack_registry$operations[[operation]]$definition$current_definition
+  slots <- Filter(function(x) identical(x$name, input), op$inputs)
+  .wb_assert(length(slots) == 1L, "Choose an activated pack operation and an exact direct input.")
+  checks <- lapply(names(candidates), function(label) {
+    decision <- tryCatch({
+      value <- .wb_compat_value(bundle, session, candidates[[label]], input)
+      .wb_compat_slot(slots[[1L]], value)
+    }, error = function(e) .wb_compat_result("unknown", conditionMessage(e)))
+    data.frame(candidate = label, status = decision$status, reason = decision$reason,
+               stringsAsFactors = FALSE)
+  })
+  .wb_compat_choice(do.call(rbind, checks))
+}
