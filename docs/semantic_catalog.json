@@ -19,7 +19,7 @@
       "name": "feature_set_import",
       "title": "Feature-Set Library Import",
       "description": "Import GMT/RDS/table feature-set libraries into the bundle feature-set registry and emit import provenance tables.",
-      "search_text": "Feature-Set Library Import\nImport GMT/RDS/table feature-set libraries into the bundle feature-set registry and emit import provenance tables.\nfeature_set\nimport\ngene_set\nprovenance\nlibrary\nmatrix\nTRUE\ncell_set\nselect\nFALSE\nimport_summary\nobs_table\nterminal_artifact\nOne-row summary of parsed/imported/skipped/rejected set counts.\nimport_manifest\nOne row per parsed feature set with target namespace, overlap counts, and import status.\nrejected_sets\nFeature sets rejected during import, typically because no genes mapped to the matrix.\nsource_path\npath\nPath to GMT, RDS list/data.frame, or CSV-like table source.\nsource_format\nchoice\nauto\ngmt\nrds\ntable\nInput parser. auto infers from file extension.\nnamespace\nstring\nTarget feature-set namespace base label.\ncollection\nOptional collection label recorded in import manifests.\nsubcollection\nOptional subcollection label; used for namespace splitting when requested.\nspecies\nSpecies/organism label recorded in feature-set metadata.\norganism\nOptional organism label; when omitted, species is used.\ngene_id_type\nIdentifier type expected in source genes, for example gene_symbol.\nset_id_col\nFor table sources, column containing set identifiers.\nset_name_col\nFor table sources, optional human-readable set-name column.\ngene_col\nfeature_id\nFor table sources, column containing gene/feature identifiers.\ndescription_col\ndescription\nFor table sources, optional set description column.\nsplit_by_collection\nbool\nIf TRUE, append detected/declared subcollection to the namespace base.\noverwrite\nIf FALSE, existing feature sets are skipped instead of replaced.\nstrict\nIf TRUE, error on genes absent from the matrix; otherwise drop absent genes.\ncreated_by\nOptional creator label stored in feature-set provenance.\nsource_id\nOptional source/library identifier stored in feature-set metadata.\nsource_version\nOptional source/library version stored in feature-set metadata.\norigin\nimported\nOrigin label stored in feature-set metadata.\nis_readonly\nWhether imported feature sets are registered read-only.",
+      "search_text": "Feature-Set Library Import\nImport GMT/RDS/table feature-set libraries into the bundle feature-set registry and emit import provenance tables.\nfeature_set\nimport\ngene_set\nprovenance\nlibrary\nmatrix\nTRUE\ncell_set\nselect\nFALSE\nimport_summary\nobs_table\nterminal_artifact\nfeature_set_import_summary\nOne-row summary of parsed/imported/skipped/rejected set counts.\nimport_manifest\nfeature_set_import_manifest\nOne row per parsed feature set with target namespace, overlap counts, and import status.\nrejected_sets\nfeature_set_import_rejected\nFeature sets rejected during import, typically because no genes mapped to the matrix.\nsource_path\npath\nPath to GMT, RDS list/data.frame, or CSV-like table source.\nsource_format\nchoice\nauto\ngmt\nrds\ntable\nInput parser. auto infers from file extension.\nnamespace\nstring\nTarget feature-set namespace base label.\ncollection\nOptional collection label recorded in import manifests.\nsubcollection\nOptional subcollection label; used for namespace splitting when requested.\nspecies\nSpecies/organism label recorded in feature-set metadata.\norganism\nOptional organism label; when omitted, species is used.\ngene_id_type\nIdentifier type expected in source genes, for example gene_symbol.\nset_id_col\nFor table sources, column containing set identifiers.\nset_name_col\nFor table sources, optional human-readable set-name column.\ngene_col\nfeature_id\nFor table sources, column containing gene/feature identifiers.\ndescription_col\ndescription\nFor table sources, optional set description column.\nsplit_by_collection\nbool\nIf TRUE, append detected/declared subcollection to the namespace base.\noverwrite\nIf FALSE, existing feature sets are skipped instead of replaced.\nstrict\nIf TRUE, error on genes absent from the matrix; otherwise drop absent genes.\ncreated_by\nOptional creator label stored in feature-set provenance.\nsource_id\nOptional source/library identifier stored in feature-set metadata.\nsource_version\nOptional source/library version stored in feature-set metadata.\norigin\nimported\nOrigin label stored in feature-set metadata.\nis_readonly\nWhether imported feature sets are registered read-only.",
       "tags": ["op", "feature_set", "import", "gene_set", "provenance", "library"],
       "payload": {
         "op_name": "feature_set_import",
@@ -47,6 +47,7 @@
             "durability_role": "terminal_artifact",
             "promotable_directly": true,
             "materialized_by_terminals": "import_summary",
+            "table_type": "feature_set_import_summary",
             "description": "One-row summary of parsed/imported/skipped/rejected set counts."
           },
           {
@@ -57,6 +58,7 @@
             "durability_role": "terminal_artifact",
             "promotable_directly": true,
             "materialized_by_terminals": "import_manifest",
+            "table_type": "feature_set_import_manifest",
             "description": "One row per parsed feature set with target namespace, overlap counts, and import status."
           },
           {
@@ -67,6 +69,7 @@
             "durability_role": "terminal_artifact",
             "promotable_directly": true,
             "materialized_by_terminals": "rejected_sets",
+            "table_type": "feature_set_import_rejected",
             "description": "Feature sets rejected during import, typically because no genes mapped to the matrix."
           }
         ],
@@ -346,7 +349,7 @@
       "name": "feature_set_namespace_transfer",
       "title": "Feature-Set Namespace Transfer",
       "description": "Transfer matrix-scoped feature-set namespaces between comparable matrices using mirror or intersect semantics.",
-      "search_text": "Feature-Set Namespace Transfer\nTransfer matrix-scoped feature-set namespaces between comparable matrices using mirror or intersect semantics.\nfeature_set\ntransfer\nnamespace\nmatrix\nprovenance\nsource_matrix\ntarget_matrix\ncell_set\nselect\nFALSE\ntransfer_summary\nobs_table\nterminal_artifact\nTRUE\nNamespace-level summary of transfer mode, matrix compatibility, and transferred/skipped/rejected set counts.\ntransfer_manifest\nOne row per source feature set with source/target matrices, namespaces, retained members, status, and set IDs.\ntransfer_rejected\nFeature sets rejected during intersect transfer because retained members failed thresholds.\nstring\nSingle source namespace to transfer.\nnamespaces\nstring_vec\nOptional multiple source namespaces to transfer.\nfeature_sets\nOptional feature-set subset within selected source namespaces.\nmode\nchoice\nmirror\nintersect\nmirror requires identical feature universes; intersect retains only target-valid members and records loss.\ntarget_namespace\nOptional target namespace override. Defaults to the source namespace.\noverwrite\nbool\nIf FALSE, existing target feature sets are skipped instead of replaced.\nstrict\nIf TRUE, fail when intersect mode rejects any selected set by retention thresholds.\nmin_retained_features\nint\n1\n0\nMinimum target-retained members required to transfer a set.\nmin_retained_fraction\ndbl\nMinimum fraction of source members retained on the target matrix.\ncreated_by\nOptional created_by metadata for transferred registry rows.\nnotes\nOptional provenance note. This op is not for gene-to-peak, peak-to-gene, motif-to-TF, ortholog, or synonym mapping.",
+      "search_text": "Feature-Set Namespace Transfer\nTransfer matrix-scoped feature-set namespaces between comparable matrices using mirror or intersect semantics.\nfeature_set\ntransfer\nnamespace\nmatrix\nprovenance\nsource_matrix\ntarget_matrix\ncell_set\nselect\nFALSE\ntransfer_summary\nobs_table\nterminal_artifact\nTRUE\nfeature_set_transfer_summary\nNamespace-level summary of transfer mode, matrix compatibility, and transferred/skipped/rejected set counts.\ntransfer_manifest\nfeature_set_transfer_manifest\nOne row per source feature set with source/target matrices, namespaces, retained members, status, and set IDs.\ntransfer_rejected\nfeature_set_transfer_rejected\nFeature sets rejected during intersect transfer because retained members failed thresholds.\nstring\nSingle source namespace to transfer.\nnamespaces\nstring_vec\nOptional multiple source namespaces to transfer.\nfeature_sets\nOptional feature-set subset within selected source namespaces.\nmode\nchoice\nmirror\nintersect\nmirror requires identical feature universes; intersect retains only target-valid members and records loss.\ntarget_namespace\nOptional target namespace override. Defaults to the source namespace.\noverwrite\nbool\nIf FALSE, existing target feature sets are skipped instead of replaced.\nstrict\nIf TRUE, fail when intersect mode rejects any selected set by retention thresholds.\nmin_retained_features\nint\n1\n0\nMinimum target-retained members required to transfer a set.\nmin_retained_fraction\ndbl\nMinimum fraction of source members retained on the target matrix.\ncreated_by\nOptional created_by metadata for transferred registry rows.\nnotes\nOptional provenance note. This op is not for gene-to-peak, peak-to-gene, motif-to-TF, ortholog, or synonym mapping.",
       "tags": ["op", "feature_set", "transfer", "namespace", "matrix", "provenance"],
       "payload": {
         "op_name": "feature_set_namespace_transfer",
@@ -377,6 +380,7 @@
             "durability_role": "terminal_artifact",
             "promotable_directly": true,
             "materialized_by_terminals": "transfer_summary",
+            "table_type": "feature_set_transfer_summary",
             "description": "Namespace-level summary of transfer mode, matrix compatibility, and transferred/skipped/rejected set counts."
           },
           {
@@ -387,6 +391,7 @@
             "durability_role": "terminal_artifact",
             "promotable_directly": true,
             "materialized_by_terminals": "transfer_manifest",
+            "table_type": "feature_set_transfer_manifest",
             "description": "One row per source feature set with source/target matrices, namespaces, retained members, status, and set IDs."
           },
           {
@@ -397,6 +402,7 @@
             "durability_role": "terminal_artifact",
             "promotable_directly": true,
             "materialized_by_terminals": "transfer_rejected",
+            "table_type": "feature_set_transfer_rejected",
             "description": "Feature sets rejected during intersect transfer because retained members failed thresholds."
           }
         ],
@@ -583,7 +589,7 @@
       "name": "cell_set_derive",
       "title": "Derived Cell Set",
       "description": "Materialize a selector-derived or explicitly declared cell universe as a named cell set with lifecycle role/status and manifest tables.",
-      "search_text": "Derived Cell Set\nMaterialize a selector-derived or explicitly declared cell universe as a named cell set with lifecycle role/status and manifest tables.\nselection\nprovenance\nregistry\ncell_set\nselect\nFALSE\nmanifest\nobs_table\nterminal_artifact\nTRUE\nOne-row lifecycle manifest for the named derived cell set, including counts, role, status, recipe availability, and source summary.\nrule_table\nOrdered per-rule derivation audit table with input/output/removal counts and source fields.\ntarget_cell_set\nstring\nName of the derived cell set to create, for example set:universe_b_l1_weight090.\nrole\nchoice\nanalysis_universe\ncore\nannotation\nexclusion_set\nendpoint_set\ndiagnostic\ntemporary\nLifecycle role of the derived set.\nstatus\ncandidate\nactive\naccepted\nsuperseded\nrejected\nLifecycle status controlling interpretation and default visibility.\nsource\nselector_recipe\nSource/provenance label stored on membership rows.\ncreated_by\nOptional creator label.\ndescription\nHuman-readable derivation rationale.\nrecipe\nlist\nOptional selector recipe stored with the derived cell set.\noverwrite\nbool\nIf TRUE, replace existing membership for the target set; if FALSE, add cells to it.",
+      "search_text": "Derived Cell Set\nMaterialize a selector-derived or explicitly declared cell universe as a named cell set with lifecycle role/status and manifest tables.\nselection\nprovenance\nregistry\ncell_set\nselect\nFALSE\nmanifest\nobs_table\nterminal_artifact\nTRUE\nderived_cell_set_manifest\nOne-row lifecycle manifest for the named derived cell set, including counts, role, status, recipe availability, and source summary.\nrule_table\nderived_cell_set_rules\ncell_set_rule\nOrdered per-rule derivation audit table with input/output/removal counts and source fields.\ntarget_cell_set\nstring\nName of the derived cell set to create, for example set:universe_b_l1_weight090.\nrole\nchoice\nanalysis_universe\ncore\nannotation\nexclusion_set\nendpoint_set\ndiagnostic\ntemporary\nLifecycle role of the derived set.\nstatus\ncandidate\nactive\naccepted\nsuperseded\nrejected\nLifecycle status controlling interpretation and default visibility.\nsource\nselector_recipe\nSource/provenance label stored on membership rows.\ncreated_by\nOptional creator label.\ndescription\nHuman-readable derivation rationale.\norigin\nSelection origin (derived, imported, or manual). Defaults to derived for executable selectors.\nparent_set\nExisting cell set whose recorded revision is the parent of this edit.\nrecipe\nlist\nOptional selector recipe stored with the derived cell set.\noverwrite\nbool\nIf TRUE, replace existing membership for the target set; if FALSE, add cells to it.",
       "tags": ["op", "selection", "provenance", "registry"],
       "payload": {
         "op_name": "cell_set_derive",
@@ -606,6 +612,8 @@
             "durability_role": "terminal_artifact",
             "promotable_directly": true,
             "materialized_by_terminals": "manifest",
+            "table_type": "derived_cell_set_manifest",
+            "entity_kind": "cell_set",
             "description": "One-row lifecycle manifest for the named derived cell set, including counts, role, status, recipe availability, and source summary."
           },
           {
@@ -616,6 +624,8 @@
             "durability_role": "terminal_artifact",
             "promotable_directly": true,
             "materialized_by_terminals": "rule_table",
+            "table_type": "derived_cell_set_rules",
+            "entity_kind": "cell_set_rule",
             "description": "Ordered per-rule derivation audit table with input/output/removal counts and source fields."
           }
         ],
@@ -716,6 +726,28 @@
             "type": "string",
             "default": null,
             "help": "Human-readable derivation rationale.",
+            "required": false,
+            "nullable": true,
+            "allow_non_finite": false,
+            "strict_integer": false,
+            "non_empty": true
+          },
+          {
+            "name": "origin",
+            "type": "string",
+            "default": null,
+            "help": "Selection origin (derived, imported, or manual). Defaults to derived for executable selectors.",
+            "required": false,
+            "nullable": true,
+            "allow_non_finite": false,
+            "strict_integer": false,
+            "non_empty": true
+          },
+          {
+            "name": "parent_set",
+            "type": "string",
+            "default": null,
+            "help": "Existing cell set whose recorded revision is the parent of this edit.",
             "required": false,
             "nullable": true,
             "allow_non_finite": false,
@@ -912,7 +944,7 @@
       "name": "slingshot_adopt",
       "title": "Adopt an existing Slingshot fit",
       "description": "Adopt a checksummed source-derived Slingshot fit as a complete trajectory family without refitting it.",
-      "search_text": "Adopt an existing Slingshot fit\nAdopt a checksummed source-derived Slingshot fit as a complete trajectory family without refitting it.\ntrajectory\nadoption\nprovenance\nsource_derived\nmodel\nmodel_ref\nTRUE\ncell_set\nselect\nFALSE\npseudotime\ncell_vector_family\nterminal_artifact\nSource-derived lineage-specific pseudotime values; no refit is performed.\nlineage_weights\nSource-derived Slingshot lineage membership weights; no refit is performed.\ncurves\npath_2d_family\nSource-derived two-dimensional Slingshot lineage curves.\nContained source-derived Slingshot model bound to the adopted trajectory fit family.\nadoption_summary\nobs_table\nSource checksum, subobject identity, coordinate-alignment result, fit identity, dimensions, and explicit external-execution boundary.\nsource\nentity_ref\nRegistered external_source reference for the object from which the selected Slingshot fit was extracted.",
+      "search_text": "Adopt an existing Slingshot fit\nAdopt a checksummed source-derived Slingshot fit as a complete trajectory family without refitting it.\ntrajectory\nadoption\nprovenance\nsource_derived\nmodel\nmodel_ref\nTRUE\ncell_set\nselect\nFALSE\npseudotime\ncell_vector_family\nterminal_artifact\ncontinuous\nSource-derived lineage-specific pseudotime values; no refit is performed.\nlineage_weights\nSource-derived Slingshot lineage membership weights; no refit is performed.\ncurves\npath_2d_family\nSource-derived two-dimensional Slingshot lineage curves.\nContained source-derived Slingshot model bound to the adopted trajectory fit family.\nadoption_summary\nobs_table\nslingshot_adoption_summary\nSource checksum, subobject identity, coordinate-alignment result, fit identity, dimensions, and explicit external-execution boundary.\nsource\nentity_ref\nRegistered external_source reference for the object from which the selected Slingshot fit was extracted.",
       "tags": ["op", "trajectory", "adoption", "provenance", "source_derived"],
       "payload": {
         "op_name": "slingshot_adopt",
@@ -940,6 +972,7 @@
             "durability_role": "terminal_artifact",
             "promotable_directly": true,
             "materialized_by_terminals": "pseudotime",
+            "value_kind": "continuous",
             "description": "Source-derived lineage-specific pseudotime values; no refit is performed."
           },
           {
@@ -950,6 +983,7 @@
             "durability_role": "terminal_artifact",
             "promotable_directly": true,
             "materialized_by_terminals": "lineage_weights",
+            "value_kind": "continuous",
             "description": "Source-derived Slingshot lineage membership weights; no refit is performed."
           },
           {
@@ -980,6 +1014,7 @@
             "durability_role": "terminal_artifact",
             "promotable_directly": true,
             "materialized_by_terminals": "adoption_summary",
+            "table_type": "slingshot_adoption_summary",
             "description": "Source checksum, subobject identity, coordinate-alignment result, fit identity, dimensions, and explicit external-execution boundary."
           }
         ],

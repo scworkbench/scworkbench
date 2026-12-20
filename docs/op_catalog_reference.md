@@ -121,6 +121,8 @@ Key parameters:
 - `source` (string, default=selector_recipe): Source/provenance label stored on membership rows.
 - `created_by` (string, default=NULL): Optional creator label.
 - `description` (string, default=NULL): Human-readable derivation rationale.
+- `origin` (string, default=NULL): Selection origin (derived, imported, or manual). Defaults to derived for executable selectors.
+- `parent_set` (string, default=NULL): Existing cell set whose recorded revision is the parent of this edit.
 - `recipe` (list, default=NULL): Optional selector recipe stored with the derived cell set.
 - `overwrite` (bool, default=TRUE): If TRUE, replace existing membership for the target set; if FALSE, add cells to it.
 

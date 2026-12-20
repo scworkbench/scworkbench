@@ -29,6 +29,7 @@
           "durability_role": "terminal_artifact",
           "promotable_directly": true,
           "materialized_by_terminals": "import_summary",
+          "table_type": "feature_set_import_summary",
           "description": "One-row summary of parsed/imported/skipped/rejected set counts."
         },
         {
@@ -39,6 +40,7 @@
           "durability_role": "terminal_artifact",
           "promotable_directly": true,
           "materialized_by_terminals": "import_manifest",
+          "table_type": "feature_set_import_manifest",
           "description": "One row per parsed feature set with target namespace, overlap counts, and import status."
         },
         {
@@ -49,6 +51,7 @@
           "durability_role": "terminal_artifact",
           "promotable_directly": true,
           "materialized_by_terminals": "rejected_sets",
+          "table_type": "feature_set_import_rejected",
           "description": "Feature sets rejected during import, typically because no genes mapped to the matrix."
         }
       ],
@@ -350,6 +353,7 @@
           "durability_role": "terminal_artifact",
           "promotable_directly": true,
           "materialized_by_terminals": "transfer_summary",
+          "table_type": "feature_set_transfer_summary",
           "description": "Namespace-level summary of transfer mode, matrix compatibility, and transferred/skipped/rejected set counts."
         },
         {
@@ -360,6 +364,7 @@
           "durability_role": "terminal_artifact",
           "promotable_directly": true,
           "materialized_by_terminals": "transfer_manifest",
+          "table_type": "feature_set_transfer_manifest",
           "description": "One row per source feature set with source/target matrices, namespaces, retained members, status, and set IDs."
         },
         {
@@ -370,6 +375,7 @@
           "durability_role": "terminal_artifact",
           "promotable_directly": true,
           "materialized_by_terminals": "transfer_rejected",
+          "table_type": "feature_set_transfer_rejected",
           "description": "Feature sets rejected during intersect transfer because retained members failed thresholds."
         }
       ],
@@ -570,6 +576,8 @@
           "durability_role": "terminal_artifact",
           "promotable_directly": true,
           "materialized_by_terminals": "manifest",
+          "table_type": "derived_cell_set_manifest",
+          "entity_kind": "cell_set",
           "description": "One-row lifecycle manifest for the named derived cell set, including counts, role, status, recipe availability, and source summary."
         },
         {
@@ -580,6 +588,8 @@
           "durability_role": "terminal_artifact",
           "promotable_directly": true,
           "materialized_by_terminals": "rule_table",
+          "table_type": "derived_cell_set_rules",
+          "entity_kind": "cell_set_rule",
           "description": "Ordered per-rule derivation audit table with input/output/removal counts and source fields."
         }
       ],
@@ -680,6 +690,28 @@
           "type": "string",
           "default": null,
           "help": "Human-readable derivation rationale.",
+          "required": false,
+          "nullable": true,
+          "allow_non_finite": false,
+          "strict_integer": false,
+          "non_empty": true
+        },
+        {
+          "name": "origin",
+          "type": "string",
+          "default": null,
+          "help": "Selection origin (derived, imported, or manual). Defaults to derived for executable selectors.",
+          "required": false,
+          "nullable": true,
+          "allow_non_finite": false,
+          "strict_integer": false,
+          "non_empty": true
+        },
+        {
+          "name": "parent_set",
+          "type": "string",
+          "default": null,
+          "help": "Existing cell set whose recorded revision is the parent of this edit.",
           "required": false,
           "nullable": true,
           "allow_non_finite": false,
@@ -886,6 +918,7 @@
           "durability_role": "terminal_artifact",
           "promotable_directly": true,
           "materialized_by_terminals": "pseudotime",
+          "value_kind": "continuous",
           "description": "Source-derived lineage-specific pseudotime values; no refit is performed."
         },
         {
@@ -896,6 +929,7 @@
           "durability_role": "terminal_artifact",
           "promotable_directly": true,
           "materialized_by_terminals": "lineage_weights",
+          "value_kind": "continuous",
           "description": "Source-derived Slingshot lineage membership weights; no refit is performed."
         },
         {
@@ -926,6 +960,7 @@
           "durability_role": "terminal_artifact",
           "promotable_directly": true,
           "materialized_by_terminals": "adoption_summary",
+          "table_type": "slingshot_adoption_summary",
           "description": "Source checksum, subobject identity, coordinate-alignment result, fit identity, dimensions, and explicit external-execution boundary."
         }
       ],
