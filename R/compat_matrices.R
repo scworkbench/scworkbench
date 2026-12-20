@@ -1,11 +1,47 @@
-# A generic numeric method opts in explicitly. A verified layer label never
-# proves raw counts, a particular assay, or suitability for count-based models.
+# A computed layer label can be a caller-selected display name. The sealed
+# output owns the measurement. Explicit imports declare it at intake.
+.wb_matrix_match <- function(contract, info, value = NULL) {
+  if (identical(contract$layers, "any"))
+    return(.wb_compat_result("compatible", paste("Verified numeric layer", info$layer)))
+  actual <- info$layer
+  if (!is.null(value)) {
+    if (!identical(value$meta$matrix_feature_type, info$feature_type) ||
+        !identical(.wb_matrix_layer_checked(value$meta[[.wb_matrix_layer_field()]])$layer, info$layer))
+      return(.wb_compat_result("unknown", "Matrix registry differs from its producer"))
+    actual <- value$meta[["matrix_measurement"]]
+  }
+  if (!.wb_compat_text(actual))
+    return(.wb_compat_result("unknown", "Matrix producer declares no measurement"))
+  if (!identical(contract$measurement, actual))
+    return(.wb_compat_result("incompatible", paste("Requires", contract$measurement, "but found", actual)))
+  types <- unlist(contract$feature_types, use.names = FALSE)
+  if (length(types) && !info$feature_type %in% types)
+    return(.wb_compat_result("incompatible", paste("Requires features", paste(types, collapse = " or "),
+      "but found", info$feature_type)))
+  .wb_compat_result("compatible", paste("Verified", actual, info$feature_type))
+}
+
+.wb_require_matrix_measurement <- function(bundle, id, contract) {
+  info <- wb_matrix_info(bundle, id)
+  .wb_operation_pack_assert(nrow(info) == 1L, "PRIMITIVE_SOURCE_UNAVAILABLE", "Missing matrix registry.")
+  # Only an explicitly registered intake may declare its measurement by
+  # layer. Staged and retained operation outputs require a completed seal.
+  route <- DBI::dbGetQuery(bundle$con, paste(
+    "SELECT json_extract(r.params_json, '$.route') AS origin",
+    .wb_graph_matrix_producer_query()), params = list(id))
+  intake <- nrow(route) == 1L && identical(route$origin, "declared_ingestion_transaction")
+  value <- if (!intake) .wb_computed_matrix_seal(bundle, info)$value
+  verdict <- .wb_matrix_match(contract, info, value)
+  .wb_operation_pack_assert(identical(verdict$status, "compatible"),
+    "PYBENCH_INPUT_IDENTITY_MISMATCH", paste("Matrix", id, verdict$reason))
+}
+
 .wb_compat_matrix <- function(bundle, session, ref, input, op, slot) {
   unknown <- function(reason) .wb_compat_result("unknown", reason)
-  if (!identical(slot$matrix_contract, list(layers = "any")) ||
+  if (is.null(slot$matrix_contract) ||
       length(setdiff(names(slot), c("kind","name","required","participation",
         "reader_name","read_mode","block_size_parameter","feature_selection_parameter",
-        "access_pattern","matrix_contract"))) ||
+        "access_pattern","matrix_contract","value_policy","cell_selection_parameter"))) ||
       sum(vapply(op$inputs, function(i) identical(i$kind,"matrix"), logical(1))) != 1L)
     return(unknown("Matrix layer or axis requires explicit selection"))
   source <- .wb_compat_source(bundle, session, ref)
@@ -45,5 +81,5 @@
         !identical(facts$content_identity_scheme,identity$scheme))
       return(unknown("Unverified matrix binding"))
   }
-  .wb_compat_result("compatible", paste("Verified computed matrix layer", layer))
+  .wb_matrix_match(slot$matrix_contract, info, value)
 }

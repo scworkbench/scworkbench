@@ -21,12 +21,6 @@ or list both kinds if the method accepts both. Declare the output
 `value_kind` on the producer. Leave the input explicit if a role matters.
 A continuous vector alone cannot establish pseudotime.
 
-For a matrix method accepting every numeric layer, declare
-`"matrix_contract": {"layers":"any"}`. Automatic selection requires a
-verified computed layer. An imported matrix can still be supplied by ID.
-Leave the contract out when raw counts, an assay or another specific
-measurement scale is required.
-
 ## Observation table inputs
 
 Declare `table_contract` on an `obs_table` input when your runner requires a
@@ -67,10 +61,26 @@ matrix has verified producer and layer evidence and all other candidates
 are incompatible. Imported matrices still need explicit selection. The
 runner remains responsible for selected cells, features and numeric checks.
 
-Omit the declaration if interpretation depends on raw counts, assay, scale
-or correspondence with another axis. A value policy cannot establish
-scientific meaning from observed numbers. Matrix inputs with a value policy
-cannot also declare unrestricted layer acceptance.
+For a method requiring a specific measurement, declare it on the consuming
+matrix input. For example, a test of log-normalized gene expression uses
+
+```json
+"matrix_contract": {"measurement":"log1p_relative_counts","feature_types":["gene"]}
+```
+
+On the producing matrix output, use `"measurement":"log1p_relative_counts"`
+only when the method guarantees that transformation. Core seals this fact
+and the inherited feature type with the completed matrix. A parameterized
+layer such as `log1p_cp10000` remains a display label. A generic transform
+whose caller names its layer cannot claim the semantics of that name.
+
+For an explicit import, record the measurement in `wb_attach_matrix(layer=...)`
+and the feature domain in `feature_type`. For example, peak counts use
+`layer="counts", feature_type="peak"`. Ensure the supplied data actually
+has that scale. Core checks both explicit and automatically selected inputs
+at execution. A count value policy still checks actual numbers, and cannot
+be combined with unrestricted acceptance. Omit a contract if the required
+measurement depends on a parameter or a relationship with another input.
 
 ## Resource estimates and optional limits
 

@@ -156,9 +156,10 @@
       "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Duplicate input/output name.")
     for (input in op$inputs) {
       if (!is.null(input$matrix_contract)) .wb_operation_pack_assert(
-        identical(input$kind, "matrix") && is.null(input$value_policy),
+        identical(input$kind, "matrix") && (is.null(input$value_policy) ||
+          identical(input$matrix_contract$measurement, "counts")),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID",
-        "An unrestricted matrix layer cannot require a count value policy.")
+        "A count value policy requires the counts measurement.")
       if (!is.null(input$table_contract)) {
         cols <- names(input$table_contract$columns)
         .wb_operation_pack_assert(identical(input$kind, "obs_table") &&

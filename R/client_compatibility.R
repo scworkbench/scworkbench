@@ -107,7 +107,7 @@
 #'
 #' Checks a direct pack input against a declared table role and columns,
 #' a model reader signature, a verified space role, a declared vector value kind, an ordinary undirected graph,
-#' or a matrix policy permitting any verified computed layer.
+#' or a matrix policy specifying acceptable measurements and feature types.
 #' Selection requires exactly one eligible output and every alternative ruled
 #' out. Missing evidence and unsupported policies remain unknown. Execution
 #' still validates provenance, values, axes, parameters and related inputs.

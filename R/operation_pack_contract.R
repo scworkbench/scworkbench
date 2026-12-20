@@ -381,6 +381,7 @@
     }), vapply(op$inputs, `[[`, character(1), "name"))
     interface_produces <- stats::setNames(lapply(ordinary, function(x) {
         value <- list(kind = x$kind, description = public_outputs[[as.character(x$name)[1]]]$description %||% NULL)
+        if (!is.null(x$measurement)) value$measurement <- x$measurement
         if (!is.null(x$value_kind)) value$value_kind <- x$value_kind
         if (identical(x$kind, "obs_table")) {
             for (field in c("table_type", "entity_kind", "table_semantics"))

@@ -119,11 +119,11 @@
         declaration <- Filter(function(x) identical(x$name, name), declarations)[[1]]
         contract <- Filter(function(x) identical(x$name, name), request$input_contracts)[[1]]
         value <- inputs[[name]]
-        if (identical(declaration$value_policy, "nonnegative_integer_v1")) {
-            info <- wb_matrix_info(bundle, value$matrix_id)
-            .wb_operation_pack_assert(nrow(info) == 1L && identical(tolower(info$layer[[1L]]), "counts") && !grepl("log|norm|scale|cp10k|tfidf",
-                tolower(value$matrix_id)), "PYBENCH_INPUT_IDENTITY_MISMATCH", "Count-like typed input requires its original counts layer and source naming policy.")
-        }
+        requirement <- declaration$matrix_contract
+        if (identical(declaration$value_policy, "nonnegative_integer_v1"))
+            requirement$measurement <- "counts"
+        if (!is.null(requirement$measurement))
+            .wb_require_matrix_measurement(bundle, value$matrix_id, requirement)
         if (identical(declaration$read_mode, "metadata_only")) {
             reader_name <- declaration$reader_name %||% name
             adapter$readers[[name]] <- NULL
@@ -285,6 +285,9 @@
                 .wb_operation_pack_v3_error("PRIMITIVE_OUTPUT_LAYER_INVALID", "Output layer contradicts its scientific declaration.",
                   "audit")
             semantic_metadata[[.wb_matrix_layer_field()]] <- layer
+            # The declaration and axis source own these facts, never a caller's output label.
+            semantic_metadata$matrix_measurement <- grant$measurement
+            semantic_metadata$matrix_feature_type <- grant$feature_type
             relative <- file.path("outputs", name, "fragments", "part_000001")
             path <- file.path(stage_root, relative)
             dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
@@ -377,7 +380,7 @@
     logical <- list(schema = "scworkbench.operation_pack.logical_matrix_grant.v5", source_input = output$axis_source, dimensions = list(length(features),
         length(cells)), feature_order_identity = .wb_operation_pack_v2_identity_plain("scworkbench.feature_order.v1", features),
         cell_order_identity = .wb_operation_pack_v2_identity_plain("scworkbench.cell_order.v1", cells), layer = .wb_pack_matrix_layer(output,
-            params), feature_type = type)
+            params), feature_type = type, measurement = output$measurement)
     logical$grant_identity <- .wb_operation_pack_v2_identity_scoped("scworkbench.operation_pack.logical_matrix_grant.v5",
         "grant excluding grant_identity", logical)
     attr(logical, "features") <- features

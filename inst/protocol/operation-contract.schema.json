@@ -85,11 +85,17 @@
               ]
             },
             "matrix_contract": {
-              "description": "Explicitly accepts any verified numeric matrix layer. No count or measurement semantics are inferred.",
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["layers"],
-              "properties": {"layers": {"const": "any"}}
+              "description": "Accept any numeric layer or require a declared scientific measurement and optionally a feature domain.",
+              "oneOf": [
+                {"type": "object", "additionalProperties": false, "required": ["layers"],
+                 "properties": {"layers": {"const": "any"}}},
+                {"type": "object", "additionalProperties": false, "required": ["measurement"],
+                 "properties": {
+                   "measurement": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+                   "feature_types": {"type": "array", "minItems": 1, "uniqueItems": true,
+                     "items": {"type": "string", "minLength": 1}}
+                 }}
+              ]
             },
             "block_size_parameter": {
               "description": "Optional link to a declared parameter bounding each logical read along the declared read mode axis. Default ordered_cells uses successive ordered cells; ordered_features requires the parameter. If absent for ordered_cells or indexed_selection, the admitted cell selection bounds the read. Existing getter/source/memory limits remain applicable.",
@@ -358,6 +364,7 @@
             "matrix_id_parameter": {
               "type": "string"
             },
+            "measurement": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
             "layer": {
               "oneOf": [
                 {
