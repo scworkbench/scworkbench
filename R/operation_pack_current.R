@@ -252,8 +252,8 @@
     for (binding in op$parameter_bindings %||% list()) {
       kind <- op$inputs[[match(binding$input, ins)]]$kind
       expected <- if (binding$policy == "model_space_id_v1") "model_ref" else
-        if (binding$policy == "input_id_with_literal_affix_v1") "space" else "matrix"
-      .wb_operation_pack_assert(identical(kind, expected), "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID",
+        if (binding$policy == "input_id_with_literal_affix_v1") c("space", "model_ref") else "matrix"
+      .wb_operation_pack_assert(kind %in% expected, "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID",
         "Scientific parameter binding differs from its declared source kind.")
       if (binding$policy == "feature_ids_from_table_or_matrix_v1") .wb_operation_pack_assert(
         binding$table_input %in% ins && op$inputs[[match(binding$table_input, ins)]]$kind == "feature_table",

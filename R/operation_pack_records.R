@@ -1270,26 +1270,15 @@
           "Resolved PCA feature axis is invalid or outside its matrix.",
           "resolution")
       params[[parameter]] <- unname(as.list(value))
-    } else if (identical(policy, "input_id_with_literal_affix_v1")) {
+    } else if (policy %in% c("input_id_with_literal_affix_v1", "model_space_id_v1")) {
       current <- as.character(params[[parameter]] %||% "")[1]
       if (!nzchar(current)) {
-        id <- as.character(input$space_id %||% "")[1]
+        id <- as.character(input$model_space_id %||% input$space_id %||% "")[1]
         .wb_operation_pack_assert(nzchar(id),
           "PYBENCH_INPUT_IDENTITY_MISMATCH",
-          "Derived space target has no symbolic input identifier.",
+          "Derived target has no source space identifier.",
           phase = "resolution", class = "wb_operation_pack_v3_error")
-        params[[parameter]] <- paste0(as.character(binding$affix)[1], id)
-      }
-    } else if (identical(policy, "model_space_id_v1")) {
-      current <- as.character(params[[parameter]] %||% "")[1]
-      if (!nzchar(current)) {
-        id <- as.character(input$model_space_id %||% input$space_id %||%
-          "")[1]
-        .wb_operation_pack_assert(nzchar(id),
-          "PYBENCH_INPUT_IDENTITY_MISMATCH",
-          "Derived model target has no fitted-space identifier.",
-          phase = "resolution", class = "wb_operation_pack_v3_error")
-        params[[parameter]] <- id
+        params[[parameter]] <- paste0(binding$affix %||% "", id)
       }
     }
   }

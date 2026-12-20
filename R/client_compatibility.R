@@ -17,7 +17,7 @@
   supported <- c("name", "kind", "participation", "required", "reference_policy", "table_contract")
   if (length(setdiff(names(slot), supported)) ||
       !identical(slot$participation, "reference") ||
-      !identical(slot$reference_policy, "completed_producer_bound_v1"))
+      (!is.null(slot$reference_policy) && !identical(slot$reference_policy, "completed_producer_bound_v1")))
     return(unknown("Unsupported input requirements"))
   if (!.wb_compat_text(value$table_type) || identical(value$table_type, "generic"))
     return(unknown("Missing scientific table role"))
@@ -140,6 +140,8 @@ wb_client_compatibility <- function(bundle, operation, input, candidates, sessio
     decision <- tryCatch({
       ref <- candidates[[label]]
       switch(slot$kind,
+        matrix = .wb_compat_matrix(bundle, session, ref, input, op, slot),
+        cell_vector = , cell_vector_family = .wb_compat_vector(bundle, session, ref, input, op, slot),
         model_ref = .wb_compat_model(bundle, session, ref, input, op, slot),
         space = , space_2d = .wb_compat_space(bundle, session, ref, input, op, slot),
         obs_table = .wb_compat_slot(slot,
