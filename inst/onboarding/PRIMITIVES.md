@@ -105,6 +105,12 @@ For the installed definitions, inspect `scworkbench::wb_primitive_catalog_semant
 4. **Preserve the source.** When a previous result determines the selection, use its reference where the guide supports it. A pasted list cannot prove where it came from. For a method that accepts literal IDs only, document the source and limitation in a [decision capsule](ANALYSIS_CAPSULES.md). A note cannot restore a computational link.
 5. **Configure the method.** A seed, resolution or number of components is a parameter. A lineage key selects a member of a family. Check the available keys and the method's accepted inputs before choosing one. A family may contain overlapping lineages.
 
+## Reuse a feature selection
+
+Suppose a previous operator registered the top genes from a retained VST ranking as `ranked` on matrix `rna`. For PCA on that matrix, pass `feature_ids = scworkbench::wb_ref_feature_set("rna", "ranked")` to `wb$ops$scwbrepresentation$pca_fit()`. The bench resolves the IDs in registered order. For a selection recorded with revision history, the run also records the exact revision used. If a method needs the ranking table itself, pass that table's reference instead. Membership alone does not carry scores.
+
+When defining a selection from a retained ranking, see `?scworkbench::wb_feature_set_register` for the ranked recipe. It checks ordered membership against the source. Use `scworkbench::wb_selection_history(b, "ranked", "rna")` with an open core bundle handle `b` to inspect recorded revisions. Older sets can lack a recorded history.
+
 ## Follow a clustering result across packs
 
 Use the [clustering recipe](RECIPES.md) for the complete calls. Each row below names the result to pass forward.
