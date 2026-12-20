@@ -6,6 +6,27 @@ Use `wb_operation_pack_scaffold(path, package, namespace, author, email)` to cre
 
 Edit `<project>/inst/scworkbench/operation-pack.json` and the callback together. Declare named scientific inputs and outputs, parameter constraints, selected or reference participation, source axes and any mandatory promotion closure. Resolve the declaration schema with `system.file("protocol", "operation-contract.schema.json", package = "scworkbench")`. JSON paths in the SDK inventories are relative to the installed package root. `wb_operation_pack_capabilities()` inventories all twelve primitive kinds; it does not grant execution authority. The example implements matrix scaling; support for other kinds does not imply additional scaffold templates.
 
+## Selecting one output from a collection
+
+A client may offer every output of an earlier operation to one named input.
+Core selects a reference only when exactly one output qualifies and it can
+rule out every alternative. An unresolved sibling prevents automatic selection.
+The runner receives the same bound input as an explicit call and still checks
+axes, values and parameter-dependent conditions.
+
+For a selected `cell_vector` or `cell_vector_family` input, declare
+`"vector_contract": {"role":"any","value_kinds":["continuous"]}` when
+any continuous measurement is meaningful. Use `"categorical"` for labels
+or list both kinds if the method accepts both. Declare the output
+`value_kind` on the producer. Leave the input explicit if a role matters.
+A continuous vector alone cannot establish pseudotime.
+
+For a matrix method accepting every numeric layer, declare
+`"matrix_contract": {"layers":"any"}`. Automatic selection requires a
+verified computed layer. An imported matrix can still be supplied by ID.
+Leave the contract out when raw counts, an assay or another specific
+measurement scale is required.
+
 ## Observation table inputs
 
 Declare `table_contract` on an `obs_table` input when your runner requires a
