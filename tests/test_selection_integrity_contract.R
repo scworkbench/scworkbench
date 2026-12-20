@@ -55,4 +55,5 @@ test_selection_integrity_contract <- function() {
     length(plan)==2L,plan[[1]]$verified==0L,plan[[2]]$verified==1L,
     is.na(wb_feature_set_info(b,"plan","rna")$recipe_json),
     imp$origin=="imported",nchar(imp$source_content_sha256)==64L)
+  TRUE
 }

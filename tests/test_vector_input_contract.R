@@ -19,4 +19,5 @@ test_vector_input_contract <- function() {
     n$operations[[1L]]$inputs[[1L]]$vector_contract <- candidate
     stopifnot(inherits(tryCatch(normalize(n),error=identity),"error"))
   }
+  TRUE
 }

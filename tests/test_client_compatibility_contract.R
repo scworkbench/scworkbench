@@ -29,4 +29,5 @@ test_client_compatibility_contract <- function() {
         (answer$status == "incompatible") == all(checks$status == "incompatible"))
     }
   }
+  TRUE
 }
