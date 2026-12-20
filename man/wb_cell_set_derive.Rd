@@ -21,10 +21,6 @@ wb_cell_set_derive(
 )
 }
 \arguments{
-\item{origin}{Selection origin. Executable selectors imply derived. Manual membership records the author. Imported membership requires an explicit source.}
-
-\item{parent_set}{Optional registered parent. For a replacement the current revision is the default parent.}
-
 \item{bundle}{Open \code{scworkbench_bundle}.}
 
 \item{cell_set}{Target set name. Accepts \code{"set:name"} or \code{"name"}.}
@@ -51,6 +47,10 @@ metadata from selector pipelines.}
 \item{promote_manifest}{If \code{TRUE}, immediately promote the manifest outputs
 using \code{wb_promote_analysis()}. Session workflows should usually leave this
 \code{FALSE} and promote the session run.}
+
+\item{origin}{Selection origin. Executable selectors imply derived. Manual membership records the author. Imported membership requires an explicit source.}
+
+\item{parent_set}{Optional registered parent. For a replacement the current revision is the default parent.}
 }
 \value{
 Standard op-style result with \code{outputs$manifest} and

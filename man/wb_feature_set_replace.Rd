@@ -25,10 +25,6 @@ wb_feature_set_replace(
 )
 }
 \arguments{
-\item{parent_set}{Optional registered parent. For a replacement the current revision is the default parent.}
-
-\item{source_content_sha256}{Optional SHA-256 identity of the external source. Import helpers hash their input when omitted.}
-
 \item{bundle}{Open \code{scworkbench_bundle}.}
 
 \item{feature_set}{Feature-set name.}
@@ -61,6 +57,10 @@ creating a new set.}
 \item{recipe}{Optional list or JSON string capturing derivation recipe.}
 
 \item{is_readonly}{Optional flag for imported/library sets.}
+
+\item{parent_set}{Optional registered parent. For a replacement the current revision is the default parent.}
+
+\item{source_content_sha256}{Optional SHA-256 identity of the external source. Import helpers hash their input when omitted.}
 }
 \value{
 Invisibly returns a small summary list describing the updated set.

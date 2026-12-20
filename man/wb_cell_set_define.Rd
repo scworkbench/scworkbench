@@ -21,10 +21,6 @@ wb_cell_set_define(
 )
 }
 \arguments{
-\item{origin}{Selection origin. Executable selectors imply derived. Manual membership records the author. Imported membership requires an explicit source.}
-
-\item{parent_set}{Optional registered parent. For a replacement the current revision is the default parent.}
-
 \item{bundle}{scworkbench bundle handle}
 
 \item{cell_set}{Target set name. Accepts "set:foo" or "foo" (auto-prefixes to "set:foo").}
@@ -46,6 +42,10 @@ wb_cell_set_define(
 \item{role}{Optional lifecycle role for the cell set.}
 
 \item{status}{Optional lifecycle status for the cell set.}
+
+\item{origin}{Selection origin. Executable selectors imply derived. Manual membership records the author. Imported membership requires an explicit source.}
+
+\item{parent_set}{Optional registered parent. For a replacement the current revision is the default parent.}
 }
 \value{
 Invisible list summary: cell_set, n_written, recipe_stored (TRUE/FALSE).

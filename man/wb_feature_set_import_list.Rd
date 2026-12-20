@@ -19,8 +19,6 @@ wb_feature_set_import_list(
 )
 }
 \arguments{
-\item{source_content_sha256}{Optional SHA-256 identity of the external source. Import helpers hash their input when omitted.}
-
 \item{bundle}{Open \code{scworkbench_bundle}.}
 
 \item{matrix_id}{Target matrix id.}
@@ -40,6 +38,8 @@ wb_feature_set_import_list(
 \item{origin}{Origin label, defaults to \code{"imported"}.}
 
 \item{is_readonly}{Mark imported sets read-only by default.}
+
+\item{source_content_sha256}{Optional SHA-256 identity of the external source. Import helpers hash their input when omitted.}
 }
 \value{
 A data frame with one summary row per imported feature set.
