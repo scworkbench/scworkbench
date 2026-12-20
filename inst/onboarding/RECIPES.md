@@ -82,11 +82,11 @@ nets <- wb$ops$scwbnetworks
 nn <- wb$ops$scwbrepresentation$knn_neighbors(space = space,
   query_cells = ids, candidate_cells = ids, k = 21L,
   include_query = TRUE, backend = "rann_exact")
-g <- nets$graph_from_neighbors(neighbors = nn$neighbors, k = 20L,
+g <- nets$graph_from_neighbors(neighbors = nn, k = 20L,
   symmetrize = "union", weighting = "inverse_distance")
-cl <- nets$graph_communities(source = g$result, weight_attribute = "weight",
+cl <- nets$graph_communities(source = g, weight_attribute = "weight",
   resolution = 1.2, iterations = 2L, seed = 4L)
-groups <- nets$communities_to_cells(memberships = cl$memberships,
+groups <- nets$communities_to_cells(memberships = cl,
                                      space = space)$clusters
 plan <- wb$plan_keep(graph = g$result, groups = groups)
 print(plan[!plan$selected, c("operation", "output", "key")])
@@ -95,6 +95,8 @@ saved <- wb$keep(graph = g$result, groups = groups, .include = extra)
 saveRDS(wb$keys(saved), "cluster-keys.rds")
 wb$export(saved$graph, "edges.tsv.gz")
 ```
+
+Use `source = g` for this ordinary undirected graph without bindings. For a directed graph, select `source = g$result` explicitly and check the operation's projection requirements. Choose the weight attribute and resolution deliberately.
 
 The extra candidate allows removal of self matches. For another resolution,
 supply `saved$graph` as `source` and keep the weight choice fixed. Record

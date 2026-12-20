@@ -16,7 +16,7 @@ norm <- wb$ops$scwbrna$matrix_log_normalize(
   matrix = ids[[1]], output_matrix_id = "logrna"
 )
 fit <- wb$ops$scwbrepresentation$pca_fit(
-  matrix = norm$matrix, n_components = 5L, seed = 1L
+  matrix = norm, n_components = 5L, seed = 1L
 )
 print(wb$staged())
 print(wb$preview(fit$space, n = 3L))

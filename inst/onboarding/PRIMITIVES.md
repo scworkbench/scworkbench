@@ -8,13 +8,15 @@ Suppose PCA has finished. Which output should go into UMAP?
 
 | Expression | Meaning | Use |
 |---|---|---|
-| `fit` | All outputs of the PCA run | Print it to see the choices |
+| `fit` | All outputs of the PCA run | Pass as `space = fit` or print it to see the choices |
 | `fit$space` | Reference to the cell coordinates | Pass to UMAP or a neighbor search |
 | `fit$loadings` | Reference to the feature loadings | Inspect how genes contribute to components |
 | `wb$data(fit$space)` | Coordinates read into R | Inspect or plot values |
 | `saved$pca$key` | Full key after retention below | Reopen with `wb$get(key)` in a new client |
 
-**Pass the reference to the next operation.** Reading values into R and attaching them again can lose the connection to the run that produced them. Use `wb$preview()` before loading large results.
+**A collection is a set of candidate references.** For a supported input, the bench selects one reference only when it can rule out every alternative. The run records the same input as an explicit call. If multiple outputs match or evidence is missing, read the candidate reasons and select a suitable output explicitly. If none fits, use another result. Explicit references still undergo the method's checks.
+
+Use `wb$keep()` with named references such as `pca = fit$space`. Reading values into R and attaching them again can lose the connection to the run that produced them. Use `wb$preview()` before loading large results.
 
 ## Try it across two R sessions
 
@@ -35,7 +37,7 @@ wb <- scwbClient::scwb_open(path, packs = c("scwbRNA", "scwbRepresentation"))
 norm <- wb$ops$scwbrna$matrix_log_normalize(
   matrix = ids[[1]], output_matrix_id = "logrna")
 fit <- wb$ops$scwbrepresentation$pca_fit(
-  matrix = norm$matrix, n_components = 5L, seed = 1L)
+  matrix = norm, n_components = 5L, seed = 1L)
 print(fit)
 print(wb$describe(fit$space))
 print(wb$preview(fit$space, n = 3L))
@@ -110,6 +112,19 @@ For the installed definitions, inspect `scworkbench::wb_primitive_catalog_semant
 Suppose a previous operator registered the top genes from a retained VST ranking as `ranked` on matrix `rna`. For PCA on that matrix, pass `feature_ids = scworkbench::wb_ref_feature_set("rna", "ranked")` to `wb$ops$scwbrepresentation$pca_fit()`. The bench resolves the IDs in registered order. For a selection recorded with revision history, the run also records the exact revision used. If a method needs the ranking table itself, pass that table's reference instead. Membership alone does not carry scores.
 
 When defining a selection from a retained ranking, see `?scworkbench::wb_feature_set_register` for the ranked recipe. It checks ordered membership against the source. Use `scworkbench::wb_selection_history(b, "ranked", "rna")` with an open core bundle handle `b` to inspect recorded revisions. Older sets can lack a recorded history.
+
+## Match the measurement to the method
+
+Supply an imported matrix by its exact ID. Check `scworkbench::wb_matrices(b)` on the open core bundle for the layer and feature type. A matrix name alone cannot establish what its values mean.
+
+| Method | Input |
+|---|---|
+| PeakVI and ATAC operations | Peak counts |
+| scVI and RNA QC | Gene counts |
+| `matrix_log_normalize` | Counts |
+| `de_wilcox_seurat` and `markers_wilcox_seurat` | Library-normalized gene expression on the natural log1p scale |
+
+For either Seurat-style test pass `matrix = norm` from `matrix_log_normalize` on gene counts. For equivalent imported values declare `layer = "log1p_relative_counts"` and `feature_type = "gene"` at intake. Raw counts use `layer = "counts"` with `feature_type = "gene"` or `"peak"` as appropriate. The bench checks the declared measurement of computed outputs. Giving a rescaled matrix a different layer label cannot certify library normalization.
 
 ## Follow a clustering result across packs
 

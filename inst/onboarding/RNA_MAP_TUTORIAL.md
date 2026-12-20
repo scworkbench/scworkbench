@@ -69,12 +69,12 @@ fit_map <- function(client, matrix, features, label, scale) {
   pca <- ops$pca_fit(matrix = matrix, features = features, n_components = 10L,
                      center = TRUE, scale = scale, seed = 1L,
                      space_id_out = paste0("pbmc_pca_", label))
-  map <- ops$umap_fit(space = pca$space, dims = 1:10, n_neighbors = 10L,
+  map <- ops$umap_fit(space = pca, dims = 1:10, n_neighbors = 10L,
                       nn_method = "annoy", seed = 1L,
                       space_id_out = paste0("pbmc_umap_", label))
   map$space_2d
 }
-first <- fit_map(wb, norm$matrix, hvg$selected_features, "scaled", TRUE)
+first <- fit_map(wb, norm, hvg$selected_features, "scaled", TRUE)
 print(wb$staged())
 saved <- wb$keep(matrix = norm$matrix, genes = hvg$selected_features, map = first)
 print(wb$receipt())

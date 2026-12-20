@@ -8,7 +8,7 @@ The same bundle works through either interface. To check your installation,
 run `requireNamespace("scwbClient", quietly = TRUE)`. With core alone, start
 with [First analysis](FIRST_ANALYSIS.md).
 
-**Pass references between operations.** Inspect the returned output names and choose the primitive that matches the next input. For example, pass `fit$space` to UMAP. Read values with `wb$data(fit$space)` for inspection. Use `scwbClient::scwb_help("primitives")` for the twelve kinds and an example across two R sessions.
+**Pass result collections between operations.** Try `matrix = norm` for PCA after library normalization and `space = fit` for UMAP after PCA. When selection stops, inspect the candidate reasons. Choose a named output such as `fit$space` only if it matches the intended input. Read values with `wb$data(fit$space)` for inspection. Use `scwbClient::scwb_help("primitives")` for the twelve kinds and an example across two R sessions.
 
 ## If an operation may still be running
 
@@ -75,8 +75,8 @@ the same sequence.
    `wb$ops` using its registered namespace. Core operations live under
    `wb$ops$core`. A call such as `fit <- wb$ops$scwbrepresentation$pca_fit(matrix = "logrna", n_components = 5L, seed = 1L)`
    assumes you verified a normalized matrix with ID `logrna`.
-3. Inspect `wb$staged()`. Pass a named output such as `fit$space` to the
-   next operation. Use `wb$suggest(from = fit$space)` for candidates and
+3. Inspect `wb$staged()`. Pass the collection to a supported input
+   or supply a specific reference. Use `wb$suggest(from = fit$space)` for candidates and
    `wb$plot(fit$space)` for a visual check with ggplot2. Check cell coverage
    and parameters before continuing. Loading a large space can use substantial memory.
 4. Keep selected results together, for example `saved <- wb$keep(pca = fit$space)`.
