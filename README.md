@@ -1,6 +1,6 @@
 # scworkbench
 
-[Start here](inst/onboarding/START_HERE.md) to import data, continue a bundle or recover a session.
+[Start here](inst/onboarding/START_HERE.md) to import data, continue a bundle or recover a session. Learn how [primitives connect operations](inst/onboarding/PRIMITIVES.md).
 
 Portable, provenance-bound analysis with a small core engine and independently
 installed scientific operation packs. Start with the

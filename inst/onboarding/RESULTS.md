@@ -1,6 +1,6 @@
 # Read, plot and export results
 
-[Start here](START_HERE.md) · Next [prepare a handoff](SCIENTIFIC_RECORD.md)
+[Start here](START_HERE.md) · [Primitives](PRIMITIVES.md) · Next [prepare a handoff](SCIENTIFIC_RECORD.md)
 
 This example reopens the PCA key saved in the [workflow](ANALYSIS_WORKFLOW.md). For another result, inspect `wb$results()` and choose its actual key. Recreate the reference on each new client.
 

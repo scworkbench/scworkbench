@@ -1,6 +1,6 @@
 # Run an analysis and retain results
 
-[Start here](START_HERE.md) · Next [read results](RESULTS.md)
+[Start here](START_HERE.md) · [Primitives](PRIMITIVES.md) · Next [read results](RESULTS.md)
 
 This example continues the [single-assay Seurat import](IMPORT_DATA.md). It needs scwbRNA and scwbRepresentation. The first step checks the matrix ID. For multiple matrices select the verified RNA counts explicitly.
 

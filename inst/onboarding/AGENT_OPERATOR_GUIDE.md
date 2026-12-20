@@ -1,12 +1,14 @@
 # Running an analysis with scworkbench
 
-[Start here](START_HERE.md) · [Import a source file](IMPORT_DATA.md) · [Continue a bundle](CONTINUE_ANALYSIS.md) · [Recover a session](SESSION_RECOVERY.md)
+[Start here](START_HERE.md) · [Primitives](PRIMITIVES.md) · [Import a source file](IMPORT_DATA.md) · [Continue a bundle](CONTINUE_ANALYSIS.md) · [Recover a session](SESSION_RECOVERY.md)
 
 Use **scwbClient** for discovery, execution, plots and handoffs when it is
 installed. Core creates or imports bundles and owns the scientific record.
 The same bundle works through either interface. To check your installation,
 run `requireNamespace("scwbClient", quietly = TRUE)`. With core alone, start
 with [First analysis](FIRST_ANALYSIS.md).
+
+**Pass references between operations.** Inspect the returned output names and choose the primitive that matches the next input. For example, pass `fit$space` to UMAP. Read values with `wb$data(fit$space)` for inspection. Use `scwbClient::scwb_help("primitives")` for the twelve kinds and an example across two R sessions.
 
 ## If an operation may still be running
 

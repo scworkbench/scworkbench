@@ -1,8 +1,10 @@
 # Discover a method before running it
 
-[Start here](START_HERE.md) · Next [run an analysis](ANALYSIS_WORKFLOW.md)
+[Start here](START_HERE.md) · [Primitives](PRIMITIVES.md) · Next [run an analysis](ANALYSIS_WORKFLOW.md)
 
 Use the exact qualified operation name from `wb$search()` when several packs offer the same short name. The ambiguity error includes runnable suggestions and a `candidates` field. In a script, `format = "list"` returns a guide quietly. Read `call_text` for display, `call` for the R expression and `interface` for the complete contract.
+
+When the installed contract supplies `guide$interface$scientific_arguments`, inspect each argument's role, scope, origin and accepted forms. For example, a list of named signatures carries group membership. Keep the names and feature IDs together. If this field is absent, check the operation's inputs and parameter help.
 
 Use the [pack inventory](SYSTEM_OVERVIEW.md) to choose trusted packages. Activation runs package code. An installed pack can be absent from the current client until activated. Open a quiet bundle and ask the client about the installed methods.
 
