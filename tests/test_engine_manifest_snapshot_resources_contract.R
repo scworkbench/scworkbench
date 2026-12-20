@@ -39,7 +39,9 @@ test_engine_manifest_snapshot_shared_resources_contract <- function() {
   snapshot <- get(".wb_manifest_registry_snapshot", ns); environment(snapshot) <- env
   actual <- snapshot(con)
   stopifnot(identical(actual, .engine_manifest_snapshot_oracle(con)), count == 1L,
-    finished == 1L, closed == 1L, length(actual$tables) == 46L,
+    finished == 1L, closed == 1L, length(actual$tables) == 48L,
+    all(c("selection_revisions", "selection_members") %in% names(actual$tables)),
+    setequal(names(actual$tables), DBI::dbListTables(con)),
     identical(DBI::dbGetQuery(con, "PRAGMA cache_size;"), before),
     identical(DBI::dbGetQuery(con, "PRAGMA temp_store;"), temp),
     is.null(con@ref$wb_graph_policy))
