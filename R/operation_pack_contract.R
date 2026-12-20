@@ -369,6 +369,7 @@
     inputs <- stats::setNames(lapply(op$inputs, function(x) {
         metadata <- public_inputs[[as.character(x$name)[1]]] %||% list()
         value <- list(required = x$required, kind = x$kind)
+        if (!is.null(x$matrix_contract)) value$matrix_contract <- x$matrix_contract
         if (!is.null(x$table_contract)) value$table_contract <- x$table_contract
         if (!is.null(x$vector_contract)) value$vector_contract <- x$vector_contract
         if (!is.null(metadata$label))

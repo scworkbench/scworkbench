@@ -37,6 +37,20 @@ multiple allowed roles require inspection of the actual result. Keep checking
 values, missingness, ordering, cell alignment and cross-input constraints in
 the runner. The column contract alone cannot establish these.
 
+## Matrix inputs
+
+A method with a single matrix input that accepts any numeric layer can
+declare `"matrix_contract": {"layers": "any"}` on that input. PCA uses this
+contract. It allows selection from a result group when exactly one computed
+matrix has verified producer and layer evidence and all other candidates
+are incompatible. Imported matrices still need explicit selection. The
+runner remains responsible for selected cells, features and numeric checks.
+
+Omit the declaration if interpretation depends on raw counts, assay, scale
+or correspondence with another axis. A value policy cannot establish
+scientific meaning from observed numbers. Matrix inputs with a value policy
+cannot also declare unrestricted layer acceptance.
+
 ## Resource estimates and optional limits
 
 Keep memory policies explicit. Omit the schema default for a working-memory

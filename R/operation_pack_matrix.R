@@ -22,6 +22,16 @@
     return(list(source_kind="retained_matrix",reference=paste0("matrix:",matrix_id),
       content_identity=identity,state_identity=state,authority_identity=identity))
   }
+  seal <- .wb_computed_matrix_seal(bundle, row)
+  list(source_kind = "transition_output", reference = paste0("matrix:", matrix_id),
+    content_identity = seal$value$fragment_manifest$fragments[[1]]$content_identity,
+    state_identity = state, producer_occurrence = list(run_id = seal$ledger$run_id, output = seal$output))
+}
+
+.wb_computed_matrix_seal <- function(bundle, row) {
+  matrix_id <- row$matrix_id[[1L]]
+  fail <- function(message) .wb_operation_pack_v3_error(
+    "PRIMITIVE_SOURCE_UNAVAILABLE", message, "resolution")
   # Stage-only predecessor results already have an existing reopened transition
   # seal. Read that seal; do not audit/copy/hash its numerical payload again.
   parts <- strsplit(as.character(row$path[[1]]),"/",fixed=TRUE)[[1]]
@@ -44,9 +54,7 @@
         !identical(.wb_operation_pack_v2_file_sha256(file.path(path, expected)), outputs[[1]]$payload_sha256))
       fail("Matrix source metadata differs from its completed output.")
     value <- readRDS(file.path(path, expected))
-    return(list(source_kind = "transition_output", reference = paste0("matrix:", matrix_id),
-      content_identity = value$fragment_manifest$fragments[[1]]$content_identity,
-      state_identity = state, producer_occurrence = list(run_id = ledger$run_id, output = output)))
+    return(list(ledger = ledger, value = value, output = output))
   }
   fail("Matrix source lacks its completed native invocation.")
 }
