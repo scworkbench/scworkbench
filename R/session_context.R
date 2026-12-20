@@ -564,6 +564,11 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
     effective_cells = effective_cells
   )
 
+  for (ref in selection_expansion$refs) {
+    .wb_assert(any(vapply(resolved, function(x) identical(x$kind,"matrix") &&
+      identical(x$matrix_id,ref$matrix_id),logical(1))),
+      "The registered selection requires its owning matrix.")
+  }
   runner <- op$runner
   .wb_assert(is.function(runner), paste0("No runner registered for op: ", op_name))
   work_bundle$pybench_session_binding <- list(

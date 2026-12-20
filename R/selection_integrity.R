@@ -94,7 +94,7 @@ wb_selection_history <- function(bundle, set, matrix_id = NULL) {
   as.character(current)
 }
 
-.wb_selection_ranked <- function(b, recipe) {
+.wb_selection_ranked <- function(b, recipe, matrix_id) {
   ref <- recipe$ranking
   .wb_assert(.wb_is_ref_artifact(ref), "Ranked selection requires wb_ref_artifact().")
   hit <- DBI::dbGetQuery(b$con,
@@ -103,6 +103,9 @@ wb_selection_history <- function(bundle, set, matrix_id = NULL) {
   .wb_assert(nrow(hit)==1L, "Ranking output does not match retained artifact.")
   prim <- wb_art_load(b, ref$artifact_id, expected_kind="feature_table")
   x <- prim$table
+  .wb_assert(identical(prim$meta$matrix_id,matrix_id) &&
+    (is.null(x$matrix_id) || all(x$matrix_id==matrix_id)),
+    "Ranking and registered selection must use the same matrix.")
   .wb_assert(identical(prim$table_type,"feature_selection_table") &&
     is.character(x$feature_id) && !anyNA(x$feature_id) && !anyDuplicated(x$feature_id) &&
     is.numeric(x$rank) && identical(sort(as.numeric(x$rank)),as.numeric(seq_len(nrow(x)))),
@@ -151,11 +154,17 @@ wb_selection_history <- function(bundle, set, matrix_id = NULL) {
   parent <- .wb_selection_head(b, parent_set %||% name, matrix_id)
   if (!is.null(parent_set)) .wb_assert(!is.null(parent), "Parent selection has no recorded revision.")
   recipe <- .wb_selection_parse(recipe)
+  if (cell && !is.null(recipe)) {
+    .wb_assert(length(recipe$steps)>0 || identical(recipe$type,"exclude") ||
+      identical(recipe$derivation_type,"explicit_cell_ids_from_run_inputs"),
+      "Cannot verify the supplied cell selection recipe.")
+  }
   claimed <- length(recipe$steps)>0 || isTRUE(recipe$type %in% c("exclude","ranked","feature_plan"))
   origin <- origin %||% if (claimed) "derived" else "manual"
   .wb_assert(!claimed || identical(origin,"derived"),
     "Executable selection recipe conflicts with the declared origin.")
   if (origin=="derived") {
+    .wb_assert(!anyDuplicated(ids), "Duplicate derived membership IDs.")
     expected <- if (identical(recipe$type,"exclude")) {
       .wb_assert(!is.null(parent), "Exclusion needs a recorded parent.")
       prior <- .wb_selection_members(b,parent$revision)
@@ -163,7 +172,7 @@ wb_selection_history <- function(bundle, set, matrix_id = NULL) {
       .wb_assert(length(remove)>0 && all(remove %in% prior), "Exclusions must be members of the parent.")
       setdiff(prior,remove)
     } else if (cell) .wb_selection_verify_cell(b,recipe)
-    else if (identical(recipe$type,"ranked")) .wb_selection_ranked(b,recipe)
+    else if (identical(recipe$type,"ranked")) .wb_selection_ranked(b,recipe,matrix_id)
     else if (identical(recipe$type,"feature_plan")) {
       .wb_assert(identical(recipe$plan$universe,matrix_id), "Feature plan universe differs.")
       wb_exec_feature_selection_plan(b,recipe$plan)
@@ -179,6 +188,41 @@ wb_selection_history <- function(bundle, set, matrix_id = NULL) {
   if (origin=="imported") .wb_assert((nzchar(trimws(src)) &&
     !src %in% c("selector_recipe","rule","manual")) || nzchar(digest),
     "Imported selection requires a source identity.")
+  if (origin=="derived") {
+    .wb_assert(!nzchar(digest), "Derived identity is determined by the recorded sources.")
+    if (cell) {
+      sources <- list()
+      visit <- function(r) {
+        for (step in r$steps) {
+          args <- step$args
+          if (step$sel=="wb_sel_meta") {
+            field <- .wb_metadata_resolve(b,args$col,allow_core=TRUE)
+            id <- field$field_id[[1]]
+            sources[[id]] <<- .wb_metadata_field_content_identity(b$con,id)$content_sha256
+          } else if (step$sel %in% c("wb_sel_set","wb_sel_all")) {
+            for (id in as.character(args$sets %||% args$cell_set)) {
+              sources[[id]] <<- .wb_selection_head(b,id)$revision %||%
+                .wb_prov_sha256_object(as.character(wb_cells(b,cell_set=id)))
+            }
+          }
+          if (step$sel %in% c("wb_sel_and","wb_sel_or"))
+            for (parent in step$parents) visit(parent)
+        }
+      }
+      visit(recipe)
+      if (length(sources)) recipe$verified_sources <- sources
+    }
+    if (identical(recipe$type,"feature_plan")) {
+      for (rule in recipe$plan$rules) if (identical(rule$type,"feature_set")) {
+        for (set in as.character(rule$sets)) {
+          rev <- .wb_selection_head(b,set,matrix_id)
+          .wb_assert(!is.null(rev), "Feature plan requires recorded source selections.")
+          recipe$verified_sources[[set]] <- rev$revision
+        }
+      }
+    }
+    digest <- .wb_prov_sha256_object(list(recipe=recipe,parent=parent$revision))
+  }
   refs <- if (origin=="derived") .wb_selection_refs(b,recipe) else list()
   record <- list(name=name, matrix_id=matrix_id %||% "", parent=parent$revision %||% "",
     origin=origin, created_by=who, description=.wb_selection_text(description),
@@ -294,4 +338,39 @@ wb_ref_feature_set <- function(matrix_id, feature_set) {
   }
   if (length(selections)) run_inputs$selection_bindings <- selections
   run_inputs
+}
+
+#' Register a named feature selection on an open bundle
+#'
+#' @param bundle Open writable bundle.
+#' @param feature_set Name to register.
+#' @param matrix_id Owning matrix.
+#' @param feature_ids Ordered member IDs.
+#' @param recipe Optional executable selection recipe. Use
+#'   `list(type="ranked", ranking=wb_ref_artifact(id, output))` to take the
+#'   selected rows in rank order, or add `n` to take the first n ranks.
+#'   Use `list(type="exclude", ids=...)` to exclude IDs from a parent.
+#' @param parent_set Existing parent name for a revision.
+#' @param created_by Author. Defaults to the current account.
+#' @param description Optional rationale.
+#' @param origin Derived for executable recipes, manual otherwise.
+#' @return Registered feature set metadata.
+#' @export
+wb_feature_set_register <- function(bundle, feature_set, matrix_id, feature_ids,
+                                    recipe=NULL, parent_set=NULL, created_by=NULL,
+                                    description=NULL, origin=NULL) {
+  .wb_with_mutation_context(bundle=bundle, route="ingestion", code={
+    DBI::dbWithTransaction(bundle$con, {
+      wb_feature_set_replace(bundle, feature_set, matrix_id, feature_ids,
+        recipe=recipe, parent_set=parent_set, created_by=created_by,
+        description=description, origin=origin)
+      result <- wb_feature_set_info(bundle,feature_set,matrix_id)
+      .wb_record_declared_ingestion(bundle=bundle, transaction_name="feature_set_register",
+        source="registered_selection", created_by=result$created_by[[1]],
+        additional_outputs=list(registry_manifest=wb_prim_obs_table(result,
+          table_type="feature_set_registration", entity_kind="feature_set")),
+        transaction_open=TRUE)
+      result
+    })
+  })
 }

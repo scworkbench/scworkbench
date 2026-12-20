@@ -318,6 +318,12 @@ wb_feature_set_replace <- function(bundle,
   con <- bundle$con
   .wb_ensure_feature_set_tables(con)
 
+  if (identical(origin,"derived") || !is.null(recipe) &&
+      isTRUE(.wb_selection_parse(recipe)$type %in% c("feature_plan","ranked","exclude"))) {
+    .wb_assert(!anyNA(feature_ids) && all(nzchar(feature_ids)) && !anyDuplicated(feature_ids),
+      "Derived membership must contain unique nonempty feature IDs.")
+    strict <- TRUE
+  }
   feature_ids <- unique(as.character(feature_ids))
   feature_ids <- feature_ids[nzchar(feature_ids)]
 

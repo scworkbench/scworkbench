@@ -531,7 +531,7 @@ wb_cell_set_derive <- function(bundle,
         cell_set = cell_set,
         effective_n = length(cell_ids),
         parents = character(0),
-        provenance_refs = list(),
+        provenance_refs = jsonlite::fromJSON(revision$references_json,simplifyVector=FALSE),
         user_inputs = list(target_cell_set = cell_set, role = role, status = status),
         symbolic_inputs = list(),
         execution_inputs = list(effective_n = length(cell_ids), resolved = list())
