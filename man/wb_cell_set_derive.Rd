@@ -15,10 +15,16 @@ wb_cell_set_derive(
   description = NULL,
   recipe = NULL,
   overwrite = TRUE,
-  promote_manifest = FALSE
+  promote_manifest = FALSE,
+  origin = NULL,
+  parent_set = NULL
 )
 }
 \arguments{
+\item{origin}{Selection origin. Executable selectors imply derived. Manual membership records the author. Imported membership requires an explicit source.}
+
+\item{parent_set}{Optional registered parent. For a replacement the current revision is the default parent.}
+
 \item{bundle}{Open \code{scworkbench_bundle}.}
 
 \item{cell_set}{Target set name. Accepts \code{"set:name"} or \code{"name"}.}

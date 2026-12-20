@@ -267,6 +267,8 @@ wb_feature_set_get <- function(bundle, feature_set, matrix_id) {
 #'
 #' @return Invisibly returns a small summary list describing the updated set.
 #'
+#' @param parent_set Optional registered parent. For a replacement the current revision is the default parent.
+#' @param source_content_sha256 Optional SHA-256 identity of the external source. Import helpers hash their input when omitted.
 #' @export
 wb_feature_set_replace <- function(bundle,
                                    feature_set,
@@ -282,7 +284,29 @@ wb_feature_set_replace <- function(bundle,
                                    source_version = NULL,
                                    origin = NULL,
                                    recipe = NULL,
-                                   is_readonly = NULL) {
+                                   is_readonly = NULL,
+                                   parent_set = NULL, source_content_sha256 = NULL) {
+  .wb_feature_set_replace(bundle,feature_set,matrix_id,feature_ids,created_by,
+    description,strict,set_id,namespace,organism,source_id,source_version,origin,
+    recipe,is_readonly,parent_set,source_content_sha256)
+}
+
+.wb_feature_set_replace <- function(bundle,
+                                   feature_set,
+                                   matrix_id,
+                                   feature_ids,
+                                   created_by = NULL,
+                                   description = NULL,
+                                   strict = TRUE,
+                                   set_id = NULL,
+                                   namespace = NULL,
+                                   organism = NULL,
+                                   source_id = NULL,
+                                   source_version = NULL,
+                                   origin = NULL,
+                                   recipe = NULL,
+                                   is_readonly = NULL,
+                                   parent_set = NULL, source_content_sha256 = NULL, selection = NULL) {
   .wb_assert(inherits(bundle, "scworkbench_bundle"), "bundle must be scworkbench_bundle")
   .wb_assert_mutation_context(bundle = bundle, action = "Feature-set registry mutation",
     allowed = c("assembly", "session_execution", "promotion", "ingestion"),
@@ -339,10 +363,15 @@ wb_feature_set_replace <- function(bundle,
   set_id <- one_or(set_id, "set_id", .wb_feature_set_make_id(feature_set, matrix_id, con))
   namespace <- one_or(namespace, "namespace", "user")
   organism <- one_or(organism, "organism", NULL)
-  source_id <- one_or(source_id, "source_id", NULL)
-  source_version <- one_or(source_version, "source_version", NULL)
-  origin <- one_or(origin, "origin", "manual")
-  recipe_json <- if (!is.null(recipe)) .wb_feature_set_recipe_json(recipe) else one_or(NULL, "recipe_json", NULL)
+  # Source, version, authorship and recipe belong to this particular write.
+  if (is.null(selection)) {
+    selection <- .wb_selection_prepare(bundle, feature_set, feature_ids, matrix_id,
+      origin, recipe, parent_set, created_by, description,
+      source_id %||% source_version, source_content_sha256)
+  }
+  origin <- selection$origin
+  created_by <- selection$created_by
+  recipe_json <- if (!is.null(recipe)) .wb_feature_set_recipe_json(recipe) else NULL
   is_readonly <- int_or(is_readonly, "is_readonly", 0L)
   .na_chr <- function(x) if (is.null(x) || !length(x) || is.na(x) || !nzchar(as.character(x)[1])) NA_character_ else as.character(x)[1]
 
@@ -413,14 +442,17 @@ wb_feature_set_replace <- function(bundle,
       )
     }
   }
-  if (isTRUE(getOption("scworkbench.registry_replay_transaction_open"))) write_replace() else DBI::dbWithTransaction(con, write_replace())
+  .wb_selection_tx(con, {
+    write_replace()
+    .wb_selection_store(bundle,selection,feature_ids)
+  })
 
   row <- wb_feature_set_info(bundle, feature_set = feature_set, matrix_id = matrix_id)
   members <- wb_feature_set_get(bundle, feature_set = feature_set, matrix_id = matrix_id)
   .wb_journal_registry_mutation(
     bundle, "feature_set", "replace",
     key = list(feature_set = feature_set, matrix_id = matrix_id),
-    payload = list(metadata = row[1, , drop = FALSE], feature_ids = members)
+    payload = list(metadata = row[1, , drop = FALSE], feature_ids = members, selection = selection)
   )
 
   .wb_entity_lifecycle_upsert(con, "feature_set", feature_entity_id, state = "current",
@@ -454,13 +486,14 @@ wb_feature_set_replace <- function(bundle,
 #'
 #' @return A data frame with one summary row per imported feature set.
 #'
+#' @param source_content_sha256 Optional SHA-256 identity of the external source. Import helpers hash their input when omitted.
 #' @export
 wb_feature_set_import_table <- function(bundle,
                                         matrix_id,
                                         table,
                                         created_by = NULL,
                                         strict = FALSE,
-                                        is_readonly = TRUE) {
+                                        is_readonly = TRUE, source_content_sha256 = NULL) {
   .wb_assert(inherits(bundle, "scworkbench_bundle"), "bundle must be scworkbench_bundle")
   .wb_assert(is.character(matrix_id) && length(matrix_id) == 1 && nzchar(matrix_id), "matrix_id invalid")
   .wb_assert(is.data.frame(table), "table must be data.frame")
@@ -471,6 +504,7 @@ wb_feature_set_import_table <- function(bundle,
   options(scworkbench.registry_replay_transaction_open = TRUE)
   on.exit(options(scworkbench.registry_replay_transaction_open = old_transaction_option), add = TRUE)
   DBI::dbWithTransaction(bundle$con, {
+  source_content_sha256 <- source_content_sha256 %||% .wb_prov_sha256_object(table)
   tab <- table
   tab$feature_set <- as.character(tab$feature_set)
   tab <- tab[nzchar(tab$feature_set), , drop = FALSE]
@@ -527,6 +561,7 @@ wb_feature_set_import_table <- function(bundle,
       source_id = .meta1("source_id", NULL),
       source_version = .meta1("source_version", NULL),
       origin = .meta1("origin", "imported"),
+      source_content_sha256 = source_content_sha256,
       is_readonly = is_readonly
     )
 
@@ -566,6 +601,7 @@ wb_feature_set_import_table <- function(bundle,
 #'
 #' @return A data frame with one summary row per imported feature set.
 #'
+#' @param source_content_sha256 Optional SHA-256 identity of the external source. Import helpers hash their input when omitted.
 #' @export
 wb_feature_set_import_list <- function(bundle,
                                        matrix_id,
@@ -576,7 +612,7 @@ wb_feature_set_import_list <- function(bundle,
                                        created_by = NULL,
                                        strict = FALSE,
                                        origin = "imported",
-                                       is_readonly = TRUE) {
+                                       is_readonly = TRUE, source_content_sha256 = NULL) {
   .wb_assert(inherits(bundle, "scworkbench_bundle"), "bundle must be scworkbench_bundle")
   .wb_assert(is.character(matrix_id) && length(matrix_id) == 1 && nzchar(matrix_id), "matrix_id invalid")
   .wb_assert(is.list(sets), "sets must be a named list of character vectors")
@@ -592,6 +628,7 @@ wb_feature_set_import_list <- function(bundle,
   options(scworkbench.registry_replay_transaction_open = TRUE)
   on.exit(options(scworkbench.registry_replay_transaction_open = old_transaction_option), add = TRUE)
   DBI::dbWithTransaction(bundle$con, {
+  source_content_sha256 <- source_content_sha256 %||% .wb_prov_sha256_object(sets)
   set_names <- as.character(nms)
   out <- vector("list", length(set_names))
   for (i in seq_along(set_names)) {
@@ -611,6 +648,7 @@ wb_feature_set_import_list <- function(bundle,
       source_id = nm,
       source_version = source_version,
       origin = origin,
+      source_content_sha256 = source_content_sha256,
       is_readonly = is_readonly
     )
 

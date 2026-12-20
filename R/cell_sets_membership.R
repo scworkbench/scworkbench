@@ -72,6 +72,15 @@ wb_cell_set_add <- function(bundle,
                             source = "manual",
                             created_by = NULL,
                             description = NULL) {
+  .wb_cell_set_add(bundle, cell_set, cell_ids, source, created_by, description)
+}
+
+.wb_cell_set_add <- function(bundle,
+                            cell_set,
+                            cell_ids,
+                            source = "manual",
+                            created_by = NULL,
+                            description = NULL, selection = NULL) {
 
   .wb_assert(inherits(bundle, "scworkbench_bundle"), "bundle must be scworkbench_bundle")
   .wb_assert_mutation_context(bundle = bundle, action = "Cell-set registry mutation",
@@ -144,13 +153,16 @@ wb_cell_set_add <- function(bundle,
       ))
     }
   }
-  if (isTRUE(getOption("scworkbench.registry_replay_transaction_open"))) write_add() else DBI::dbWithTransaction(con, write_add())
+  revision <- .wb_selection_tx(con, {
+    write_add()
+    .wb_cell_revision(bundle, cell_set, created_by, description, selection)
+  })
 
   .wb_journal_registry_mutation(
     bundle, "cell_set", "add",
     key = list(cell_set = cell_set),
     payload = list(
-      cell_ids = existing,
+      cell_ids = existing, selection = revision,
       metadata = list(source = source, created_by = created_by, description = description)
     )
   )
@@ -219,6 +231,7 @@ wb_cell_set_remove <- function(bundle, cell_set, cell_ids = NULL) {
   js <- jsonlite::toJSON(as.list(cell_ids), auto_unbox = TRUE)
   q <- .wb_sql_in_json(aliases)
 
+  .wb_selection_tx(con, {
   DBI::dbExecute(
     con,
     paste0(
@@ -229,6 +242,8 @@ wb_cell_set_remove <- function(bundle, cell_set, cell_ids = NULL) {
     params = c(q$params, list(js))
   )
 
+    for (name in existing_aliases) .wb_cell_revision(bundle, name, NULL, NULL)
+  })
   .wb_journal_registry_mutation(
     bundle, "cell_set", "remove",
     key = list(cell_set = cell_set),
@@ -302,6 +317,16 @@ wb_cell_set_replace <- function(bundle,
                                 created_by = NULL,
                                 description = NULL,
                                 strict = TRUE) {
+  .wb_cell_set_replace(bundle, cell_set, cell_ids, source, created_by, description, strict)
+}
+
+.wb_cell_set_replace <- function(bundle,
+                                cell_set,
+                                cell_ids,
+                                source = "manual",
+                                created_by = NULL,
+                                description = NULL,
+                                strict = TRUE, selection = NULL) {
   .wb_assert(inherits(bundle, "scworkbench_bundle"), "bundle must be scworkbench_bundle")
   .wb_assert_mutation_context(bundle = bundle, action = "Cell-set registry mutation",
     allowed = c("assembly", "session_execution", "promotion", "ingestion"),
@@ -374,13 +399,16 @@ wb_cell_set_replace <- function(bundle,
       }
     }
   }
-  if (isTRUE(getOption("scworkbench.registry_replay_transaction_open"))) write_replace() else DBI::dbWithTransaction(con, write_replace())
+  revision <- .wb_selection_tx(con, {
+    write_replace()
+    .wb_cell_revision(bundle, cell_set, created_by, description, selection)
+  })
 
   .wb_journal_registry_mutation(
     bundle, "cell_set", "replace",
     key = list(cell_set = cell_set),
     payload = list(
-      cell_ids = existing,
+      cell_ids = existing, selection = revision,
       metadata = list(source = source, created_by = created_by, description = description)
     )
   )

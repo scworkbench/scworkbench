@@ -19,10 +19,16 @@ wb_feature_set_replace(
   source_version = NULL,
   origin = NULL,
   recipe = NULL,
-  is_readonly = NULL
+  is_readonly = NULL,
+  parent_set = NULL,
+  source_content_sha256 = NULL
 )
 }
 \arguments{
+\item{parent_set}{Optional registered parent. For a replacement the current revision is the default parent.}
+
+\item{source_content_sha256}{Optional SHA-256 identity of the external source. Import helpers hash their input when omitted.}
+
 \item{bundle}{Open \code{scworkbench_bundle}.}
 
 \item{feature_set}{Feature-set name.}

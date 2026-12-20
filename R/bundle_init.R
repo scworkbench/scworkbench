@@ -470,6 +470,7 @@ wb_refresh_manifest <- function(bundle) {
     "spaces", "space_payloads", "space_models", "artifacts", "artifact_tables",
     "artifact_graph_meta", "artifact_object_payload_meta",
     "cell_set_membership", "cell_set_recipes", "cell_set_styles",
+    "selection_revisions", "selection_members",
     "feature_sets", "feature_set_membership", "cell_vectors",
     "motif_libraries", "motifs", "motif_match_sets", "motif_match_membership",
     "entity_lifecycle", "entity_supersessions", "entity_tombstones",

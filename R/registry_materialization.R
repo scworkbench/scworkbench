@@ -150,7 +150,7 @@
       payload <- payload_obj
       meta <- as.data.frame(payload$metadata, stringsAsFactors = FALSE)
       .wb_assert(nrow(meta) == 1L, "Feature-set replace event metadata is invalid")
-      wb_feature_set_replace(bundle, feature_set = key$feature_set, matrix_id = key$matrix_id,
+      .wb_feature_set_replace(bundle, selection = payload$selection, feature_set = key$feature_set, matrix_id = key$matrix_id,
         feature_ids = as.character(unlist(payload$feature_ids, use.names = FALSE)), strict = TRUE,
         created_by = as.character(meta$created_by[1] %||% NA_character_), description = as.character(meta$description[1] %||% NA_character_),
         set_id = as.character(meta$set_id[1] %||% NA_character_), namespace = as.character(meta$namespace[1] %||% NA_character_),
@@ -163,8 +163,8 @@
       payload <- payload_obj
       metadata <- payload$metadata %||% list()
       if (identical(action, "replace")) {
-        wb_cell_set_replace(
-          bundle,
+        .wb_cell_set_replace(
+          bundle, selection = payload$selection,
           cell_set = key$cell_set,
           cell_ids = as.character(unlist(payload$cell_ids %||% character(0), use.names = FALSE)),
           source = as.character(metadata$source %||% "session_promotion")[1],
@@ -175,8 +175,8 @@
       } else if (identical(action, "add")) {
         ids_add <- as.character(unlist(payload$cell_ids %||% character(0), use.names = FALSE))
         if (length(ids_add)) {
-          wb_cell_set_add(
-            bundle,
+          .wb_cell_set_add(
+            bundle, selection = payload$selection,
             cell_set = key$cell_set,
             cell_ids = ids_add,
             source = as.character(metadata$source %||% "session_promotion")[1],
