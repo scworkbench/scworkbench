@@ -62,6 +62,7 @@ wb_ops <- function() {
     if (nzchar(kind)) z$kind <- kind
     if (!is.null(rec$required)) z$required <- isTRUE(rec$required)
     for (field in c("output_name", "primitive_kind", "durability_role", "promotable_directly", "materialized_by_terminals",
+        "vector_contract", "value_kind",
         "table_contract", "table_type", "entity_kind", "table_semantics")) if (!is.null(rec[[field]])) z[[field]] <- rec[[field]]
     if (isTRUE(include_description) && nzchar(desc)) z$description <- desc
     z

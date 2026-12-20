@@ -49,6 +49,18 @@
     }
   },
   "$defs": {
+    "vector_contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role", "value_kinds"],
+      "properties": {
+        "role": {"const": "any"},
+        "value_kinds": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": {"enum": ["continuous", "categorical"]}
+        }
+      }
+    },
     "input": {
       "oneOf": [
         {
@@ -176,6 +188,7 @@
             "kind": {
               "const": "cell_vector"
             },
+            "vector_contract": {"$ref": "#/$defs/vector_contract"},
             "participation": {
               "const": "selected"
             },
@@ -199,6 +212,7 @@
             "kind": {
               "const": "cell_vector_family"
             },
+            "vector_contract": {"$ref": "#/$defs/vector_contract"},
             "participation": {
               "enum": [
                 "selected",

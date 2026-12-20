@@ -622,6 +622,10 @@
           if (!is.null(value[[field]])) value[[field]] <- value[[field]][index]
         return(value)
       }
+      if (!is.null(input$vector_contract))
+        .wb_operation_pack_assert(.wb_vector_accepts(input$vector_contract, value$value_type),
+          "PRIMITIVE_VECTOR_CONTRACT_MISMATCH", paste("Input", input$name, "requires",
+          paste(unlist(input$vector_contract$value_kinds), collapse = " or "), "values."))
       if (input$kind == "cell_vector_family" && .wb_family_rectangular(value)) {
         .wb_family_validate(value)
         selected <- if (input$participation == "reference") value$cell_id else

@@ -370,6 +370,7 @@
         metadata <- public_inputs[[as.character(x$name)[1]]] %||% list()
         value <- list(required = x$required, kind = x$kind)
         if (!is.null(x$table_contract)) value$table_contract <- x$table_contract
+        if (!is.null(x$vector_contract)) value$vector_contract <- x$vector_contract
         if (!is.null(metadata$label))
             value$label <- metadata$label
         if (!is.null(metadata$help))
@@ -378,6 +379,7 @@
     }), vapply(op$inputs, `[[`, character(1), "name"))
     interface_produces <- stats::setNames(lapply(ordinary, function(x) {
         value <- list(kind = x$kind, description = public_outputs[[as.character(x$name)[1]]]$description %||% NULL)
+        if (!is.null(x$value_kind)) value$value_kind <- x$value_kind
         if (identical(x$kind, "obs_table")) {
             for (field in c("table_type", "entity_kind", "table_semantics"))
                 if (!is.null(x[[field]])) value[[field]] <- x[[field]]
