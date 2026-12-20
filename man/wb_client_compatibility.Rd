@@ -27,7 +27,7 @@ runtime_validation_required (always TRUE).
 }
 \description{
 Checks a direct pack input against a declared table role and columns,
-a model reader signature, a verified space role, a declared vector value kind,
+a model reader signature, a verified space role, a declared vector value kind, an ordinary undirected graph,
 or a matrix policy permitting any verified computed layer.
 Selection requires exactly one eligible output and every alternative ruled
 out. Missing evidence and unsupported policies remain unknown. Execution

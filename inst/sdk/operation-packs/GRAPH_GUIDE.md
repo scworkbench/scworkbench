@@ -78,3 +78,14 @@ under the package root.
 The older GraphPilot integration recipe remains in the source checkout under
 `archive/operation-packs/current_graph_pilot_integration.R` and uses a separately
 installed test fixture.
+
+## Automatic graph input selection
+
+Set `"graph_contract": "ordinary_undirected_auto_v1"` on a graph reference
+input accepting completed staged and retained sources and forbidding bindings.
+This opts into collection selection for unbound, homogeneous ordinary
+undirected graphs. Core checks graph provenance and graph topology without
+materializing edge lists in the client. A directed alternative blocks automatic
+selection because it may require a projection. Pass an explicit reference
+when the analysis depends on such a choice. The runner still checks attributes,
+weights, parameters and node correspondence.

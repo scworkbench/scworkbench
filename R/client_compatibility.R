@@ -106,7 +106,7 @@
 #' Check direct output candidates against a declared input slot
 #'
 #' Checks a direct pack input against a declared table role and columns,
-#' a model reader signature, a verified space role, a declared vector value kind,
+#' a model reader signature, a verified space role, a declared vector value kind, an ordinary undirected graph,
 #' or a matrix policy permitting any verified computed layer.
 #' Selection requires exactly one eligible output and every alternative ruled
 #' out. Missing evidence and unsupported policies remain unknown. Execution
@@ -141,6 +141,7 @@ wb_client_compatibility <- function(bundle, operation, input, candidates, sessio
     decision <- tryCatch({
       ref <- candidates[[label]]
       switch(slot$kind,
+        graph = .wb_compat_graph(bundle, session, ref, slot),
         matrix = .wb_compat_matrix(bundle, session, ref, input, op, slot),
         cell_vector = , cell_vector_family = .wb_compat_vector(bundle, session, ref, input, op, slot),
         model_ref = .wb_compat_model(bundle, session, ref, input, op, slot),

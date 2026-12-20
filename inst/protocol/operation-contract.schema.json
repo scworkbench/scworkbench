@@ -289,6 +289,7 @@
                 "retained_only_v1"
               ]
             },
+            "graph_contract": { "const": "ordinary_undirected_auto_v1" },
             "binding_policy": {
               "enum": [
                 "optional",
