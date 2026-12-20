@@ -15,19 +15,19 @@
       "package": "scwbStatistics",
       "namespace": "scwbstatistics",
       "version": "0.1.10",
-      "source_commit": "af4f9c5510dec3ace1818846d6cb95eb9a01c5a3",
-      "manifest_source_sha256": "ee175fba71a463c023b9df7b48d7e52c92f0b84b30ec068f9c8d32a9f5540916",
-      "manifest_sha256": "edd0044be4c798a7e65df55854365100f41855d230f32a5a90569a13ea44f1bd",
+      "source_commit": "9558ab6ae127a25400b120130979777f8527e7b2",
+      "manifest_source_sha256": "8b56294fc4fd5aadc681a30ba39ec7d450a46843bb96463f71490731ecc3b39a",
+      "manifest_sha256": "f4cc5bbbaed9a2ed9fe133376e817d6480458b13d7fc087e1ef0c6bf7f0a7b34",
       "operation_count": 16
     },
     {
       "package": "scwbGenePrograms",
       "namespace": "scwbgeneprograms",
       "version": "0.1.2",
-      "source_commit": "cdf853b840d21a5b6b6a9a0fa577cd51790bc01b",
-      "manifest_source_sha256": "1d8a9a81ce91db670212c2c88172362b786219f086249aa7ff25bf90e671bbf7",
+      "source_commit": "f9976973c4713d0e052876666a3fb4b0bf0cb060",
+      "manifest_source_sha256": "04fae64df2ca4aa7860c772ce14656e3cf3d87b0f7e6c048c65f877fc3e82e2f",
       "operation_count": 12,
-      "manifest_sha256": "722fd2e8f441ef921cc9910991a2054f54b8e16773017c89e834a3689bafced4"
+      "manifest_sha256": "e6e8fa61bfa43ab0d6e6b2b9daa97c171b6ac66fe322c118e63362ff76bdb003"
     },
     {
       "package": "scwbRNA",
@@ -42,19 +42,19 @@
       "package": "scwbRepresentation",
       "namespace": "scwbrepresentation",
       "version": "0.1.2",
-      "source_commit": "54f0b21599db6e517e12d6106df1ec5aded192e7",
-      "manifest_source_sha256": "878dea621c1bbba7c5fb7912d210aa9b7e239aa1dbf0fc15b46ba37261791184",
+      "source_commit": "4231d2d48a39051c9a29721193719b840b4e4f79",
+      "manifest_source_sha256": "ccafbf897480ca07c9700f1b0dcd1313b480f271d288e8dbd0df7cc1938e73ea",
       "operation_count": 7,
-      "manifest_sha256": "1b7edb71fbf98527a82f6f89c417c63e2cd51271e59528b96d03b76eac3c0e22"
+      "manifest_sha256": "cff194d53a74161205eff95263eea124f2eef44131e3f557a993d1b6db649d39"
     },
     {
       "package": "scwbTrajectory",
       "namespace": "scwbtrajectory",
       "version": "0.1.11",
-      "source_commit": "541eb734fce769c686e2840ad7a13b8b36a3fb8a",
-      "manifest_source_sha256": "09b7ac9e6c807ab368b742510c8e286aa4ff8093686054540042d748c0bf7760",
+      "source_commit": "02a635c91756e0804e0db616f4da0d1bf775fd3b",
+      "manifest_source_sha256": "407f9114f7996efa16ab18e48fa04fb1db8bb09614e755d66f402cd6186caae6",
       "operation_count": 34,
-      "manifest_sha256": "5ec5794009b5161d4ddbc5e95d369f9d005640def3735026d542841455568d38"
+      "manifest_sha256": "a9dd3a4ec5c0d47dfe0ab7eafb0d017b4bb3c852f5e3774c3a24a7ff9c1f911d"
     },
     {
       "package": "scwbLatent",
