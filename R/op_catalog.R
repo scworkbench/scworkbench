@@ -87,6 +87,7 @@
     created_by = inputs$created_by %||% NULL,
     description = inputs$description %||% NULL,
     recipe = inputs$recipe %||% NULL,
+    origin = inputs$origin, parent_set = inputs$parent_set,
     overwrite = inputs$overwrite %||% TRUE,
     promote_manifest = FALSE
   )
@@ -286,6 +287,10 @@
              help = "Optional creator label."),
         list(name = "description", type = "string", default = NULL,
              help = "Human-readable derivation rationale."),
+        list(name = "origin", type = "string", default = NULL,
+             help = "Selection origin (derived, imported, or manual). Defaults to derived for executable selectors."),
+        list(name = "parent_set", type = "string", default = NULL,
+             help = "Existing cell set whose recorded revision is the parent of this edit."),
         list(name = "recipe", type = "list", default = NULL,
              help = "Optional selector recipe stored with the derived cell set."),
         list(name = "overwrite", type = "bool", default = TRUE,

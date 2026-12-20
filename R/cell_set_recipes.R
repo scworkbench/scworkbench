@@ -77,7 +77,7 @@
   }
 
   # Otherwise serialize list/object
-  jsonlite::toJSON(recipe, auto_unbox = TRUE, null = "null")
+  jsonlite::toJSON(recipe, auto_unbox = TRUE, null = "null", digits = 17)
 }
 
 .wb_cell_set_roles <- function() {
@@ -181,15 +181,22 @@
       wb_sel_all = wb_sel_all(x, cell_set = args$cell_set %||% "core", dataset_id = args$dataset_id %||% NULL, bundle = bundle),
       wb_sel_set = wb_sel_set(x, sets = as.character(args$sets %||% character(0)), bundle = bundle),
       wb_sel_meta = {
-        if (!is.null(args$values)) wb_sel_meta(x, col = as.character(args$col)[1], values = args$values, bundle = bundle)
-        else wb_sel_meta(x, col = as.character(args$col)[1], min = args$min %||% NULL, max = args$max %||% NULL, bundle = bundle)
+        if (!is.null(args$values)) wb_sel_meta(x, col = args$col, values = args$values, bundle = bundle)
+        else wb_sel_meta(x, col = args$col, min = args$min %||% NULL, max = args$max %||% NULL, bundle = bundle)
       },
       wb_sel_vector = wb_sel_vector(x, vector_id = as.character(args$vector_id)[1], min = args$min %||% NULL, max = args$max %||% NULL, na.rm = isTRUE(args$na.rm %||% TRUE), bundle = bundle),
       wb_sel_vector_values = wb_sel_vector_values(x, vector_id = as.character(args$vector_id)[1], values = args$values, na.rm = isTRUE(args$na.rm %||% TRUE), bundle = bundle),
       wb_sel_vector_family = wb_sel_vector_family(x, vector_id = as.character(args$vector_id)[1], key = as.character(args$key)[1], min = args$min %||% NULL, max = args$max %||% NULL, na.rm = isTRUE(args$na.rm %||% TRUE), bundle = bundle),
       wb_sel_expr = wb_sel_expr(x, matrix_id = as.character(args$matrix_id)[1], feature_id = as.character(args$feature_id)[1], min = args$min %||% NULL, max = args$max %||% NULL, na.rm = isTRUE(args$na.rm %||% TRUE), bundle = bundle),
       wb_sel_space_box = wb_sel_space_box(x, space_id = as.character(args$space_id)[1], xmin = args$xmin, xmax = args$xmax, ymin = args$ymin, ymax = args$ymax, bundle = bundle),
-      wb_sel_not = wb_sel_not(x, universe = args$universe %||% NULL, bundle = bundle),
+      wb_sel_not = wb_sel_not(x, universe = unlist(args$universe, use.names=FALSE), bundle = bundle),
+      wb_sel_and =, wb_sel_or = {
+        .wb_assert(length(step$parents) == args$n_inputs, "Missing Boolean operands.")
+        parts <- lapply(step$parents, function(p) .wb_selection_verify_cell(bundle, p))
+        if (isTRUE(args$has_universe)) .wb_assert(!is.null(args$universe), "Missing Boolean universe.")
+        fn <- if (sel=="wb_sel_and") wb_sel_and else wb_sel_or
+        do.call(fn,c(list(x=x),parts,list(universe=unlist(args$universe,use.names=FALSE),bundle=bundle)))
+      },
       NULL
     ),
     error = function(e) NULL
@@ -220,9 +227,7 @@
     step <- steps[[i]]
     input_n <- if (is.null(current)) length(wb_cells(bundle, cell_set = "all")) else length(current)
     next_cells <- .wb_replay_selector_step(bundle, current, step)
-    if (is.null(next_cells)) {
-      next_cells <- if (i == length(steps)) final_cells else character(0)
-    }
+    .wb_assert(!is.null(next_cells), "Cannot verify selector step.")
     output_n <- length(next_cells)
     src <- .wb_cell_set_step_source(step)
     args <- step$args %||% list()
@@ -273,6 +278,8 @@
 #' @param status Optional lifecycle status for the cell set.
 #'
 #' @return Invisible list summary: cell_set, n_written, recipe_stored (TRUE/FALSE).
+#' @param origin Selection origin. Executable selectors imply derived. Manual membership records the author. Imported membership requires an explicit source.
+#' @param parent_set Optional registered parent. For a replacement the current revision is the default parent.
 #' @export
 wb_cell_set_define <- function(bundle,
                                cell_set,
@@ -284,7 +291,7 @@ wb_cell_set_define <- function(bundle,
                                store_recipe = TRUE,
                                recipe = NULL,
                                role = NULL,
-                               status = NULL) {
+                               status = NULL, origin = NULL, parent_set = NULL) {
 
   .wb_assert(inherits(bundle, "scworkbench_bundle"), "bundle must be scworkbench_bundle")
   cell_set <- .wb_normalize_cell_set(cell_set)
@@ -295,55 +302,65 @@ wb_cell_set_define <- function(bundle,
   cell_ids <- cell_ids[nzchar(cell_ids)]
   .wb_assert(length(cell_ids) > 0, "cells empty after cleaning")
 
-  # 1) Persist membership
-  mem_res <- NULL
-  if (isTRUE(overwrite)) {
-    # Replace: set becomes exactly these cells
-    mem_res <- wb_cell_set_replace(
-      bundle      = bundle,
-      cell_set    = cell_set,
-      cell_ids    = cell_ids,
-      source      = source,
-      created_by  = created_by,
-      description = description,
-      strict      = TRUE
-    )
-  } else {
-    # Add/union: keep existing members, add these cells
-    mem_res <- wb_cell_set_add(
-      bundle      = bundle,
-      cell_set    = cell_set,
-      cell_ids    = cell_ids,
-      source      = source,
-      created_by  = created_by,
-      description = description
-    )
-  }
-
-  # 2) Persist recipe (optional)
-  recipe_stored <- FALSE
-  if (isTRUE(store_recipe)) {
-    rec <- recipe %||% .wb_extract_recipe_from_cells(cells)
-    rec_json <- .wb_recipe_to_json(rec)
-
-    if (!is.null(rec_json) && nzchar(rec_json)) {
-      created_at <- .wb_now_sqlite()
-      .wb_cell_set_recipe_row_upsert(
-        bundle = bundle,
-        cell_set = cell_set,
-        recipe_json = rec_json,
-        created_at = created_at,
-        created_by = created_by,
-        source = source,
+  rec <- recipe %||% .wb_extract_recipe_from_cells(cells)
+  parent_set <- if (!is.null(parent_set)) .wb_normalize_cell_set(parent_set)
+  final_ids <- if (isTRUE(overwrite)) cell_ids else union(wb_cells(bundle,cell_set),cell_ids)
+  selection <- .wb_selection_prepare(bundle,cell_set,final_ids,origin=origin,
+    recipe=rec,parent_set=parent_set,created_by=created_by,description=description,
+    source_id=source)
+  created_by <- selection$created_by
+  .wb_selection_tx(bundle$con, {
+    # 1) Persist membership
+    mem_res <- NULL
+    if (isTRUE(overwrite)) {
+      # Replace: set becomes exactly these cells
+      mem_res <- .wb_cell_set_replace(
+        bundle      = bundle,
+        cell_set    = cell_set,
+        cell_ids    = cell_ids,
+        selection   = selection,
+        source      = source,
+        created_by  = created_by,
         description = description,
-        role = role,
-        status = status
+        strict      = TRUE
       )
-
-      recipe_stored <- TRUE
+    } else {
+      # Add/union: keep existing members, add these cells
+      mem_res <- .wb_cell_set_add(
+        bundle      = bundle,
+        cell_set    = cell_set,
+        cell_ids    = cell_ids,
+        selection   = selection,
+        source      = source,
+        created_by  = created_by,
+        description = description
+      )
     }
-  }
 
+    # 2) Persist recipe (optional)
+    recipe_stored <- FALSE
+    if (isTRUE(store_recipe)) {
+      rec_json <- .wb_recipe_to_json(rec)
+
+      if (!is.null(rec_json) && nzchar(rec_json)) {
+        created_at <- .wb_now_sqlite()
+        .wb_cell_set_recipe_row_upsert(
+          bundle = bundle,
+          cell_set = cell_set,
+          recipe_json = rec_json,
+          created_at = created_at,
+          created_by = created_by,
+          source = source,
+          description = description,
+          role = role,
+          status = status
+        )
+
+        recipe_stored <- TRUE
+      }
+    }
+
+  })
   # Normalize output summary
   n_written <- mem_res$n_written %||% mem_res$n_added %||% mem_res$n %||% length(cell_ids)
 
@@ -383,6 +400,8 @@ wb_cell_set_define <- function(bundle,
 #' @return Standard op-style result with `outputs$manifest` and
 #'   `outputs$rule_table`, plus optional `promoted` when
 #'   `promote_manifest=TRUE`.
+#' @param origin Selection origin. Executable selectors imply derived. Manual membership records the author. Imported membership requires an explicit source.
+#' @param parent_set Optional registered parent. For a replacement the current revision is the default parent.
 #' @export
 wb_cell_set_derive <- function(bundle,
                                cell_set,
@@ -394,7 +413,7 @@ wb_cell_set_derive <- function(bundle,
                                description = NULL,
                                recipe = NULL,
                                overwrite = TRUE,
-                               promote_manifest = FALSE) {
+                               promote_manifest = FALSE, origin = NULL, parent_set = NULL) {
   .wb_assert(inherits(bundle, "scworkbench_bundle"), "bundle must be scworkbench_bundle")
   cell_set <- .wb_normalize_cell_set(cell_set)
   role <- as.character(role %||% "analysis_universe")[1]
@@ -407,6 +426,7 @@ wb_cell_set_derive <- function(bundle,
   .wb_assert(length(cell_ids) > 0L, "cells empty after cleaning")
 
   rec <- recipe %||% .wb_extract_recipe_from_cells(cells)
+  rec <- .wb_selection_parse(rec)
   rec_json <- .wb_recipe_to_json(rec)
   recipe_available <- !is.null(rec_json) && nzchar(rec_json)
   if (!recipe_available) {
@@ -447,8 +467,10 @@ wb_cell_set_derive <- function(bundle,
     store_recipe = TRUE,
     recipe = rec,
     role = role,
-    status = status
+    status = status, origin = origin, parent_set = parent_set
   )
+  revision <- .wb_selection_head(bundle, cell_set)
+  created_by <- revision$created_by
   created_at <- .wb_now_sqlite()
   recipe_row <- wb_get_cell_set_recipe(bundle, cell_set = cell_set, parse = FALSE)
   if (nrow(recipe_row)) created_at <- as.character(recipe_row$created_at[1])
@@ -464,6 +486,8 @@ wb_cell_set_derive <- function(bundle,
     created_by = as.character(created_by %||% "")[1],
     created_at = created_at,
     description = as.character(description %||% "")[1],
+    origin = revision$origin, verified = as.logical(revision$verified),
+    revision = revision$revision, parent = revision$parent,
     recipe_available = isTRUE(recipe_available),
     recipe_json = as.character(rec_json %||% "")[1],
     source_kind = source_kind,
@@ -507,7 +531,7 @@ wb_cell_set_derive <- function(bundle,
         cell_set = cell_set,
         effective_n = length(cell_ids),
         parents = character(0),
-        provenance_refs = list(),
+        provenance_refs = jsonlite::fromJSON(revision$references_json,simplifyVector=FALSE),
         user_inputs = list(target_cell_set = cell_set, role = role, status = status),
         symbolic_inputs = list(),
         execution_inputs = list(effective_n = length(cell_ids), resolved = list())

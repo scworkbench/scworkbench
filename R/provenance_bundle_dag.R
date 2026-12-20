@@ -933,7 +933,27 @@ wb_prov_bundle_dag <- function(bundle,
   # existing sealed input reference is the dependency; do not fabricate a
   # producer-output row or violate same-snapshot prov_run_edges constraints.
   if (nrow(runs)) for (i in seq_len(nrow(runs))) {
-    refs <- .wb_dag_collect_refs(.wb_prov_json_read(runs$inputs_json[[i]]))
+    recorded <- .wb_prov_json_read(runs$inputs_json[[i]])
+    for (selection in recorded$selection_bindings) {
+      to <- paste0("run:",runs$run_id[[i]])
+      for (part in selection$lineage) {
+        id <- paste0("selection:",part$revision)
+        ni <- ni+1L
+        nodes[[ni]] <- .wb_prov_bundle_node(id=id,node_type="selection",
+          label=part$name,status=part$origin,entity_id=part$revision)
+        ei <- ei+1L
+        edges[[ei]] <- .wb_prov_bundle_edge(from=id,to=to,
+          edge_type=if (startsWith(to,"run:")) "CONSUMES" else "REVISION_OF",
+          label=selection$binding,binding=selection$binding,run_id=runs$run_id[[i]])
+        for (artifact in part$artifacts) {
+          ei <- ei+1L
+          edges[[ei]] <- .wb_prov_bundle_edge(from=paste0("artifact:",artifact),
+            to=id,edge_type="DERIVED_FROM",label="selection source",artifact_id=artifact)
+        }
+        to <- id
+      }
+    }
+    refs <- .wb_dag_collect_refs(recorded)
     refs <- refs[refs$ref_type == "native_intake",,drop=FALSE]
     if (!nrow(refs)) next
     for (j in seq_len(nrow(refs))) {

@@ -433,7 +433,7 @@ wb_sel_and <- function(x, ..., universe = NULL, bundle = NULL) {
     cell_ids = out,
     bundle   = b,
     recipe_from = x,
-    step = list(sel="wb_sel_and", args=list(n_inputs=length(sets))),
+    step = list(sel="wb_sel_and", args=list(n_inputs=length(sets), has_universe=!is.null(universe), universe=as.character(universe))),
     parents = if (length(parent_recipes)) parent_recipes else NULL
   )
 }
@@ -463,7 +463,7 @@ wb_sel_or <- function(x, ..., universe = NULL, bundle = NULL) {
     cell_ids = out,
     bundle   = b,
     recipe_from = x,
-    step = list(sel="wb_sel_or", args=list(n_inputs=length(sets), has_universe=!is.null(universe))),
+    step = list(sel="wb_sel_or", args=list(n_inputs=length(sets), has_universe=!is.null(universe), universe=if (!is.null(universe)) as.character(universe))),
     parents = if (length(parent_recipes)) parent_recipes else NULL
   )
 }
@@ -489,7 +489,7 @@ wb_sel_not <- function(x, universe = NULL, bundle = NULL) {
     cell_ids = out,
     bundle   = b,
     recipe_from = x,
-    step = list(sel="wb_sel_not", args=list(has_universe = !is.null(universe)))
+    step = list(sel="wb_sel_not", args=list(has_universe = !is.null(universe), universe=if (!is.null(universe)) as.character(universe)))
   )
 }
 

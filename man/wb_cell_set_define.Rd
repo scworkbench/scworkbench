@@ -15,10 +15,16 @@ wb_cell_set_define(
   store_recipe = TRUE,
   recipe = NULL,
   role = NULL,
-  status = NULL
+  status = NULL,
+  origin = NULL,
+  parent_set = NULL
 )
 }
 \arguments{
+\item{origin}{Selection origin. Executable selectors imply derived. Manual membership records the author. Imported membership requires an explicit source.}
+
+\item{parent_set}{Optional registered parent. For a replacement the current revision is the default parent.}
+
 \item{bundle}{scworkbench bundle handle}
 
 \item{cell_set}{Target set name. Accepts "set:foo" or "foo" (auto-prefixes to "set:foo").}

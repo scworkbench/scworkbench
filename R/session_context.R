@@ -418,6 +418,8 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
       (!is.null(inputs[["cell_ids"]]) || !identical(inputs[["cell_set"]] %||% "all", "all")))
     .wb_operation_pack_v3_error("PRIMITIVE_CELL_SELECTION_FORBIDDEN",
       "This operation declares no cell axis; explicit cell selection is unsupported.", "resolution")
+  selection_expansion <- .wb_expand_feature_refs(session$staging_bundle %||% bundle, op_name, inputs)
+  inputs <- selection_expansion$inputs
   validated <- .wb_validate_op_inputs_contract(op_name = op_name, inputs = inputs, session = session)
   inputs <- validated$inputs
   graph_definition <- (.wb_operation_pack_registry$operations[[op_name]] %||% list())$definition
@@ -563,6 +565,11 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
     effective_cells = effective_cells
   )
 
+  for (ref in selection_expansion$refs) {
+    .wb_assert(any(vapply(resolved, function(x) identical(x$kind,"matrix") &&
+      identical(x$matrix_id,ref$matrix_id),logical(1))),
+      "The registered selection requires its owning matrix.")
+  }
   runner <- op$runner
   .wb_assert(is.function(runner), paste0("No runner registered for op: ", op_name))
   work_bundle$pybench_session_binding <- list(
@@ -656,6 +663,8 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
     run_inputs$primitive_source_occurrences <- res$primitive_source_occurrences
   if (length(res$registry_dependencies %||% list()))
     run_inputs$registry_dependencies <- res$registry_dependencies
+  run_inputs <- .wb_selection_inputs(work_bundle, run_inputs, inputs, resolved,
+    graph_operation, selection_expansion$refs)
   if (!is.null(.wb_operation_pack_registry$operations[[op_name]]$definition$current_definition))
     run_inputs$operation_pack_registry_requests <- unname(lapply(res$operation_pack_registry_requests %||% list(),
       function(x) x[c("output_name", "request_kind", "family_identity")]))

@@ -10,10 +10,13 @@ wb_feature_set_import_table(
   table,
   created_by = NULL,
   strict = FALSE,
-  is_readonly = TRUE
+  is_readonly = TRUE,
+  source_content_sha256 = NULL
 )
 }
 \arguments{
+\item{source_content_sha256}{Optional SHA-256 identity of the external source. Import helpers hash their input when omitted.}
+
 \item{bundle}{Open \code{scworkbench_bundle}.}
 
 \item{matrix_id}{Target matrix id.}
