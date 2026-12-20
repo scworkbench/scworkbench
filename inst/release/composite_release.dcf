@@ -7,10 +7,10 @@ PyBenchRepository: https://github.com/scworkbench/pybench.git
 ProtocolVersion: 2
 ProtocolSHA256: d5e80b58e4f18b37d0e906e7dac127fd17fbb88ea56dd83926406691303b655b
 DistributionSchemaVersion: scworkbench.distribution.v1
-DistributionSHA256: 47ad560b0fd289398369338ae385b05d22f1963b01a48f623aaf476f8284e8fb
+DistributionSHA256: 465c5a3fb4582361fe9f3d5f62cd376d8821059157999047eb50880c45f34ae1
 DistributionPackCount: 9
-DistributionPackedOperationCount: 97
-DistributionTotalOperationCount: 102
+DistributionPackedOperationCount: 98
+DistributionTotalOperationCount: 103
 BaseImage: docker.io/bioconductor/bioconductor_docker
 BaseImageDigestAMD64: sha256:41ed449aa2181f330cdc8d0499a11a7435b04827ff926dc141584a34f65a12cb
 RVersion: 4.5.2
