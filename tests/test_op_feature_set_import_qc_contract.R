@@ -45,6 +45,9 @@ test_op_feature_set_import_qc_contract <- function(bundle_dir) {
     notes = "test feature-set import"
   )
   s <- r1$session
+  imported <- r1$run$inputs$scientific_arguments$source_path
+  stopifnot(identical(imported$source$sha256, digest::digest(file = src, algo = "sha256")),
+    identical(imported$source$format, "rds"), length(imported$entities) == 3L)
   manifest <- r1$run$outputs$import_manifest
   stopifnot(inherits(manifest, "wb_primitive"))
   stopifnot(identical(as.character(manifest$table_type), "feature_set_import_manifest"))

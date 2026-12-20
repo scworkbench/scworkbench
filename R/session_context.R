@@ -26,6 +26,7 @@
       optional_requires = x$optional_requires %||% list(),
       produces = produces,
       runner = x$runner,
+      scientific_arguments = x$scientific_arguments,
       promotable = x$promotable %||% character(0),
       replay_equivalence = replay_equivalence,
       coverage = x$coverage %||% list(),
@@ -597,12 +598,15 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
     completed_operation <- FALSE
     on.exit(if (!isTRUE(completed_operation)) invisible(NULL), add = TRUE)
   }
+  # Keep the caller's literal form for replay. Only the callback receives
+  # the normalized object required by its parameter schema.
+  callback_inputs <- .wb_scientific_callback_inputs(op$scientific_arguments, inputs)
   res <- .wb_with_mutation_context(
     bundle = work_bundle,
     route = "session_execution",
     run_id = planned_run_id,
     op_name = op_name,
-    code = runner(bundle = work_bundle, resolved = resolved, effective_cells = effective_cells, inputs = inputs)
+    code = runner(bundle = work_bundle, resolved = resolved, effective_cells = effective_cells, inputs = callback_inputs)
   )
   if (!is.null(session$durable)) .wb_session_phase(session, "validating")
   res <- .wb_assert_op_result(op_name, res)
@@ -641,6 +645,11 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
       res$operation_pack_registry_requests %||% list()
   )
 
+  if (length(op$scientific_arguments)) {
+    scientific <- .wb_scientific_records(op$scientific_arguments, work_bundle,
+      inputs, callback_inputs, resolved, effective_cells, res)
+    if (length(scientific)) run_inputs$scientific_arguments <- scientific
+  }
   if (!is.null(res$primitive_input_references))
     run_inputs$primitive_input_references <- res$primitive_input_references
   if (!is.null(res$primitive_source_occurrences))

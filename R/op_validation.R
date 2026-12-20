@@ -234,7 +234,16 @@
       canonical[[nm]] <- .wb_validate_param_value(p$default, p, op_name)
       canonical_params[[nm]] <- canonical[[nm]]
     } else if (supplied) {
-      canonical[[nm]] <- .wb_validate_param_value(canonical[[nm]], p, op_name)
+      spec <- op$scientific_arguments[[nm]]
+      value <- canonical[[nm]]
+      canonical[[nm]] <- if (identical(spec$role, "feature_groups")) {
+        .wb_scientific_groups(value, nm)
+      } else if (identical(spec$role, "label_mapping")) {
+        .wb_scientific_mapping(value, nm)
+      } else if (identical(spec$role, "endpoint")) {
+        .wb_check_endpoint(value, canonical[[spec$alternative]], nm)
+        value
+      } else .wb_validate_param_value(value, p, op_name)
       canonical_params[[nm]] <- canonical[[nm]]
     } else {
       canonical[[nm]] <- NULL

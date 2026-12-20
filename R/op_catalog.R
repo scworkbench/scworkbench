@@ -136,6 +136,10 @@
       ),
       promotable = c("import_summary", "import_manifest", "rejected_sets"),
       runner = .wb_runner_feature_set_import,
+      scientific_arguments = list(source_path = list(role = "external_file",
+        scope = "matrix", forms = c("GMT", "RDS", "CSV"), required = TRUE,
+        origin = "imported", schema = list(type = "string"),
+        help = "Imports feature memberships. Replay needs matching file contents and parser settings.")),
       inputs = list(
         matrix = list(required = TRUE, kind = "matrix")
       ),

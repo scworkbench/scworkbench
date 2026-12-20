@@ -241,8 +241,26 @@ wb_op_feature_set_import <- function(bundle,
   organism <- organism %||% species
   valid <- wb_feature_ids(bundle, matrix_id = matrix_id)
 
+  # Hash and parse the same private snapshot even if a caller replaces the
+  # file at its original path while the import is running.
+  parsed_path <- source_path
+  source_identity <- NULL
+  if (is.null(table) && is.null(sets) && !is.null(source_path)) {
+    .wb_assert(length(source_path) == 1L && file.exists(source_path) &&
+      !dir.exists(source_path), "source_path does not exist or is not a file.")
+    ext <- tolower(tools::file_ext(source_path))
+    parsed_path <- tempfile("feature-library-", fileext = paste0(".", ext))
+    on.exit(unlink(parsed_path), add = TRUE)
+    .wb_assert(file.copy(source_path, parsed_path), "Could not snapshot the input library.")
+    format <- tolower(source_format %||% "auto")
+    if (format == "auto") format <- if (ext %in% c("gmt", "rds")) ext else "table"
+    source_identity <- list(path = as.character(source_path),
+      sha256 = digest::digest(file = parsed_path, algo = "sha256"),
+      format = format, set_id_col = set_id_col, set_name_col = set_name_col,
+      gene_col = gene_col, description_col = description_col)
+  }
   tab <- .wb_fset_parse_source(
-    source_path = source_path,
+    source_path = parsed_path,
     source_format = source_format,
     table = table,
     sets = sets,
@@ -305,7 +323,8 @@ wb_op_feature_set_import <- function(bundle,
         n_genes_mapped_to_bundle = length(genes_mapped),
         split_by_collection = isTRUE(split_by_collection)
       )
-      wb_feature_set_replace(
+      recipe$source_identity <- source_identity
+      replace_args <- list(
         bundle = bundle,
         feature_set = sid,
         matrix_id = matrix_id,
@@ -321,6 +340,9 @@ wb_op_feature_set_import <- function(bundle,
         recipe = recipe,
         is_readonly = is_readonly
       )
+      if ("source_content_sha256" %in% names(formals(wb_feature_set_replace)))
+        replace_args$source_content_sha256 <- source_identity$sha256
+      do.call(wb_feature_set_replace, replace_args)
       imported_n <- imported_n + 1L
     }
 
@@ -401,6 +423,7 @@ wb_op_feature_set_import <- function(bundle,
       namespace = namespace,
       source_path = as.character(source_path %||% "")[1],
       source_format = source_format,
+      source_identity = source_identity,
       imported_sets = imported_n,
       rejected_sets = rejected_n,
       skipped_sets = skipped_n,

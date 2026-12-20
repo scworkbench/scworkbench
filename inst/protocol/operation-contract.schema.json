@@ -3792,6 +3792,41 @@
                   "list"
                 ]
               },
+              "scientific": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "role",
+                  "scope"
+                ],
+                "properties": {
+                  "role": {
+                    "enum": [
+                      "feature_groups",
+                      "feature_selection",
+                      "label_mapping",
+                      "feature_pairs",
+                      "rank_windows"
+                    ]
+                  },
+                  "scope": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "column_parameter": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "weights_input": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "result": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
               "help": {
                 "type": "string",
                 "minLength": 1

@@ -69,6 +69,7 @@
     if (!is.null(x$method)) rec$method <- x$method
     if (!is.null(x$source_pack)) rec$source_pack <- x$source_pack
     if (!is.null(x$definition_sha256)) rec$operation_definition_sha256 <- x$definition_sha256
+    if (length(x$scientific_arguments)) rec$scientific_arguments <- x$scientific_arguments
     rec
   })
 }
@@ -93,6 +94,10 @@ wb_list_ops <- function() {
 #'
 #' @return A JSON-serializable interface list containing title, intent, typed
 #'   inputs, parameters, declared primitive outputs, and chunking metadata.
+#'   When present, `scientific_arguments` is keyed by parameter name and
+#'   describes accepted forms, scope, origin and nested dependencies. Inspect
+#'   the retained run with [wb_prov_run_details()] under
+#'   `run$inputs$scientific_arguments` for what actually matched.
 #'   A pack may provide a `method` list of scientific notes, named capabilities
 #'   and an installed example filename. Omitted metadata means unknown support.
 #' @export

@@ -14,6 +14,10 @@ wb_op_interface(op_name, bundle = NULL)
 \value{
 A JSON-serializable interface list containing title, intent, typed
 inputs, parameters, declared primitive outputs, and chunking metadata.
+When present, \code{scientific_arguments} is keyed by parameter name and
+describes accepted forms, scope, origin and nested dependencies. Inspect
+the retained run with \code{\link[=wb_prov_run_details]{wb_prov_run_details()}} under
+\code{run$inputs$scientific_arguments} for what actually matched.
 A pack may provide a \code{method} list of scientific notes, named capabilities
 and an installed example filename. Omitted metadata means unknown support.
 }

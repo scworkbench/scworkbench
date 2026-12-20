@@ -584,6 +584,7 @@
 
 .wb_operation_pack_v3_endpoint_selector <- function(endpoint, top_level,
     parameter_path) {
+  .wb_check_endpoint(endpoint, top_level, parameter_path)
   if (is.list(endpoint) && !is.null(endpoint$x) && !is.null(endpoint$y)) {
     coordinates <- suppressWarnings(as.numeric(c(endpoint$x, endpoint$y)))
     if (length(coordinates) != 2L || any(!is.finite(coordinates)))

@@ -505,6 +505,8 @@
     definition <- .wb_operation_pack_v2_catalog_definition(op)
     definition$method <- methods[[op$qualified_name]]
     definition$current_definition <- op
+    declarations <- .wb_scientific_contracts(op)
+    if (length(declarations)) definition$scientific_arguments <- declarations
     definition$replay_equivalence <- op$replay_equivalence
     # A table summary of reference spaces consumes their complete axes.
     # An explicit session selection cannot restrict those reference inputs.
