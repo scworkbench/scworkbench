@@ -53,6 +53,16 @@
         v <- suppressWarnings(as.numeric(df$value_num))
         bad <- is.na(v) & !is.na(df$label) & nzchar(as.character(df$label))
         if (any(bad)) v[bad] <- suppressWarnings(as.numeric(df$label[bad]))
+        # Verified labels carry the exact primitive spelling (including -0,
+        # which SQLite REAL may normalize). Preserve legacy numeric decoding
+        # and its historical hash for unattested objects.
+        if (attested) {
+          present <- !is.na(df$label)
+          v <- .wb_cell_vector_text(v, inferred_type)
+          v[present] <- df$label[present]
+        } else {
+          v <- as.character(v)
+        }
       } else {
         v <- as.character(df$label)
       }

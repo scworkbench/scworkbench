@@ -131,3 +131,42 @@ test_object_primitive_family_durable_roundtrip_contract <- function() {
 
   TRUE
 }
+
+test_continuous_cell_vector_precision_contract <- function() {
+  values <- c(0, -0.0, 1, 1 + .Machine$double.eps, pi, -pi,
+              5e-324, .Machine$double.xmin, .Machine$double.xmax,
+              0.049999999999999996, 0.05000000000000001, NA_real_)
+  cells <- sprintf("cell%02d", seq_along(values))
+  bytes <- function(x) writeBin(as.numeric(x), raw(), size = 8L)
+  primitive <- wb_prim_cell_vector(stats::setNames(values, cells), "continuous")
+  stable <- stats::setNames(c(1.5, 0.1, 0, NA_real_), cells[1:4])
+  labels <- c(a = "001", b = "1.00", c = NA_character_, d = "unassigned")
+  stopifnot(
+    identical(bytes(primitive$value), bytes(values)),
+    identical(primitive$cell_id, cells),
+    is.na(tail(primitive$value, 1L)),
+    identical(wb_prim_cell_vector(stable, "continuous")$value, as.character(stable)),
+    identical(wb_prim_cell_vector(labels)$value, as.character(labels)),
+    identical(wb_prim_cell_vector(stats::setNames(values, cells))$value,
+              as.character(values))
+  )
+
+  root <- tempfile("scwb_continuous_vector_")
+  b <- wb_init_bundle(root)
+  on.exit({
+    try(wb_close_bundle(b), silent = TRUE)
+    unlink(root, recursive = TRUE, force = TRUE)
+  }, add = TRUE)
+  wb_define_cells(b, cells)
+  run <- wb_new_run("metadata_cell_vector",
+    inputs = list(cell_set = "all", parents = character(), user_inputs = list()),
+    params = list(value_type = "continuous"), outputs = list(vector = primitive))
+  result <- wb_promote_analysis(b, stats::setNames(list(run), run$run_id),
+    run$run_id, outputs = "vector", fail_fast = TRUE, created_by = "precision-test")
+  id <- result$promoted$artifact_id[[1L]]
+  wb_close_bundle(b)
+  b <- wb_open_bundle(root, read_only = TRUE)
+  restored <- wb_art_load(b, id, expected_kind = "cell_vector")
+  stopifnot(identical(primitive, restored), identical(bytes(restored$value), bytes(values)))
+  TRUE
+}

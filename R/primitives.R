@@ -121,7 +121,24 @@ wb_prim_space_2d <- function(space_id) {
 }
 
 
+# Keep existing identity-bearing text where it already round-trips. The historical
+# as.character(double) format can collapse adjacent pseudotimes into false ties.
+.wb_cell_vector_text <- function(x, value_type) {
+  text <- as.character(x)
+  if (!identical(value_type, "continuous") || !is.double(x) || !is.numeric(x))
+    return(text)
+  value <- as.double(x)
+  restored <- suppressWarnings(as.numeric(text))
+  repair <- is.finite(value) & (is.na(restored) | restored != value |
+    (value == 0 & 1 / value < 0))
+  if (any(repair)) text[repair] <- sprintf("%.17g", value[repair])
+  text
+}
+
 #' Create a `cell_vector` Primitive
+#'
+#' Continuous doubles use round-trip decimal text. Existing labels are kept
+#' when they already preserve the value. Categorical labels are unchanged.
 #'
 #' @param x Named atomic vector. Names must be canonical cell ids.
 #' @param value_type Semantic value type, such as `"categorical"` or
@@ -138,7 +155,7 @@ wb_prim_cell_vector <- function(x, value_type = "categorical", meta = list()) {
   payload <- list(
     kind = "cell_vector",
     cell_id = as.character(names(x)),
-    value = as.character(x),
+    value = .wb_cell_vector_text(x, as.character(value_type)),
     value_type = as.character(value_type)
   )
   # Preserve the historical no-metadata object shape and identity. A non-empty

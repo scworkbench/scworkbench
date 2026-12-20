@@ -19,5 +19,6 @@ representation is restored after durable promotion.}
 A \code{wb_primitive} of kind \code{cell_vector}.
 }
 \description{
-Create a \code{cell_vector} Primitive
+Continuous doubles use round-trip decimal text. Existing labels are kept
+when they already preserve the value. Categorical labels are unchanged.
 }
