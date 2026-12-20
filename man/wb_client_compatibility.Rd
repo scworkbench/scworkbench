@@ -26,10 +26,9 @@ selected candidate name or NULL, per-candidate checks and reasons, and
 runtime_validation_required (always TRUE).
 }
 \description{
-Checks a single reference-only observation table slot with a completed
-producer policy. Other contracts, inaccessible references and missing
-evidence remain unknown. Selection requires exactly one compatible output
-and all others incompatible. The result is limited to declared table role
-and column eligibility. Actual execution must still validate provenance,
-values, axes, parameters and relationships to other inputs.
+Checks a direct pack input against a declared table role and columns,
+a model reader signature, or a registered space with a verified output role.
+Selection requires exactly one eligible output and every alternative ruled
+out. Missing evidence and unsupported policies remain unknown. Execution
+still validates provenance, values, axes, parameters and related inputs.
 }

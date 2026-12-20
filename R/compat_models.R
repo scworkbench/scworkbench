@@ -59,16 +59,3 @@
   if (sum(matches) != 1L) return(unknown("Multiple matching model reader policies"))
   .wb_compat_result("compatible", paste("Declared model signature matches",engine,type))
 }
-
-# Assemble the ordinary completed-invocation binding for the selected output.
-.wb_compat_validate_staged <- function(source, session, ref, input, table_preflight = NULL) {
-  run <- source$run
-  stage <- session$staging_bundle
-  binding <- list(session_id = session$session_id, run_id = run$run_id,
-    operation = run$op_name, source_schema = run$operation_pack$schema_version,
-    params = run$params, inputs = run$inputs, source_pack = run$operation_pack,
-    output = ref$output)
-  stage$pybench_session_binding <- list(session_id = session$session_id,
-    source_runs = stats::setNames(list(binding), input))
-  .wb_completed_invocation_source(stage, input, source$value, table_preflight)
-}

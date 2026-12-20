@@ -36,14 +36,16 @@
        checks = checks, runtime_validation_required = TRUE)
 }
 
-.wb_compat_value <- function(bundle, session, ref, input, table_preflight = NULL) {
+# Resolve the reference once per candidate. For a registered space, storage
+# alone cannot distinguish space from space_2d. Check its output binding.
+.wb_compat_source <- function(bundle, session, ref) {
   if (inherits(ref, "wb_entity_ref") && ref$entity_kind %in% c("matrix", "space")) {
     ref <- .wb_capsule_normalize_ref(ref, "candidate")
     life <- wb_entity_lifecycle(bundle, ref$entity_kind, ref$entity_id)
     if (any(life$lifecycle_state != "current")) return(NULL)
     info <- if (ref$entity_kind == "space") wb_space_info(bundle, ref$entity_id) else
       wb_matrix_info(bundle, ref$entity_id)
-    if (nrow(info) == 1L) return(list(kind = ref$entity_kind))
+    if (nrow(info) == 1L) return(list(kind = ref$entity_kind, info = info))
     return(NULL)
   }
   if (!is.list(ref) || anyDuplicated(names(ref)) || !.wb_compat_text(ref[["output"]]))
@@ -56,18 +58,7 @@
     run <- .wb_get_run(session, ref$run_id)
     value <- run$outputs[[ref$output]]
     if (!.wb_is_primitive(value)) return(NULL)
-    if (!identical(value$kind, "obs_table")) return(list(kind = value$kind))
-    # Reuse the same completed invocation validation as the input reader.
-    stage <- session$staging_bundle
-    binding <- list(session_id = session$session_id, run_id = run$run_id,
-      operation = run$op_name, source_schema = run$operation_pack$schema_version,
-      params = run$params, inputs = run$inputs, source_pack = run$operation_pack,
-      output = ref$output)
-    stage$pybench_session_binding <- list(session_id = session$session_id,
-      source_runs = stats::setNames(list(binding), input))
-    verified <- .wb_completed_invocation_source(stage, input, value, table_preflight)
-    if (is.null(verified)) return(NULL)
-    return(value)
+    return(list(kind = value$kind, value = value, run = run))
   }
   if (!.wb_is_ref_artifact(ref) || !.wb_compat_text(ref[["artifact_id"]]) ||
       !identical(ref, wb_ref_artifact(ref$artifact_id, ref$output))) return(NULL)
@@ -78,8 +69,33 @@
   producer <- .wb_certificate_producer(bundle$con, "artifact", id)
   if (!identical(producer$status, "available") ||
       !identical(producer$output$output_name, ref$output)) return(NULL)
-  kind <- producer$output$primitive_kind
+  list(kind = producer$output$primitive_kind, producer = producer)
+}
+
+# Assemble the ordinary completed-invocation binding for the selected output.
+.wb_compat_validate_staged <- function(source, session, ref, input, table_preflight = NULL) {
+  run <- source$run
+  stage <- session$staging_bundle
+  binding <- list(session_id = session$session_id, run_id = run$run_id,
+    operation = run$op_name, source_schema = run$operation_pack$schema_version,
+    params = run$params, inputs = run$inputs, source_pack = run$operation_pack,
+    output = ref$output)
+  stage$pybench_session_binding <- list(session_id = session$session_id,
+    source_runs = stats::setNames(list(binding), input))
+  .wb_completed_invocation_source(stage, input, source$value, table_preflight)
+}
+
+.wb_compat_value <- function(bundle, session, ref, input, table_preflight = NULL) {
+  source <- .wb_compat_source(bundle, session, ref)
+  if (is.null(source)) return(NULL)
+  kind <- source$kind
   if (!identical(kind, "obs_table")) return(list(kind = kind))
+  if (!is.null(source$run)) {
+    if (is.null(.wb_compat_validate_staged(source, session, ref, input, table_preflight)))
+      return(NULL)
+    return(source$value)
+  }
+  id <- ref$artifact_id
   info <- wb_art_table_info(bundle, id)
   storage <- .wb_art_table_query_storage(bundle, info)
   if (is.null(storage)) return(NULL)
@@ -89,12 +105,11 @@
 
 #' Check direct output candidates against a declared input slot
 #'
-#' Checks a single reference-only observation table slot with a completed
-#' producer policy. Other contracts, inaccessible references and missing
-#' evidence remain unknown. Selection requires exactly one compatible output
-#' and all others incompatible. The result is limited to declared table role
-#' and column eligibility. Actual execution must still validate provenance,
-#' values, axes, parameters and relationships to other inputs.
+#' Checks a direct pack input against a declared table role and columns,
+#' a model reader signature, or a registered space with a verified output role.
+#' Selection requires exactly one eligible output and every alternative ruled
+#' out. Missing evidence and unsupported policies remain unknown. Execution
+#' still validates provenance, values, axes, parameters and related inputs.
 #'
 #' @param bundle Open bundle owning these references.
 #' @param operation Qualified name of an activated pack operation.
@@ -118,12 +133,18 @@ wb_client_compatibility <- function(bundle, operation, input, candidates, sessio
   op <- .wb_operation_pack_registry$operations[[operation]]$definition$current_definition
   slots <- Filter(function(x) identical(x$name, input), op$inputs)
   .wb_assert(length(slots) == 1L, "Choose an activated pack operation and an exact direct input.")
+  slot <- slots[[1L]]
   # Keep at most one producer for this synchronous call only.
   table_preflight <- new.env(parent = emptyenv())
   checks <- lapply(names(candidates), function(label) {
     decision <- tryCatch({
-      value <- .wb_compat_value(bundle, session, candidates[[label]], input, table_preflight)
-      .wb_compat_slot(slots[[1L]], value)
+      ref <- candidates[[label]]
+      switch(slot$kind,
+        model_ref = .wb_compat_model(bundle, session, ref, input, op, slot),
+        space = , space_2d = .wb_compat_space(bundle, session, ref, input, op, slot),
+        obs_table = .wb_compat_slot(slot,
+          .wb_compat_value(bundle, session, ref, input, table_preflight)),
+        .wb_compat_result("unknown", "Unsupported input kind"))
     }, error = function(e) .wb_compat_result("unknown", conditionMessage(e)))
     data.frame(candidate = label, status = decision$status, reason = decision$reason,
                stringsAsFactors = FALSE)
