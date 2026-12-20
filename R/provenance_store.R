@@ -427,26 +427,28 @@
 }
 
 .wb_prov_output_identity_select <- function(con, prefix = "") {
+  columns <- .wb_db_columns(con, "prov_run_outputs")
   p <- if (nzchar(prefix)) paste0(prefix, ".") else ""
-  structural <- if (.wb_db_has_column(con, "prov_run_outputs", "structural_fingerprint")) paste0("COALESCE(", p, "structural_fingerprint, ", p, "output_hash) AS structural_fingerprint") else paste0(p, "output_hash AS structural_fingerprint")
-  content <- if (.wb_db_has_column(con, "prov_run_outputs", "content_sha256")) paste0(p, "content_sha256") else "NULL AS content_sha256"
-  level <- if (.wb_db_has_column(con, "prov_run_outputs", "verification_level")) paste0("COALESCE(", p, "verification_level, 'structural') AS verification_level") else "'structural' AS verification_level"
-  status <- if (.wb_db_has_column(con, "prov_run_outputs", "verification_status")) paste0("COALESCE(", p, "verification_status, 'legacy_structural_only') AS verification_status") else "'legacy_structural_only' AS verification_status"
-  scheme <- if (.wb_db_has_column(con, "prov_run_outputs", "content_identity_scheme")) paste0(p, "content_identity_scheme") else "NULL AS content_identity_scheme"
-  structural_scheme <- if (.wb_db_has_column(con, "prov_run_outputs", "structural_fingerprint_scheme")) paste0(p, "structural_fingerprint_scheme") else "NULL AS structural_fingerprint_scheme"
-  output_scheme <- if (.wb_db_has_column(con, "prov_run_outputs", "output_hash_scheme")) paste0(p, "output_hash_scheme") else "NULL AS output_hash_scheme"
+  structural <- if ("structural_fingerprint" %in% columns) paste0("COALESCE(", p, "structural_fingerprint, ", p, "output_hash) AS structural_fingerprint") else paste0(p, "output_hash AS structural_fingerprint")
+  content <- if ("content_sha256" %in% columns) paste0(p, "content_sha256") else "NULL AS content_sha256"
+  level <- if ("verification_level" %in% columns) paste0("COALESCE(", p, "verification_level, 'structural') AS verification_level") else "'structural' AS verification_level"
+  status <- if ("verification_status" %in% columns) paste0("COALESCE(", p, "verification_status, 'legacy_structural_only') AS verification_status") else "'legacy_structural_only' AS verification_status"
+  scheme <- if ("content_identity_scheme" %in% columns) paste0(p, "content_identity_scheme") else "NULL AS content_identity_scheme"
+  structural_scheme <- if ("structural_fingerprint_scheme" %in% columns) paste0(p, "structural_fingerprint_scheme") else "NULL AS structural_fingerprint_scheme"
+  output_scheme <- if ("output_hash_scheme" %in% columns) paste0(p, "output_hash_scheme") else "NULL AS output_hash_scheme"
   paste(structural, content, level, status, scheme, structural_scheme, output_scheme, sep = ", ")
 }
 
 .wb_prov_output_replay_select <- function(con, prefix = "") {
+  columns <- .wb_db_columns(con, "prov_run_outputs")
   p <- if (nzchar(prefix)) paste0(prefix, ".") else ""
-  policy <- if (.wb_db_has_column(con, "prov_run_outputs", "replay_equivalence_policy")) {
+  policy <- if ("replay_equivalence_policy" %in% columns) {
     paste0("COALESCE(", p, "replay_equivalence_policy, 'not_comparable') AS replay_equivalence_policy")
   } else "'not_comparable' AS replay_equivalence_policy"
-  reference <- if (.wb_db_has_column(con, "prov_run_outputs", "replay_equivalence_reference")) {
+  reference <- if ("replay_equivalence_reference" %in% columns) {
     paste0(p, "replay_equivalence_reference")
   } else "NULL AS replay_equivalence_reference"
-  status <- if (.wb_db_has_column(con, "prov_run_outputs", "replay_equivalence_status")) {
+  status <- if ("replay_equivalence_status" %in% columns) {
     paste0("COALESCE(", p, "replay_equivalence_status, 'legacy_not_comparable') AS replay_equivalence_status")
   } else "'legacy_not_comparable' AS replay_equivalence_status"
   paste(policy, reference, status, sep = ", ")
@@ -454,8 +456,9 @@
 
 .wb_prov_run_identity_select <- function(con, prefix = "") {
   p <- if (nzchar(prefix)) paste0(prefix,".") else ""
-  run_scheme <- if (.wb_db_has_column(con,"prov_runs","run_hash_scheme")) paste0(p,"run_hash_scheme") else "NULL AS run_hash_scheme"
-  contract_scheme <- if (.wb_db_has_column(con,"prov_runs","contract_hash_scheme")) paste0(p,"contract_hash_scheme") else "NULL AS contract_hash_scheme"
+  columns <- .wb_db_columns(con, "prov_runs")
+  run_scheme <- if ("run_hash_scheme" %in% columns) paste0(p,"run_hash_scheme") else "NULL AS run_hash_scheme"
+  contract_scheme <- if ("contract_hash_scheme" %in% columns) paste0(p,"contract_hash_scheme") else "NULL AS contract_hash_scheme"
   paste(run_scheme,contract_scheme,sep=", ")
 }
 

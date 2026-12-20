@@ -17,8 +17,11 @@
   .wb_assert(is.character(column_name) && length(column_name) == 1 && nzchar(column_name),
              "column_name must be a single non-empty string")
 
-  if (!.wb_db_has_table(con, table_name)) return(FALSE)
+  column_name %in% .wb_db_columns(con, table_name)
+}
 
+.wb_db_columns <- function(con, table_name) {
+  if (!.wb_db_has_table(con, table_name)) return(character())
   cols <- DBI::dbGetQuery(con, sprintf("PRAGMA table_info(%s);", DBI::dbQuoteIdentifier(con, table_name)))$name
-  column_name %in% as.character(cols)
+  as.character(cols)
 }
