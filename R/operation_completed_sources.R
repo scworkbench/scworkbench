@@ -1,6 +1,7 @@
 # A completed staged invocation is a producer occurrence, not a durability
 # claim. Only the core-issued selected run/output binding locates this record.
-.wb_completed_invocation_source <- function(bundle, name, value = NULL) {
+.wb_completed_invocation_source <- function(bundle, name, value = NULL,
+                                            table_preflight = NULL) {
   binding <- bundle$pybench_session_binding$source_runs[[name]]
   if (is.null(binding)) return(NULL)
   fail <- function(message) .wb_operation_pack_v3_error(
@@ -11,12 +12,20 @@
   path <- .wb_pack_call_path(bundle, binding$run_id)
   path <- .wb_bundle_path_require(bundle, substring(path, nchar(bundle$dir) + 2L),
     expected_type = "directory", purpose = "completed selected producer")
-  committed <- .wb_pack_published_primitive(bundle, binding$run_id)$committed
-  checked <- .wb_operation_pack_record_validate(path, load_payloads = TRUE,
-    bundle = if (isTRUE(committed)) bundle else NULL)
+  # Only an observation-table preflight may share the completed record across
+  # siblings. Execution validates afresh. Each candidate still needs its own
+  # ledger binding, kind and exact payload identity checks below.
+  share <- is.environment(table_preflight) && identical(value$kind, "obs_table")
+  checked <- if (share && identical(path, table_preflight$path)) table_preflight$record
+  if (is.null(checked)) {
+    committed <- .wb_pack_published_primitive(bundle, binding$run_id)$committed
+    checked <- .wb_operation_pack_record_validate(path, load_payloads = TRUE,
+      bundle = if (isTRUE(committed)) bundle else NULL)
+  }
   # Validation may open graph siblings even when the selected source is a
   # table/model. Keep only requested graph ownership; unused readers must close.
-  for (sibling in setdiff(names(checked$retained_payloads), binding$output)) {
+  keep <- if (share) character() else binding$output
+  for (sibling in setdiff(names(checked$retained_payloads), keep)) {
     if (identical(checked$retained_payloads[[sibling]]$kind, "graph")) {
       stage <- attr(checked$retained_payloads[[sibling]], "graph_stage", exact = TRUE)
       if (is.environment(stage)) .wb_graph_stage_discard(stage)
@@ -57,6 +66,10 @@
               expected$engine, expected$model_type)$root))
         fail("Selected staged model differs from its exact producer tree or linkage.")
     }
+  }
+  if (share) {
+    table_preflight$path <- path
+    table_preflight$record <- checked
   }
   list(binding = binding, path = path, ledger = ledger,
     output = output[[1L]], values = checked$retained_payloads,

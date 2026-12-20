@@ -36,7 +36,7 @@
        checks = checks, runtime_validation_required = TRUE)
 }
 
-.wb_compat_value <- function(bundle, session, ref, input) {
+.wb_compat_value <- function(bundle, session, ref, input, table_preflight = NULL) {
   if (inherits(ref, "wb_entity_ref") && ref$entity_kind %in% c("matrix", "space")) {
     ref <- .wb_capsule_normalize_ref(ref, "candidate")
     life <- wb_entity_lifecycle(bundle, ref$entity_kind, ref$entity_id)
@@ -65,7 +65,7 @@
       output = ref$output)
     stage$pybench_session_binding <- list(session_id = session$session_id,
       source_runs = stats::setNames(list(binding), input))
-    verified <- .wb_completed_invocation_source(stage, input, value)
+    verified <- .wb_completed_invocation_source(stage, input, value, table_preflight)
     if (is.null(verified)) return(NULL)
     return(value)
   }
@@ -118,9 +118,11 @@ wb_client_compatibility <- function(bundle, operation, input, candidates, sessio
   op <- .wb_operation_pack_registry$operations[[operation]]$definition$current_definition
   slots <- Filter(function(x) identical(x$name, input), op$inputs)
   .wb_assert(length(slots) == 1L, "Choose an activated pack operation and an exact direct input.")
+  # Keep at most one producer for this synchronous call only.
+  table_preflight <- new.env(parent = emptyenv())
   checks <- lapply(names(candidates), function(label) {
     decision <- tryCatch({
-      value <- .wb_compat_value(bundle, session, candidates[[label]], input)
+      value <- .wb_compat_value(bundle, session, candidates[[label]], input, table_preflight)
       .wb_compat_slot(slots[[1L]], value)
     }, error = function(e) .wb_compat_result("unknown", conditionMessage(e)))
     data.frame(candidate = label, status = decision$status, reason = decision$reason,
