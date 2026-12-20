@@ -15,9 +15,9 @@
       "package": "scwbStatistics",
       "namespace": "scwbstatistics",
       "version": "0.1.10",
-      "source_commit": "9558ab6ae127a25400b120130979777f8527e7b2",
-      "manifest_source_sha256": "8b56294fc4fd5aadc681a30ba39ec7d450a46843bb96463f71490731ecc3b39a",
-      "manifest_sha256": "f4cc5bbbaed9a2ed9fe133376e817d6480458b13d7fc087e1ef0c6bf7f0a7b34",
+      "source_commit": "f4b4800dbade52c749ec661ed059d2077d338e70",
+      "manifest_source_sha256": "a0908c357f33f6e57f26f2c172a3b4a716aff4ae30b4e824fc0473810b08c407",
+      "manifest_sha256": "b61eae9caf70ba709c27bc8ec9d8e19e544d96eea95b393f7a57a684e7977c0a",
       "operation_count": 16
     },
     {
@@ -33,9 +33,9 @@
       "package": "scwbRNA",
       "namespace": "scwbrna",
       "version": "0.2.0",
-      "source_commit": "bc7618310d61d29b20c2adc4b640c1d5badb4bb8",
-      "manifest_source_sha256": "384b366e938a1ea386885e4c673264c0dd753a4b70d7f26e3c97802ff4a8a0de",
-      "manifest_sha256": "ff61b3a20387e31d6517460eb11c50ed40946ff89052aa8650e7dbeeb059d416",
+      "source_commit": "1a8a33a483ef055b5e7a37e14b826f7ab5f1d33b",
+      "manifest_source_sha256": "fc8616a25e13118df065d6551aef632f4dab386225a75a5664ca4001ec5d80f4",
+      "manifest_sha256": "aac927631f3df683672271558d33e08fdb095dbd334f19a2716c6e64181ac931",
       "operation_count": 5
     },
     {
@@ -60,18 +60,18 @@
       "package": "scwbLatent",
       "namespace": "scwblatent",
       "version": "0.1.7",
-      "source_commit": "4d390e76d00d5c4c7560e46eb31ef7bae2b5ba00",
-      "manifest_source_sha256": "13f47eadbecfe94195ea42bdb8149854c6e54de92d01b6197f282b489c559f0a",
+      "source_commit": "5a2af256df2677756340f7cb69a4d7f5f1a599db",
+      "manifest_source_sha256": "f2cddf83d057aceb6545d9a692fc511a75ee5e73cbaf93129e77a9e7aac6e64d",
       "operation_count": 6,
-      "manifest_sha256": "0b9e1e296a979647e48341fba1e07c2573e3c58e8e16656525c3a7e3625d34a2"
+      "manifest_sha256": "c1af2be1b64aa2858ae74a75c89ec8db5eb3a465c2be5454a262fdf47c1b78c9"
     },
     {
       "package": "scwbATAC",
       "namespace": "scwbatac",
       "version": "0.1.5",
-      "source_commit": "82a97755186f45654665d0b5769457e6a3f809f9",
-      "manifest_source_sha256": "e44bc2a519c3602ceb9424e79ffbb30e4a0d6d9274f08e72c039fdb4d4e99f9c",
-      "manifest_sha256": "624fdffb57610570df4e702274c1bf4294bbb52939d181793c18b48e076b0697",
+      "source_commit": "226cf1b1507ecabed457b301b366c88fc34a85c4",
+      "manifest_source_sha256": "1f5f949060262ae3910787b31cbd84a02f07132c199d242e9087b7dd7073475f",
+      "manifest_sha256": "a623f93d42308b3928c4b29a58211d72e1564fdb0ffe2fdaee083c2fecf69dc1",
       "operation_count": 5
     },
     {
@@ -79,10 +79,10 @@
       "package": "scwbNetworks",
       "namespace": "scwbnetworks",
       "version": "0.2.0",
-      "source_commit": "5cf13d0e3d5736d2a30f629d4eb0d68591029276",
-      "source_git_archive_sha256": "9e2022d74a9627e4335c9a9b2c8d0df7fecd9ca52390fc77abd04f58b069a778",
-      "manifest_source_sha256": "00da927f5fd8adff9ecbe15430754d38dc327554cd859379ba68c7ec4e24563f",
-      "manifest_sha256": "e3d53be2e76b6baf1273bbf9a48df638064345ae6c539325ccb82c4e8526243c",
+      "source_commit": "41bd3af7d044cbc34bfc36325f548e088440cc35",
+      "source_git_archive_sha256": "a70788e2843ecf510c0ed9bb2aae99d120cbafaa1d32364bf3ebf41cae813039",
+      "manifest_source_sha256": "a4f83d68026d3c573cdec78057e9c9d2dbb271ce4dd387b8a007c02897bb37df",
+      "manifest_sha256": "670de5255547936b754bb5980236a506527ccd11278d67f0c78834f1cd650986",
       "operation_count": 11
     },
     {
