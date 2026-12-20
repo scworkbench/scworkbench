@@ -6,6 +6,37 @@ Use `wb_operation_pack_scaffold(path, package, namespace, author, email)` to cre
 
 Edit `<project>/inst/scworkbench/operation-pack.json` and the callback together. Declare named scientific inputs and outputs, parameter constraints, selected or reference participation, source axes and any mandatory promotion closure. Resolve the declaration schema with `system.file("protocol", "operation-contract.schema.json", package = "scworkbench")`. JSON paths in the SDK inventories are relative to the installed package root. `wb_operation_pack_capabilities()` inventories all twelve primitive kinds; it does not grant execution authority. The example implements matrix scaling; support for other kinds does not imply additional scaffold templates.
 
+## Observation table inputs
+
+Declare `table_contract` on an `obs_table` input when your runner requires a
+specific scientific role and named columns. For example, a consumer of a
+weighted edge table could declare this input in the manifest.
+
+```json
+{
+  "name": "edges",
+  "kind": "obs_table",
+  "participation": "reference",
+  "table_contract": {
+    "type": "weighted_edges",
+    "columns": {"source": "character", "target": "character", "weight": "numeric"}
+  }
+}
+```
+
+The type matches the actual primitive's `table_type` exactly. Declare at least
+one column. Plain `character`, `integer`, `double` and `logical` columns match
+their storage type. `numeric` accepts either integer or double. Extra columns
+and other column orders are allowed. Core checks these requirements before
+the callback, including on an explicitly selected input. A missing declaration
+leaves scientific compatibility unspecified.
+
+Inspect `wb_op_interface(name)$inputs` for consumer requirements and
+`wb_op_interface(name)$produces` for declared table roles. Producers with
+multiple allowed roles require inspection of the actual result. Keep checking
+values, missingness, ordering, cell alignment and cross-input constraints in
+the runner. The column contract alone cannot establish these.
+
 ## Resource estimates and optional limits
 
 Keep memory policies explicit. Omit the schema default for a working-memory

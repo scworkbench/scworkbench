@@ -24,5 +24,38 @@ test_current_graph_table_admission_contract <- function() {
   n<-m;n$operations[[1L]]$inputs<-list(graph("one"),graph("two"));bad(n)
   n<-m;n$operations[[1L]]$outputs[[2L]]<-n$operations[[1L]]$outputs[[1L]]
   n$operations[[1L]]$outputs[[2L]]$name<-"other";bad(n)
+  # Schema and direct contract are additive. Preserve the unqualified cases above.
+  spec <- list(type = "weighted_edges",
+    columns = list(node = "character", rank = "integer", weight = "numeric", keep = "logical"))
+  scoped <- m
+  scoped$operations[[1L]]$inputs[[1L]]$table_contract <- spec
+  stopifnot(identical(normalize(scoped), scoped))
+  for (invalid in list(list("bad"), list(type = "edges"), list(columns = spec$columns),
+      list(type = "", columns = spec$columns), list(type = "edges", columns = list()),
+      list(type = "edges", columns = list(node = "factor")),
+      list(type = "edges", columns = list("character")),
+      list(type = "edges", columns = list(node = "character", node = "integer")),
+      list(type = "edges", columns = list(" " = "character")),
+      c(spec, list(unexpected = TRUE)))) {
+    trial <- scoped
+    trial$operations[[1L]]$inputs[[1L]]$table_contract <- invalid
+    stopifnot(inherits(tryCatch(normalize(trial), error = identity), "error"))
+  }
+  trial <- scoped
+  trial$operations[[1L]]$inputs[[1L]]$kind <- "feature_table"
+  failure <- tryCatch(normalize(trial), error = identity)
+  stopifnot(identical(failure$code, "OPERATION_PACK_MANIFEST_SCHEMA_INVALID"))
+
+  check <- getFromNamespace(".wb_pack_table_contract_errors", "scworkbench")
+  rows <- data.frame(extra = "ok", node = "a", weight = 1L, keep = TRUE, rank = 1L)
+  accepted <- wb_prim_obs_table(rows, table_type = spec$type)
+  stopifnot(!length(check(spec, accepted)))
+  rows$weight <- 0.5
+  stopifnot(!length(check(spec, wb_prim_obs_table(rows, table_type = spec$type))))
+  for (value in list(wb_prim_obs_table(rows, table_type = "diagnostics"),
+      wb_prim_obs_table(rows[-2L], table_type = spec$type),
+      wb_prim_obs_table(transform(rows, rank = 1), table_type = spec$type),
+      wb_prim_obs_table(transform(rows, weight = "3"), table_type = spec$type)))
+    stopifnot(length(check(spec, value)) > 0L)
   TRUE
 }

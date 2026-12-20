@@ -114,6 +114,8 @@
             "kind",
             "participation"
           ],
+          "if": {"required": ["table_contract"]},
+          "then": {"properties": {"kind": {"const": "obs_table"}}},
           "properties": {
             "name": {
               "type": "string"
@@ -132,6 +134,23 @@
             },
             "required": {
               "type": "boolean"
+            },
+            "table_contract": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["type", "columns"],
+              "properties": {
+                "type": {"type": "string", "pattern": "^\\S(.*\\S)?$"},
+                "columns": {
+                  "type": "object",
+                  "minProperties": 1,
+                  "propertyNames": {"pattern": "[^\\s]"},
+                  "additionalProperties": {
+                    "type": "string",
+                    "enum": ["character", "integer", "double", "numeric", "logical"]
+                  }
+                }
+              }
             },
             "reference_policy": {
               "enum": [

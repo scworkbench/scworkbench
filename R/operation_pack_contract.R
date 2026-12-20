@@ -369,14 +369,21 @@
     inputs <- stats::setNames(lapply(op$inputs, function(x) {
         metadata <- public_inputs[[as.character(x$name)[1]]] %||% list()
         value <- list(required = x$required, kind = x$kind)
+        if (!is.null(x$table_contract)) value$table_contract <- x$table_contract
         if (!is.null(metadata$label))
             value$label <- metadata$label
         if (!is.null(metadata$help))
             value$help <- metadata$help
         value
     }), vapply(op$inputs, `[[`, character(1), "name"))
-    interface_produces <- stats::setNames(lapply(ordinary, function(x) list(kind = x$kind, description = public_outputs[[as.character(x$name)[1]]]$description %||%
-        NULL)), vapply(ordinary, `[[`, character(1), "name"))
+    interface_produces <- stats::setNames(lapply(ordinary, function(x) {
+        value <- list(kind = x$kind, description = public_outputs[[as.character(x$name)[1]]]$description %||% NULL)
+        if (identical(x$kind, "obs_table")) {
+            for (field in c("table_type", "entity_kind", "table_semantics"))
+                if (!is.null(x[[field]])) value[[field]] <- x[[field]]
+        }
+        value
+    }), vapply(ordinary, `[[`, character(1), "name"))
     definition <- list(name = op$qualified_name, op_name = op$qualified_name, title = op$title, description = op$description,
         intent = public$intent %||% "operation_pack_v2_reference", requires = requires, optional_requires = optional_requires,
         inputs = inputs, params = .wb_operation_pack_v2_params_to_catalog(op$params_schema, public$parameters %||% NULL),

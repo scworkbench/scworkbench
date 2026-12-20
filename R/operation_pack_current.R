@@ -155,6 +155,13 @@
     .wb_operation_pack_assert(!anyDuplicated(ins) && !anyDuplicated(outs),
       "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Duplicate input/output name.")
     for (input in op$inputs) {
+      if (!is.null(input$table_contract)) {
+        cols <- names(input$table_contract$columns)
+        .wb_operation_pack_assert(identical(input$kind, "obs_table") &&
+          length(cols) > 0L && !anyDuplicated(cols) && !anyNA(cols) && all(nzchar(trimws(cols))),
+          "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID",
+          "Observation table contracts require unique, nonempty column names.")
+      }
       keys <- c(input$block_size_parameter, input$feature_selection_parameter %||% character())
       .wb_operation_pack_assert(all(keys %in% names(op$params_schema$properties)),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Axis/block parameter is undeclared.")
@@ -550,6 +557,32 @@
   result
 }
 
+# Shared by preflight and execution. Inspect typed columns in place, without
+# converting rows, guessing semantics from names or duplicating the payload.
+.wb_pack_table_contract_errors <- function(contract, value) {
+  if (!identical(value$kind, "obs_table") || !is.data.frame(value$table))
+    return("Expected an observation table")
+  if (!identical(value$table_type, contract$type))
+    return(paste0("Expected table type ", contract$type, ", found ",
+      value$table_type %||% "<unknown>"))
+  cols <- names(value$table)
+  if (anyDuplicated(cols) || anyNA(cols) || any(!nzchar(cols)))
+    return("Expected unique nonempty column names")
+  errors <- character()
+  for (name in names(contract$columns)) {
+    expected <- contract$columns[[name]]
+    if (!name %in% cols) {
+      errors <- c(errors, paste("Missing column", name))
+      next
+    }
+    column <- value$table[[name]]
+    accepted <- if (identical(expected, "numeric")) c("integer", "double") else expected
+    if (!is.null(attributes(column)) || !typeof(column) %in% accepted)
+      errors <- c(errors, paste("Column", name, "requires plain", expected))
+  }
+  errors
+}
+
 .wb_pack_runner <- function(op_name) {
   force(op_name)
   function(bundle, resolved, effective_cells, inputs, ...) {
@@ -628,6 +661,12 @@
         storage <- .wb_table_storage(value)
         .wb_operation_pack_assert(!is.null(storage) && !any(storage$types == "legacy"),
           "PRIMITIVE_INPUT_INVALID", "Current tables require scalar integer, double, logical or character columns.")
+        if (!is.null(input$table_contract)) {
+          errors <- .wb_pack_table_contract_errors(input$table_contract, value)
+          .wb_operation_pack_assert(!length(errors), "PRIMITIVE_TABLE_CONTRACT_MISMATCH",
+            paste0("Input ", input$name, " requires ", input$table_contract$type, ". ",
+              paste(errors, collapse = "; ")))
+        }
         if (input$kind == "feature_table") {
           ids <- value$table$feature_id
           .wb_operation_pack_assert(is.character(ids) && !anyNA(ids) &&
