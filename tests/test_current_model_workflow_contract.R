@@ -56,9 +56,15 @@ test_current_model_selected_staged_lifecycle_contract <- function(public_ancesto
     expected <- writeBin(as.double(state), raw(), size = 8L, endian = "little")
     actual <- readBin(file.path(tree, model$model_primary_path), "raw", length(expected))
     predictions <- rowSums(sweep(source, 2L, state[-1L], `*`)) + state[[1L]]
-    stopifnot(identical(actual, expected),
-      identical(transformed$run$outputs$embedding$cell_id, selection),
-      identical(transformed$run$outputs$embedding$value, as.character(predictions)))
+    # Continuous values use round-trip decimal storage. Compare the exact
+    # predictions, including the low bits lost by generic character formatting.
+    check_predictions <- function(embedding) {
+      stopifnot(identical(embedding$value_type, "continuous"),
+        identical(embedding$cell_id, selection),
+        identical(as.double(embedding$value), as.double(predictions), num.eq = FALSE))
+    }
+    stopifnot(identical(actual, expected))
+    check_predictions(transformed$run$outputs$embedding)
     staged <- wb_operation_pack_sdk_state(b)
     saved <- options(scworkbench.promotion_transaction_test_hook = function(event, ...) {
       if (event == "after_payload_move_before_database_commit") stop("MODEL_WORKFLOW_ROLLBACK")
@@ -83,7 +89,9 @@ test_current_model_selected_staged_lifecycle_contract <- function(public_ancesto
     }
     id <- promoted$promoted$artifact_id[promoted$promoted$run_id == transformed$run$run_id &
       promoted$promoted$output == "model"]
-    stopifnot(length(id) == 1L)
+    embedding_id <- promoted$promoted$artifact_id[promoted$promoted$run_id == transformed$run$run_id &
+      promoted$promoted$output == "embedding"]
+    stopifnot(length(id) == 1L, length(embedding_id) == 1L)
     wb_session_discard(transformed$session); sessions <- list()
     if (!public_ancestor) {
       # Internal ancestry has committed output associations but no public
@@ -119,6 +127,7 @@ test_current_model_selected_staged_lifecycle_contract <- function(public_ancesto
     stopifnot(wb_finalize_recipient_bundle(b)$ready)
     wb_close_bundle(b)
     b <- wb_open_bundle(file.path(root, "bundle"), read_only = TRUE)
+    check_predictions(wb_art_load(b, embedding_id, expected_kind = "cell_vector"))
     retained <- wb_art_load(b, id, expected_kind = "model_ref")
     stopifnot(identical(readBin(file.path(retained$model_tree_root,
       retained$model_primary_path), "raw", length(expected)), expected))
