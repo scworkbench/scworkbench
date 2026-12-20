@@ -18,10 +18,13 @@ The history records how a result was made. A **decision capsule** records why so
 
 **Core** imports data and maintains the record. **Operation packs** supply scientific methods. **scwbClient** is the usual R interface for finding and running those methods. Use the same bundle across scripts, notebooks and agent sessions.
 
+**Primitives are the data that flow between operations.** For example, normalization returns a matrix reference (`norm$matrix`). Pass it to PCA, then pass the resulting space (`fit$space`) to UMAP. Use `wb$data(fit$space)` to read coordinates into R. Selectors limit the cells or features in scope. Parameters such as a seed configure the method.
+
 An operation returns references to **staged** results. Inspect them and pass them to the next step. **Keep** the results you want to share, record their keys and check them after reopening. Closing the client alone leaves unfinished work in a separate session.
 
 | What do you need next? | Read | R help topic |
 |---|---|---|
+| Connect results across methods and sessions | [Primitives](PRIMITIVES.md) | `primitives` |
 | Run a method and save its outputs | [Analysis workflow](ANALYSIS_WORKFLOW.md) | `workflow` |
 | Check a method, parameter or statistical convention | [Discover methods](DISCOVERY.md) | `discovery` |
 | Get a table, plot or file | [Read results](RESULTS.md) | `results` |

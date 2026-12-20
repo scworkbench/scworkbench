@@ -1,6 +1,6 @@
 # Continue an existing analysis
 
-[Start here](START_HERE.md) · Next [read results](RESULTS.md)
+[Start here](START_HERE.md) · [Primitives](PRIMITIVES.md) · Next [read results](RESULTS.md)
 
 If a job might still be running, [check its status first](SESSION_RECOVERY.md). For a quiet bundle, start with the directory you received. No operation packs are required for the initial inventory.
 

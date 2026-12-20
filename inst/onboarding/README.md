@@ -20,6 +20,7 @@ The client can suggest inputs, but cannot decide whether a comparison is valid.
 | Define a comparison and assess evidence | [Biologist guide](AGENT_BIOLOGIST_GUIDE.md) |
 | Find a method or diagnose a common error | [Recipes](RECIPES.md) |
 | Add sample annotations by cell ID | [Metadata import](METADATA_IMPORT.md) |
+| Connect operations and understand the twelve data kinds | [Primitives](PRIMITIVES.md) |
 | Preserve a custom report, decision or figure | [Analysis capsules](ANALYSIS_CAPSULES.md) |
 | Validate a handoff or reproduce a target | [Playbook](PLAYBOOK.md) |
 | Record which environment ran an analysis | [Runtime attestation](RUNTIME_ATTESTATION.md) |

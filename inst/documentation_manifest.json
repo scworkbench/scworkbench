@@ -1300,6 +1300,17 @@
       "installed_relative_path": "onboarding/PLAYBOOK.md"
     },
     {
+      "path": "inst/onboarding/PRIMITIVES.md",
+      "class": "public_canonical",
+      "audience": "operator",
+      "status": "current",
+      "canonical_source": "inst/onboarding/PRIMITIVES.md",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": true,
+      "installed_relative_path": "onboarding/PRIMITIVES.md"
+    },
+    {
       "path": "inst/onboarding/README.md",
       "class": "public_canonical",
       "audience": "operator",
