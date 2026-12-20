@@ -7,7 +7,7 @@
     "metadata_cell_vector",
     "slingshot_adopt"
   ],
-  "packed_operation_count": 96,
+  "packed_operation_count": 97,
   "pybench_source_commit": "3a36d5acaa04aded70f45c5bd69a9774d3a2e92f",
   "core_start_commit": "e5622ddb4983e61ca0c9470dd1ea352a67f77cd3",
   "packs": [
@@ -32,10 +32,10 @@
     {
       "package": "scwbRNA",
       "namespace": "scwbrna",
-      "version": "0.1.0",
-      "source_commit": "a8d5e4f9f5046e6e5cfdb3b3f9542581ee051a6f",
-      "manifest_source_sha256": "e7f6321f13d506969c35991e09dccce9866e631723d5128a0e7808db99890c5a",
-      "manifest_sha256": "05eed995802381a87c97496b6c28ceedc7f297c5eff736974038c2efbe4c3cbd",
+      "version": "0.2.0",
+      "source_commit": "48dbe0e98b52117b0ee33acb34e6ebdbebae4efd",
+      "manifest_source_sha256": "fb861912c1b9af25309c65b8490f44dff7c683ade68137f235a034aa44ab06f5",
+      "manifest_sha256": "087b60bd0053a2643b3ec4ee04bf67287d4a025571637ae7c8e456dcbdf8ace9",
       "operation_count": 5
     },
     {
@@ -68,11 +68,11 @@
     {
       "package": "scwbATAC",
       "namespace": "scwbatac",
-      "version": "0.1.4",
-      "source_commit": "e9db31a61a14ca813a492c7d947b108721afb295",
-      "manifest_source_sha256": "dc248b4dfb0fd6137f1e607ffd4b437e5a86bf2f8a104c84ce172328f81918dd",
-      "manifest_sha256": "b3b09158da411131402572322a9c2f068de35e2738344994e55bc9c7ce0aafbd",
-      "operation_count": 4
+      "version": "0.1.5",
+      "source_commit": "82a97755186f45654665d0b5769457e6a3f809f9",
+      "manifest_source_sha256": "e44bc2a519c3602ceb9424e79ffbb30e4a0d6d9274f08e72c039fdb4d4e99f9c",
+      "manifest_sha256": "624fdffb57610570df4e702274c1bf4294bbb52939d181793c18b48e076b0697",
+      "operation_count": 5
     },
     {
       "schema_version": "scworkbench.optional_pack.source_lock.v1",

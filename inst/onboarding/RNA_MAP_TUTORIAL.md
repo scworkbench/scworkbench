@@ -52,7 +52,7 @@ norm <- wb$ops$scwbrna$matrix_log_normalize(
   matrix = counts_id, output_matrix_id = "pbmc_log", scale_factor = 10000
 )
 hvg <- wb$ops$scwbrna$hvg_select(
-  matrix = norm$matrix, n_features = 50L, method = "vst"
+  matrix = counts_id, n_features = 50L, method = "vst"
 )
 ```
 
