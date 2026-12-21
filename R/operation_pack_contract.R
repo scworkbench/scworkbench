@@ -343,7 +343,13 @@
         as.integer(unlist(out$default, use.names = FALSE))
     if (!is.null(item$minimum)) out$min <- as.numeric(item$minimum)
     if (!is.null(item$maximum)) out$max <- as.numeric(item$maximum)
-    if (!is.null(item$enum)) out$choices <- as.character(unlist(item$enum, use.names = FALSE))
+    if (!is.null(item$enum)) {
+      # A mixed choice such as "auto", TRUE, FALSE must retain its scalar types.
+      out$choices <- as.character(unlist(item$enum, use.names = FALSE))
+      if (identical(type, "choice") && all(c("boolean", "string") %in% unlist(item$type)) &&
+          any(vapply(item$enum, is.logical, logical(1))))
+        out$typed_choices <- item$enum
+    }
     out$help <- as.character(metadata$help %||% item$description %||% paste0("ABI v2 parameter ", name))[1]
     out$required <- name %in% required
     out

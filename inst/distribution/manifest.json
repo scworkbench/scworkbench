@@ -59,11 +59,11 @@
     {
       "package": "scwbLatent",
       "namespace": "scwblatent",
-      "version": "0.1.7",
-      "source_commit": "2869323f65d72a86f59709dcc39d38064b157332",
-      "manifest_source_sha256": "76cad6d07cdb6a67ff2edba9b6c33eeecb51c41f2333616d1213b4cb5bcf6694",
+      "version": "0.1.8",
+      "source_commit": "f94642035cfb4250601f565d4170656bcdb68cf4",
+      "manifest_source_sha256": "c3fd4f9b3890b97a89db4bdbd4fc5abec5faf59eb727f20e7f4b6e923ff1e433",
       "operation_count": 6,
-      "manifest_sha256": "f7ee0b05ca0d832e263188435700aa1890a5a85f41527c8787e48de948f10759"
+      "manifest_sha256": "b5f8e4213497e7c2b88a94a470beaff0a8ab48efa1129eae5c9d7841048f7f23"
     },
     {
       "package": "scwbATAC",

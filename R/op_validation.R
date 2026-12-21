@@ -133,6 +133,9 @@
   } else if (type %in% c("bool", "logical")) {
     .wb_assert(is.logical(value) && length(value) == 1L && !is.na(value), paste0(label, " must be one non-NA logical value."))
     value <- as.logical(value)
+  } else if (identical(type, "choice") && !is.null(param$typed_choices)) {
+    .wb_assert(any(vapply(param$typed_choices, identical, logical(1), y = value)),
+               paste0(label, " must match a declared choice and its type."))
   } else if (type %in% c("string", "path", "cell_set", "choice")) {
     value <- .wb_assert_nonempty_character(value, label, scalar = TRUE)
   } else if (type %in% c("string_vec", "string_array", "cell_ids")) {
