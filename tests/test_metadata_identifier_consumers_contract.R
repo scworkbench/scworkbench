@@ -9,6 +9,23 @@ test_metadata_identifier_consumers_contract <- function() {
   md <- data.frame(join = ids, group = rep(c("ctrl", "drug"), each = 6L), score = seq_len(12L), labels = rep(c("L1", "L2", "L3"), 4L), check.names = FALSE)
   names(md) <- c("join", "batch key", "numeric score%", "label/by")
   wb_define_cells(b, ids, metadata = md, set_name = "core", source = "consumer-contract")
+  requested <- ids[c(9L, 3L, 9L)]
+  projected <- wb_meta(b, cells = requested, cols = "numeric score%", dataset_id = "dataset_1")
+  stopifnot(identical(names(projected), "numeric score%"),
+            identical(as.integer(projected[[1L]]), c(9L, 3L, 9L)),
+            identical(wb_meta(b, cells = requested)$cell_id, requested))
+  selected <- wb_meta(b, cells = requested, cols = c("batch key", "cell_id"))
+  stopifnot(identical(names(selected), c("batch key", "cell_id")),
+            identical(selected$cell_id, requested),
+            identical(selected[[1L]], c("drug", "ctrl", "drug")))
+  empty <- wb_meta(b, cells = character(), cols = "batch key")
+  stopifnot(identical(names(empty), "batch key"), nrow(empty) == 0L)
+  unknown <- try(wb_meta(b, cells = c(ids[1L], "unknown"), cols = "batch key"), silent = TRUE)
+  excluded <- try(wb_meta(b, cells = ids[1L], cols = "batch key", dataset_id = "other"), silent = TRUE)
+  for (err in list(unknown, excluded)) {
+    stopifnot(inherits(err, "try-error"), grepl("Some requested cells not found", err, fixed = TRUE))
+  }
+
   wb_attach_space(b, "umap weird", data.frame(cell_id = ids, x = seq_along(ids), y = rev(seq_along(ids))))
   plot <- wb_plot_space_2d(b, "umap weird", color_by = "batch key", label_groups = TRUE, label_by = "label/by", label_min_n = 1L)
   stopifnot(inherits(plot, "ggplot"))

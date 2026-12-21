@@ -234,8 +234,8 @@ wb_cells <- function(bundle, cell_set = "core", dataset_id = NULL) {
 #' Returns metadata rows aligned to the requested `cells` vector if provided.
 #'
 #' @param bundle Bundle handle from `wb_open_bundle()`
-#' @param cells Optional cell_ids to subset/align (order preserved)
-#' @param cols Optional metadata columns to select (default all columns)
+#' @param cells Optional cell IDs in output order. Repeated IDs repeat rows. Unknown or filtered-out IDs raise an error.
+#' @param cols Optional metadata columns to return (default all columns). Include `cell_id` to return the alignment key.
 #' @param dataset_id Optional dataset filter applied before `cells` alignment
 #' @return A data.frame
 # pybench-parity: yes
@@ -268,6 +268,8 @@ wb_meta <- function(bundle, cells = NULL, cols = NULL, dataset_id = NULL) {
     paste0(.wb_quote_identifier(con, resolved[[i]]$storage_name[[1L]]), " AS ",
            .wb_quote_identifier(con, aliases[[i]]))
   }, character(1)), collapse = ", ")
+  alignment_only <- !is.null(cells) && !("cell_id" %in% aliases)
+  if (alignment_only) sel <- paste(sel, "cell_id", sep = ", ")
   q <- paste0("SELECT ", sel, " FROM cells")
   params <- list()
 
@@ -280,9 +282,10 @@ wb_meta <- function(bundle, cells = NULL, cols = NULL, dataset_id = NULL) {
   df <- if (length(params) == 0) DBI::dbGetQuery(con, q) else DBI::dbGetQuery(con, q, params = params)
 
   if (!is.null(cells)) {
-    ii <- match(cells, df$cell_id)
+    ii <- match(cells, df[["cell_id"]])
     .wb_assert(!anyNA(ii), "Some requested cells not found in cells table.")
     df <- df[ii, , drop = FALSE]
+    if (alignment_only) df[["cell_id"]] <- NULL
   }
 
   df

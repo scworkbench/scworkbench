@@ -9,9 +9,9 @@ wb_meta(bundle, cells = NULL, cols = NULL, dataset_id = NULL)
 \arguments{
 \item{bundle}{Bundle handle from \code{wb_open_bundle()}}
 
-\item{cells}{Optional cell_ids to subset/align (order preserved)}
+\item{cells}{Optional cell IDs in output order. Repeated IDs repeat rows. Unknown or filtered-out IDs raise an error.}
 
-\item{cols}{Optional metadata columns to select (default all columns)}
+\item{cols}{Optional metadata columns to return (default all columns). Include \code{cell_id} to return the alignment key.}
 
 \item{dataset_id}{Optional dataset filter applied before \code{cells} alignment}
 }
