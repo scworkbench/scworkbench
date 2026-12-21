@@ -68,7 +68,8 @@
         on.exit(adapter$consume(), add = TRUE, after = FALSE)
     runner <- registration$runners[[op_name]]
     result <- tryCatch(runner(readers = adapter$readers, writers = adapter$writers, params = .wb_operation_pack_v2_deep_copy(params),
-        context = .wb_pack_context(request, inputs)), error = identity)
+        context = .wb_pack_context(request, inputs)), error = identity,
+        finally = .wb_matrix_progress_clear(adapter$state))
     if (inherits(result, "error")) {
         adapter$consume()
         if (inherits(result, "wb_operation_pack_v2_error"))

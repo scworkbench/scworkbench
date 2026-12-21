@@ -172,6 +172,8 @@
             cursor <- 1L
             calls <- 0L
             mode <- declaration$read_mode %||% "ordered_cells"
+            ordered <- mode %in% c("ordered_cells", "ordered_features")
+            unit <- if (mode == "ordered_features") "features" else "cells"
             observations <- list()
             width <- if (is.null(declaration$block_size_parameter))
                 length(cells)
@@ -201,6 +203,7 @@
                 if (!valid)
                   .wb_operation_pack_v3_error("PRIMITIVE_SELECTION_INVALID", "Native read differs from its declared bounded selection discipline.",
                     "execution")
+                if (!ordered) .wb_matrix_progress_clear(adapter$state)
                 values <- if (is.null(plan))
                   value$values[match(f, features), match(selected, cells), drop = FALSE]
                 else plan$read(f, selected, lazy = lazy)
@@ -216,6 +219,12 @@
                   storage_profile = if (inherits(values, "IterableMatrix"))
                     "matrix_backed_chunked_v1" else "matrix_ordinary_v1", meta = list()), class = "wb_primitive")
                 result$matrix_id <- value$matrix_id
+                # A lazy view can still require work after delivery to the runner.
+                if (ordered) {
+                  adapter$state$matrix_progress <- TRUE
+                  .wb_progress_units(paste("reader", name, "delivered"), end, length(axis), unit,
+                                     source = "matrix")
+                }
                 result
             }
             list(read = read, completion = function() {
