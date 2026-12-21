@@ -71,6 +71,11 @@ test_derived_cell_set_lifecycle_contract <- function() {
     description = "B lineage high-score universe excluding synthetic doublets"
   )
   stopifnot(is.list(res), is.list(res$outputs))
+  declared <- wb_op_interface("cell_set_derive")$produces
+  for (output in c("manifest", "rule_table")) {
+    types <- vapply(declared[[output]]$columns, `[[`, "", "type")
+    stopifnot(identical(types, vapply(res$outputs[[output]]$table, typeof, "")))
+  }
   stopifnot(identical(as.character(res$outputs$manifest$table_type), "derived_cell_set_manifest"))
   stopifnot(identical(as.character(res$outputs$rule_table$table_type), "derived_cell_set_rules"))
   stopifnot(identical(as.character(wb_cells(b, cell_set = "set:test_claim_universe")), c("c3", "c5", "c8")))

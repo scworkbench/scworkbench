@@ -49,6 +49,11 @@ test_op_feature_set_import_qc_contract <- function(bundle_dir) {
   stopifnot(identical(imported$source$sha256, digest::digest(file = src, algo = "sha256")),
     identical(imported$source$format, "rds"), length(imported$entities) == 3L)
   manifest <- r1$run$outputs$import_manifest
+  declared <- iface_import$produces
+  for (output in c("import_summary", "import_manifest", "rejected_sets")) {
+    types <- vapply(declared[[output]]$columns, `[[`, "", "type")
+    stopifnot(identical(types, vapply(r1$run$outputs[[output]]$table, typeof, "")))
+  }
   stopifnot(inherits(manifest, "wb_primitive"))
   stopifnot(identical(as.character(manifest$table_type), "feature_set_import_manifest"))
   stopifnot(all(c("namespace", "feature_set", "n_genes_raw", "n_genes_mapped_to_bundle", "status") %in% colnames(manifest$table)))

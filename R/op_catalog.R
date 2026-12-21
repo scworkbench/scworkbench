@@ -190,16 +190,19 @@
       interface_produces = list(
         import_summary = list(
           kind = "obs_table",
+          columns = .wb_core_table_columns("import_summary"),
           table_type = "feature_set_import_summary",
           description = "One-row summary of parsed/imported/skipped/rejected set counts."
         ),
         import_manifest = list(
           kind = "obs_table",
+          columns = .wb_core_table_columns("import_manifest"),
           table_type = "feature_set_import_manifest",
           description = "One row per parsed feature set with target namespace, overlap counts, and import status."
         ),
         rejected_sets = list(
           kind = "obs_table",
+          columns = .wb_core_table_columns("rejected_sets"),
           table_type = "feature_set_import_rejected",
           description = "Feature sets rejected during import, typically because no genes mapped to the matrix."
         )
@@ -247,16 +250,19 @@
       interface_produces = list(
         transfer_summary = list(
           kind = "obs_table",
+          columns = .wb_core_table_columns("transfer_summary"),
           table_type = "feature_set_transfer_summary",
           description = "Namespace-level summary of transfer mode, matrix compatibility, and transferred/skipped/rejected set counts."
         ),
         transfer_manifest = list(
           kind = "obs_table",
+          columns = .wb_core_table_columns("transfer_manifest"),
           table_type = "feature_set_transfer_manifest",
           description = "One row per source feature set with source/target matrices, namespaces, retained members, status, and set IDs."
         ),
         transfer_rejected = list(
           kind = "obs_table",
+          columns = .wb_core_table_columns("transfer_rejected"),
           table_type = "feature_set_transfer_rejected",
           description = "Feature sets rejected during intersect transfer because retained members failed thresholds."
         )
@@ -299,12 +305,14 @@
       interface_produces = list(
         manifest = list(
           kind = "obs_table",
+          columns = .wb_core_table_columns("manifest"),
           table_type = "derived_cell_set_manifest",
           entity_kind = "cell_set",
           description = "One-row lifecycle manifest for the named derived cell set, including counts, role, status, recipe availability, and source summary."
         ),
         rule_table = list(
           kind = "obs_table",
+          columns = .wb_core_table_columns("rule_table"),
           table_type = "derived_cell_set_rules",
           entity_kind = "cell_set_rule",
           description = "Ordered per-rule derivation audit table with input/output/removal counts and source fields."
@@ -369,7 +377,8 @@
           description = "Contained source-derived Slingshot model bound to the adopted trajectory fit family."
         ),
         adoption_summary = list(
-          kind = "obs_table", table_type = "slingshot_adoption_summary",
+          kind = "obs_table",
+          columns = .wb_core_table_columns("adoption_summary"), table_type = "slingshot_adoption_summary",
           description = "Source checksum, subobject identity, coordinate-alignment result, fit identity, dimensions, and explicit external-execution boundary."
         )
       )

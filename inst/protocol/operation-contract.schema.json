@@ -3919,7 +3919,7 @@
                   "required": ["name", "type", "description"],
                   "properties": {
                     "name": {"type": "string", "minLength": 1},
-                    "type": {"enum": ["character", "integer", "double", "logical"]},
+                    "type": {"enum": ["character", "integer", "double", "logical", "numeric", "source"]},
                     "description": {"type": "string", "minLength": 1},
                     "when": {"type": "string", "minLength": 1}
                   }

@@ -47,6 +47,11 @@ statistical choices in the declaration next to the runner they describe.
   `public_interface.outputs` entry. Each column has a unique `name`, a
   `type` (character, integer, double or logical), a `description` explaining
   meaning and units, and optionally `when` explaining conditional presence.
+  Use `numeric` for integer or double results and `source` for inherited
+  storage. Write a generated name as a template such as `estimate_{k}`
+  and explain the expansion and ordering in `when`. For open projections
+  use `{column}` and state which input supplies the fields. Core supplies
+  common primitive views for graphs, families and two-dimensional spaces.
   The client exposes the array as a named list in its declared order.
   Describe the public data view. Keep input compatibility rules in the
   scientific contracts. Check names and types against the returned values

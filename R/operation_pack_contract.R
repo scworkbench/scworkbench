@@ -215,7 +215,16 @@
     branch <- if (isTRUE(evaluate(schema[["if"]])$ok)) schema[["then"]] else schema[["else"]]
     if (!is.null(branch)) { result <- evaluate(branch); if (!isTRUE(result$ok)) return(result) }
   }
-  canonical_equal <- function(a, b) identical(.wb_operation_pack_canonical_json(a), .wb_operation_pack_canonical_json(b))
+  # Thousands of column type choices are plain ASCII strings. Their JSON
+  # equality is exactly string equality. Preserve canonical handling for
+  # mixed types, attributes, non-ASCII encodings and missing values.
+  canonical_equal <- function(a, b) {
+    if (is.character(a) && is.character(b) && length(a) == 1L && length(b) == 1L &&
+        is.null(attributes(a)) && is.null(attributes(b)) && !is.na(a) && !is.na(b) &&
+        !grepl("[^ -~]", a, useBytes = TRUE) && !grepl("[^ -~]", b, useBytes = TRUE))
+      return(identical(a, b))
+    identical(.wb_operation_pack_canonical_json(a), .wb_operation_pack_canonical_json(b))
+  }
   if (!is.null(schema$const) && !canonical_equal(instance, schema$const)) return(fail("const mismatch"))
   if (!is.null(schema$enum) && !any(vapply(schema$enum,
       function(choice) canonical_equal(instance, choice), logical(1)))) return(fail("enum mismatch"))

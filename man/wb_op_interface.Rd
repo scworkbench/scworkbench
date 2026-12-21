@@ -14,6 +14,11 @@ wb_op_interface(op_name, bundle = NULL)
 \value{
 A JSON-serializable interface list containing title, intent, typed
 inputs, parameters, declared primitive outputs, and chunking metadata.
+For table outputs, inspect produces[[output_name]]$columns for the
+ordered fields of the public view. Each entry describes its name, type,
+meaning and optional condition (when). Names containing braces expand
+from settings or inputs. Type source inherits the input type and numeric
+allows integer or double storage. These descriptions do not validate inputs.
 Each \code{params} entry distinguishes \code{required} from \code{has_default}. A declared
 \code{default} may be NULL. For pack parameters, \code{type} describes the R argument
 and \code{schema} contains the complete declared property, including wire types,

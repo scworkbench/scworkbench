@@ -17,5 +17,13 @@ test_current_schema_local_refs_and_fixed_graph_binding_contract <- function() {
     stopifnot(validate(list(kind = "fixed_binding_id_v1", binding_id = value), selector)$ok)
   for (value in list(123L, "", paste(rep("x", 257L), collapse = "")))
     stopifnot(!validate(list(kind = "fixed_binding_id_v1", binding_id = value), selector)$ok)
+  # Compare scalar and fallback paths with the canonical owner.
+  canonical <- getFromNamespace(".wb_operation_pack_canonical_json", "scworkbench")
+  values <- list("integer", "numeric", "INTEGER", "integer ", "x\"y", "x\ny",
+                 "1", 1L, TRUE, NA_character_, "é", list("integer"))
+  for (x in values) for (choice in values) {
+    result <- validate(x, list(enum = list(choice)))
+    stopifnot(identical(result$ok, identical(canonical(x), canonical(choice))))
+  }
   TRUE
 }

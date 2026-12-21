@@ -250,6 +250,11 @@ test_op_slingshot_adopt_contract <- function() {
     notes = "Adopt explicitly selected published Slingshot fit without refitting"
   )
   outputs <- adopted$run$outputs
+  declared <- wb_op_interface("slingshot_adopt")$produces
+  for (output in c("adoption_summary")) {
+    types <- vapply(declared[[output]]$columns, `[[`, "", "type")
+    stopifnot(identical(types, vapply(outputs[[output]]$table, typeof, "")))
+  }
   stopifnot(
     identical(sort(names(outputs)), sort(c("pseudotime", "lineage_weights", "curves", "model", "adoption_summary"))),
     identical(outputs$pseudotime$kind, "cell_vector_family"),

@@ -83,6 +83,11 @@ test_feature_set_namespace_transfer_contract <- function() {
   )
   s <- r$session
   manifest <- r$run$outputs$transfer_manifest
+  declared <- iface$produces
+  for (output in c("transfer_summary", "transfer_manifest", "transfer_rejected")) {
+    types <- vapply(declared[[output]]$columns, `[[`, "", "type")
+    stopifnot(identical(types, vapply(r$run$outputs[[output]]$table, typeof, "")))
+  }
   stopifnot(inherits(manifest, "wb_primitive"))
   stopifnot(identical(as.character(manifest$table_type), "feature_set_transfer_manifest"))
   stopifnot(nrow(manifest$table) == 2L)

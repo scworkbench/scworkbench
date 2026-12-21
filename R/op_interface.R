@@ -38,6 +38,10 @@
       item <- produces[[nm]] %||% list()
       item$output_name <- nm
       item$primitive_kind <- as.character(item$kind %||% declared[[nm]])[1]
+      if (is.null(item[["columns"]])) {
+        columns <- .wb_primitive_view_columns(item$primitive_kind)
+        if (length(columns)) item$columns <- columns
+      }
       item$durability_role <- if (nm %in% terminals &&
         .wb_operation_pack_direct_materialization(definition(as.character(x$op_name)),
           nm, item$primitive_kind)) "direct_materialization" else
@@ -100,6 +104,11 @@ wb_list_ops <- function() {
 #'
 #' @return A JSON-serializable interface list containing title, intent, typed
 #'   inputs, parameters, declared primitive outputs, and chunking metadata.
+#'   For table outputs, inspect produces[[output_name]]$columns for the
+#'   ordered fields of the public view. Each entry describes its name, type,
+#'   meaning and optional condition (when). Names containing braces expand
+#'   from settings or inputs. Type source inherits the input type and numeric
+#'   allows integer or double storage. These descriptions do not validate inputs.
 #'   Each `params` entry distinguishes `required` from `has_default`. A declared
 #'   `default` may be NULL. For pack parameters, `type` describes the R argument
 #'   and `schema` contains the complete declared property, including wire types,
