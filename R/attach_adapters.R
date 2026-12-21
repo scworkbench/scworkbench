@@ -207,7 +207,7 @@
   )
 
   run <- wb_new_run(
-    op_name = "attach_apply",
+    op_name = "attach_report",
     inputs = list(
       cell_set = "all",
       parents = character(0),
@@ -219,7 +219,7 @@
     notes = "Attach report artifact"
   )
 
-  .wb_promote_obs_table(
+  artifact_id <- .wb_promote_obs_table(
     bundle = bundle,
     run = run,
     out_name = "attach_report",
@@ -229,6 +229,12 @@
     created_by = created_by,
     parent_artifacts = list()
   )
+  # The attachment itself separately owns its matrices and spaces. Register
+  # the report producer in the same transaction without claiming those axes.
+  .wb_prov_record_ingestion(bundle,run,artifact_id,created_by=created_by,
+    transaction_open=RSQLite::sqliteIsTransacting(bundle$con),
+    authoritative_entity_outputs=FALSE,report_output="attach_report")
+  artifact_id
 }
 
 #' (Advanced) Validate attach payload (dry-run)
