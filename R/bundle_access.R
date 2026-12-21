@@ -8,7 +8,12 @@
 #' @param bundle_dir Path to bundle directory
 #' @param validate If TRUE, run wb_validate_bundle().
 #' @param read_only If TRUE, open SQLite explicitly read-only and disable all
-#'   schema migration or bundle mutation. Use for recipient inspection mounts.
+#'   schema migration or bundle mutation.
+#' @param immutable Defaults to read_only for recipient inspection. For a short
+#'   local read on Linux use read_only=TRUE, immutable=FALSE. This allows SQLite
+#'   to use WAL and SHM and holds a shared guard against committed publication.
+#'   Close promptly. Use the same core version in all local processes.
+#'   Use immutable=TRUE only for finalized, unchanging recipient copies.
 #' @details
 #' Default opening checks metadata readiness and recovers recognized unfinished
 #' work when writable. It does not authenticate every completed payload/history.
@@ -19,19 +24,39 @@
 # pybench-counterpart: pybench.bundle.open_bundle
 # contract-note: manifest.json + manifest$storage$sqlite$path resolution must stay aligned
 #' @export
-wb_open_bundle <- function(bundle_dir, validate = FALSE, read_only = FALSE) {
-  .wb_open_bundle(bundle_dir,validate,read_only)
+wb_open_bundle <- function(bundle_dir, validate = FALSE, read_only = FALSE, immutable = read_only) {
+  .wb_assert(is.logical(immutable) && length(immutable) == 1L && !is.na(immutable) &&
+    (!immutable || isTRUE(read_only)), "Immutable access requires read_only=TRUE.")
+  .wb_open_bundle(bundle_dir,validate,read_only,immutable=immutable)
 }
 
 .wb_open_bundle <- function(bundle_dir,validate=FALSE,read_only=FALSE,
-    graph_budgets=NULL,graph_cache_kib=NULL,staging_source_bundle=NULL,staging_source_dir=NULL) {
+    graph_budgets=NULL,graph_cache_kib=NULL,staging_source_bundle=NULL,staging_source_dir=NULL,
+    immutable=read_only) {
   if (!dir.exists(bundle_dir)) stop("Bundle directory does not exist: ", bundle_dir)
 
+  # Acquire the reader guard *before* checking for a writer. Writers do the
+  # converse. This covers external payloads and the manifest as well as SQL.
+  local_reader <- isTRUE(read_only) && !immutable
+  guard <- NULL
+  opened <- FALSE
+  if (local_reader) {
+    if (isTRUE(validate))
+      stop("Use a finalized copy for a full recipient validation.", call. = FALSE)
+    target <- .wb_writer_lock_target(bundle_dir)
+    guard <- .Call(C_scwb_operation_owner, target, TRUE)
+    if (is.null(guard))
+      stop("Local reads require Linux directory OFD locks. Use a finalized copy with immutable=TRUE.", call. = FALSE)
+    on.exit(if (!opened) .Call(C_scwb_operation_owner, guard, FALSE), add = TRUE)
+    .wb_assert(isTRUE(.Call(C_scwb_operation_owner, target, FALSE)),
+      "Cannot verify the local reader guard. Use an immutable finalized copy.")
+  }
   if (isTRUE(read_only)) {
     lock_info <- wb_bundle_writer_lock_info(bundle_dir)
     if (isTRUE(lock_info$locked)) {
       stop(
-        "Recipient read-only open refused while an exclusive bundle writer is active. ",
+        if (local_reader) "Publication in progress. Retry this read after the writer releases its lock. " else
+          "Recipient read-only open refused while an exclusive bundle writer is active. ",
         .wb_writer_lock_diagnostic(lock_info),
         call. = FALSE
       )
@@ -49,18 +74,31 @@ wb_open_bundle <- function(bundle_dir, validate = FALSE, read_only = FALSE) {
                                      must_exist = TRUE, purpose = "manifest SQLite database")
 
   cache_kib <- graph_cache_kib %||% 2000L
-  con <- if (isTRUE(read_only)) {
+  con <- if (local_reader) {
+    for (suffix in c("-wal", "-shm", "-journal")) {
+      sidecar <- paste0(db_path, suffix)
+      .wb_assert(!isTRUE(nzchar(Sys.readlink(sidecar), keepNA = TRUE)) && !dir.exists(sidecar),
+        "Unsafe SQLite sidecar. Inspect the working copy before retrying.")
+    }
+    DBI::dbConnect(RSQLite::SQLite(), db_path, flags = RSQLite::SQLITE_RO, cache_size = -cache_kib)
+  } else if (isTRUE(read_only)) {
     # SQLite WAL readers may create -shm/-wal even with SQLITE_RO.  An
     # immutable URI is the only direct :ro-mount mode that forbids that I/O.
     # It is safe only after finalization has proved no uncheckpointed WAL
     # state exists; otherwise immutable could silently omit WAL frames.
+    if (file.exists(paste0(db_path, "-journal")))
+      stop("Bundle has an unresolved rollback journal. Recover on a writable copy before transfer.", call. = FALSE)
     if (file.exists(paste0(db_path, "-wal")) || file.exists(paste0(db_path, "-shm"))) {
-      stop("Bundle is not recipient-finalized: unresolved SQLite WAL sidecars are present. Check the writer first. Wait for active work to finish and close other connections. On a writable copy run wb_finalize_recipient_bundle() before read-only transfer. Do not delete sidecars.", call.=FALSE)
+      stop("Bundle is not recipient-finalized: unresolved SQLite WAL sidecars are present. For a local working read use wb_open_bundle(path, read_only=TRUE, immutable=FALSE). For transfer, wait for active work to finish and close other connections. On a writable copy run wb_finalize_recipient_bundle() before read-only transfer. Do not delete sidecars.", call.=FALSE)
     }
     .wb_sqlite_connect_immutable(db_path, cache_size = -cache_kib)
   } else DBI::dbConnect(RSQLite::SQLite(), db_path,cache_size=-cache_kib)
-  opened <- FALSE
-  on.exit(if (!opened && DBI::dbIsValid(con)) try(DBI::dbDisconnect(con), silent = TRUE), add = TRUE)
+  on.exit(if (!opened && DBI::dbIsValid(con)) try(DBI::dbDisconnect(con), silent = TRUE),
+          add = TRUE, after = FALSE)
+  if (local_reader) {
+    DBI::dbExecute(con, "PRAGMA query_only=ON")
+    con@ref$wb_local_reader_guard <- guard
+  }
   if(!is.null(graph_budgets)) {
     restore_graph <- .wb_graph_scoped_connection_budget(con,graph_budgets,cache_kib=cache_kib)
     on.exit(restore_graph(),add=TRUE)
@@ -141,7 +179,9 @@ wb_close_bundle <- function(bundle) {
     } else TRUE
     .wb_session_source_forget(con)
     con@ref$wb_manifest_publication_witness <- NULL
+    guard <- con@ref$wb_local_reader_guard
     DBI::dbDisconnect(con)
+    if (!is.null(guard)) .Call(C_scwb_operation_owner, guard, FALSE)
     if (inherits(publication, "try-error")) stop(as.character(publication), call. = FALSE)
   }
   invisible(TRUE)
@@ -171,7 +211,7 @@ wb_recipient_readiness <- function(bundle_dir) {
   db <- .wb_bundle_path_require(bundle_dir, as.character(man$storage$sqlite$path)[1],
                                 expected_type="file", purpose="manifest SQLite database")
   wal <- paste0(db, "-wal"); shm <- paste0(db, "-shm")
-  unresolved <- file.exists(wal) || file.exists(shm)
+  unresolved <- file.exists(wal) || file.exists(shm) || file.exists(paste0(db,"-journal"))
   jm <- if (unresolved) NA_character_ else {
     con <- .wb_sqlite_connect_immutable(db)
     on.exit(DBI::dbDisconnect(con), add=TRUE)
@@ -180,7 +220,7 @@ wb_recipient_readiness <- function(bundle_dir) {
   }
   list(ready=!unresolved, journal_mode=jm,
        wal_path=wal, shm_path=shm,
-       reason=if (unresolved) "unresolved SQLite WAL state; finalize before transfer" else "no WAL sidecars")
+       reason=if (unresolved) "unresolved SQLite journal state; finalize before transfer" else "no journal sidecars")
 }
 
 #' Finalize a writable bundle for recipient read-only transfer

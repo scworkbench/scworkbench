@@ -467,6 +467,28 @@ wb_bundle_writer_lock_info <- function(bundle_or_dir, stale_after_seconds = 3600
           call. = FALSE
         )
       }
+      # A working reader may be resolving paths outside SQLite. No new
+      # reader can pass its writer check while this lock directory exists.
+      # Kernel-owned shared directory locks disappear on reader exit.
+      if (dir.exists(target) && identical(Sys.info()[["sysname"]], "Linux")) {
+        admitted <- FALSE
+        tryCatch({
+          repeat {
+            reading <- .Call(C_scwb_operation_owner, target, FALSE)
+            if (is.null(reading))
+              stop("Cannot check the shared directory guard. Check filesystem locking before retrying.", call. = FALSE)
+            if (!reading) break
+            elapsed <- proc.time()[["elapsed"]] - started
+            if (elapsed >= acquisition_timeout)
+              stop("Local read-only inspection is active. Close readers and retry publication.", call. = FALSE)
+            Sys.sleep(min(poll_seconds, acquisition_timeout - elapsed))
+          }
+          admitted <- TRUE
+        }, finally = if (!admitted) {
+          if (!is.null(guard)) .Call(C_scwb_operation_owner, guard, FALSE)
+          .wb_writer_lock_retire_shared(lock_path, token, action = "reader-wait")
+        })
+      }
       entry <- list(
         key = key, target = target, lock_path = lock_path, token = token, guard = guard,
         pid = as.integer(Sys.getpid()), depth = 1L,

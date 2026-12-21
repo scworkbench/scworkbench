@@ -4,7 +4,12 @@
 \alias{wb_open_bundle}
 \title{Open an scworkbench bundle}
 \usage{
-wb_open_bundle(bundle_dir, validate = FALSE, read_only = FALSE)
+wb_open_bundle(
+  bundle_dir,
+  validate = FALSE,
+  read_only = FALSE,
+  immutable = read_only
+)
 }
 \arguments{
 \item{bundle_dir}{Path to bundle directory}
@@ -12,7 +17,13 @@ wb_open_bundle(bundle_dir, validate = FALSE, read_only = FALSE)
 \item{validate}{If TRUE, run wb_validate_bundle().}
 
 \item{read_only}{If TRUE, open SQLite explicitly read-only and disable all
-schema migration or bundle mutation. Use for recipient inspection mounts.}
+schema migration or bundle mutation.}
+
+\item{immutable}{Defaults to read_only for recipient inspection. For a short
+local read on Linux use read_only=TRUE, immutable=FALSE. This allows SQLite
+to use WAL and SHM and holds a shared guard against committed publication.
+Close promptly. Use the same core version in all local processes.
+Use immutable=TRUE only for finalized, unchanging recipient copies.}
 }
 \value{
 A bundle handle
