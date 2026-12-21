@@ -27,12 +27,12 @@ test_phase4e_rna_pca_knn_composite_contract <- function() {
       min_cells = 1L))
   neighbors <- wb_session_run_op(pca$session, bundle, "knn_neighbors",
     inputs = list(space = "pca", query_cells = cells[1:2],
-      candidate_cells = cells[3:8], k = 3L, include_query = FALSE,
+      candidate_cells = cells[3:8], k = 3L, include_self = FALSE,
       space_chunk_size = 2L, min_cells = 1L))
   pseudobulk <- wb_session_run_op(neighbors$session, bundle,
     "knn_pseudobulk", inputs = list(matrix = "RNA_log", space = "pca",
       query_cells = cells[1:2], candidate_cells = cells[3:8],
-      features = features, k = 3L, include_query = FALSE,
+      features = features, k = 3L, include_self = FALSE,
       aggregate = "mean", space_chunk_size = 2L,
       matrix_chunk_size = 2L, min_cells = 1L))
   table <- pseudobulk$run$outputs$pseudobulk_table$table

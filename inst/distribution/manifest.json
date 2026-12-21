@@ -42,10 +42,10 @@
       "package": "scwbRepresentation",
       "namespace": "scwbrepresentation",
       "version": "0.1.2",
-      "source_commit": "905fadae713c5bb503c40fcbb86aa17148bfd483",
-      "manifest_source_sha256": "1a6461d806262b915e5ce88bdf23e3e6afcd36388ec9393c16d7894320981212",
+      "source_commit": "5cffd5ac883b04bd8e96da41f7f6e52c2ee86d1c",
+      "manifest_source_sha256": "604797d20518d8c13fb794c6995d3ab89f5088d522e8a494ad1d68daaf445294",
       "operation_count": 7,
-      "manifest_sha256": "eb98619ee3b257a0a06df4d0bee7e8057a84ee9fce7fff80b0a1adfd86607a29"
+      "manifest_sha256": "e63d012191ec381ce7af36b565865abfdf1b13ddd0008758cf4624f57fc4416c"
     },
     {
       "package": "scwbTrajectory",
@@ -79,17 +79,17 @@
       "package": "scwbNetworks",
       "namespace": "scwbnetworks",
       "version": "0.2.0",
-      "source_commit": "b1bac1f9164000d928cc5439db1f3b9d93fa0d29",
-      "source_git_archive_sha256": "02198400b9573f2d92f6a7a56b6c380331a169d85258e90bf6332f7d8c3aaae9",
-      "manifest_source_sha256": "42010789119e74aec8843c43ad9525c35bf31cf1668e98d55463423e419f5205",
-      "manifest_sha256": "c02b4575c90c82359e3682789df8ab04964b1b80c65cf96ffc5da97245d6c8c0",
+      "source_commit": "2c28f3c505172675846a3731aea57d4a405c20cf",
+      "source_git_archive_sha256": "05993c3f588c49784b01976122328d7787ca09ee78b98dc8d9549b3b422bed30",
+      "manifest_source_sha256": "5268397c28b7b3441d7bf000f223723ec7938e6c91bfacd731fdf8fc134c6715",
+      "manifest_sha256": "36394ea69eeedc0b5033c177e611bc95db9ab966fca80bd8d9725eac91e3c69a",
       "operation_count": 11
     },
     {
       "package": "scwbReferenceMap",
       "namespace": "scwbreferencemap",
       "version": "0.2.0",
-      "source_commit": "01e1ca246a3cd2c6a3250df2360e32cedc076cbe",
+      "source_commit": "4d2a6ba4090f66afabb6285f3dc7819ffad83694",
       "manifest_source_sha256": "b6eceb5c54c746c72cdeccdffadde8b67e8ef5a2f22a3538164c023739d35e93",
       "manifest_sha256": "492adfa18c915ec9168efbc58129a269095ac984436d34a5c3fa5a82b2d4af8c",
       "operation_count": 2

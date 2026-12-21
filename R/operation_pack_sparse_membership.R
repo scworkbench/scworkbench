@@ -51,37 +51,22 @@
 }
 
 .wb_operation_pack_v3_bind_cell_selectors <- function(bundle, operation,
-                                                        params) {
-  declarations <- operation$cell_selector_axes %||% list()
-  if (!length(declarations)) return(params)
-  resolved <- list()
-  for (declaration in declarations) {
-    parameter <- as.character(declaration$parameter)[1]
-    resolved[[parameter]] <- .wb_operation_pack_v3_selector_values(bundle,
-      params[[parameter]], parameter,
-      default_all = isTRUE(declaration$default_all_cells))
+                                                        params, bound) {
+  for (declaration in operation$cell_selector_axes) {
+    parameter <- declaration$parameter
+    value <- params[[parameter]]
+    if (is.null(value) && isTRUE(declaration$default_all_cells)) {
+      # Use the ordered axis of the space, which may cover only part of the bundle.
+      reads <- Filter(function(read) identical(read$selection$parameter, parameter),
+        operation$space_reads)
+      .wb_operation_pack_assert(length(reads) == 1L, "PRIMITIVE_SELECTION_INVALID",
+        "A default cell selector requires one matching space read.")
+      cells <- bound[[reads[[1L]]$input]]$cell_id
+    } else {
+      cells <- .wb_operation_pack_v3_selector_values(bundle, value, parameter)
+    }
+    params[[parameter]] <- unname(as.list(cells))
   }
-  include_parameter <- unique(vapply(declarations, function(x)
-    as.character(x$include_query_parameter %||% "")[1], character(1)))
-  include_parameter <- include_parameter[nzchar(include_parameter)]
-  candidate <- Filter(function(x) identical(as.character(x$role)[1],
-    "candidate"), declarations)
-  query <- Filter(function(x) identical(as.character(x$role)[1],
-    "query"), declarations)
-  if (length(candidate) == 1L && length(query) == 1L &&
-      length(include_parameter) == 1L &&
-      !isTRUE(params[[include_parameter]])) {
-    candidate_parameter <- as.character(candidate[[1]]$parameter)[1]
-    query_parameter <- as.character(query[[1]]$parameter)[1]
-    resolved[[candidate_parameter]] <- resolved[[candidate_parameter]][
-      !resolved[[candidate_parameter]] %in% resolved[[query_parameter]]]
-    if (!length(resolved[[candidate_parameter]]))
-      .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
-        "Candidate axis is empty after applying include_query = false.",
-        "resolution")
-  }
-  for (name in names(resolved)) params[[name]] <- unname(as.list(
-    resolved[[name]]))
   params
 }
 

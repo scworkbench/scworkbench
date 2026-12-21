@@ -235,8 +235,7 @@
           read$selection$parameter %in% names(op$params_schema$properties)),
       "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Space read requires its declared source and selection/block parameters.")
     for (selector in op$cell_selector_axes %||% list()) .wb_operation_pack_assert(
-      selector$parameter %in% names(op$params_schema$properties) &&
-        all(selector$include_query_parameter %||% character() %in% names(op$params_schema$properties)),
+      selector$parameter %in% names(op$params_schema$properties),
       "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Cell selectors require declared scientific parameters.")
     axes <- vapply(op$parameter_axes %||% list(), `[[`, character(1), "name")
     .wb_operation_pack_assert(!anyDuplicated(axes), "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Duplicate parameter axis.")
@@ -603,7 +602,6 @@
   force(op_name)
   function(bundle, resolved, effective_cells, inputs, ...) {
     op <- .wb_operation_pack_registry$operations[[op_name]]$definition$current_definition
-    inputs <- .wb_operation_pack_v3_bind_cell_selectors(bundle, op, inputs)
     declared_inputs <- vapply(op$inputs, `[[`, character(1), "name")
     op$inputs <- Filter(function(input) !is.null(resolved[[input$name]]), op$inputs)
     bound <- stats::setNames(lapply(op$inputs, function(input) {
@@ -708,6 +706,7 @@
       selection <- if (input$participation == "reference") NULL else effective_cells
       .wb_operation_pack_v5_bind_matrix(bundle, value, selection, features)
     }), vapply(op$inputs, `[[`, character(1), "name"))
+    inputs <- .wb_operation_pack_v3_bind_cell_selectors(bundle, op, inputs, bound)
     for (input in op$inputs) if (!is.null(input$feature_associations))
       .wb_pack_feature_associations(bound[[input$name]], input, bound, bundle)
     # Graph axes must retain the exact matrix producer selected before staging.

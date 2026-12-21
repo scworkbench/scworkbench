@@ -6,10 +6,10 @@
 
 The current declaration resolves `query_cells` and `candidate_cells` through the core cell
 selector contract before dispatch. It grants ordered, identity-bearing typed
-space reads for each axis. `candidate_cells = NULL` selects the declared bundle
-cell universe; when `include_query = FALSE`, all query cells are removed from
-the candidate axis before its identity is signed. Empty, foreign, duplicate,
-stale, or reordered axes fail closed.
+space reads for each axis. Omitting either selector uses the ordered
+cells of the input space. The pack excludes each cell from its own neighborhood
+by ID unless `include_self = TRUE`. Other query cells remain eligible.
+Use an explicit candidate selector for a separate reference population.
 
 The sparse membership grant permits at most `min(k, eligible candidates)`
 unique candidate rows per query. Rows are ordered by authenticated query order

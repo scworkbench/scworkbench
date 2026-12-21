@@ -1331,8 +1331,7 @@
             "required": [
               "parameter",
               "role",
-              "default_all_cells",
-              "include_query_parameter"
+              "default_all_cells"
             ],
             "properties": {
               "parameter": {
@@ -1347,10 +1346,6 @@
               },
               "default_all_cells": {
                 "type": "boolean"
-              },
-              "include_query_parameter": {
-                "type": "string",
-                "pattern": "^[a-z][a-z0-9_]*$"
               }
             }
           },

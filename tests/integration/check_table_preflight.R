@@ -20,7 +20,7 @@ main <- function() {
     setNames(lapply(keys, function(k) wb_ref_run(id, k)), keys)
   }
   nn <- run("scwbrepresentation::knn_neighbors", space = "latent",
-    query_cells = ids, candidate_cells = ids, k = 4L, include_query = TRUE,
+    query_cells = ids, candidate_cells = ids, k = 4L,
     backend = "rann_exact")
   g <- run("scwbnetworks::graph_from_neighbors", neighbors = nn$neighbors, k = 3L)
   part <- run("scwbnetworks::graph_communities", source = g$result,
