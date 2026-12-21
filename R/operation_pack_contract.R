@@ -333,10 +333,10 @@
         item$type %||% character(), use.names = FALSE)) &&
         identical(as.character(item$items$type %||% "")[1], "integer"))
       type <- "int_range"
-    out <- list(name = name, type = type)
+    out <- list(name = name, type = type, schema = item)
     if (identical(type, "string_vec") &&
         as.numeric(item$minItems %||% 0) == 0) out$allow_empty <- TRUE
-    if ("default" %in% names(item)) out["default"] <- list(if (type %in% c("int", "dbl"))
+    if ("default" %in% names(item)) out["default"] <- list(if (!is.null(item$default) && type %in% c("int", "dbl"))
       as.numeric(item$default) else item$default)
     if (!is.null(out$default) && type %in% c("string_vec", "int_range"))
       out$default <- if (type == "string_vec") as.character(unlist(out$default, use.names = FALSE)) else

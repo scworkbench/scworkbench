@@ -49,10 +49,12 @@
     }
     params <- lapply(x$params %||% list(), function(p) {
       p$required <- isTRUE(p$required)
-      p$nullable <- isTRUE(p$nullable) || ("default" %in% names(p) && is.null(p$default) && !isTRUE(p$required))
+      p$has_default <- "default" %in% names(p)
+      p$nullable <- if (!is.null(p$schema)) "null" %in% unlist(p$schema$type) else
+        isTRUE(p$nullable) || (p$has_default && is.null(p$default) && !p$required)
       p$allow_non_finite <- isTRUE(p$allow_non_finite)
       p$strict_integer <- as.character(p$type %||% "")[1] %in% c("int", "int_range", "int_vec")
-      p$non_empty <- as.character(p$type %||% "")[1] %in% c(
+      p$non_empty <- !isTRUE(p$allow_empty) && as.character(p$type %||% "")[1] %in% c(
         "string", "path", "cell_set", "choice", "string_vec", "string_array",
         "cell_ids", "string_vec_or_list", "cell_ids_or_set", "list_or_cell_set", "list"
       )
@@ -98,6 +100,13 @@ wb_list_ops <- function() {
 #'
 #' @return A JSON-serializable interface list containing title, intent, typed
 #'   inputs, parameters, declared primitive outputs, and chunking metadata.
+#'   Each `params` entry distinguishes `required` from `has_default`. A declared
+#'   `default` may be NULL. For pack parameters, `type` describes the R argument
+#'   and `schema` contains the complete declared property, including wire types,
+#'   typed `enum` values, bounds and nested item constraints. Use `schema$enum`
+#'   for mixed choices and `help` for interpretation. The same records are
+#'   available before activation via `wb_operation_pack_validate()` with
+#'   `manifest_only = TRUE`.
 #'   When present, `scientific_arguments` is keyed by parameter name and
 #'   describes accepted forms, scope, origin and nested dependencies. Inspect
 #'   the retained run with [wb_prov_run_details()] under

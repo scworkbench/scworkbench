@@ -14,6 +14,13 @@ wb_op_interface(op_name, bundle = NULL)
 \value{
 A JSON-serializable interface list containing title, intent, typed
 inputs, parameters, declared primitive outputs, and chunking metadata.
+Each \code{params} entry distinguishes \code{required} from \code{has_default}. A declared
+\code{default} may be NULL. For pack parameters, \code{type} describes the R argument
+and \code{schema} contains the complete declared property, including wire types,
+typed \code{enum} values, bounds and nested item constraints. Use \code{schema$enum}
+for mixed choices and \code{help} for interpretation. The same records are
+available before activation via \code{wb_operation_pack_validate()} with
+\code{manifest_only = TRUE}.
 When present, \code{scientific_arguments} is keyed by parameter name and
 describes accepted forms, scope, origin and nested dependencies. Inspect
 the retained run with \code{\link[=wb_prov_run_details]{wb_prov_run_details()}} under
