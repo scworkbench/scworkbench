@@ -63,13 +63,13 @@ test_payload_content_identity_contract <- function() {
   sid <- as.character(promoted$provenance_snapshot_id)[1]
   stored <- DBI::dbGetQuery(b$con, "SELECT output_name, output_hash, structural_fingerprint, content_sha256, content_identity_scheme, verification_level, verification_status FROM prov_run_outputs WHERE snapshot_id = ? AND run_id = ? ORDER BY output_name;", params = list(sid, a$run$run_id))
   stopifnot(nrow(stored) == 2L, all(stored$verification_level == "content"), all(stored$verification_status == "content_verified"), all(grepl("^[0-9a-f]{64}$", stored$content_sha256)),
-            all(stored$content_identity_scheme == unname(scworkbench:::.wb_content_identity_schemes()[["table_typed"]])))
+            all(stored$content_identity_scheme == unname(scworkbench:::.wb_content_identity_schemes()[["table_sql"]])))
   verified <- wb_prov_validate_replay(b, snapshot_id = sid, profile = "strict", strict = TRUE)
   stopifnot(isTRUE(verified$summary$valid), all(verified$per_output$verification_level == "content"))
   summary_artifact <- as.character(promoted$promoted$artifact_id[promoted$promoted$output == "summary"])[1]
   recipient <- wb_entity_certificate(b, "artifact", summary_artifact)
   stopifnot(identical(as.character(recipient$identity$verification_status), "content_verified"),
-            identical(as.character(recipient$identity$content_identity_scheme), unname(scworkbench:::.wb_content_identity_schemes()[["table_typed"]])))
+            identical(as.character(recipient$identity$content_identity_scheme), unname(scworkbench:::.wb_content_identity_schemes()[["table_sql"]])))
 
   # Same-kind/same-shape output with a changed SHA must fail strict content validation.
   DBI::dbExecute(b$con, "UPDATE prov_run_outputs SET content_sha256 = ? WHERE snapshot_id = ? AND run_id = ? AND output_name = ?;", params = list(strrep("0", 64L), sid, a$run$run_id, "summary"))
