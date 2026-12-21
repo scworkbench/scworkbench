@@ -8,7 +8,8 @@ source(if (dir.exists("tests/fixtures")) "tests/fixtures/current_graph_support.R
 test_graph_abi4_closed_admission_contract <- function() {
   manifest <- .graph_manifest()
   stopifnot(identical(.wb_pack_normalize(manifest), manifest))
-  legacy <- jsonlite::read_json("tests/fixtures/graph-abi4-draft-interop.json")$manifest
+  legacy <- manifest
+  legacy$operations[[1L]]$outputs[[1L]]$resource_budgets$max_incidences <- "64"
   for (attack in c("legacy", "unknown", "budget", "duplicate")) {
     bad <- manifest
     if (attack == "legacy") bad <- legacy

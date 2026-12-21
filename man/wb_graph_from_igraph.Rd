@@ -2,18 +2,15 @@
 % Please edit documentation in R/graph_igraph.R
 \name{wb_graph_from_igraph}
 \alias{wb_graph_from_igraph}
-\title{Restore a Graph Primitive from a Verified igraph Carrier}
+\title{Verify and restore an igraph carrier}
 \usage{
 wb_graph_from_igraph(x, materialization_bytes = 16777216)
 }
 \arguments{
-\item{x}{igraph previously exported by wb_graph_to_igraph.}
+\item{x}{Exported igraph.}
 
-\item{materialization_bytes}{Whole-object admission budget in bytes.}
-}
-\value{
-Graph primitive, or explicit rejection for absent/stale/unsupported state.
+\item{materialization_bytes}{Admission budget.}
 }
 \description{
-Restore a Graph Primitive from a Verified igraph Carrier
+Verify and restore an igraph carrier
 }

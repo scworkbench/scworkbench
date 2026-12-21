@@ -6,9 +6,9 @@
   rows <- DBI::dbGetQuery(con,paste0("SELECT * FROM ",table," WHERE artifact_id=? ORDER BY payload_ordinal;"),params=list(kind))
   records <- lapply(seq_len(nrow(rows)),function(i) {
     if (kind == "cell_vector") list(ordinal=as.character(rows$payload_ordinal[[i]]),cell_id=rows$cell_id[[i]],
-      label=rows$label[[i]],value_type=rows$value_type[[i]],value_num=wb_graph_encode_finite_f64(rows$value_num[[i]])[[1L]]) else
+      label=rows$label[[i]],value_type=rows$value_type[[i]],value_num=scworkbench:::.wb_graph_source_f64_tokens(rows$value_num[[i]])[[1L]]) else
       list(ordinal=as.character(rows$payload_ordinal[[i]]),cell_id=rows$cell_id[[i]],key=rows$lineage_id[[i]],
-        value=wb_graph_encode_finite_f64(rows$pseudotime[[i]])[[1L]])
+        value=scworkbench:::.wb_graph_source_f64_tokens(rows$pseudotime[[i]])[[1L]])
   })
   scworkbench:::.wb_graph_identity("scworkbench.artifact.ordered-object-payload.canonical-json.v1",
     list(content_identity=jsonlite::fromJSON(header$content_identity_json[[1L]],simplifyVector=FALSE),

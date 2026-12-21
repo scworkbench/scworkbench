@@ -1,0 +1,363 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scworkbench.org/protocol/graph-v2.schema.json",
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "pattern": "^[^\\u0000]+$"
+    },
+    "uint64": {
+      "type": "string",
+      "pattern": "^(?:0|[1-9][0-9]*)$",
+      "maxLength": 19
+    },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scheme",
+        "sha256"
+      ],
+      "properties": {
+        "scheme": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "content_identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scheme",
+        "sha256"
+      ],
+      "properties": {
+        "scheme": {
+          "const": "scworkbench.graph.columns.v2"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "binding_identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scheme",
+        "sha256"
+      ],
+      "properties": {
+        "scheme": {
+          "const": "scworkbench.graph.axes.v2"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "descriptor_identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scheme",
+        "sha256"
+      ],
+      "properties": {
+        "scheme": {
+          "const": "scworkbench.graph.descriptor.v2"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "snapshot_identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scheme",
+        "sha256"
+      ],
+      "properties": {
+        "scheme": {
+          "const": "scworkbench.provenance.snapshot_head.v1"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "axis_content_identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scheme",
+        "sha256"
+      ],
+      "properties": {
+        "scheme": {
+          "const": "scworkbench.graph.source-axis-content.canonical-json.v1"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "matrix_payload_closure_identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scheme",
+        "sha256"
+      ],
+      "properties": {
+        "scheme": {
+          "const": "scworkbench.content.matrix.fragment-tree.v2"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "ordered_object_payload_closure_identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scheme",
+        "sha256"
+      ],
+      "properties": {
+        "scheme": {
+          "const": "scworkbench.artifact.ordered-object-payload.canonical-json.v1"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "chain_identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scheme",
+        "sha256"
+      ],
+      "properties": {
+        "scheme": {
+          "const": "scworkbench.graph.hdf5.v2"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "source_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "source_id"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "matrix",
+            "retained_cell_axis"
+          ]
+        },
+        "source_id": {
+          "$ref": "#/$defs/id"
+        }
+      }
+    },
+    "component_counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "header",
+        "nodes",
+        "edges",
+        "attribute_fields",
+        "attribute_values",
+        "bindings",
+        "binding_mappings"
+      ],
+      "properties": {
+        "header": {
+          "$ref": "#/$defs/uint64"
+        },
+        "nodes": {
+          "$ref": "#/$defs/uint64"
+        },
+        "edges": {
+          "$ref": "#/$defs/uint64"
+        },
+        "attribute_fields": {
+          "$ref": "#/$defs/uint64"
+        },
+        "attribute_values": {
+          "$ref": "#/$defs/uint64"
+        },
+        "bindings": {
+          "$ref": "#/$defs/uint64"
+        },
+        "binding_mappings": {
+          "$ref": "#/$defs/uint64"
+        }
+      }
+    },
+    "partition_limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_rows",
+        "max_decoded_bytes"
+      ],
+      "properties": {
+        "max_rows": {
+          "$ref": "#/$defs/uint64"
+        },
+        "max_decoded_bytes": {
+          "$ref": "#/$defs/uint64"
+        }
+      }
+    },
+    "resource_budgets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_nodes",
+        "max_edges",
+        "max_attribute_fields",
+        "max_staged_bytes",
+        "max_published_bytes",
+        "max_wal_bytes",
+        "max_spill_bytes",
+        "max_memory_bytes",
+        "max_collect_bytes",
+        "partition_limits"
+      ],
+      "properties": {
+        "max_nodes": {
+          "$ref": "#/$defs/uint64"
+        },
+        "max_edges": {
+          "$ref": "#/$defs/uint64"
+        },
+        "max_attribute_fields": {
+          "$ref": "#/$defs/uint64"
+        },
+        "max_staged_bytes": {
+          "$ref": "#/$defs/uint64"
+        },
+        "max_published_bytes": {
+          "$ref": "#/$defs/uint64"
+        },
+        "max_wal_bytes": {
+          "$ref": "#/$defs/uint64"
+        },
+        "max_spill_bytes": {
+          "$ref": "#/$defs/uint64"
+        },
+        "max_memory_bytes": {
+          "$ref": "#/$defs/uint64"
+        },
+        "max_collect_bytes": {
+          "$ref": "#/$defs/uint64"
+        },
+        "partition_limits": {
+          "$ref": "#/$defs/partition_limits"
+        }
+      }
+    },
+    "component_observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rows",
+        "partitions",
+        "chain_identity"
+      ],
+      "properties": {
+        "rows": {
+          "$ref": "#/$defs/uint64"
+        },
+        "partitions": {
+          "$ref": "#/$defs/uint64"
+        },
+        "chain_identity": {
+          "$ref": "#/$defs/chain_identity"
+        }
+      }
+    },
+    "component_observations": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "header",
+        "nodes",
+        "edges",
+        "attribute_fields",
+        "attribute_values",
+        "bindings",
+        "binding_mappings"
+      ],
+      "properties": {
+        "header": {
+          "$ref": "#/$defs/component_observation"
+        },
+        "nodes": {
+          "$ref": "#/$defs/component_observation"
+        },
+        "edges": {
+          "$ref": "#/$defs/component_observation"
+        },
+        "attribute_fields": {
+          "$ref": "#/$defs/component_observation"
+        },
+        "attribute_values": {
+          "$ref": "#/$defs/component_observation"
+        },
+        "bindings": {
+          "$ref": "#/$defs/component_observation"
+        },
+        "binding_mappings": {
+          "$ref": "#/$defs/component_observation"
+        }
+      }
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "direction_mode"
+  ],
+  "properties": {
+    "schema": {
+      "const": "scworkbench.graph.content.v2"
+    },
+    "direction_mode": {
+      "enum": [
+        "directed",
+        "undirected"
+      ]
+    }
+  }
+}

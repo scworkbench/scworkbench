@@ -2,16 +2,13 @@
 % Please edit documentation in R/graph_primitive.R
 \name{wb_graph_validate}
 \alias{wb_graph_validate}
-\title{Validate a Graph Primitive}
+\title{Validate a materialized ordinary graph}
 \usage{
 wb_graph_validate(graph)
 }
 \arguments{
 \item{graph}{Graph primitive.}
 }
-\value{
-Invisibly TRUE, or a typed graph error.
-}
 \description{
-Validate a Graph Primitive
+Validate a materialized ordinary graph
 }

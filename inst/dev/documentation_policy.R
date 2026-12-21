@@ -45,7 +45,7 @@ scwb_documentation_policy <- function(root = ".") {
     "docs/bundle_integrity_validation.md", "docs/bundle_path_containment_and_trust.md", "docs/bundle_state_contract.md", "docs/bundle_writer_lock.md", "docs/entity_lifecycle.md", "docs/durable_resumable_sessions.md", "docs/metadata_field_identity.md", "docs/metadata_cell_vector_diagnostics.md", "docs/pybench_op_protocol_v2.md", "docs/scvi_train.md", "docs/peakvi_fit.md", "docs/rna_map_ops.md", "docs/tabular_primitives.md", "docs/trajectory_fit_family_contract.md", "docs/trajectory_segment_contract.md", "docs/trajectory_segment_join_contract.md",
     "inst/protocol/operation-contract.schema.json",
     "inst/protocol/operation-pack-canonical-json-v1.md",
-    "inst/protocol/graph-v1.schema.json",
+    "inst/protocol/graph-v2.schema.json",
     "inst/protocol/pybench-op-v2.schema.json"
   )
   sdk_files <- sort(list.files(file.path(root, "inst", "sdk", "operation-packs"),
@@ -65,10 +65,10 @@ scwb_documentation_policy <- function(root = ".") {
       file.path(root, "inst/protocol/fixtures", group), pattern = "[.]json$"))))
   canonical <- c(canonical, bridge_fixtures)
   graph_fixtures <- sort(list.files(
-    file.path(root, "inst", "protocol", "fixtures", "graph-v1"),
+    file.path(root, "inst", "protocol", "fixtures", "graph-v2"),
     pattern = "[.](json|csv)$", recursive = TRUE, full.names = FALSE
   ))
-  canonical <- c(canonical, file.path("inst/protocol/fixtures/graph-v1", graph_fixtures))
+  canonical <- c(canonical, file.path("inst/protocol/fixtures/graph-v2", graph_fixtures))
   onboarding <- sort(list.files(file.path(root, "inst", "onboarding"), recursive = TRUE,
                                 full.names = FALSE, all.files = FALSE))
   onboarding <- file.path("inst/onboarding", onboarding)

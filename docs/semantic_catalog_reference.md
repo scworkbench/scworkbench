@@ -1482,7 +1482,7 @@ Description: Show feature-set or signal curves along trajectory pseudotime.
 
 Title: Standalone Graph
 
-Description: Ordered domain-neutral nodes, edges, incidences and typed attributes with optional independently authenticated multi-axis associations.
+Description: Ordered domain-neutral nodes, edges and typed attributes with optional independently authenticated multi-axis associations.
 
 ### `primitive:matrix`
 

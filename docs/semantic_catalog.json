@@ -2007,7 +2007,7 @@
       "name": "wb_art_graph_slice",
       "title": "Ordered Graph Component Partition",
       "description": "Read one row/byte-bounded ordered graph component without whole-graph materialization. No durable writes or lifecycle changes.",
-      "search_text": "Ordered Graph Component Partition\nRead one row/byte-bounded ordered graph component without whole-graph materialization. No durable writes or lifecycle changes.\nartifacts\nlist of ordered records\nbundle\nartifact_id\ncomponent\noffset\nlimit\npartition_bytes\nstream graph components\ninspect nodes, edges, incidences, attributes or bindings",
+      "search_text": "Ordered Graph Component Partition\nRead one row/byte-bounded ordered graph component without whole-graph materialization. No durable writes or lifecycle changes.\nartifacts\nlist of ordered records\nbundle\nartifact_id\ncomponent\noffset\nlimit\npartition_bytes\nstream graph components\ninspect nodes, edges, attributes or bindings",
       "tags": ["getter", "artifacts"],
       "payload": {
         "function_name": "wb_art_graph_slice",
@@ -2017,7 +2017,7 @@
         "returns": "list of ordered records",
         "payload_level": "bounded payload",
         "arguments": ["bundle", "artifact_id", "component", "offset", "limit", "partition_bytes"],
-        "use_when": ["stream graph components", "inspect nodes, edges, incidences, attributes or bindings"],
+        "use_when": ["stream graph components", "inspect nodes, edges, attributes or bindings"],
         "mutates": false
       }
     },
@@ -3900,17 +3900,17 @@
       "record_type": "primitive",
       "name": "graph",
       "title": "Standalone Graph",
-      "description": "Ordered domain-neutral nodes, edges, incidences and typed attributes with optional independently authenticated multi-axis associations.",
-      "search_text": "Standalone Graph\nOrdered domain-neutral nodes, edges, incidences and typed attributes with optional independently authenticated multi-axis associations.\nordered NEI components, typed attributes, separate bindings\npayload/bounded SQLite stage\nretain ordinary graphs or hypergraphs\nstream graph components independently of cell axes",
-      "tags": ["primitive", "payload/bounded SQLite stage"],
+      "description": "Ordered domain-neutral nodes, edges and typed attributes with optional independently authenticated multi-axis associations.",
+      "search_text": "Standalone Graph\nOrdered domain-neutral nodes, edges and typed attributes with optional independently authenticated multi-axis associations.\nordered endpoint columns, typed attributes, separate bindings\npayload/HDF5 columns\nretain ordinary graphs\nstream graph components independently of cell axes",
+      "tags": ["primitive", "payload/HDF5 columns"],
       "payload": {
         "primitive_kind": "graph",
         "constructor": "wb_prim_graph",
         "title": "Standalone Graph",
-        "description": "Ordered domain-neutral nodes, edges, incidences and typed attributes with optional independently authenticated multi-axis associations.",
-        "shape": "ordered NEI components, typed attributes, separate bindings",
-        "payload_level": "payload/bounded SQLite stage",
-        "use_when": ["retain ordinary graphs or hypergraphs", "stream graph components independently of cell axes"],
+        "description": "Ordered domain-neutral nodes, edges and typed attributes with optional independently authenticated multi-axis associations.",
+        "shape": "ordered endpoint columns, typed attributes, separate bindings",
+        "payload_level": "payload/HDF5 columns",
+        "use_when": ["retain ordinary graphs", "stream graph components independently of cell axes"],
         "promotable": true
       }
     },

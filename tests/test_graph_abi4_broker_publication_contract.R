@@ -21,7 +21,7 @@ test_graph_broker_atomic_response_and_ack_contract <- function() {
         }
         stopifnot(!file.exists(pending), file.exists(file.path(final, "invocation.json")))
         output <- file.path(final, "outputs", "result")
-        parts <- file.path(output, "graph.parts.scg")
+        parts <- file.path(output, "graph.h5")
         seal <- file.path(output, "payload.json")
         stopifnot(file.exists(parts), file.exists(seal))
         if (mode == "substituted_payload") writeLines("{}", parts)

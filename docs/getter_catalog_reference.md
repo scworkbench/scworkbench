@@ -152,7 +152,7 @@ Arguments: bundle, artifact_id, component, offset, limit, partition_bytes
 
 Use when:
 - stream graph components
-- inspect nodes, edges, incidences, attributes or bindings
+- inspect nodes, edges, attributes or bindings
 
 ### `wb_art_table_slice`
 

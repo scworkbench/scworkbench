@@ -2,18 +2,15 @@
 % Please edit documentation in R/graph_igraph.R
 \name{wb_graph_to_igraph}
 \alias{wb_graph_to_igraph}
-\title{Convert a Graph Primitive to igraph Without Loss}
+\title{Convert a graph to igraph with a typed round-trip carrier}
 \usage{
 wb_graph_to_igraph(graph, materialization_bytes = 16777216)
 }
 \arguments{
-\item{graph}{Materialized graph primitive.}
+\item{graph}{Materialized graph.}
 
-\item{materialization_bytes}{Smaller whole-object admission budget, in bytes.}
-}
-\value{
-An igraph with a versioned, path-free verified round-trip carrier.
+\item{materialization_bytes}{Admission budget.}
 }
 \description{
-Convert a Graph Primitive to igraph Without Loss
+Convert a graph to igraph with a typed round-trip carrier
 }

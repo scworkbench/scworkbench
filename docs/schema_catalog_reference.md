@@ -17,7 +17,7 @@ Current bundle schema version: `12`.
 - `8` — `008_metadata_field_content_identity`
 - `9` — `009_typed_cell_set_consumption`
 - `10` — `010_nullable_cell_vector_family`
-- `11` — `011_graph_sqlite_v1`
+- `11` — `011_graph_hdf5_v2`
 - `12` — `012_nullable_cell_vector`
 
 ## Backup and rollback policy
@@ -34,7 +34,6 @@ Writable upgrade acquires the exclusive bundle-writer lock before opening its SQ
 | `analysis_capsules` | `R/analysis_capsules.R` | `R/schema_migrations.R` | table-local keys/checks or application-validated relationship |
 | `artifact_curves_2d` | `R/artifacts_schema.R` | `R/schema_migrations.R` | SQLite foreign keys |
 | `artifact_graph_meta` | `R/graph_storage.R` | `R/schema_migrations.R` | SQLite foreign keys |
-| `artifact_graph_rows` | `R/graph_storage.R` | `R/schema_migrations.R` | SQLite foreign keys |
 | `artifact_labels` | `R/artifacts_schema.R` | `R/schema_migrations.R` | SQLite foreign keys |
 | `artifact_model_ref` | `R/artifacts_schema.R` | `R/schema_migrations.R` | SQLite foreign keys |
 | `artifact_object_metadata_chunks` | `R/graph_source_object.R` | `R/schema_migrations.R` | SQLite foreign keys |
@@ -90,7 +89,7 @@ Writable upgrade acquires the exclusive bundle-writer lock before opening its SQ
 
 ## Identifier relationship classification
 
-Every identifier-bearing child relationship in the 59-table durable schema is classified below. Generation discovers identifier-shaped columns from a fresh current schema and fails if a column is neither classified nor one of the explicit row-owned primary identities. `sqlite_foreign_key` relationships are compared by exact normalized child columns, parent table/columns, actions, match mode, and canonical deferred declaration. `application_validated` relationships cannot be represented faithfully as ordinary foreign keys because their parent identity is composite, polymorphic, JSON-encoded, or historically snapshot-independent; the named deep-validation boundary is executable. `symbolic_or_external` values are intentionally not required to name a durable registry row.
+Every identifier-bearing child relationship in the 58-table durable schema is classified below. Generation discovers identifier-shaped columns from a fresh current schema and fails if a column is neither classified nor one of the explicit row-owned primary identities. `sqlite_foreign_key` relationships are compared by exact normalized child columns, parent table/columns, actions, match mode, and canonical deferred declaration. `application_validated` relationships cannot be represented faithfully as ordinary foreign keys because their parent identity is composite, polymorphic, JSON-encoded, or historically snapshot-independent; the named deep-validation boundary is executable. `symbolic_or_external` values are intentionally not required to name a durable registry row.
 
 | Child table | Child column(s) | Target/meaning | Classification | Enforcement or rationale |
 |---|---|---|---|---|
@@ -102,12 +101,6 @@ Every identifier-bearing child relationship in the 59-table durable schema is cl
 | `artifact_curves_2d` | `artifact_id` | `artifacts(artifact_id)` | `sqlite_foreign_key` | Exact central FK signature; DEFERRABLE INITIALLY DEFERRED |
 | `artifact_curves_2d` | `lineage_id` | `external or local namespace` | `symbolic_or_external` | artifact-local lineage identity |
 | `artifact_graph_meta` | `artifact_id` | `artifacts(artifact_id)` | `sqlite_foreign_key` | Exact central FK signature; DEFERRABLE INITIALLY DEFERRED |
-| `artifact_graph_rows` | `artifact_id` | `artifact_graph_meta(artifact_id)` | `sqlite_foreign_key` | Exact central FK signature; DEFERRABLE INITIALLY DEFERRED |
-| `artifact_graph_rows` | `axis_id` | `axis member of the authenticated binding source` | `application_validated` | GRAPH_SOURCE_AUTHORITY_INVALID at promotion and source inspection |
-| `artifact_graph_rows` | `binding_id` | `bindings in the same graph referenced by mappings` | `application_validated` | GRAPH_BINDINGS_INVALID |
-| `artifact_graph_rows` | `edge_id` | `edges in the same graph referenced by incidences` | `application_validated` | GRAPH_INCIDENCE_DANGLING |
-| `artifact_graph_rows` | `incidence_id` | `external or local namespace` | `symbolic_or_external` | artifact-local incidence identity, unique within the graph |
-| `artifact_graph_rows` | `node_id` | `nodes in the same graph referenced by incidences and binding mappings` | `application_validated` | GRAPH_INCIDENCE_DANGLING / GRAPH_BINDINGS_INVALID |
 | `artifact_labels` | `artifact_id` | `artifacts(artifact_id)` | `sqlite_foreign_key` | Exact central FK signature; DEFERRABLE INITIALLY DEFERRED |
 | `artifact_labels` | `cell_id` | `cells(cell_id)` | `sqlite_foreign_key` | Exact central FK signature; DEFERRABLE INITIALLY DEFERRED |
 | `artifact_model_ref` | `artifact_id` | `artifacts(artifact_id)` | `sqlite_foreign_key` | Exact central FK signature; DEFERRABLE INITIALLY DEFERRED |

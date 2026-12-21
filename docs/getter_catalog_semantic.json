@@ -517,7 +517,7 @@
       "returns": "list of ordered records",
       "payload_level": "bounded payload",
       "arguments": ["bundle", "artifact_id", "component", "offset", "limit", "partition_bytes"],
-      "use_when": ["stream graph components", "inspect nodes, edges, incidences, attributes or bindings"],
+      "use_when": ["stream graph components", "inspect nodes, edges, attributes or bindings"],
       "mutates": false
     },
     {

@@ -34,12 +34,12 @@ test_graph_abi4_public_r_execution_contract <- function() {
   bound <- wb_session_run_op(wb_session_new(), bundle, "ordinaryopenfixture::graph_and_cell_metadata",
     inputs = list(source = wb_ref_artifact(id, "result"), metadata = wb_ref_artifact(metadata_id, "vector"),
       min_cells = 1L))
-  counts <- function() vapply(c("artifacts", "artifact_graph_meta", "artifact_graph_rows",
+  counts <- function() vapply(c("artifacts", "artifact_graph_meta",
     "prov_commits", "prov_runs", "prov_run_outputs", "prov_run_entity_bindings"), function(table)
       as.numeric(DBI::dbGetQuery(bundle$con, paste0("SELECT COUNT(*) n FROM ", table))$n[[1L]]), numeric(1))
   before <- counts()
   before_payloads <- list.files(root, recursive = TRUE, all.files = TRUE, no.. = TRUE)
-  for (boundary in c("graph_component_rows", "after_first_private_terminal_write",
+  for (boundary in c("after_first_private_terminal_write",
       "after_payload_move_before_database_commit")) {
     old_hook <- options(scworkbench.promotion_transaction_test_hook = local({
       selected <- boundary

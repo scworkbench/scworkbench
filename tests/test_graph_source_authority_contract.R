@@ -42,9 +42,9 @@ test_graph_retained_cell_source_payload_contract <- function() {
       row <- reference_rows[i, , drop = FALSE]
       if (value$kind == "cell_vector") list(ordinal = as.character(row$payload_ordinal[[1L]]),
         cell_id = row$cell_id[[1L]], label = row$label[[1L]], value_type = row$value_type[[1L]],
-        value_num = wb_graph_encode_finite_f64(row$value_num[[1L]])[[1L]]) else
+        value_num = scworkbench:::.wb_graph_source_f64_tokens(row$value_num[[1L]])[[1L]]) else
         list(ordinal = as.character(row$payload_ordinal[[1L]]), cell_id = row$cell_id[[1L]],
-          key = row$lineage_id[[1L]], value = wb_graph_encode_finite_f64(row$pseudotime[[1L]])[[1L]])
+          key = row$lineage_id[[1L]], value = scworkbench:::.wb_graph_source_f64_tokens(row$pseudotime[[1L]])[[1L]])
     })
     reference <- scworkbench:::.wb_graph_identity(
       "scworkbench.artifact.ordered-object-payload.canonical-json.v1",
@@ -188,8 +188,7 @@ test_graph_retained_cell_source_payload_contract <- function() {
     actual_cells <- unique(value$cell_id)
     stopifnot(identical(axis$axis_order_identity$sha256,
       scworkbench:::.wb_graph_identity("scworkbench.cell_order.v1", as.list(actual_cells))$sha256))
-    graph <- wb_prim_graph(lapply(actual_cells, function(cell) list(node_id = cell)),
-      list(), list(), associations = list(c(binding,
+    graph <- wb_prim_graph(actual_cells, character(), integer(), integer(), "undirected", associations = list(c(binding,
         list(mapping = lapply(actual_cells, function(cell) list(node_id = cell, axis_id = cell))))))
     stage <- scworkbench:::.wb_graph_stage_small(graph)
     tryCatch(scworkbench:::.wb_graph_sources_assert(bundle, stage$con, "staged", stage$budgets),

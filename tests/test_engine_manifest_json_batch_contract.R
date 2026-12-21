@@ -46,37 +46,6 @@ test_engine_manifest_json_batch_decoupled_rows_and_fold_contract <- function() {
   TRUE
 }
 
-test_engine_manifest_json_batch_graph_wire_partition_unchanged_contract <- function() {
-  policy <- scworkbench:::.wb_graph_budgets(list(memory_bytes = "8388608",
-    sqlite_cache_kib = 2048L, partition_bytes = 262144L, partition_rows = 2L,
-    collect_bytes = 4194304L))
-  # The original 262144-byte graph policy still constrains actual wire
-  # partitions to two rows; the REAL scalar-coverage fixture above uses a
-  # separate valid byte window, not a changed graph wire contract.
-  graph <- wb_prim_graph(lapply(paste0("node_", seq_len(6L)), function(id)
-    list(node_id = id)), list(), list())
-  stage <- scworkbench:::.wb_graph_stage_small(graph, policy)
-  wire <- tempfile("manifest_json_batch_graph_", fileext = ".scg")
-  on.exit({scworkbench:::.wb_graph_stage_discard(stage); unlink(wire)}, add = TRUE)
-  observations <- scworkbench:::.wb_graph_export_parts(stage$con, "staged", wire, policy)
-  reader <- scworkbench:::.wb_graph_frame_reader(wire, policy)
-  on.exit(reader$close(), add = TRUE)
-  parts <- list()
-  repeat {
-    part <- reader$next_frame()
-    if (is.null(part)) break
-    scworkbench:::.wb_graph_partition_validate(part, policy)
-    parts[[length(parts) + 1L]] <- part
-  }
-  nodes <- Filter(function(part) identical(part$component, "nodes"), parts)
-  stopifnot(length(nodes) == 3L, all(vapply(parts, function(part)
-    length(part$rows) <= 2L, logical(1))),
-    sum(vapply(nodes, function(part) length(part$rows), integer(1))) == 6L,
-    identical(vapply(nodes, `[[`, character(1), "first_ordinal"), c("0", "2", "4")),
-    identical(observations$nodes$rows, "6"), stage$budgets$partition_rows == 2L)
-  TRUE
-}
-
 test_engine_manifest_json_batch_deferred_policy_fault_and_retry_contract <- function() {
   path <- tempfile("manifest_json_batch_deferred_", fileext = ".sqlite")
   con <- DBI::dbConnect(RSQLite::SQLite(), path)

@@ -25,7 +25,7 @@ cases$unbound_staged_graph_transform <- function() {
  nodes <- wb_art_graph_slice(b,retained,'nodes')
  attrs <- wb_art_graph_slice(b,retained,'attribute_values')
  stopifnot(identical(vapply(nodes,`[[`,character(1),'node_id'),f$selected),
-   length(wb_art_graph_slice(b,retained,'edges'))==0L,length(wb_art_graph_slice(b,retained,'incidences'))==0L,
+   length(wb_art_graph_slice(b,retained,'edges'))==0L,
    identical(vapply(attrs,`[[`,character(1),'value'),paste0('rank',seq_along(f$selected))))
  wb_session_discard(r$session)
 }
@@ -36,12 +36,11 @@ cases$topology_staged_transform <- function() {
    inputs=list(source=wb_ref_run(p$run$run_id,'result')))
  promotion <- wb_session_promote_current(b,q$session,outputs='result')
  id <- promotion$promoted$artifact_id[promotion$promoted$run_id==q$run$run_id & promotion$promoted$output=='result']
- edges <- wb_art_graph_slice(b,id,'edges');incidences <- wb_art_graph_slice(b,id,'incidences')
+ edges <- wb_art_graph_slice(b,id,'edges')
  attrs <- wb_art_graph_slice(b,id,'attribute_values')
  stopifnot(length(edges)==1L,identical(edges[[1L]]$edge_id,'edge1'),
    identical(edges[[1L]]$kind,'ordinary'),identical(edges[[1L]]$direction,'undirected'),
-   length(incidences)==2L,
-   identical(vapply(incidences,`[[`,character(1),'node_id'),f$selected[1:2]),
+   identical(c(edges[[1]]$source,edges[[1]]$target),f$selected[1:2]),
    identical(vapply(attrs,`[[`,character(1),'value'),paste0('rank',seq_along(f$selected))))
  wb_session_discard(q$session)
 }

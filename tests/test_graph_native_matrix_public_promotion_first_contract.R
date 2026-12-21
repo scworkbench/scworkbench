@@ -76,12 +76,12 @@ test_graph_native_matrix_public_promotion_first_lifecycle_contract <- function()
     }
   }
   save_sample(bound, "direct_matrix")
-  counts <- function() vapply(c("artifacts","artifact_graph_meta","artifact_graph_rows",
+  counts <- function() vapply(c("artifacts","artifact_graph_meta",
     "prov_commits","prov_runs","prov_run_outputs","prov_run_entity_bindings","matrix_fragments"),
     function(table)as.numeric(DBI::dbGetQuery(bundle$con,paste0("SELECT COUNT(*) n FROM ",table))$n[[1L]]),numeric(1))
   before <- counts()
   before_payloads <- list.files(root,recursive=TRUE,all.files=TRUE,no..=TRUE)
-  for(boundary in c("graph_component_rows","after_first_private_terminal_write",
+  for(boundary in c("after_first_private_terminal_write",
       "after_payload_move_before_database_commit")) {
     promotion_hook <- options(scworkbench.promotion_transaction_test_hook=local({
       selected <- boundary

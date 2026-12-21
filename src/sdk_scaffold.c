@@ -78,18 +78,10 @@ extern SEXP scwb_graph_json_next(SEXP);
 extern SEXP scwb_graph_json_position(SEXP);
 extern SEXP scwb_graph_json_close(SEXP);
 
-extern SEXP scwb_graph_partition_canonical(SEXP, SEXP);
-extern SEXP scwb_graph_rows_encode(SEXP, SEXP, SEXP, SEXP);
-extern SEXP scwb_graph_rows_decode(SEXP, SEXP, SEXP, SEXP);
 
 extern SEXP scwb_operation_owner(SEXP, SEXP);
-extern SEXP scwb_graph_column_bytes(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 static const R_CallMethodDef sdk_calls[] = {
-    {"scwb_graph_column_bytes", (DL_FUNC) &scwb_graph_column_bytes, 6},
     {"scwb_operation_owner", (DL_FUNC) &scwb_operation_owner, 2},
-    {"scwb_graph_partition_canonical", (DL_FUNC) &scwb_graph_partition_canonical, 2},
-    {"scwb_graph_rows_encode", (DL_FUNC) &scwb_graph_rows_encode, 4},
-    {"scwb_graph_rows_decode", (DL_FUNC) &scwb_graph_rows_decode, 4},
     {"scwb_matrix_digest_open", (DL_FUNC) &scwb_matrix_digest_open, 1},
     {"scwb_matrix_digest_update", (DL_FUNC) &scwb_matrix_digest_update, 2},
     {"scwb_matrix_digest_finish", (DL_FUNC) &scwb_matrix_digest_finish, 1},

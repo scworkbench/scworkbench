@@ -3,7 +3,7 @@
   b <- wb_init_bundle(root)
   ok <- FALSE
   on.exit(if (!ok) wb_close_bundle(b), add = TRUE)
-  graph <- wb_prim_graph(list(list(node_id = "isolated_雪")), list(), list())
+  graph <- wb_prim_graph("isolated_雪", character(), integer(), integer(), "undirected")
   run <- wb_new_run("metadata_cell_vector", inputs = list(), params = list(),
     outputs = list(vector = graph),
     notes = "Synthetic storage fixture; no scientific method execution.")
@@ -25,9 +25,9 @@
 
 .engine_retained_graph_spy <- function() {
   state <- new.env(parent = emptyenv()); state$actual <- 0L; state$certificates <- 0L
-  actual <- scworkbench:::.wb_graph_sql_identities
+  actual <- scworkbench:::.wb_graph_payload_identities
   certificate <- scworkbench:::.wb_graph_certificate_scan
-  restore_actual <- .engine_retained_graph_replace(".wb_graph_sql_identities",
+  restore_actual <- .engine_retained_graph_replace(".wb_graph_payload_identities",
     function(...) { state$actual <- state$actual + 1L; actual(...) })
   restore_certificate <- .engine_retained_graph_replace(".wb_graph_certificate_scan",
     function(...) { state$certificates <- state$certificates + 1L; certificate(...) })
@@ -148,8 +148,8 @@ test_engine_retained_graph_private_budgets_and_compact_cap_contract <- function(
   wb_art_graph_info(f$b, f$id)
   stopifnot(spy$state$actual == 4L)
   scworkbench:::.wb_session_source_forget(f$b$con)
-  actual <- scworkbench:::.wb_graph_sql_identities
-  restore <- .engine_retained_graph_replace(".wb_graph_sql_identities", function(...) {
+  actual <- scworkbench:::.wb_graph_payload_identities
+  restore <- .engine_retained_graph_replace(".wb_graph_payload_identities", function(...) {
     value <- actual(...); value$observation_test_padding <- strrep("x", 65536L); value
   })
   on.exit(restore(), add = TRUE, after = FALSE)

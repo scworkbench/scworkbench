@@ -28,7 +28,7 @@ if(mode=='writer') {
    wb_close_bundle(wb_session_view(session))
  } else if(mode=='attacks') {
    b<-wb_open_bundle(p$source)
-   parts<-file.path(p$stage,'operation_calls',p$graph_call,'outputs','result','graph.parts.scg')
+   parts<-file.path(p$stage,'operation_calls',p$graph_call,'outputs','result','graph.h5')
    original<-readBin(parts,'raw',n=file.info(parts)$size)
    pointer<-file.path(p$workspace,'CURRENT.json')
    before<-digest::digest(file=pointer,algo='sha256')

@@ -2,24 +2,17 @@
 % Please edit documentation in R/graph_lifecycle.R
 \name{wb_art_graph_edges}
 \alias{wb_art_graph_edges}
-\title{Read a retained ordinary graph as an edge list}
+\title{Read the retained edge list in semantic order}
 \usage{
 wb_art_graph_edges(bundle, artifact_id, max_edges = 1000000L)
 }
 \arguments{
 \item{bundle}{Open bundle.}
 
-\item{artifact_id}{Retained graph artifact ID.}
+\item{artifact_id}{Retained graph.}
 
-\item{max_edges}{Maximum number of edges to materialize.}
-}
-\value{
-A data frame with edge_id, source, target, direction and available
-weight and distance columns.
+\item{max_edges}{Edge admission ceiling.}
 }
 \description{
-Returns stored endpoints in incidence order, with the original weight and
-distance columns when recorded as double precision edge attributes. Other
-attributes and isolated nodes remain in the graph. Use wb_art_graph_slice()
-for hypergraphs or larger graphs.
+Read the retained edge list in semantic order
 }

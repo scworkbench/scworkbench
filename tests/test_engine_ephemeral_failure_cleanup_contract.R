@@ -37,7 +37,7 @@ test_engine_ephemeral_failure_cleanup_contract <- function() {
   retained_stage <- scworkbench:::.wb_graph_stage_new("undirected",
     scworkbench:::.wb_graph_budgets())
   on.exit(scworkbench:::.wb_graph_stage_discard(retained_stage), add = TRUE)
-  graph <- wb_prim_graph(list(), list(), list(), direction_mode = "undirected")
+  graph <- wb_prim_graph(character(), character(), integer(), integer(), direction_mode = "undirected")
   attr(graph, "graph_stage") <- retained_stage
   retained_run <- wb_new_run("metadata_cell_vector", inputs = list(), params = list(),
     outputs = list(vector = graph), notes = "Synthetic retained-stage ownership fixture.")

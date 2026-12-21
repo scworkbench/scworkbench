@@ -83,7 +83,7 @@ processes produce byte-identical output.
 The source-tarball policy is also executable: it keeps code, metadata, MIT
 license files, the package-native `inst/CITATION`, public docs, installed
 onboarding, the current `inst/protocol/operation-contract.schema.json`
-declaration schema, intrinsic `inst/protocol/graph-v1.schema.json`, independent
+declaration schema, intrinsic `inst/protocol/graph-v2.schema.json`, independent
 bridge `inst/protocol/pybench-op-v2.schema.json`, and their retained canonical
 fixture corpora. Versioned native and bridge formats do not select retired
 operation-pack ABIs.

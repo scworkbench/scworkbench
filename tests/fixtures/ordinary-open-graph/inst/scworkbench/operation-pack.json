@@ -34,7 +34,6 @@
           "resource_budgets": {
             "max_nodes": "16",
             "max_edges": "16",
-            "max_incidences": "64",
             "max_attribute_fields": "64",
             "max_staged_bytes": "1048576",
             "max_published_bytes": "1048576",
@@ -91,7 +90,6 @@
           "resource_budgets": {
             "max_nodes": "16",
             "max_edges": "16",
-            "max_incidences": "64",
             "max_attribute_fields": "64",
             "max_staged_bytes": "1048576",
             "max_published_bytes": "1048576",
@@ -224,7 +222,6 @@
           "resource_budgets": {
             "max_nodes": "16",
             "max_edges": "16",
-            "max_incidences": "64",
             "max_attribute_fields": "64",
             "max_staged_bytes": "1048576",
             "max_published_bytes": "1048576",
@@ -299,7 +296,6 @@
             "max_attribute_fields": "100000",
             "max_collect_bytes": "4194304",
             "max_edges": "1000000",
-            "max_incidences": "8000000",
             "max_memory_bytes": "8388608",
             "max_nodes": "1000000",
             "max_published_bytes": "1073741824",
@@ -369,7 +365,6 @@
             "max_attribute_fields": "100000",
             "max_collect_bytes": "4194304",
             "max_edges": "1000000",
-            "max_incidences": "8000000",
             "max_memory_bytes": "8388608",
             "max_nodes": "1000000",
             "max_published_bytes": "1073741824",

@@ -470,7 +470,7 @@
       returns = "list of ordered records",
       payload_level = "bounded payload",
       arguments = c("bundle", "artifact_id", "component", "offset", "limit", "partition_bytes"),
-      use_when = c("stream graph components", "inspect nodes, edges, incidences, attributes or bindings")
+      use_when = c("stream graph components", "inspect nodes, edges, attributes or bindings")
     ),
     list(
       function_name = "wb_art_table_slice",

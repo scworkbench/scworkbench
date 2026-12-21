@@ -2,34 +2,31 @@
 % Please edit documentation in R/graph_primitive.R
 \name{wb_prim_graph}
 \alias{wb_prim_graph}
-\title{Construct an Ordered Graph Primitive}
+\title{Construct an ordered ordinary graph}
 \usage{
 wb_prim_graph(
   nodes,
   edges,
-  incidences,
+  src,
+  dst,
+  direction_mode,
   graph_attributes = list(),
   node_attributes = list(),
   edge_attributes = list(),
-  incidence_attributes = list(),
-  associations = list(),
-  direction_mode = "mixed"
+  associations = list()
 )
 }
 \arguments{
-\item{nodes, edges, incidences}{Ordered record arrays or explicitly typed data frames.}
+\item{nodes, edges}{Unique UTF-8 identifiers in semantic order.}
 
-\item{graph_attributes, node_attributes, edge_attributes, incidence_attributes}{Ordered fields with name, type, nullable and an ordered list of values.}
+\item{src, dst}{One-based integer endpoint indices into nodes.}
 
-\item{associations}{Ordered named bindings. Omitted means unbound, not null.}
+\item{direction_mode}{One of directed or undirected.}
 
-\item{direction_mode}{One of directed, undirected or mixed.}
-}
-\value{
-A graph \code{wb_primitive}.
+\item{graph_attributes, node_attributes, edge_attributes}{Ordered lists of fields with name, type, nullable and values.}
+
+\item{associations}{Ordered validated axis bindings.}
 }
 \description{
-Standalone nodes, ordinary edges and hyperedges with explicit occurrence IDs.
-Arrays retain supplied order. Attributes are typed ordered field arrays;
-scientific meaning remains the operation author's responsibility.
+Construct an ordered ordinary graph
 }

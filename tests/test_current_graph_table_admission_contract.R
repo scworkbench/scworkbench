@@ -1,6 +1,6 @@
 test_current_graph_table_admission_contract <- function() {
   normalize <- getFromNamespace(".wb_pack_normalize", "scworkbench")
-  budget <- list(max_nodes="16", max_edges="16", max_incidences="64",
+  budget <- list(max_nodes="16", max_edges="16",
     max_attribute_fields="64",max_staged_bytes="1048576",max_published_bytes="1048576",
     max_wal_bytes="8388608",max_spill_bytes="1048576",max_memory_bytes="16777216",
     max_collect_bytes="1048576",partition_limits=list(max_rows="16",max_decoded_bytes="65536"))

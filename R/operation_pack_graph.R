@@ -26,10 +26,10 @@
 }
 
 .wb_operation_pack_v4_graph_binding <- function(bundle, artifact_id, binding_id, budgets) {
-  rows <- .wb_graph_page(bundle$con, artifact_id, "bindings", "0", 1L, budgets$partition_bytes,
-    predicate = "AND binding_id=?", params = list(binding_id))
-  .wb_graph_require(nrow(rows) == 1L, "GRAPH_BINDING_SELECTION_INVALID", "Selected binding is absent.")
-  binding <- .wb_graph_parse(rows$record_json[[1L]]); binding$binding_ordinal <- NULL
+  bindings <- .wb_graph_read(bundle$con,artifact_id,budgets)$associations
+  selected <- Filter(function(b) identical(b$binding_id,binding_id),bindings)
+  .wb_graph_require(length(selected)==1L,"GRAPH_BINDING_SELECTION_INVALID","Missing binding.")
+  binding <- selected[[1L]]; binding$mapping <- NULL
   binding
 }
 
@@ -126,17 +126,15 @@
 }
 
 .wb_operation_pack_v4_graph_output_bindings_assert <- function(staged, grant) {
-  .wb_graph_scan(staged$con, "staged", "bindings", function(rows) {
-    for (json in rows$record_json) {
-      binding <- .wb_graph_parse(json)
+  if (.wb_graph_count(staged$con,"staged","bindings")=="0") return(invisible(TRUE))
+  for (binding in .wb_graph_read(staged$con,"staged",staged$budgets)$associations) {
       matched <- Filter(function(authority) all(vapply(c("axis_kind", "source_ref",
         "source_snapshot_identity", "axis_content_identity", "axis_order_identity"),
         function(field) identical(.wb_operation_pack_canonical_json(binding[[field]]),
           .wb_operation_pack_canonical_json(authority[[field]])), logical(1))), grant$authorized_source_axes)
       .wb_graph_require(length(matched) >= 1L, "GRAPH_SOURCE_AUTHORITY_REQUIRED",
         "Output binding is not authorized by an explicit declared source axis.")
-    }
-  }, page = staged$budgets$partition_rows, bytes = staged$budgets$partition_bytes)
+  }
   invisible(TRUE)
 }
 
@@ -173,74 +171,19 @@
 .wb_operation_pack_v4_graph_cursor <- function(bundle, grant, .source_id = grant$source_artifact_id,
     .source_assert = function() .wb_operation_pack_v4_sources_assert_current(bundle,
       list(graph_read_grants = list(grant)))) {
-  components <- c("header", .wb_graph_components())
-  state <- new.env(parent = emptyenv())
-  state$component <- 1L; state$offset <- "0"; state$complete <- FALSE
-  state$observations <- .wb_graph_observations_new()
-  state$counts <- grant$component_counts
-  state$limits <- .wb_graph_effective_budgets(bundle$con, .wb_graph_budgets(list(
-    partition_rows = as.numeric(grant$partition_limits$max_rows),
-    partition_bytes = as.numeric(grant$partition_limits$max_decoded_bytes))))
+  state <- new.env(parent=emptyenv())
+  state$complete <- FALSE
   meta <- .wb_graph_column_meta(bundle$con,.source_id)
-  columns <- NULL
-  if (!is.null(meta)) {
-    columns <- .wb_graph_column_read(.wb_graph_column_path(bundle$con,.source_id),meta,state$limits)
-    state$columns <- function() {
-      .wb_graph_require(!state$complete && state$component==1L && state$offset=="0",
-        "GRAPH_READER_RETIRED","Graph columns require a fresh cursor.")
-      .source_assert()
-      state$observations <- .wb_graph_column_observations(meta)
-      state$complete <- TRUE
-      columns
-    }
-  }
-  state$expected <- function() {
-    while (state$component <= length(components) &&
-      state$offset == state$counts[[components[[state$component]]]]) {
-      state$component <- state$component + 1L; state$offset <- "0"
-    }
-    if (state$component > length(components)) "end" else components[[state$component]]
-  }
-  state$peek <- function() {
-    .wb_graph_require(!state$complete, "GRAPH_READER_RETIRED", "Graph reader has been retired.")
-    component <- state$expected()
-    if (component == "end") return(NULL)
-    if (component == "header") {
-      mode <- DBI::dbGetQuery(bundle$con, paste0("SELECT direction_mode FROM artifact_graph_meta ",
-        "WHERE artifact_id=? AND octet_length(direction_mode)<=10;"), params = list(.source_id))
-      .wb_graph_require(nrow(mode) == 1L, "GRAPH_SOURCE_AUTHORITY_INVALID", "Graph source header changed.")
-      return(.wb_graph_partition("header", "0", list(list(
-        schema = "scworkbench.graph.content.v1", direction_mode = mode$direction_mode[[1L]]))))
-    }
-    if (!is.null(columns)) {
-      rows <- .wb_graph_column_rows(columns,component,state$offset,state$limits$partition_rows,
-        state$limits$partition_bytes-1024)
-      part <- .wb_graph_partition(component,state$offset,rows)
-      .wb_graph_partition_validate(part,state$limits)
-      return(part)
-    }
-    rows <- .wb_graph_page(bundle$con, .source_id, component, state$offset,
-      state$limits$partition_rows, state$limits$partition_bytes - 1024)
-    .wb_graph_require(nrow(rows) > 0L, "GRAPH_READER_INCOMPLETE", "Missing admitted graph partition.")
-    part <- .wb_graph_partition(component, state$offset, .wb_graph_parse_rows(component, rows$record_json, state$limits$partition_bytes))
-    .wb_graph_partition_validate(part, state$limits)
-    part
-  }
-  state$accept <- function(part) {
-    if (is.null(part)) {
-      .wb_graph_require(state$expected() == "end" && !state$complete,
-        "GRAPH_READER_INCOMPLETE", "Graph stream ended before its complete declared closure.")
-      .source_assert()
-      state$complete <- TRUE
-    } else {
-      .wb_graph_require(!state$complete && identical(part$component, state$expected()) &&
-        identical(part$first_ordinal, state$offset), "GRAPH_PART_ORDER_INVALID", "Graph read schedule differs.")
-      state$observations <- .wb_graph_observe_part(state$observations, part)
-      state$offset <- .wb_graph_add_count(state$offset, .wb_graph_i64(part$row_count))
-      .wb_graph_require(.wb_graph_i64(state$offset) <= .wb_graph_i64(state$counts[[part$component]]),
-        "GRAPH_READER_INCOMPLETE", "Graph stream exceeds admitted source counts.")
-    }
-    invisible(TRUE)
+  state$direction <- meta$direction
+  state$columns <- function() {
+    .wb_graph_require(!state$complete,"GRAPH_READER_RETIRED","Graph already read.")
+    value <- .wb_graph_read(bundle$con,.source_id)
+    .wb_graph_require(identical(wb_graph_identity(value)$descriptor_identity,grant$descriptor_identity),
+      "GRAPH_SEAL_MISMATCH","Graph differs from granted descriptor.")
+    .source_assert()
+    state$observations <- .wb_graph_column_observations(meta)
+    state$complete <- TRUE
+    value
   }
   state$usage <- function() {
     .wb_graph_require(state$complete, "GRAPH_READER_INCOMPLETE", "Graph reader was not fully consumed.")
@@ -272,16 +215,12 @@
         "GRAPH_READER_RETIRED", "Graph input reader is invocation-scoped and exactly once.")
       cursor <- .cursor(grant)
       state$graph_cursors[[input_name]] <- cursor
-      mode <- cursor$peek()$rows[[1L]]$direction_mode
+      mode <- cursor$direction
       list(header = c(list(direction_mode = mode, component_counts = grant$component_counts),
         grant[c("content_identity", "binding_identity", "descriptor_identity")]),
         read_columns = if (is.function(cursor$columns)) function() {
           .wb_graph_require(!state$used,"GRAPH_READER_RETIRED","Invocation has ended.")
           cursor$columns()
-        },
-        next_part = function() {
-          .wb_graph_require(!state$used, "GRAPH_READER_RETIRED", "Invocation has ended.")
-          part <- cursor$peek(); cursor$accept(part); part
         })
     }
   })
@@ -291,7 +230,7 @@
     .wb_graph_require(.wb_graph_string(name) && !state$used && !is.null(write_grants[[name]]) &&
       is.null(state$graph_opened[[name]]), "GRAPH_WRITER_RETIRED", "Graph output is not granted or was opened before.")
     .wb_graph_closed(header, c("schema", "direction_mode"), "writer header")
-    .wb_graph_require(header$schema == "scworkbench.graph.content.v1", "GRAPH_VERSION_UNSUPPORTED", "Writer schema.")
+    .wb_graph_require(header$schema == "scworkbench.graph.content.v2", "GRAPH_VERSION_UNSUPPORTED", "Writer schema.")
     grant <- write_grants[[name]]
     budgets <- .wb_graph_effective_budgets(bundle$con,
       .wb_operation_pack_v4_graph_budgets(grant$resource_budgets))
@@ -303,23 +242,13 @@
       cache_kib = bundle$con@ref$wb_graph_cache_kib)
     state$graph_opened[[name]] <- staged
     finished <- FALSE
-    columns <- FALSE
-    list(write_columns = function(x) {
-      .wb_graph_require(!finished && !state$used && !columns && all(staged$counts=="0") &&
-        header$direction_mode=="undirected","GRAPH_WRITER_RETIRED","Expected fresh undirected graph writer.")
-      columns <<- .wb_graph_column_write(staged,x)
-      invisible(columns)
-    }, write_part = function(component, rows) {
-      .wb_graph_require(!columns,"GRAPH_WRITER_RETIRED","Cannot mix rows with graph columns.")
-      .wb_graph_require(!finished && !state$used, "GRAPH_WRITER_RETIRED", "Graph writer finished.")
-      .wb_graph_require(component %in% .wb_graph_components(), "GRAPH_PART_ORDER_INVALID", "Unknown graph component.")
-      .wb_graph_rows_validate(component, rows, staged$budgets$partition_bytes)
-      .wb_graph_append(staged, component, rows)
-      .wb_progress_units(paste("staged graph", component), staged$counts[[component]])
-      invisible(NULL)
-    }, finish = function() {
-      .wb_graph_require(!finished && !state$used, "GRAPH_WRITER_RETIRED", "Graph writer finished.")
-      identity <- .wb_graph_sql_identities(staged$con, "staged", staged$budgets)
+    list(write_columns = function(graph) {
+      .wb_graph_require(!finished && !state$used && is.null(.wb_graph_column_meta(staged$con,"staged")) &&
+        identical(graph$content$direction_mode,header$direction_mode),"GRAPH_WRITER_RETIRED","Invalid writer or direction.")
+      .wb_graph_column_write(staged,graph)
+    },finish=function() {
+      .wb_graph_require(!finished && !state$used,"GRAPH_WRITER_RETIRED","Graph writer finished.")
+      identity <- .wb_graph_payload_identities(staged$con, "staged", staged$budgets)
       .wb_graph_sources_assert(bundle, staged$con, "staged", staged$budgets)
       count <- c(list(header = "1"), stats::setNames(lapply(.wb_graph_components(),
         function(component) .wb_graph_count(staged$con, "staged", component)), .wb_graph_components()))
@@ -329,29 +258,29 @@
         "GRAPH_BINDINGS_FORBIDDEN", "Graph output forbids bindings.")
       .wb_operation_pack_v4_graph_authorities_assert(bundle, grant)
       .wb_operation_pack_v4_graph_output_bindings_assert(staged, grant)
-      for (component in c("nodes", "edges", "incidences", "attribute_fields"))
+      for (component in c("nodes", "edges", "attribute_fields"))
         .wb_graph_require(.wb_graph_i64(count[[component]]) <=
           .wb_graph_i64(grant$resource_budgets[[paste0("max_", component)]]),
           "GRAPH_RESOURCE_EXCEEDED", "Graph output count budget exceeded.")
       root <- file.path(stage_root, "outputs", name)
       dir.create(root, recursive = TRUE, showWarnings = FALSE)
-      parts <- file.path(root, "graph.parts.scg")
-      observations <- if (columns) {
+      parts <- file.path(root, "graph.h5")
+      observations <- {
         meta <- .wb_graph_column_meta(staged$con,"staged")
         .wb_graph_require(file.copy(paste0(staged$path,".h5"),parts),"GRAPH_PAYLOAD_INVALID","Graph transport copy failed.")
         .wb_graph_column_check(parts,meta$sha)
         .wb_graph_column_observations(meta)
-      } else .wb_graph_export_parts(staged$con, "staged", parts, staged$budgets)
+      }
       .wb_graph_require(file.info(parts)$size <= as.numeric(grant$resource_budgets$max_staged_bytes),
         "GRAPH_RESOURCE_EXCEEDED", "Graph transport exceeds staged budget.")
-      sealed <- list(output_name = name, grant_identity = grant$grant_identity,
+      sealed <- list(direction_mode=header$direction_mode,output_name = name, grant_identity = grant$grant_identity,
         content_identity = identity$content_identity, binding_identity = identity$binding_identity,
         descriptor_identity = identity$descriptor_identity, component_counts = count,
         component_observations = observations, complete = TRUE)
       sealed$sealed_output_identity <- .wb_operation_pack_v2_identity_scoped(
         "scworkbench.graph.sealed_output.v1", "seal excluding sealed_output_identity", sealed)
       .wb_operation_pack_v2_atomic_json(list(schema = "scworkbench.graph.staged_payload.v1",
-        output_name = name, parts_file = "graph.parts.scg", observation = sealed),
+        output_name = name, parts_file = "graph.h5", observation = sealed),
         file.path(root, "payload.json"))
       .wb_graph_require(sum(file.info(c(parts, file.path(root, "payload.json")))$size) <=
         as.numeric(grant$resource_budgets$max_staged_bytes), "GRAPH_RESOURCE_EXCEEDED",
@@ -362,22 +291,10 @@
       invisible(NULL)
     })
   }
-  base$writers$open_graph <- open
   base$writers$write_graph <- function(name, value) {
-    grant <- write_grants[[name]]
-    .wb_graph_require(!is.null(grant), "GRAPH_WRITER_REQUIRED", "No graph output grant.")
-    budgets <- .wb_graph_effective_budgets(bundle$con,
-      .wb_operation_pack_v4_graph_budgets(grant$resource_budgets))
-    connections <- c(.wb_graph_bundle_connections(bundle), .source_connections, lapply(state$graph_opened, function(stage) stage$con))
-    state$graph_budget_restores[[length(state$graph_budget_restores) + 1L]] <-
-      .wb_graph_aggregate_connection_budget(connections, budgets, extra = 2L)
-    staged <- .wb_graph_stage_small(value, budgets, bundle$con@ref$wb_graph_cache_kib)
-    state$graph_temporary <- c(state$graph_temporary, list(staged))
-    on.exit(.wb_graph_stage_discard(staged), add = TRUE)
-    writer <- open(name, list(schema = "scworkbench.graph.content.v1", direction_mode = value$content$direction_mode))
-    for (component in .wb_graph_components()) .wb_graph_scan(staged$con, "staged", component,
-      function(rows) writer$write_part(component, lapply(rows$record_json, .wb_graph_parse)),
-      page = budgets$partition_rows, bytes = budgets$partition_bytes)
+    wb_graph_validate(value)
+    writer <- open(name,value$content[c("schema","direction_mode")])
+    writer$write_columns(value)
     writer$finish()
   }
   original_consume <- base$consume
@@ -401,7 +318,7 @@
   connections = list(), cache_slots = 1L, .immutable_seal = FALSE,
   .compare_stage = NULL, .recovery = NULL) {
   path <- file.path(root, "outputs", name, "payload.json")
-  parts <- file.path(root, "outputs", name, "graph.parts.scg")
+  parts <- file.path(root, "outputs", name, "graph.h5")
   for (target in c(path, parts)) .wb_graph_require(file.exists(target) &&
     !nzchar(Sys.readlink(target)) && !dir.exists(target), "GRAPH_PAYLOAD_INVALID", "Missing or linked graph payload.")
   .wb_graph_require(file.info(path)$size <= 16384,
@@ -411,39 +328,28 @@
   compact <- .wb_graph_parse(raw)
   .wb_graph_closed(compact, c("schema", "output_name", "parts_file", "observation"), "staged graph payload")
   .wb_graph_require(compact$schema == "scworkbench.graph.staged_payload.v1" &&
-    identical(compact$output_name, name) && identical(compact$parts_file, "graph.parts.scg") &&
+    identical(compact$output_name, name) && identical(compact$parts_file, "graph.h5") &&
     identical(.wb_operation_pack_canonical_json(compact$observation),
       .wb_operation_pack_canonical_json(observation)), "GRAPH_SEAL_MISMATCH", "Compact graph payload disagrees with receipt.")
   .wb_graph_require(sum(file.info(c(parts, path))$size) <= as.numeric(grant$resource_budgets$max_staged_bytes),
     "GRAPH_RESOURCE_EXCEEDED", "Complete graph stage including descriptor exceeds admitted storage budget.")
-  # A snapshot can substitute only for the exact previously decoded transport,
-  # including partition observations and the complete producing grant.
-  binding <- if (is.null(.compare_stage)) list(
-    transport = .wb_prov_sha256_file(parts),
-    receipt = digest::digest(list(observation, grant), algo = "sha256"),
-    available = as.numeric(grant$resource_budgets$max_staged_bytes) -
-      sum(file.info(c(parts, path))$size))
+  transport_sha <- .wb_prov_sha256_file(parts)
   staged <- .wb_graph_import_parts(parts,
     .wb_operation_pack_v4_graph_budgets(grant$resource_budgets), expected = observation,
     connections = connections, cache_slots = cache_slots,
     .immutable_seal = .immutable_seal, .compare_stage = .compare_stage,
-    .recovery = .recovery, .snapshot_binding = binding)
+    .recovery = .recovery)
   observed <- if (!is.null(.compare_stage)) staged else NULL
   if (!is.null(observed)) staged <- observed$stage
   succeeded <- FALSE
   on.exit(if (!succeeded && is.null(observed)) .wb_graph_stage_discard(staged), add = TRUE)
-  if (!is.null(binding)) {
-    .wb_graph_require(identical(binding$transport, .wb_prov_sha256_file(parts)),
+  {
+    .wb_graph_require(identical(transport_sha, .wb_prov_sha256_file(parts)),
       "GRAPH_SEAL_MISMATCH", "Graph transport changed during import.")
-    size <- file.info(staged$path)$size
-    if (is.null(.wb_graph_column_meta(staged$con,"staged")) && size <= binding$available) {
-      staged$snapshot <- list(schema = "graph_sqlite_v1", binding = binding,
-        size = size, database = .wb_prov_sha256_file(staged$path))
-    }
   }
   # Independently enforce the manifest-issued ceilings for Python admission
   # and retained reopen; native writer checks are not publication authority.
-  for (component in c("nodes", "edges", "incidences", "attribute_fields"))
+  for (component in c("nodes", "edges", "attribute_fields"))
     .wb_graph_require(.wb_graph_i64(.wb_graph_count(staged$con, "staged", component)) <=
       .wb_graph_i64(grant$resource_budgets[[paste0("max_", component)]]),
       "GRAPH_RESOURCE_EXCEEDED", "Actual graph payload exceeds the issued count budget.")
@@ -519,8 +425,8 @@
     .wb_operation_pack_v4_graph_binding(bundle, value$artifact_id, binding_id, budgets)
   grant$grant_identity <- .wb_operation_pack_v2_identity_scoped(
     "scworkbench.operation_pack.graph_read_grant.v1", "grant excluding grant_identity", grant)
-  descriptor <- list(kind = "graph", storage_profile = "graph_sqlite_v1",
-    reader = "read_graph_parts", alignment = "none", content_identity = identity$content_identity,
+  descriptor <- list(kind = "graph", storage_profile = "graph_hdf5_v2",
+    reader = "read_graph", alignment = "none", content_identity = identity$content_identity,
     binding_identity = identity$binding_identity, retained_descriptor_identity = identity$descriptor_identity,
     source_snapshot_identity = source, component_counts = counts,
     graph_read_grant_identity = grant$grant_identity)
@@ -534,11 +440,11 @@
 
 .wb_operation_pack_v4_graph_output <- function(output, allocated, authorities = list()) {
   grant <- list(schema = "scworkbench.graph.write_grant.v1", output_name = output$name,
-    binding_policy = output$binding_policy, component_order = "graph_components_v1",
+    binding_policy = output$binding_policy, component_order = "graph_components_v2",
     authorized_source_axes = authorities, resource_budgets = output$resource_budgets)
   grant$grant_identity <- .wb_operation_pack_v2_identity_scoped(
     "scworkbench.operation_pack.graph_write_grant.v1", "grant excluding grant_identity", grant)
-  descriptor <- list(category = output$category, kind = "graph", storage_profile = "graph_sqlite_v1",
+  descriptor <- list(category = output$category, kind = "graph", storage_profile = "graph_hdf5_v2",
     writer = "write_graph", binding_policy = output$binding_policy,
     resource_budgets = output$resource_budgets, graph_write_grant_identity = grant$grant_identity)
   descriptor$grant_identity <- .wb_operation_pack_v2_identity_scoped(

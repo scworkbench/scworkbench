@@ -391,7 +391,7 @@
 .wb_content_identity_schemes <- function() {
   c(
     object = "scworkbench.content.object.canonical-json.v1",
-    graph = "scworkbench.graph.content.canonical-json.v1",
+    graph = "scworkbench.graph.columns.v2",
     table = "scworkbench.content.table.row-json-fold.v1",
     table_sql = "scworkbench.content.table.sql-column-fold.v1",
     table_typed = "scworkbench.content.table.typed-row-json-fold.v1",
@@ -682,7 +682,7 @@
       .wb_graph_retained_identities(bundle, prim$artifact_id, graph_budgets)
     } else if (!is.null(attr(prim, "graph_stage", exact = TRUE))) {
       state <- attr(prim, "graph_stage", exact = TRUE)
-      .wb_graph_sql_identities(state$con, "staged", state$budgets)
+      .wb_graph_payload_identities(state$con, "staged", state$budgets)
     } else wb_graph_identity(prim)
     return(.wb_prov_graph_payload_identity(prim, identity))
   }
@@ -1773,7 +1773,7 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
           if (!is.na(art_id) && nzchar(art_id) && kind %in%
               c("cell_vector", "cell_vector_family", "graph")) {
             retained <- if (kind == "graph") {
-              graph_identity <- .wb_graph_sql_identities(con, art_id, graph_policy)
+              graph_identity <- .wb_graph_payload_identities(con, art_id, graph_policy)
               graph_identity[c("content_identity", "binding_identity", "descriptor_identity")]
             } else .wb_graph_object_verify(con, art_id, require_certificate = FALSE)
             DBI::dbExecute(con, paste0("UPDATE prov_run_outputs SET retained_payload_identity_json=? ",

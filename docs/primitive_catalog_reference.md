@@ -10,16 +10,16 @@ Constructor: `wb_prim_graph`
 
 Title: Standalone Graph
 
-Description: Ordered domain-neutral nodes, edges, incidences and typed attributes with optional independently authenticated multi-axis associations.
+Description: Ordered domain-neutral nodes, edges and typed attributes with optional independently authenticated multi-axis associations.
 
-Shape: ordered NEI components, typed attributes, separate bindings
+Shape: ordered endpoint columns, typed attributes, separate bindings
 
-Payload level: payload/bounded SQLite stage
+Payload level: payload/HDF5 columns
 
 Promotable: TRUE
 
 Use when:
-- retain ordinary graphs or hypergraphs
+- retain ordinary graphs
 - stream graph components independently of cell axes
 
 ### `matrix`

@@ -509,7 +509,7 @@
       x$storage_profile <- if (x$kind == "matrix") "matrix_backed_chunked_v1" else
         if (x$kind == "space_2d") "space_2d_dense_v1" else if (x$kind == "space") "space_dense_v1" else "r_primitive_rds_v1"
       if (x$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph")) x$category <- "terminal_artifact"
-      if (x$kind == "graph") { x$category <- "terminal_artifact"; x$storage_profile <- "graph_sqlite_v1" }
+      if (x$kind == "graph") { x$category <- "terminal_artifact"; x$storage_profile <- "graph_hdf5_v2" }
       if (x$kind == "model_ref") x$storage_profile <- "model_ref_contained_tree_v1"
       if (x$kind == "cell_set_family_admission") x$category <- "core_registry_request"
       x$promotion_group <- x$name

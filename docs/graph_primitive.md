@@ -1,93 +1,56 @@
-# Generic graph primitive
+# Ordinary graphs
 
-`graph` is standalone ordered node–edge–incidence content, not a cell-bound
-relation family or knowledge-graph normalization. No biological annotation or
-bundle axis is mandatory. Directed, undirected and mixed ordinary/hyperedges,
-loops, parallel edges, repeated participation, isolates, empty and disconnected
-graphs are represented explicitly.
-
-Stable node, edge and incidence IDs and semantic order are identity-bearing.
-Incidence ordinals are dense and zero-based within each edge. Ordinary directed
-edges have tail then head; ordinary undirected edges have two members. Directed
-hyperedges have tails and heads; undirected hyperedges have at least one member.
-Core checks structural closure; interpretation as a tree, layer, time interval,
-weight, social link or reaction remains the method's responsibility.
-
-Typed scalar attributes are ordered fields within graph/node/edge/incidence
-scopes: bool, UTF-8, canonical signed int64 decimal strings and finite binary64
-little-endian hex strings. Explicit null requires nullable. NaN/Inf, duplicate
-fields, unknown types or lossy coercion reject. Signed zero remains distinct.
-
-Three path-free canonical JSON v1 identities distinguish content, ordered
-optional bindings, and retained descriptor. Empty bindings differ from a named
-empty mapping; native omitted associations normalize to an empty array, explicit
-null rejects. Multiple independent bindings may associate the same node with
-different retained axes, with injectivity within each binding. Sources require
-exact snapshot, membership, order and actual retained payload authentication.
-Self-rehashed records do not create source authority.
-
-Fresh schema SQLite `graph_sqlite_v1` stores ordered bounded rows and indexes.
-The existing promotion transaction retains graph, artifact, lineage and output
-closure together. Relocation does not change logical identity. Unsupported
-schema versions fail closed; compatibility migration is separate. Getter calls
-perform no migrations or durable writes.
+One graph has a single direction mode, either directed or undirected. Node and edge
+IDs are unique nonempty UTF-8 strings within their respective domains (up to 256
+bytes). Node order, edge order and the order of the two endpoints are preserved.
+Loops, parallel edges, isolated nodes, empty graphs and arbitrary labels are valid.
+Mixed direction, hyperedges and independent incidences have no representation.
 
 ```r
-graph <- wb_prim_graph(list(list(node_id = "isolated")), list(), list(),
-  direction_mode = "undirected")
-wb_graph_identity(graph)
-# After ordinary public session promotion:
-wb_art_graph_info(bundle, artifact_id)
-wb_art_graph_slice(bundle, artifact_id, component = "nodes")
+g <- wb_prim_graph(c("a","b","isolated"), c("A","B","loop"),
+                   c(1L,1L,2L), c(2L,2L,2L), "directed",
+                   edge_attributes = list(list(name = "weight", type = "float64",
+                     nullable = TRUE, values = c(1, NA_real_, -0))))
+wb_graph_identity(g)
 ```
 
-Whole-object construction/loading and igraph conversion are budgeted
-conveniences. Large graphs use public invocation-scoped reader/writer parts;
-validation, hashing, source scans, seals and SQLite promotion must remain
-bounded. Storage/publication/WAL/spill budgets are distinct from a lower
-materialization cap and are resource policy, not graph-size validity limits.
+Each ordered graph, node or edge field declares a unique name, type, nullability
+and aligned vector. Graph fields have one element. Use logical vectors for
+`bool`, finite doubles for `float64`, strings for `utf8` or canonical signed
+`int64_decimal_string`, and typed NA for null. Python uses bool, float, str
+and None. No numeric parsing of identifiers occurs. Bindings carry authenticated
+source references, axis identities and ordered injective mappings. A matching
+name alone confers no source authority.
 
-See the installed [graph authoring guide](../inst/sdk/operation-packs/GRAPH_GUIDE.md)
-and [current operation-pack contract](operation_packs.md). The optional igraph adapter
-preserves ordinary graphs with homogeneous actual direction and rejects actual
-mixed-direction/hypergraph/unsupported or stale carrier conversions. No silent
-simplification, projection or attribute loss is permitted.
+## Reading and publishing
 
-## Compact ordinary graphs
+In R use `wb_art_graph_columns(bundle, id)` for the whole graph,
+`wb_art_graph_info` for validated metadata, `wb_art_graph_edges` for export and
+`wb_art_graph_slice` for a bounded result from nodes, edges, attribute_fields,
+attribute_values, bindings or binding_mappings. Offsets are zero based. Python
+offers `pybench.artifact_graph_columns(bundle, id)` and
+`pybench.staged_graph_columns(path, observation)`. Reads validate the complete
+payload in memory, even when returning a slice. Reopen requires a matching runtime.
+The optional igraph adapters verify their carrier on return and reject edits.
 
-`graph_hdf5_v1` is a physical layout of the same graph. Eligible graphs are
-nonempty, ordinary, undirected and unbound. The ordered node IDs are
-UTF-8 without controls. Edge and incidence IDs are generated with one-based
-`edge.%09d` and `incidence.%09d` ordinals. Each edge has two consecutive
-member incidences in endpoint order. Both edge fields, `weight` then
-`distance`, are nonnullable finite binary64. Loops, isolates, parallel
-edges and signed zero are preserved. User IDs, other fields, empty graphs,
-bindings, mixed directions and hyperedges remain supported through the
-general graph writer. Neither profile silently projects graph content.
+## One payload and logical identity
 
-Native writers can offer the complete list of vectors through
-`writer$write_columns(list(nodes=ids, src=i, dst=j, weight=w, distance=d))`
-after opening an undirected graph. Endpoint indices are one-based integers.
-A false result declines a graph above the materialization reservation before
-writing and allows the existing row writer to continue. Invalid values raise
-an error. A successful offer is exclusive with row writes and requires the
-usual `finish()`. When present, `reader$read_columns()` consumes a fresh
-reader exactly once. Generic consumers can still iterate `next_part()`.
-Public info, slices and edge export retain their existing contracts.
+The only scientific payload is an immutable HDF5 file. Stage and retained
+SQLite metadata store counts, declarations and checksums. The execution seal
+records the physical file SHA-256. Promotion copies verified bytes under
+`artifact_payloads/<id>.h5` and commits metadata and provenance together.
+An interrupted move is subject to normal publication recovery.
 
-The five HDF5 datasets are `nodes` (newline-separated UTF-8 bytes, U8),
-`src`, `dst` (I32LE) and `weight`, `distance` (F64LE). The sealed invocation
-uses the existing `graph.parts.scg` slot with the HDF5 observation scheme
-`scworkbench.graph.hdf5.v1`. Its bytes and grant are verified on import
-and durable resume. There is no separate SQLite row checkpoint. Promotion
-publishes `artifact_payloads/<artifact_id>.h5` via the ordinary commit
-workspace. The graph metadata profile field encodes
-`graph_hdf5_v1:<sha256>:<node-count>:<edge-count>`. Scientific rows remain
-absent from SQLite. Readers check the file digest even on warm metadata
-hits. Identity construction feeds bounded batches of canonical bytes from
-typed vectors to SHA-256, preserving the original v1 roots independently of
-HDF5 layout. The portable fallback uses the existing spill budget.
+R and Python hash the same ordered vectors. Each has one trailing zero sentinel.
+UTF-8 values end in byte 1, with bytes 1 and 2 escaped as byte 2 followed by
+ASCII a and b respectively. Endpoints are one-based signed int32. Each field has
+a declaration, validity bytes and values. Missing slots contain zero or empty
+text. Floating values use little-endian binary64 including the sign of zero.
 
-Compact validation and slices admit the column vectors together under the
-reader budget. The default 64 MiB reservation therefore limits eligibility.
-The general profile retains its partitioned large-graph execution path.
+A record is the dataset name, R storage type, element count and SHA-256
+of the little-endian bytes joined by colons. The root hashes the scheme and
+ordered records joined by LF with a final LF. Content covers format, IDs,
+endpoints, counts (axis count zeroed) and fields in graph, node and edge order.
+The binding root includes the content digest and ordered binding records.
+The descriptor combines both digests. File layout and chunking are independent
+of these logical identities. See R/graph_columns.R and pybench.graph_columns.

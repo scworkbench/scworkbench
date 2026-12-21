@@ -1,49 +1,4 @@
 # Actual graph transport/currentness and publication faults. No scientific fit.
-test_graph_promotion_stream_identity_and_corruption_contract <- function() {
-  vectors <- .wb_graph_parse(paste(readLines(system.file(
-    'protocol/fixtures/graph-v1/content-identities.json', package='scworkbench'),
-    warn=FALSE),collapse='\n'))
-  for (case in vectors$positive) {
-    content <- case$content; attrs <- content$attributes
-    graph <- wb_prim_graph(content$nodes,content$edges,content$incidences,
-      attrs$graph,attrs$node,attrs$edge,attrs$incidence,direction_mode=content$direction_mode)
-    stage <- .wb_graph_stage_small(graph, cache_kib=8192L)
-    stage$seal <- .wb_graph_sql_identities(stage$con,'staged',stage$budgets)
-    stage$finished <- TRUE
-    path <- tempfile('promotion_parts_')
-    tryCatch({
-      observations <- .wb_graph_export_parts(stage$con,'staged',path,stage$budgets)
-      expected <- c(stage$seal,list(component_counts=c(list(header='1'),
-        setNames(lapply(.wb_graph_components(),function(component)
-          .wb_graph_count(stage$con,'staged',component)),.wb_graph_components())),
-        component_observations=observations))
-      .wb_operation_pack_v8_stage_readonly(stage)
-      guard <- .wb_promotion_graph_source_guard(stage)
-      compared <- .wb_graph_import_parts(path,stage$budgets,expected=expected,.compare_stage=stage)
-      stopifnot(identical(compared$stage,stage),identical(compared$identity,stage$seal),
-        identical(compared$guard,guard),identical(guard,.wb_promotion_graph_source_guard(stage)),
-        identical(compared$identity$content_identity$sha256,case$expected_sha256))
-      original <- readBin(path,'raw',n=file.info(path)$size)
-      writeBin(c(original,charToRaw('{broken\n')),path)
-      failure <- tryCatch(.wb_graph_import_parts(path,stage$budgets,expected=expected,
-        .compare_stage=stage),error=identity)
-      stopifnot(inherits(failure,'error'),DBI::dbIsValid(stage$con),file.exists(stage$path))
-      writeBin(original,path)
-      if(length(content$nodes)) {
-        # Prime the long-lived immutable cache, then change actual file bytes.
-        .wb_graph_page(stage$con,'staged','nodes','0',512L,1048576)
-        mutation <- DBI::dbConnect(RSQLite::SQLite(),stage$path)
-        DBI::dbExecute(mutation,"UPDATE artifact_graph_rows SET node_id='changed.actual' WHERE component='nodes' AND row_ordinal=0;")
-        DBI::dbDisconnect(mutation)
-        failure <- tryCatch(.wb_graph_import_parts(path,stage$budgets,expected=expected,
-          .compare_stage=stage),error=identity)
-        stopifnot(inherits(failure,'error'),DBI::dbIsValid(stage$con),file.exists(stage$path))
-      }
-    },finally={.wb_graph_stage_discard(stage);unlink(path)})
-  }
-  TRUE
-}
-
 source(if (dir.exists("tests/fixtures")) "tests/fixtures/current_graph_support.R" else
   "fixtures/current_graph_support.R", local = TRUE)
 
@@ -65,8 +20,8 @@ test_graph_promotion_publication_rollback_retry_contract <- function() {
     source_before<-.pg_files(x$session$staging_bundle$dir)
     seen<-FALSE
     options(scworkbench.promotion_transaction_test_hook=function(event,...) {
-      if(event=='graph_component_rows') {
-        stopifnot(nrow(DBI::dbGetQuery(x$bundle$con,'SELECT * FROM artifact_graph_rows;'))>0L,
+      if(event=='after_payload_move_before_database_commit') {
+        stopifnot(nrow(DBI::dbGetQuery(x$bundle$con,'SELECT * FROM artifact_graph_meta;'))>0L,
           RSQLite::sqliteIsTransacting(x$bundle$con),
           identical(source_before,.pg_files(x$session$staging_bundle$dir)))
         seen<<-TRUE;stop('ACTUAL_PROMOTION_ROW_WRITE_FAULT')
@@ -103,13 +58,13 @@ test_graph_promotion_postcommit_recovery_and_source_custody_contract <- function
       identical(source_before,.pg_files(x$session$staging_bundle$dir)))
     id<-wb_art_list(x$bundle,type='graph')$artifact_id
     call<-.wb_pack_call_path(x$bundle,x$run$run_id)
-    stopifnot(file.exists(file.path(call,'outputs/result/graph.parts.scg')))
+    stopifnot(file.exists(file.path(call,'outputs/result/graph.h5')))
     wb_close_bundle(x$bundle)
     recovered<-wb_open_bundle(x$root)
     on.exit(wb_close_bundle(recovered),add=TRUE)
     checked<-.wb_operation_pack_record_validate(call,bundle=recovered)
     stopifnot(checked$ok,!.wb_promotion_retirement_pending(call,checked),
-      !file.exists(file.path(call,'outputs/result/graph.parts.scg')),
+      !file.exists(file.path(call,'outputs/result/graph.h5')),
       identical(source_before,.pg_files(x$session$staging_bundle$dir)),
       identical(wb_art_graph_info(recovered,id)$content_identity,x$run$outputs$result$content_identity))
     retry<-wb_session_promote_current(recovered,x$session,outputs='result')
@@ -153,7 +108,7 @@ test_graph_promotion_retirement_live_database_mutation_contract <- function() {
     source_before<-.pg_files(x$session$staging_bundle$dir)
     options(scworkbench.promotion_transaction_test_hook=function(event,...) {
       if(event=='after_retire_payload') DBI::dbExecute(x$bundle$con,
-        "UPDATE artifact_graph_rows SET node_id='corrupted.retained' WHERE component='nodes' AND row_ordinal=0;")
+        "UPDATE artifact_graph_meta SET profile='corrupted';")
     })
     failure<-tryCatch(wb_session_promote_current(x$bundle,x$session,outputs='result'),error=identity)
     options(scworkbench.promotion_transaction_test_hook=NULL)

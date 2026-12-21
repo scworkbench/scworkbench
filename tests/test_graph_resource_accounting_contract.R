@@ -158,7 +158,7 @@ test_graph_resource_unstaged_direct_transaction_restoration_contract <- function
   before <- list(cache = DBI::dbGetQuery(bundle$con, "PRAGMA cache_size;")[[1L]][[1L]],
     policy = bundle$con@ref$wb_graph_policy, cap = bundle$con@ref$wb_graph_cache_kib,
     temp = DBI::dbGetQuery(bundle$con, "PRAGMA temp_store;")[[1L]][[1L]])
-  graph <- wb_prim_graph(list(list(node_id = "isolated")), list(), list())
+  graph <- wb_prim_graph("isolated",character(),integer(),integer(),"undirected")
   run <- wb_new_run("metadata_cell_vector", list(), list(), list(vector = graph))
   paths <- character()
   hook <- options(scworkbench.graph_storage_test_hook = function(event, state) {
@@ -167,9 +167,11 @@ test_graph_resource_unstaged_direct_transaction_restoration_contract <- function
   on.exit(options(hook), add = TRUE)
   for (fault in c(TRUE, FALSE)) {
     options(scworkbench.promotion_transaction_test_hook = if (fault)
-      function(event, ...) if (event == "graph_component_rows") stop("direct owned-stage fault") else NULL)
+      function(event, ...) if (event == "graph_payload_copy") stop("direct owned-stage fault") else NULL)
+    workspace <- scworkbench:::.wb_promotion_workspace_new(bundle,"test-graph")
     DBI::dbBegin(bundle$con)
-    result <- tryCatch(scworkbench:::.wb_promote_graph(bundle, run, "vector", graph), error = identity)
+    result <- tryCatch(scworkbench:::.wb_promote_graph(bundle, run, "vector", graph, workspace=workspace), error = identity)
+    scworkbench:::.wb_promotion_workspace_cleanup(workspace)
     DBI::dbRollback(bundle$con)
     stopifnot(if (fault) inherits(result, "error") &&
       grepl("direct owned-stage fault", conditionMessage(result), fixed = TRUE) else is.character(result),
@@ -192,7 +194,7 @@ test_graph_resource_unstaged_public_promotion_cache_contract <- function() {
   initial <- DBI::dbGetQuery(bundle$con, "PRAGMA cache_size;")[[1L]][[1L]]
   restore <- scworkbench:::.wb_graph_scoped_connection_budget(bundle$con, policy)
   on.exit(restore(), add = TRUE)
-  graph <- wb_prim_graph(list(list(node_id = "isolated")), list(), list())
+  graph <- wb_prim_graph("isolated",character(),integer(),integer(),"undirected")
   stopifnot(is.null(attr(graph, "graph_stage", exact = TRUE)))
   run <- wb_new_run("metadata_cell_vector", list(), list(), list(vector = graph))
   configured <- 0L; paths <- character()
@@ -205,7 +207,7 @@ test_graph_resource_unstaged_public_promotion_cache_contract <- function() {
         state$budgets$memory_bytes == policy$memory_bytes)
     }
   }, scworkbench.promotion_transaction_test_hook = function(event, ...)
-    if (event == "graph_component_rows") stop("owned-stage rollback fixture"))
+    if (event == "graph_payload_copy") stop("owned-stage rollback fixture"))
   on.exit(options(hook), add = TRUE)
   before <- DBI::dbGetQuery(bundle$con, "SELECT COUNT(*) n FROM artifacts;")$n[[1L]]
   failed <- tryCatch(wb_promote_analysis(bundle, stats::setNames(list(run), run$run_id),
@@ -230,7 +232,7 @@ test_graph_resource_aggregate_cache_and_nested_policy_contract <- function() {
   policy <- scworkbench:::.wb_graph_budgets(list(memory_bytes = "8388608",
     partition_bytes = 262144L, partition_rows = 256L, collect_bytes = 4194304L,
     sqlite_cache_kib = 2048L))
-  graph <- wb_prim_graph(list(list(node_id = "isolated")), list(), list())
+  graph <- wb_prim_graph("isolated",character(),integer(),integer(),"undirected")
   stages <- lapply(1:2, function(i) scworkbench:::.wb_graph_stage_small(graph, policy))
   connections <- c(list(bundle$con), lapply(stages, function(stage) stage$con))
   on.exit({for (stage in stages) scworkbench:::.wb_graph_stage_discard(stage)
@@ -314,32 +316,6 @@ test_graph_resource_late_transaction_admission_rejects_contract <- function() {
   TRUE
 }
 
-test_graph_resource_stage_and_journal_rollback_contract <- function() {
-  ns <- asNamespace("scworkbench")
-  paths <- character()
-  old <- options(scworkbench.graph_storage_test_hook = function(event, state) {
-    if (event == "connected") paths <<- c(paths, state$path)
-  })
-  on.exit(options(old), add = TRUE)
-  bad <- tryCatch(scworkbench:::.wb_graph_stage_new("mixed", list(storage_bytes = "1")), error = identity)
-  stopifnot(inherits(bad, "wb_graph_error"), bad$code == "GRAPH_RESOURCE_EXCEEDED", !any(file.exists(paths)))
-  bad <- tryCatch(scworkbench:::.wb_graph_budgets(list(memory_bytes = "1")), error = identity)
-  stopifnot(inherits(bad, "wb_graph_error"), bad$code == "GRAPH_RESOURCE_POLICY_INVALID")
-  stage <- scworkbench:::.wb_graph_stage_new("mixed", list(wal_bytes = "1"))
-  on.exit(scworkbench:::.wb_graph_stage_discard(stage), add = TRUE)
-  bad <- tryCatch(scworkbench:::.wb_graph_append(stage, "nodes", list(list(node_id = "n1"))), error = identity)
-  stopifnot(inherits(bad, "wb_graph_error"), bad$code == "GRAPH_RESOURCE_EXCEEDED",
-    !RSQLite::sqliteIsTransacting(stage$con),
-    DBI::dbGetQuery(stage$con, "SELECT COUNT(*) n FROM artifact_graph_rows;")$n == 0L,
-    stage$counts[["nodes"]] == "0")
-  stage$budgets$wal_bytes <- "1048576"
-  scworkbench:::.wb_graph_append(stage, "nodes", list(list(node_id = "n1")))
-  stopifnot(stage$counts[["nodes"]] == "1")
-  scworkbench:::.wb_graph_stage_discard(stage)
-  stopifnot(!any(file.exists(paths)))
-  TRUE
-}
-
 test_graph_resource_unlinked_sqlite_spill_contract <- function() {
   if (!dir.exists("/proc/self/fd")) return(contract_test_skip("SQLite transient spill accounting requires Linux procfs"))
   path <- tempfile("graph_sort_accounting_", fileext = ".sqlite")
@@ -383,13 +359,13 @@ test_graph_resource_unlinked_sqlite_spill_contract <- function() {
 test_graph_resource_publication_budget_rollback_contract <- function() {
   root <- tempfile("graph_budget_publication_")
   bundle <- wb_init_bundle(root)
-  graph <- wb_prim_graph(list(list(node_id = "isolated")), list(), list())
+  graph <- wb_prim_graph("isolated",character(),integer(),integer(),"undirected")
   stage <- scworkbench:::.wb_graph_stage_small(graph)
   attr(graph, "graph_stage") <- stage
   on.exit({scworkbench:::.wb_graph_stage_discard(stage); wb_close_bundle(bundle);
     unlink(root, recursive = TRUE)}, add = TRUE)
-  run <- wb_new_run("metadata_cell_vector", inputs = list(), params = list(), outputs = list(result = graph))
-  counts <- function() vapply(c("artifacts", "artifact_graph_meta", "artifact_graph_rows",
+  run <- wb_new_run("metadata_cell_vector", inputs = list(), params = list(), outputs = list(vector = graph))
+  counts <- function() vapply(c("artifacts", "artifact_graph_meta",
     "prov_commits", "prov_runs", "prov_run_outputs", "prov_run_entity_bindings"), function(table)
     as.numeric(DBI::dbGetQuery(bundle$con, paste0("SELECT COUNT(*) n FROM ", table))$n[[1L]]), numeric(1))
   before <- counts()
@@ -398,46 +374,16 @@ test_graph_resource_publication_budget_rollback_contract <- function() {
   on.exit(restore_budget(), add = TRUE)
   stage$budgets$published_bytes <- "1"
   bad <- tryCatch(DBI::dbWithTransaction(bundle$con,
-    scworkbench:::.wb_promote_graph(bundle, run, "result", graph)), error = identity)
+    scworkbench:::.wb_promote_graph(bundle, run, "vector", graph)), error = identity)
   stopifnot(inherits(bad, "wb_graph_error"), bad$code == "GRAPH_RESOURCE_EXCEEDED", identical(counts(), before))
   stage$budgets$published_bytes <- "1048576"
-  id <- DBI::dbWithTransaction(bundle$con,
-    scworkbench:::.wb_promote_graph(bundle, run, "result", graph))
+  id <- wb_promote_analysis(bundle,stats::setNames(list(run),run$run_id),run$run_id,outputs="vector")$promoted$artifact_id
   stopifnot(length(id) == 1L, counts()[["artifacts"]] == 1L)
   TRUE
 }
 
-test_graph_resource_padded_mapping_cursor_contract <- function() {
-  id <- function(scheme) list(scheme = scheme, sha256 = paste(rep("1", 64L), collapse = ""))
-  binding <- list(binding_id = "view", axis_kind = "cell",
-    source_ref = list(kind = "retained_cell_axis", source_id = "synthetic"),
-    source_snapshot_identity = id("scworkbench.provenance.snapshot_head.v1"),
-    axis_content_identity = id("scworkbench.graph.source-axis-content.canonical-json.v1"),
-    axis_order_identity = id("scworkbench.cell_order.v1"),
-    mapping = list(list(node_id = "n2", axis_id = "c2"), list(node_id = "n1", axis_id = "c1")))
-  graph <- wb_prim_graph(list(list(node_id = "n2"), list(node_id = "n1")), list(), list(),
-    associations = list(binding))
-  stage <- scworkbench:::.wb_graph_stage_small(graph, list(partition_bytes = 2048))
-  on.exit(scworkbench:::.wb_graph_stage_discard(stage), add = TRUE)
-  cols <- DBI::dbGetQuery(stage$con,"PRAGMA table_info(artifact_graph_rows)")$name
-  DBI::dbExecute(stage$con,paste0("CREATE TEMP VIEW artifact_graph_rows AS SELECT ",
-    paste(cols,collapse=","),",CASE WHEN component='binding_mappings' THEN record_json||printf('%1800s','') ELSE record_json END AS record_json FROM main.artifact_graph_rows"))
-  batches <- 0L
-  old <- options(scworkbench.graph_storage_test_hook = function(event, evidence) {
-    if (event == "binding_mapping_batch") {
-      stopifnot(evidence$rows == 1L, evidence$encoded_bytes <= 2048)
-      batches <<- batches + 1L
-    }
-  })
-  on.exit(options(old), add = TRUE)
-  stopifnot(identical(scworkbench:::.wb_graph_sql_identities(stage$con, "staged", stage$budgets)$descriptor_identity,
-    wb_graph_identity(graph)$descriptor_identity), batches == 2L)
-  TRUE
-}
-
-# Imported stages reserve all surviving output slots before opening SQLite.
 test_graph_resource_import_connection_reservation_contract <- function() {
-  graph <- wb_prim_graph(nodes = list(list(node_id = "n1")), edges = list(), incidences = list())
+  graph <- wb_prim_graph("n1",character(),integer(),integer(),"undirected")
   policy <- scworkbench:::.wb_graph_budgets(list(memory_bytes = "1048576",
     sqlite_cache_kib = 256L, partition_bytes = 4096L, partition_rows = 2L, collect_bytes = 8192L))
   seed <- scworkbench:::.wb_graph_stage_small(graph)
@@ -453,7 +399,10 @@ test_graph_resource_import_connection_reservation_contract <- function() {
     temp = DBI::dbGetQuery(con, "PRAGMA temp_store;")[[1L]][[1L]],
     policy = con@ref$wb_graph_policy, cap = con@ref$wb_graph_cache_kib)
   before <- lapply(connections, snapshot)
-  scworkbench:::.wb_graph_export_parts(seed$con, "staged", token, policy)
+  stopifnot(file.copy(paste0(seed$path,".h5"),token))
+  meta <- scworkbench:::.wb_graph_column_meta(seed$con,"staged")
+  seal <- c(list(direction_mode="undirected",component_counts=c(list(header="1"),as.list(seed$counts)),
+    component_observations=scworkbench:::.wb_graph_column_observations(meta)),wb_graph_identity(graph))
   restore <- scworkbench:::.wb_graph_aggregate_connection_budget(connections, policy, extra = 2L)
   observed <- numeric()
   options(scworkbench.graph_storage_test_hook = function(event, state) if (event == "configured") {
@@ -462,9 +411,9 @@ test_graph_resource_import_connection_reservation_contract <- function() {
       -DBI::dbGetQuery(con, "PRAGMA cache_size;")[[1L]][[1L]], numeric(1)))
     stopifnot(reservation <= 256L); observed <<- c(observed, reservation)
   })
-  stages[[1L]] <- scworkbench:::.wb_graph_import_parts(token, policy,
+  stages[[1L]] <- scworkbench:::.wb_graph_import_parts(token, policy, expected=seal,
     connections = connections, cache_slots = 2L)
-  stages[[2L]] <- scworkbench:::.wb_graph_import_parts(token, policy,
+  stages[[2L]] <- scworkbench:::.wb_graph_import_parts(token, policy, expected=seal,
     connections = c(connections, list(stages[[1L]]$con)), cache_slots = 1L)
   stopifnot(identical(observed, c(224, 256)))
   for (stage in stages) scworkbench:::.wb_graph_stage_discard(stage)
@@ -472,7 +421,7 @@ test_graph_resource_import_connection_reservation_contract <- function() {
   # Imported admission must carry the active lowest policy, not just its cache.
   higher <- scworkbench:::.wb_graph_budgets(list(memory_bytes = "8388608",
     sqlite_cache_kib = 2048L, partition_bytes = 8192L, partition_rows = 4L, collect_bytes = 65536L))
-  stages[[1L]] <- scworkbench:::.wb_graph_import_parts(token, higher,
+  stages[[1L]] <- scworkbench:::.wb_graph_import_parts(token, higher, expected=seal,
     connections = connections, cache_slots = 2L)
   stopifnot(identical(stages[[1L]]$budgets$memory_bytes, "1048576"),
     stages[[1L]]$budgets$sqlite_cache_kib == 256L,
@@ -486,14 +435,14 @@ test_graph_resource_import_connection_reservation_contract <- function() {
     if (event == "connected") paths <<- c(paths, state$path)
     if (event == "configured") stop("import-configured-fault")
   })
-  failed <- tryCatch(scworkbench:::.wb_graph_import_parts(token, policy,
+  failed <- tryCatch(scworkbench:::.wb_graph_import_parts(token, policy, expected=seal,
     connections = connections), error = identity)
   stopifnot(inherits(failed, "error"), grepl("import-configured-fault", conditionMessage(failed)),
     !any(file.exists(paths)), identical(before, lapply(connections, snapshot)),
     scworkbench:::.wb_graph_budgets()$sqlite_cache_kib == 8192L)
   options(scworkbench.graph_storage_test_hook = NULL)
   too_small <- policy; too_small$sqlite_cache_kib <- 128L
-  failed <- tryCatch(scworkbench:::.wb_graph_import_parts(token, too_small,
+  failed <- tryCatch(scworkbench:::.wb_graph_import_parts(token, too_small, expected=seal,
     connections = connections), error = identity)
   stopifnot(inherits(failed, "wb_graph_error"), failed$code == "GRAPH_RESOURCE_EXCEEDED",
     identical(before, lapply(connections, snapshot)))

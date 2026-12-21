@@ -1,80 +1,118 @@
-# Compact physical subset of graph.content.v1. Direction, generated IDs,
-# roles, incidence order and field declarations are fixed by this profile.
-.wb_graph_column_counts <- function(n, m) {
-  stats::setNames(sprintf("%.0f", c(n,m,2*m,2,2*m,0,0)), .wb_graph_components())
+# The column codec is shared with pybench.graph_columns. Every array has one
+# final zero sentinel, so an empty column has a real, typed HDF5 dataset.
+.wb_graph_text <- function(v) {
+  v <- gsub("\002","\002b",enc2utf8(v),fixed=TRUE)
+  v <- gsub("\001","\002a",v,fixed=TRUE)
+  charToRaw(paste(c(v,""),collapse="\001"))
+}
+.wb_graph_strings <- function(bytes) {
+  s <- rawToChar(bytes)
+  Encoding(s) <- "UTF-8"
+  v <- strsplit(s,"\001",fixed=TRUE)[[1]]
+  gsub("\002b","\002",gsub("\002a","\001",v,fixed=TRUE),fixed=TRUE)
 }
 
-.wb_graph_column_validate <- function(x) {
-  .wb_graph_closed(x, c("nodes","src","dst","weight","distance"), "graph columns")
-  n <- length(x$nodes); m <- length(x$src)
-  .wb_graph_require(n > 0 && n <= 999999999 && m > 0 && m <= 999999999 &&
-    all(vapply(x, function(v) is.null(attributes(v)), logical(1))) &&
-    is.character(x$nodes) && !anyNA(x$nodes) && !anyDuplicated(x$nodes) &&
-    all(validUTF8(x$nodes)) && all(nzchar(x$nodes)) &&
-    all(nchar(x$nodes, type="bytes") <= 256) && !any(grepl("[[:cntrl:]]", x$nodes)) &&
-    all(vapply(x[c("src","dst")], function(v) is.integer(v) && length(v)==m &&
-      !anyNA(v) && min(v)>=1L && max(v)<=n, logical(1))) &&
-    all(vapply(x[c("weight","distance")], function(v) is.double(v) && length(v)==m &&
-      all(is.finite(v)), logical(1))), "GRAPH_PAYLOAD_INVALID", "Invalid typed graph columns.")
-  invisible(TRUE)
+.wb_graph_arrays <- function(graph) {
+  wb_graph_validate(graph)
+  x <- graph$content
+  z <- list(format=.wb_graph_text(c(x$schema,x$direction_mode)), nodes=.wb_graph_text(x$nodes),
+    edges=.wb_graph_text(x$edges),src=x$src,dst=x$dst)
+  scopes <- c("graph","node","edge")
+  z$counts <- c(vapply(x$attributes[scopes],length,integer(1)),length(graph$associations))
+  for (scope in scopes) for (j in seq_along(x$attributes[[scope]])) {
+    f <- x$attributes[[scope]][[j]]
+    key <- paste0(scope,j)
+    z[[paste0(key,"_field")]] <- .wb_graph_text(c(f$name,f$type,if(f$nullable)"1" else "0"))
+    v <- f$values; missing <- is.na(v)
+    z[[paste0(key,"_valid")]] <- as.raw(!missing)
+    v[missing] <- switch(f$type,bool=FALSE,float64=0,"")
+    z[[key]] <- switch(f$type,bool=as.raw(v),float64=v,.wb_graph_text(v))
+  }
+  for (j in seq_along(graph$associations)) {
+    b <- graph$associations[[j]]
+    key <- paste0("binding",j)
+    z[[key]] <- .wb_graph_text(c(b$binding_id,b$axis_kind,b$source_ref$kind,b$source_ref$source_id,
+      b$source_snapshot_identity$scheme,b$source_snapshot_identity$sha256,
+      b$axis_content_identity$scheme,b$axis_content_identity$sha256,
+      b$axis_order_identity$scheme,b$axis_order_identity$sha256))
+    for (field in c("node_id","axis_id")) z[[paste0(key,"_",field)]] <-
+      .wb_graph_text(vapply(b$mapping,`[[`,character(1),field))
+  }
+  lapply(z,function(v) c(unname(v),switch(typeof(v),integer=0L,double=0,raw=as.raw(0))))
 }
 
-.wb_graph_column_content <- function(x, budgets) {
-  sink <- .wb_operation_pack_matrix_digest_open()
-  path <- con <- NULL
-  on.exit({
-    if (!is.null(sink)) .Call(C_scwb_matrix_digest_close, sink)
-    if (!is.null(con)) try(close(con), silent=TRUE)
-    if (!is.null(path)) unlink(path)
+.wb_graph_from_arrays <- function(arrays) {
+  z <- lapply(arrays,function(v) v[-length(v)])
+  strings <- function(k) .wb_graph_strings(z[[k]])
+  fmt <- strings("format")
+  sizes <- z$counts
+  .wb_graph_require(length(fmt)==2L && fmt[1]=="scworkbench.graph.content.v2" &&
+    length(sizes)==4L && all(sizes>=0) && sum(sizes)*3+6==length(z),
+    "GRAPH_PAYLOAD_INVALID","Unexpected graph format or counts.")
+  fields <- function(scope,n) lapply(seq_len(n),function(j) {
+    key <- paste0(scope,j)
+    d <- strings(paste0(key,"_field"))
+    v <- switch(d[2],bool=as.logical(z[[key]]),float64=z[[key]],strings(key))
+    mask <- z[[paste0(key,"_valid")]]
+    .wb_graph_require(length(mask)==length(v),"GRAPH_PAYLOAD_INVALID","Invalid validity length.")
+    v[mask==as.raw(0)] <- NA
+    list(name=d[1],type=d[2],nullable=d[3]=="1",values=v)
   })
-  if (is.null(sink)) {
-    path <- tempfile("scwb_graph_tokens_")
-    con <- file(path, "wb")
-  }
+  bindings <- lapply(seq_len(sizes[4]),function(j) {
+    key <- paste0("binding",j); d <- strings(key)
+    id <- function(k) list(scheme=d[k],sha256=d[k+1])
+    nodes <- strings(paste0(key,"_node_id")); axis <- strings(paste0(key,"_axis_id"))
+    .wb_graph_require(length(nodes)==length(axis),"GRAPH_BINDINGS_INVALID","Mapping lengths differ.")
+    list(binding_id=d[1],axis_kind=d[2],source_ref=list(kind=d[3],source_id=d[4]),
+      source_snapshot_identity=id(5),axis_content_identity=id(7),axis_order_identity=id(9),
+      mapping=lapply(seq_along(nodes),function(i) list(node_id=nodes[i],axis_id=axis[i])))
+  })
+  graph <- wb_prim_graph(strings("nodes"),strings("edges"),z$src,z$dst,fmt[2],
+    fields("graph",sizes[1]),fields("node",sizes[2]),fields("edge",sizes[3]),bindings)
+  canonical <- .wb_graph_arrays(graph)
+  .wb_graph_require(setequal(names(canonical),names(arrays)) &&
+    identical(canonical,arrays[names(canonical)],num.eq=FALSE),"GRAPH_PAYLOAD_INVALID","Noncanonical graph columns.")
+  graph
+}
+
+.wb_graph_column_counts <- function(graph) {
+  x <- graph$content
+  fields <- unlist(x$attributes,recursive=FALSE)
+  stats::setNames(sprintf("%.0f",c(length(x$nodes),length(x$edges),length(fields),
+    sum(vapply(fields,function(f) length(f$values),numeric(1))),length(graph$associations),
+    sum(vapply(graph$associations,function(b) length(b$mapping),numeric(1))))),.wb_graph_components())
+}
+
+.wb_graph_column_identity <- function(graph) {
+  arrays <- .wb_graph_arrays(graph)
+  sha <- function(v) digest::digest(v,algo="sha256",serialize=FALSE)
   total <- 0
-  emit <- function(b) {
-    if (is.character(b)) b <- charToRaw(b)
-    total <<- total + length(b)
-    if (is.null(sink)) {
-      .wb_graph_require(total <= as.numeric(budgets$token_bytes), "GRAPH_RESOURCE_EXCEEDED", "Graph digest spill.")
-      writeBin(b, con)
-    } else .Call(C_scwb_matrix_digest_update, sink, b)
-  }
-  column <- function(k, v=x$weight) {
-    for (i in seq.int(0L, length(if (k==3L) x$nodes else v)-1L, by=1024L))
-      emit(.Call(C_scwb_graph_column_bytes,k,i,x$nodes,x$src,x$dst,v))
-  }
-  emit('{"attributes":{"edge":[{"name":"weight","nullable":false,"type":"float64_le_hex","values":[')
-  column(0L)
-  emit(']},{"name":"distance","nullable":false,"type":"float64_le_hex","values":[')
-  column(0L, x$distance)
-  emit(']}],"graph":[],"incidence":[],"node":[]},"direction_mode":"undirected","edges":[')
-  column(1L)
-  emit('],"incidences":[')
-  column(2L)
-  emit('],"nodes":[')
-  column(3L)
-  emit('],"schema":"scworkbench.graph.content.v1"}')
-  sha <- if (is.null(sink)) {
-    close(con); con <- NULL
-    .wb_graph_spill_admit(budgets)
-    .wb_prov_sha256_file(path)
-  } else .Call(C_scwb_matrix_digest_finish, sink)
-  list(identity=list(scheme="scworkbench.graph.content.canonical-json.v1",sha256=sha),
+  lines <- vapply(names(arrays),function(key) {
+    v <- arrays[[key]]
+    # Axis declarations belong to the binding root, independently of topology.
+    if (key=="counts") v[4] <- 0L
+    bytes <- if(is.raw(v)) v else writeBin(v,raw(),endian="little")
+    total <<- total+length(bytes)
+    paste(key,typeof(v),length(v),sha(bytes),sep=":")
+  },character(1))
+  root <- function(scheme,records) list(scheme=scheme,sha256=sha(charToRaw(
+    paste(c(scheme,records,""),collapse="\n"))))
+  binding <- startsWith(names(lines),"binding")
+  content <- root("scworkbench.graph.columns.v2",lines[!binding])
+  axes <- root("scworkbench.graph.axes.v2",c(content$sha256,lines[binding]))
+  descriptor <- list(schema="scworkbench.graph.descriptor.v2",content_identity=content,
+    binding_identity=axes,binding_count=length(graph$associations))
+  list(content_identity=content,binding_identity=axes,descriptor=descriptor,
+    descriptor_identity=root("scworkbench.graph.descriptor.v2",c(content$sha256,axes$sha256)),
     canonical_bytes=sprintf("%.0f",total))
 }
 
-.wb_graph_column_meta <- function(con, id) {
-  r <- DBI::dbGetQuery(con, paste("SELECT profile,direction_mode FROM artifact_graph_meta",
-    "WHERE artifact_id=? AND profile LIKE 'graph_hdf5%' AND length(profile)<=128"), params=list(id))
-  if (!nrow(r)) return(NULL)
-  p <- strsplit(r$profile, ":", fixed=TRUE)[[1]]
-  .wb_graph_require(length(p)==4L && p[1]=="graph_hdf5_v1" && grepl("^[0-9a-f]{64}$",p[2]) &&
-    all(grepl("^[1-9][0-9]{0,8}$",p[3:4])) && r$direction_mode=="undirected",
-    "GRAPH_PAYLOAD_INVALID", "Invalid graph storage descriptor.")
-  list(sha=p[2],counts=.wb_graph_column_counts(as.numeric(p[3]),as.numeric(p[4])))
+#' Compute graph content, axis and descriptor roots
+#' @param graph Materialized graph.
+#' @export
+wb_graph_identity <- function(graph) {
+  x <- .wb_graph_column_identity(graph); x$canonical_bytes <- NULL; x
 }
-
 .wb_graph_column_path <- function(con,id) {
   db <- .wb_sqlite_aux_read_target(con)$path
   if (identical(id,"staged") && isTRUE(attr(con,"wb_graph_owned_stage"))) return(paste0(db,".h5"))
@@ -93,30 +131,37 @@
   sha
 }
 
-.wb_graph_column_read <- function(path, meta, budgets) {
-  n <- as.numeric(meta$counts["nodes"]); m <- as.numeric(meta$counts["edges"])
-  .wb_graph_require(file.size(path)<=as.numeric(budgets$storage_bytes) &&
-    n*128 + m*48 + 3e6 <= as.numeric(budgets$memory_bytes),
-    "GRAPH_RESOURCE_EXCEEDED","Graph column budget exceeded.")
+.wb_graph_column_meta <- function(con,id) {
+  r <- DBI::dbGetQuery(con,"SELECT profile,direction_mode FROM artifact_graph_meta WHERE artifact_id=? AND length(profile)<=256",params=list(id))
+  .wb_graph_require(nrow(r)==1L,"GRAPH_PAYLOAD_INVALID","Missing graph header.")
+  if (r$profile=="empty" && identical(id,"staged")) return(NULL)
+  p <- strsplit(r$profile,":",fixed=TRUE)[[1]]
+  .wb_graph_require(length(p)==8L && p[1]=="graph_hdf5_v2" && grepl("^[0-9a-f]{64}$",p[2]) &&
+    all(grepl("^(0|[1-9][0-9]{0,14})$",p[3:8])) && r$direction_mode %in% c("directed","undirected"),
+    "GRAPH_PAYLOAD_INVALID","Invalid graph metadata.")
+  list(sha=p[2],counts=stats::setNames(p[3:8],.wb_graph_components()),direction=r$direction_mode)
+}
+
+.wb_graph_column_read <- function(path,meta,budgets) {
+  .wb_graph_require(file.size(path)<=as.numeric(budgets$storage_bytes),"GRAPH_RESOURCE_EXCEEDED","Graph storage budget.")
   .wb_graph_column_check(path,meta$sha)
-  keys <- c("nodes","src","dst","weight","distance")
   info <- rhdf5::h5ls(path,recursive=FALSE,all=TRUE)
-  .wb_graph_require(nrow(info)==length(keys) && setequal(keys,info$name),
-    "GRAPH_PAYLOAD_INVALID","Unexpected HDF5 graph datasets.")
-  info <- info[match(keys, info$name),]
   sizes <- as.numeric(info$dim)
-  .wb_graph_require(nrow(info)==5 && all(info$ltype=="H5L_TYPE_HARD") &&
-    all(info$rank==1L) && identical(info$dtype,c("H5T_STD_U8LE",rep("H5T_STD_I32LE",2),rep("H5T_IEEE_F64LE",2))) &&
-    sizes[1] >= n && sizes[1] <= n*257 && all(sizes[-1]==m) &&
-    sizes[1]*3+n*128+m*48+3e6 <= as.numeric(budgets$memory_bytes),
-    "GRAPH_PAYLOAD_INVALID","Unexpected HDF5 graph layout or size.")
-  x <- stats::setNames(lapply(keys,function(k) as.vector(rhdf5::h5read(path,k))),keys)
-  ids <- rawToChar(x$nodes); Encoding(ids) <- "UTF-8"
-  x$nodes <- strsplit(ids,"\n",fixed=TRUE)[[1L]]
-  .wb_graph_require(length(x$nodes)==n && !endsWith(ids,"\n"),"GRAPH_PAYLOAD_INVALID","Node count mismatch.")
-  .wb_graph_column_validate(x)
+  widths <- c(H5T_STD_U8LE=1,H5T_STD_I32LE=4,H5T_IEEE_F64LE=8)[info$dtype]
+  .wb_graph_require(all(info$ltype=="H5L_TYPE_HARD") && all(info$rank==1L) &&
+    all(sizes>0) && all(info$dtype %in% names(widths)) &&
+    sum(sizes*widths)*3+sum(as.numeric(meta$counts[c("nodes","edges")]))*64 <= as.numeric(budgets$memory_bytes),
+    "GRAPH_RESOURCE_EXCEEDED","Unexpected graph column layout or memory budget.")
+  z <- stats::setNames(lapply(info$name,function(k) as.vector(rhdf5::h5read(path,k))),info$name)
+  graph <- .wb_graph_from_arrays(z)
+  .wb_graph_require(identical(meta$counts,.wb_graph_column_counts(graph)) &&
+    identical(meta$direction,graph$content$direction_mode),"GRAPH_PAYLOAD_INVALID","Graph header mismatch.")
   .wb_graph_column_check(path,meta$sha)
-  x
+  graph
+}
+
+.wb_graph_read <- function(con,id,budgets=.wb_graph_effective_budgets(con)) {
+  .wb_graph_column_read(.wb_graph_column_path(con,id),.wb_graph_column_meta(con,id),budgets)
 }
 
 .wb_graph_column_attach <- function(stage,meta) {
@@ -125,30 +170,23 @@
   .wb_graph_require(file.size(path)+file.size(stage$path)<=as.numeric(stage$budgets$storage_bytes),
     "GRAPH_RESOURCE_EXCEEDED","Combined graph stage exceeds budget.")
   stage$counts <- meta$counts
-  profile <- paste("graph_hdf5_v1",meta$sha,meta$counts["nodes"],meta$counts["edges"],sep=":")
+  profile <- paste(c("graph_hdf5_v2",meta$sha,meta$counts),collapse=":")
   DBI::dbExecute(stage$con,"UPDATE artifact_graph_meta SET profile=? WHERE artifact_id='staged'",params=list(profile))
 }
 
-.wb_graph_column_write <- function(stage,x) {
-  .wb_graph_column_validate(x)
-  n <- length(x$nodes); m <- length(x$src)
-  estimate <- sum(nchar(x$nodes,type="bytes")+1)*3 + n*128 + m*48 + 3e6
-  # The writer can decline before taking ownership. The original row stream
-  # remains available for graphs larger than the default reader reservation.
-  if (estimate > min(as.numeric(stage$budgets$memory_bytes),
-                     as.numeric(.wb_graph_budgets()$memory_bytes))) return(FALSE)
+.wb_graph_column_write <- function(stage,graph) {
+  z <- .wb_graph_arrays(graph)
   path <- paste0(stage$path,".h5")
   .wb_graph_require(!file.exists(path) && rhdf5::h5createFile(path),"GRAPH_PAYLOAD_INVALID","Graph destination exists.")
-  x$nodes <- charToRaw(paste(enc2utf8(x$nodes),collapse="\n"))
-  for (k in names(x)) rhdf5::h5write(x[[k]],path,k,level=0)
-  .wb_graph_column_attach(stage,list(sha=.wb_prov_sha256_file(path),counts=.wb_graph_column_counts(n,m)))
+  for (k in names(z)) rhdf5::h5write(z[[k]],path,k,level=0)
+  .wb_graph_column_attach(stage,list(sha=.wb_prov_sha256_file(path),counts=.wb_graph_column_counts(graph)))
   invisible(TRUE)
 }
 
 .wb_graph_column_observations <- function(meta) {
   counts <- c(header="1",meta$counts)
-  lapply(counts, function(n) list(rows=n,partitions=if(n=="0") "0" else "1",
-    chain_identity=list(scheme="scworkbench.graph.hdf5.v1",sha256=meta$sha)))
+  lapply(counts,function(n) list(rows=n,partitions=if(n=="0") "0" else "1",
+    chain_identity=list(scheme="scworkbench.graph.hdf5.v2",sha256=meta$sha)))
 }
 
 .wb_graph_column_guard <- function(stage) {
@@ -156,28 +194,59 @@
   if (!is.null(meta)) .wb_graph_column_check(paste0(stage$path,".h5"),meta$sha)
 }
 
-.wb_graph_column_rows <- function(x,component,offset,limit,bytes) {
-  m <- length(x$src)
-  n <- as.numeric(.wb_graph_column_counts(length(x$nodes),m)[[component]])
-  if (as.numeric(offset)>=n) return(list())
-  at <- as.integer(offset)+seq_len(min(limit,n-as.integer(offset)))
-  edge <- function(i) sprintf("edge.%09d",i)
-  rows <- lapply(at,function(i) switch(component,
-    nodes=list(node_id=x$nodes[i]),
-    edges=list(direction="undirected",edge_id=edge(i),kind="ordinary"),
-    incidences={
-      j <- (i+1L)%/%2L
-      list(edge_id=edge(j),incidence_id=sprintf("incidence.%09d",i),
-        node_id=x$nodes[if(i%%2L) x$src[j] else x$dst[j]],ordinal=(i-1)%%2,role="member")
-    },
-    attribute_fields=list(field_ordinal=as.character(i-1L),name=c("weight","distance")[i],
-      nullable=FALSE,scope="edge",type="float64_le_hex"),
-    attribute_values={
-      j <- (i-1L)%%m
-      list(entity_ordinal=as.character(j),field_ordinal=if(i<=m) "0" else "1",scope="edge",
-        value=wb_graph_encode_finite_f64(if(i<=m) x$weight[j+1L] else x$distance[j+1L])[[1]])
-    }))
-  size <- vapply(rows,function(r) nchar(.wb_operation_pack_canonical_json(r),type="bytes"),integer(1))
-  .wb_graph_require(size[1]<=bytes,"GRAPH_RESOURCE_EXCEEDED","Graph row exceeds page.")
-  rows[cumsum(size)<=bytes]
+.wb_graph_count <- function(con,artifact_id,component) .wb_graph_column_meta(con,artifact_id)$counts[[component]]
+
+.wb_graph_payload_identities <- function(con,artifact_id,budgets=.wb_graph_budgets()) {
+  budgets <- .wb_graph_effective_budgets(con,budgets)
+  .wb_graph_storage_fault("identity_budget",list(con=con,artifact_id=artifact_id,budgets=budgets))
+  .wb_graph_column_identity(.wb_graph_read(con,artifact_id,budgets))
+}
+
+.wb_graph_stage_small <- function(graph,budgets=list(),cache_kib=NULL) {
+  wb_graph_validate(graph)
+  stage <- .wb_graph_stage_new(graph$content$direction_mode,budgets,cache_kib)
+  ok <- FALSE
+  on.exit(if(!ok) .wb_graph_stage_discard(stage))
+  .wb_graph_column_write(stage,graph)
+  ok <- TRUE
+  stage
+}
+
+.wb_graph_column_rows <- function(graph,component,offset,limit,bytes) {
+  count <- as.numeric(.wb_graph_column_counts(graph)[[component]])
+  if (as.numeric(offset)>=count) return(list())
+  x <- graph$content
+  at <- as.numeric(offset)+seq_len(min(limit,count-as.numeric(offset)))
+  bindings <- graph$associations
+  fields <- list()
+  for (scope in names(x$attributes)) for (j in seq_along(x$attributes[[scope]])) {
+    f <- x$attributes[[scope]][[j]]; f$scope <- scope; f$field_ordinal <- as.character(j-1L)
+    fields[[length(fields)+1L]] <- f
+  }
+  positions <- function(v) c(0,cumsum(v))
+  a <- positions(vapply(fields,function(f) length(f$values),numeric(1)))
+  b <- positions(vapply(bindings,function(d) length(d$mapping),numeric(1)))
+  result <- list()
+  for (i in at) {
+    row <- switch(component,
+      nodes=list(node_id=x$nodes[i]),
+      edges=list(edge_id=x$edges[i],source=x$nodes[x$src[i]],target=x$nodes[x$dst[i]],direction=x$direction_mode),
+      attribute_fields={f <- fields[[i]]; f$values <- NULL; f},
+      attribute_values={
+        j <- findInterval(i-1,a); f <- fields[[j]]; k <- i-a[j]; v <- f$values[k]
+        list(field_ordinal=f$field_ordinal,scope=f$scope,entity_ordinal=sprintf("%.0f",k-1),value=if(!is.na(v)) v)
+      },
+      bindings={d <- bindings[[i]]; d$mapping <- NULL; d$binding_ordinal <- as.character(i-1); d},
+      binding_mappings={
+        j <- findInterval(i-1,b); k <- i-b[j]; d <- bindings[[j]]
+        c(list(binding_id=d$binding_id,mapping_ordinal=as.character(k-1)),d$mapping[[k]])
+      })
+    bytes <- bytes-as.numeric(utils::object.size(row))
+    if (bytes<0) {
+      .wb_graph_require(length(result)>0,"GRAPH_RESOURCE_EXCEEDED","Row exceeds partition budget.")
+      break
+    }
+    result[[length(result)+1L]] <- row
+  }
+  result
 }

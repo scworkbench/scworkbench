@@ -7,10 +7,10 @@
       "primitive_kind": "graph",
       "constructor": "wb_prim_graph",
       "title": "Standalone Graph",
-      "description": "Ordered domain-neutral nodes, edges, incidences and typed attributes with optional independently authenticated multi-axis associations.",
-      "shape": "ordered NEI components, typed attributes, separate bindings",
-      "payload_level": "payload/bounded SQLite stage",
-      "use_when": ["retain ordinary graphs or hypergraphs", "stream graph components independently of cell axes"],
+      "description": "Ordered domain-neutral nodes, edges and typed attributes with optional independently authenticated multi-axis associations.",
+      "shape": "ordered endpoint columns, typed attributes, separate bindings",
+      "payload_level": "payload/HDF5 columns",
+      "use_when": ["retain ordinary graphs", "stream graph components independently of cell axes"],
       "promotable": true
     },
     {

@@ -24,11 +24,10 @@ wb_art_graph_slice(
 
 \item{limit}{Maximum number of rows in this partition.}
 
-\item{partition_bytes}{Maximum encoded bytes admitted before decoding rows.}
+\item{partition_bytes}{Maximum aggregate R object size of returned records.}
 }
 \value{
-Ordered component records. Full identity validation is available via
-wb_art_graph_info; invocation readers independently validate complete closure.
+Ordered component records after verifying the complete graph.
 }
 \description{
 Read an Ordered Retained Graph Partition

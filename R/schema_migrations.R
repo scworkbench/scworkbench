@@ -16,7 +16,7 @@
     list(version = 8L, id = "008_metadata_field_content_identity", apply = .wb_schema_migration_008),
     list(version = 9L, id = "009_typed_cell_set_consumption", apply = .wb_schema_migration_009),
     list(version = 10L, id = "010_nullable_cell_vector_family", apply = .wb_schema_migration_010),
-    list(version = 11L, id = "011_graph_sqlite_v1", apply = .wb_schema_migration_011),
+    list(version = 11L, id = "011_graph_hdf5_v2", apply = .wb_schema_migration_011),
     list(version = 12L, id = "012_nullable_cell_vector", apply = .wb_schema_migration_012)
   )
 }
@@ -409,7 +409,6 @@
     space_models = list(fk("space_id", "spaces", "space_id"), fk("source_space_id", "spaces", "space_id")),
     artifacts = list(fk("provenance_snapshot_id", "prov_heads", "snapshot_id")),
     artifact_graph_meta = list(fk("artifact_id", "artifacts")),
-    artifact_graph_rows = list(fk("artifact_id", "artifact_graph_meta")),
     artifact_object_payload_meta = list(fk("artifact_id", "artifacts")),
     artifact_object_metadata_chunks = list(fk("artifact_id", "artifact_object_payload_meta")),
     artifact_labels = list(fk("artifact_id", "artifacts"), fk("cell_id", "cells")),
@@ -540,10 +539,6 @@
   # full identity, or whose parent is polymorphic/JSON-encoded, are checked by
   # the exhaustive deep validator instead of an ordinary SQLite FK.
   app <- list(
-    list("artifact_graph_rows", "node_id", "nodes in the same graph referenced by incidences and binding mappings", "GRAPH_INCIDENCE_DANGLING / GRAPH_BINDINGS_INVALID"),
-    list("artifact_graph_rows", "edge_id", "edges in the same graph referenced by incidences", "GRAPH_INCIDENCE_DANGLING"),
-    list("artifact_graph_rows", "binding_id", "bindings in the same graph referenced by mappings", "GRAPH_BINDINGS_INVALID"),
-    list("artifact_graph_rows", "axis_id", "axis member of the authenticated binding source", "GRAPH_SOURCE_AUTHORITY_INVALID at promotion and source inspection"),
     list("cells", "dataset_id", "datasets(dataset_id)", "DANGLING_DATASET_REFERENCE"),
     list("matrix_fragments", "feature_ids_json", "features(matrix_id, feature_id) via matrix_id", "MATRIX_FRAGMENT_FEATURE_ORDER_MISMATCH / payload identity checks"),
     list("matrix_fragments", "cell_ids_json", "cells(cell_id)", "MATRIX_FRAGMENT_CELL_COVERAGE_GAP / payload identity checks"),
@@ -571,7 +566,6 @@
     list("artifact_model_ref", "in_space_id", "optional engine input-space label; may be external"),
     list("artifact_curves_2d", "lineage_id", "artifact-local lineage identity"),
     list("artifact_pseudotime", "lineage_id", "artifact-local lineage identity"),
-    list("artifact_graph_rows", "incidence_id", "artifact-local incidence identity, unique within the graph"),
     list("artifact_relation_rows", "relation_key", "artifact-local relation identity"),
     list("artifact_space_path_rows", "path_id", "artifact-local path identity"),
     list("cell_set_membership", "cell_set", "cell-set namespace; registry is membership-defined"),
@@ -603,7 +597,7 @@
   # even when an equivalent table is recreated under the same name.
   # The four fresh graph-profile tables first exist in migration 011, whose
   # canonical declarations already include the exact central constraints.
-  later_tables <- c("artifact_graph_meta", "artifact_graph_rows",
+  later_tables <- c("artifact_graph_meta",
     "artifact_object_payload_meta", "artifact_object_metadata_chunks")
   table_order <- c("prov_heads", "prov_runs", setdiff(names(definitions),
     c("prov_heads", "prov_runs", later_tables)))

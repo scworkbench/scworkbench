@@ -563,15 +563,15 @@
       "installed_relative_path": "protocol/operation-pack-canonical-json-v1.md"
     },
     {
-      "path": "inst/protocol/graph-v1.schema.json",
+      "path": "inst/protocol/graph-v2.schema.json",
       "class": "public_canonical",
       "audience": "public",
       "status": "current",
-      "canonical_source": "inst/protocol/graph-v1.schema.json",
+      "canonical_source": "inst/protocol/graph-v2.schema.json",
       "generator": null,
       "source_tarball": true,
       "installed_package": true,
-      "installed_relative_path": "protocol/graph-v1.schema.json"
+      "installed_relative_path": "protocol/graph-v2.schema.json"
     },
     {
       "path": "inst/protocol/pybench-op-v2.schema.json",
@@ -990,50 +990,6 @@
       "source_tarball": true,
       "installed_package": true,
       "installed_relative_path": "protocol/fixtures/invalid/v1_request.json"
-    },
-    {
-      "path": "inst/protocol/fixtures/graph-v1/binding-descriptor-identities.json",
-      "class": "public_canonical",
-      "audience": "public",
-      "status": "current",
-      "canonical_source": "inst/protocol/fixtures/graph-v1/binding-descriptor-identities.json",
-      "generator": null,
-      "source_tarball": true,
-      "installed_package": true,
-      "installed_relative_path": "protocol/fixtures/graph-v1/binding-descriptor-identities.json"
-    },
-    {
-      "path": "inst/protocol/fixtures/graph-v1/content-identities.json",
-      "class": "public_canonical",
-      "audience": "public",
-      "status": "current",
-      "canonical_source": "inst/protocol/fixtures/graph-v1/content-identities.json",
-      "generator": null,
-      "source_tarball": true,
-      "installed_package": true,
-      "installed_relative_path": "protocol/fixtures/graph-v1/content-identities.json"
-    },
-    {
-      "path": "inst/protocol/fixtures/graph-v1/negative-rehash-identities.csv",
-      "class": "public_canonical",
-      "audience": "public",
-      "status": "current",
-      "canonical_source": "inst/protocol/fixtures/graph-v1/negative-rehash-identities.csv",
-      "generator": null,
-      "source_tarball": true,
-      "installed_package": true,
-      "installed_relative_path": "protocol/fixtures/graph-v1/negative-rehash-identities.csv"
-    },
-    {
-      "path": "inst/protocol/fixtures/graph-v1/scenario-roundtrip-vectors.json",
-      "class": "public_canonical",
-      "audience": "public",
-      "status": "current",
-      "canonical_source": "inst/protocol/fixtures/graph-v1/scenario-roundtrip-vectors.json",
-      "generator": null,
-      "source_tarball": true,
-      "installed_package": true,
-      "installed_relative_path": "protocol/fixtures/graph-v1/scenario-roundtrip-vectors.json"
     },
     {
       "path": "man/wb_decision_candidates.Rd",
@@ -2060,6 +2016,17 @@
     },
     {
       "path": "man/wb_art_get_labels.Rd",
+      "class": "generated_public_reference",
+      "audience": "public",
+      "status": "generated",
+      "canonical_source": "R/ roxygen comments",
+      "generator": "devtools::document()",
+      "source_tarball": true,
+      "installed_package": false,
+      "installed_relative_path": null
+    },
+    {
+      "path": "man/wb_art_graph_columns.Rd",
       "class": "generated_public_reference",
       "audience": "public",
       "status": "generated",
@@ -3182,17 +3149,6 @@
     },
     {
       "path": "man/wb_graph_collect.Rd",
-      "class": "generated_public_reference",
-      "audience": "public",
-      "status": "generated",
-      "canonical_source": "R/ roxygen comments",
-      "generator": "devtools::document()",
-      "source_tarball": true,
-      "installed_package": false,
-      "installed_relative_path": null
-    },
-    {
-      "path": "man/wb_graph_encode_finite_f64.Rd",
       "class": "generated_public_reference",
       "audience": "public",
       "status": "generated",

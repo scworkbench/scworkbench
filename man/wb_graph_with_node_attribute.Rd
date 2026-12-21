@@ -13,7 +13,7 @@ wb_graph_with_node_attribute(graph, name, type, values, nullable = FALSE)
 
 \item{type}{Graph scalar type.}
 
-\item{values}{Ordered list aligned exactly to declared graph nodes.}
+\item{values}{Typed vector aligned exactly to declared graph nodes.}
 
 \item{nullable}{Whether explicit null is admitted.}
 }

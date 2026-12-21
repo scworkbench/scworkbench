@@ -178,7 +178,7 @@ test_ordinary_open_graph_sidecar_retirement_contract <- function() {
   id<-promoted$promoted$artifact_id[[1L]];graph<-wb_art_load(b,id)
   identity<-.wb_prov_payload_identity(b,graph)
   call<-.wb_pack_call_path(b,x$run$run_id)
-  paths<-file.path(call,"outputs","result",c("graph.parts.scg","payload.json"))
+  paths<-file.path(call,"outputs","result",c("graph.h5","payload.json"))
   for(path in paths)writeLines("owned obsolete sidecar",path)
   wb_session_discard(x$session);x<-NULL;wb_close_bundle(b);b<-NULL
   .oo_error(wb_open_bundle(root,read_only=TRUE))

@@ -10,6 +10,6 @@ Public execution uses `wb_session_run_op()`. Core binds declared scientific IO, 
 
 Current calls retain minimal `invocation.json` facts and actual native output references. Recipients inspect existing getters, model codecs, provenance and native identities without the producer package. Manual values and no-schema producers remain unknown when they lack an actual current producer claim. Naming an operation does not manufacture that claim. Explicit current claims require their actual invocation and exact source occurrence.
 
-Native scientific formats and hash schemes keep their established names and preimages, including graph-v1, canonical JSON v1, model source linkage and payload manifests. Their version labels do not select an operation runtime. Historical request/receipt/state transport replay is unavailable.
+Native scientific formats and hash schemes keep their established names and preimages, including graph-v2, canonical JSON v1, model source linkage and payload manifests. Their version labels do not select an operation runtime. Historical request/receipt/state transport replay is unavailable.
 
 See the [SDK workflow](operation_pack_sdk.md) and installed [author guide](../inst/sdk/operation-packs/GUIDE.md) for current authoring, bounded matrix IO, graphs and contained models. Retained native compatibility and scientific reproducibility are distinct: the accepted scientific evidence keeps its recorded tolerances, failures and limitations.

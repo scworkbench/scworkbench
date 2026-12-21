@@ -1,9 +1,6 @@
 .graph <- function(readers,writers,params,context) {
   matrix <- readers$chunks(cells=context$effective_cells)
-  writer <- writers$open_graph("result",list(schema="scworkbench.graph.content.v1",direction_mode="undirected"))
-  for(ids in scworkbench::wb_partition_axis(matrix$cell_id,128L))
-    writer$write_part("nodes",lapply(ids,function(id)list(node_id=id)))
-  writer$finish()
+  writers$write_graph("result", scworkbench::wb_prim_graph(matrix$cell_id, character(), integer(), integer(), "undirected"))
   list(status="ok")
 }
 register_operation_pack <- function() scworkbench::wb_operation_pack_register(
@@ -19,14 +16,14 @@ register_operation_pack <- function() scworkbench::wb_operation_pack_register(
 .transform <- function(readers, writers, params, context) {
   graph <- scworkbench::wb_graph_collect(readers$source())
   graph <- scworkbench::wb_graph_with_node_attribute(graph, "rank", "utf8",
-    as.list(paste0("rank", seq_along(graph$content$nodes))))
+    paste0("rank", seq_along(graph$content$nodes)))
   writers$write_graph("result", graph)
   list(status="ok")
 }
 
 .summary <- function(readers, writers, params, context) {
   reader <- readers$source()
-  while (!is.null(reader$next_part())) {}
+  reader$read_columns()
   writers$write_terminal_primitive("summary", scworkbench::wb_prim_obs_table(
     data.frame(nodes=reader$header$component_counts$nodes), table_type="graph_summary"))
   list(status="ok")
@@ -37,15 +34,15 @@ register_operation_pack <- function() scworkbench::wb_operation_pack_register(
 .graph_and_cell_metadata <- function(readers, writers, params, context) {
   graph <- scworkbench::wb_graph_collect(readers$source())
   vector <- readers$metadata()
-  cells <- vapply(graph$content$nodes, `[[`, character(1), "node_id")
+  cells <- graph$content$nodes
   stopifnot(identical(cells, vector$cell_id))
   axis <- context$graph_source_axes$result[[1L]]
   mapping <- lapply(cells, function(id) list(node_id = id, axis_id = id))
   binding <- scworkbench::wb_graph_binding_from_source(axis, "metadata", mapping)
   writers$write_graph("result", scworkbench::wb_prim_graph(graph$content$nodes,
-    graph$content$edges, graph$content$incidences, associations = list(binding),
+    graph$content$edges, graph$content$src, graph$content$dst, associations = list(binding),
     node_attributes = list(list(name = "annotation", type = "utf8", nullable = FALSE,
-      values = as.list(vector$value))), direction_mode = graph$content$direction_mode))
+      values = as.character(vector$value))), direction_mode = graph$content$direction_mode))
   writers$write_terminal_primitive("summary", scworkbench::wb_prim_obs_table(
     data.frame(value = length(vector$value)), table_type = "graph_summary"))
   list(status = "ok")
@@ -58,7 +55,7 @@ register_operation_pack <- function() scworkbench::wb_operation_pack_register(
   cells <- matrix$cell_id
   features <- utils::head(matrix$feature_id, 1L)
   cell_nodes <- paste0("cell:", cells); feature_nodes <- paste0("feature:", features)
-  nodes <- lapply(c(cell_nodes, feature_nodes), function(id) list(node_id = id))
+  nodes <- c(cell_nodes, feature_nodes)
   axes <- context$graph_source_axes$result
   cell_axis <- Filter(function(axis) axis$axis_kind == "cell", axes)[[1L]]
   feature_axis <- Filter(function(axis) axis$axis_kind == "feature", axes)[[1L]]
@@ -66,7 +63,7 @@ register_operation_pack <- function() scworkbench::wb_operation_pack_register(
     lapply(seq_along(cells), function(i) list(node_id = cell_nodes[[i]], axis_id = cells[[i]])))
   features_binding <- scworkbench::wb_graph_binding_from_source(feature_axis, "feature_source",
     lapply(seq_along(features), function(i) list(node_id = feature_nodes[[i]], axis_id = features[[i]])))
-  writers$write_graph("result", scworkbench::wb_prim_graph(nodes, list(), list(),
+  writers$write_graph("result", scworkbench::wb_prim_graph(nodes, character(), integer(), integer(),
     associations = list(cells_binding, features_binding), direction_mode = "undirected"))
   list(status = "ok")
 }

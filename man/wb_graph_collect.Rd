@@ -2,18 +2,15 @@
 % Please edit documentation in R/graph_sdk.R
 \name{wb_graph_collect}
 \alias{wb_graph_collect}
-\title{Collect a Complete Graph Reader Within a Smaller Memory Budget}
+\title{Collect an issued graph reader}
 \usage{
 wb_graph_collect(parts, materialization_bytes = 16777216)
 }
 \arguments{
-\item{parts}{Invocation-scoped graph reader with header and next_part callback.}
+\item{parts}{Invocation-scoped reader.}
 
-\item{materialization_bytes}{Maximum canonical record bytes collected.}
-}
-\value{
-Materialized graph primitive. Oversized graphs remain valid for streaming.
+\item{materialization_bytes}{Maximum materialized size.}
 }
 \description{
-Collect a Complete Graph Reader Within a Smaller Memory Budget
+Collect an issued graph reader
 }

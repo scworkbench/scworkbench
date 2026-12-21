@@ -1,3 +1,14 @@
+# Exact canonical tokens for retained vector source certificates.
+.wb_graph_source_f64_tokens <- function(values) {
+  .wb_graph_require(is.numeric(values), "GRAPH_ATTRIBUTE_INVALID", "Expected numeric values.")
+  lapply(values, function(value) {
+    if (is.na(value) && !is.nan(value)) return(NULL)
+    .wb_graph_require(is.finite(value), "GRAPH_ATTRIBUTE_INVALID", "Non-finite binary64.")
+    paste(sprintf("%02x", as.integer(writeBin(as.double(value), raw(), size = 8L,
+      endian = "little"))), collapse = "")
+  })
+}
+
 # Supplemental bounded durable authority for retained cell-axis sources. It
 # preserves, but does not pretend to stream-recompute, legacy R-object identity.
 .wb_graph_object_schema <- function(con) {
@@ -173,7 +184,7 @@
         for (field in string_fields) .wb_operation_pack_assert(!anyNA(iconv(rows[[field]][!is.na(rows[[field]])],
           from = "", to = "UTF-8", sub = NA_character_)), "OPERATION_PACK_CANONICAL_STRING_INVALID",
           "Canonical identity strings must be valid UTF-8.", class = "wb_operation_pack_identity_error")
-        values <- vapply(wb_graph_encode_finite_f64(rows[[numeric_column]]),
+        values <- vapply(.wb_graph_source_f64_tokens(rows[[numeric_column]]),
           function(value) if (is.null(value)) NA_character_ else value, character(1))
         framed <- if (kind == "cell_vector") data.frame(cell_id = rows$cell_id,
           label = rows$label, ordinal = expected_ordinals, value_num = values,
@@ -194,9 +205,9 @@
       row <- if (kind == "cell_vector") list(ordinal = next_row,
         cell_id = rows$cell_id[[1]], label = if (is.na(rows$label[[1]])) NULL else rows$label[[1]],
         value_type = rows$value_type[[1]],
-        value_num = wb_graph_encode_finite_f64(rows$value_num[[1]])[[1]]) else
+        value_num = .wb_graph_source_f64_tokens(rows$value_num[[1]])[[1]]) else
         list(ordinal = next_row, cell_id = rows$cell_id[[1]], key = rows$lineage_id[[1]],
-          value = wb_graph_encode_finite_f64(rows$pseudotime[[1]])[[1]])
+          value = .wb_graph_source_f64_tokens(rows$pseudotime[[1]])[[1]])
       if (kind == "cell_vector") .wb_graph_require(identical(row$value_type, value_type),
         "GRAPH_SOURCE_PAYLOAD_INVALID", "Source scientific value types disagree.")
       .wb_graph_materialization_admit(row, budgets$partition_bytes)

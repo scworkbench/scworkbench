@@ -42,9 +42,5 @@
     params = list(id))$direction_mode
   if (!identical(mode, "undirected"))
     return(unknown("Select graph explicitly and check projection parameters"))
-  other <- DBI::dbGetQuery(con, paste("SELECT 1 FROM artifact_graph_rows",
-    "WHERE artifact_id=? AND component='edges' AND (kind IS NOT 'ordinary'",
-    "OR direction IS NOT 'undirected') LIMIT 1"), params = list(id))
-  if (nrow(other)) return(unknown("Expected homogeneous ordinary edges"))
   .wb_compat_result("compatible", "Verified ordinary undirected graph without bindings")
 }

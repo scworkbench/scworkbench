@@ -20,7 +20,7 @@ test_graph_content_only_and_selected_view_contract <- function() {
       axis_order_identity = axis$axis_order_identity,
       mapping = lapply(cells, function(cell) list(node_id = cell, axis_id = cell)))
   }
-  graph <- wb_prim_graph(lapply(cells, function(cell) list(node_id = cell)), list(), list(),
+  graph <- wb_prim_graph(cells, character(), integer(), integer(),
     associations = unname(bindings), direction_mode = "undirected")
   run <- wb_new_run("metadata_cell_vector", inputs = list(cell_set = "all"), params = list(), outputs = list(vector = graph))
   promoted <- wb_promote_analysis(b, stats::setNames(list(run), run$run_id), run$run_id, outputs = "vector")
@@ -39,7 +39,7 @@ test_graph_content_only_and_selected_view_contract <- function() {
     grant <- attr(record, "graph_read_grant")
     scworkbench:::.wb_operation_pack_v4_sources_assert_current(b, list(graph_read_grants = list(grant)))
     cursor <- scworkbench:::.wb_operation_pack_v4_graph_cursor(b, grant)
-    repeat {part <- cursor$peek(); cursor$accept(part); if (is.null(part)) break}
+    cursor$columns()
     stopifnot(isTRUE(cursor$usage()$complete))
   }
   stopifnot(inherits(tryCatch(scworkbench:::.wb_operation_pack_v4_graph_input(b, "source", value,

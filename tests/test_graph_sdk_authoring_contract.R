@@ -30,7 +30,7 @@ test_graph_sdk_inventory_and_public_scaffold_contract <- function() {
   text <- paste(code, collapse = "\n")
   check <- wb_operation_pack_check(project$path, level = "installed", trusted = TRUE, lib.loc = .libPaths())
   stopifnot(!grepl(":::|DBI::|SELECT |payload[.]rds|[.]wb_", text),
-    grepl("open_graph", text, fixed = TRUE), grepl("wb_graph_binding_from_source", text, fixed = TRUE),
+    grepl("write_graph", text, fixed = TRUE), grepl("wb_graph_binding_from_source", text, fixed = TRUE),
     check$qualified,
     identical(before, wb_list_ops()))
   old <- options(scworkbench.sdk_scaffold_publication_test_hook = function(stage, target) {

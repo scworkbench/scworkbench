@@ -3677,7 +3677,6 @@
       "required": [
         "max_nodes",
         "max_edges",
-        "max_incidences",
         "max_attribute_fields",
         "max_staged_bytes",
         "max_published_bytes",
@@ -3692,9 +3691,6 @@
           "$ref": "#/$defs/uint64"
         },
         "max_edges": {
-          "$ref": "#/$defs/uint64"
-        },
-        "max_incidences": {
           "$ref": "#/$defs/uint64"
         },
         "max_attribute_fields": {
