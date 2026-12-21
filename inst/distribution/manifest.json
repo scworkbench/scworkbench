@@ -51,7 +51,7 @@
       "package": "scwbTrajectory",
       "namespace": "scwbtrajectory",
       "version": "0.1.12",
-      "source_commit": "382799bfe867b960e7d476099ec1680a23efffb3",
+      "source_commit": "0b389a80fef3388c07bb09be509b9c35e5a3e137",
       "manifest_source_sha256": "0b78e6b6ce1311e40fa1a4c4aaeec2a963755beb1e937d7461807df951a4c451",
       "operation_count": 37,
       "manifest_sha256": "c6f3913fb96932f5785fc4d1e72f2c52156e0277ab735d4a19293a3e0b163fd3"
