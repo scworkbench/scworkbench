@@ -21,6 +21,9 @@
 }
 
 test_numeric_table_batched_bytes_and_identity_contract <- function() {
+  # Historical typed-row byte oracle. Native SQL has a separate digest scheme.
+  old_layout <- options(scworkbench.native_tables=FALSE)
+  on.exit(options(old_layout),add=TRUE)
   environment(.numeric_table_450213c_emitter) <- asNamespace("scworkbench")
   values <- c(.0499545077, .05 - .Machine$double.eps/8, .05,
     .05 + .Machine$double.eps/8, pi, 1e-50, 1e-300, 5e-324,
