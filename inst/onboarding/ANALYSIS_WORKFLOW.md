@@ -26,4 +26,6 @@ saveRDS(wb$keys(saved$labels), "labels-key.rds")
 wb$close()
 ```
 
-Pass references between operations. Before keeping a result check its coverage, units, completion and warnings. Inspect unselected outputs and include any required summaries in the same publication. Keeping ends the active session. Record the decision maker and evidence in a [decision capsule](ANALYSIS_CAPSULES.md). [Reopen and verify the saved labels](RESULTS.md).
+Pass references between operations. Before keeping a result check its coverage, units, completion and warnings. Inspect unselected outputs and include any required summaries in the same publication. Keeping ends the active session. When you make a scientific choice, record the decision maker and evidence in a [decision capsule](ANALYSIS_CAPSULES.md). [Reopen and verify the saved labels](RESULTS.md).
+
+For a figure or table, first compute any derived values with operations and keep them. Render from those retained results. Preserve the files and generating scripts in an [analysis capsule](ANALYSIS_CAPSULES.md#external-analyses-and-reports). Reopen the bundle and check the capsule inputs and outputs before handoff.

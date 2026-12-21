@@ -33,7 +33,9 @@ with live inspection support.
 Start a fresh R process. Replace the path below and choose trusted installed
 packs for your question from the [pack table](SYSTEM_OVERVIEW.md).
 You can omit `packs` to inspect retained results without activating a method.
-Use `wb$search()` to find installed operations and `wb$activate(package)` to activate a trusted pack.
+Inspect `wb$search()` before selecting trusted packs. After `wb$activate(package)`
+or opening with `packs =`, inspect `wb$search(scope = "active")`. Search all
+installed packs for each transformation and check its guide before use.
 Activation runs package code and lasts for the R process.
 
 ```r
@@ -129,7 +131,13 @@ through the same interface as other packs.
 
 ## Op-first durable evidence policy
 
-Ad hoc analysis is permitted; unrecorded durable evidence is not. Follow the
+Use operations for every scientific transformation, including totals, grouped
+summaries, percentages and values used only to draw plots. Keep the results
+and link rendered files and scripts to them in an analysis capsule. For an
+operations-only assignment, stop and report a missing capability. A capsule
+cannot substitute for the missing operation.
+
+When the assignment permits external terminal analysis, follow the
 five-step op-first decision law and minimum-custom-surface rule in
 `ANALYSIS_CAPSULES.md` before writing a custom terminal script. Standard
 normalization, PCA, UMAP, scVI, differential expression, and other catalogued

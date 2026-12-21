@@ -2,7 +2,18 @@
 
 [Start here](START_HERE.md) · [Primitives](PRIMITIVES.md) · Next [run an analysis](ANALYSIS_WORKFLOW.md)
 
-Search installed declarations with `wb$search()`. Use `scope = "active"` for callable operations only. To narrow candidates, supply a search term, a desired output kind with `produces`, or a reference with `from`. A matching kind alone cannot establish scientific suitability.
+Inspect the installed catalog when you open the bundle. After each pack activation, including through `packs =`, check the callable operations. You can scan the names without loading every guide.
+
+```r
+# With an open client
+catalog <- wb$search()
+print(catalog[c("package", "operation", "active")])
+# After activating the trusted packs you need
+active <- wb$search(scope = "active")
+print(active[c("package", "operation")])
+```
+
+Search the installed catalog for each transformation, including intermediate summaries used only in figures. An empty active search can mean that the relevant pack is inactive. To narrow candidates, supply a search term, a desired output kind with `produces`, or a reference with `from`. A matching kind alone cannot establish scientific suitability.
 
 ```r
 wb <- scwbClient::scwb_open("example.bundle", read_only = TRUE)

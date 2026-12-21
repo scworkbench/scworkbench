@@ -1,6 +1,10 @@
 # Start here
 
-scworkbench keeps a single-cell analysis in a **bundle**, a directory containing data, saved results and the records that connect them. A colleague can reopen a map, check which cells and parameters produced it, and try a different analysis while keeping the first one.
+**scworkbench is the computational record of an investigation.** A colleague opening the **bundle** should be able to trace a number in a figure back to the cells, measurements, operations and settings that produced it, then continue the analysis without your chat history.
+
+**Use scworkbench operations for every scientific data transformation.** Even a percentage on a plot depends on a population and a denominator. Compute it in the bench, keep the result and use plotting code to display it. If you cannot find a suitable operation or chain, [report the gap](EXTERNAL_ANALYSIS.md). For an operations-only assignment, stop there.
+
+**Preserve the presentation too.** Link figures, tables, reports and their generating scripts to the retained results in an [analysis capsule](ANALYSIS_CAPSULES.md#external-analyses-and-reports). A colleague can then recover the exact files you showed.
 
 The history records how a result was made. A **decision capsule** records why someone chose it, with links to the exact evidence. After keeping results, use `wb$decide()`. When taking over, read `wb$decisions()` before changing the analysis. Before handoff, check `wb$review_decisions()` for [possible changes to evidence](ANALYSIS_CAPSULES.md#review-possible-changes-to-decision-evidence).
 
@@ -17,7 +21,7 @@ The history records how a result was made. A **decision capsule** records why so
 
 **Restarting after an error?** Check `scwbClient::scwb_status(path)` first. Once the writer exits, look in `wb$results()` for a retained fit before rerunning a script. [Resume at the failed step](SESSION_RECOVERY.md) with its saved key or a staged checkpoint.
 
-**Looking for a method?** Start with `wb$search()`. Use the qualified name in `wb$guide(operation, format = "compact")` for the installed interface and any pack walkthrough. Activate the chosen trusted package with `wb$activate(package)`.
+**Before computing**, inspect installed operations with `wb$search()`. After activating trusted packs with `wb$activate(package)` or opening with `packs =`, inspect `wb$search(scope = "active")` to see what you can call. [Search across installed packs](DISCOVERY.md) for each transformation and check `wb$guide(operation, format = "compact")` before running it.
 
 **Working with a result?** Ask `fit$space$methods()` what it supports. Use `fit$space$cells()` to get its cell IDs in coordinate order. Pass `fit$space` directly to the next operation.
 
