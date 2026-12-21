@@ -339,26 +339,30 @@ test_foundation_hardening_1to5 <- function(bundle_dir) {
     stopifnot(is.data.frame(tft), nrow(tft) == 2, "feature_id" %in% names(tft), "kind" %in% names(tft))
   }
 
-  # obs_table promotion path (internal promoter, same artifact schema)
+  # Publish the observation table with producer evidence, as for the feature table.
+  obs_prim <- wb_prim_obs_table(
+    table = data.frame(pair_id = c("s1", "s2"), n = c(10, 20), stringsAsFactors = FALSE),
+    table_type = "synthetic_pair_summary",
+    entity_kind = "pair"
+  )
   run_obs <- wb_new_run(
-    op_name = "metadata_cell_vector",
+    op_name = "scwbv2reference::two_table_terminal",
     inputs = list(cell_set = "all", parents = character(0), provenance_refs = list(), user_inputs = list()),
     params = list(),
-    outputs = list(),
+    outputs = list(summary = obs_prim),
     notes = "obs_table promote/load test"
   )
-  obs_prim <- wb_prim_obs_table(
-    table = data.frame(sample_id = c("s1", "s2"), n = c(10, 20), stringsAsFactors = FALSE),
-    table_type = "qc_summary",
-    entity_kind = "sample"
-  )
-  aid_ot <- scworkbench:::.wb_promote_obs_table(
+  promoted <- wb_promote_analysis(
     bundle = b,
-    run = run_obs,
-    out_name = "summary",
-    prim = obs_prim,
-    created_by = "test"
-  )
+    runs = setNames(list(run_obs), run_obs$run_id),
+    head_run_id = run_obs$run_id,
+    outputs = "summary",
+    created_by = "test",
+    fail_fast = TRUE
+  )$promoted
+  aid_ot <- promoted$artifact_id[promoted$output == "summary" & promoted$status == "ok"]
+  stopifnot(length(aid_ot) == 1L,
+    wb_entity_certificate(b, "artifact", aid_ot)$identity$verification_status == "content_verified")
   pot <- wb_art_load(b, artifact_id = as.character(aid_ot), expected_kind = "obs_table")
   stopifnot(identical(pot$kind, "obs_table"), nrow(pot$table) == 2)
   if (exists("wb_client_load_table", mode = "function")) {
