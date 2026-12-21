@@ -372,6 +372,9 @@
         if (!is.null(x$matrix_contract)) value$matrix_contract <- x$matrix_contract
         if (!is.null(x$graph_contract)) value$graph_contract <- x$graph_contract
         if (!is.null(x$table_contract)) value$table_contract <- x$table_contract
+        if (!is.null(x$vector_selection)) value$vector_selection <- x$vector_selection
+        if (!is.null(x$column_parameters)) value$column_parameters <- x$column_parameters
+        if (!is.null(x$table_selection)) value$table_selection <- x$table_selection
         if (!is.null(x$vector_contract)) value$vector_contract <- x$vector_contract
         if (!is.null(metadata$label))
             value$label <- metadata$label
@@ -382,8 +385,9 @@
     interface_produces <- stats::setNames(lapply(ordinary, function(x) {
         value <- list(kind = x$kind, description = public_outputs[[as.character(x$name)[1]]]$description %||% NULL)
         if (!is.null(x$measurement)) value$measurement <- x$measurement
+        if (!is.null(x$vector_role)) value$vector_role <- x$vector_role
         if (!is.null(x$value_kind)) value$value_kind <- x$value_kind
-        if (identical(x$kind, "obs_table")) {
+        if (x$kind %in% c("obs_table", "feature_table")) {
             for (field in c("table_type", "entity_kind", "table_semantics"))
                 if (!is.null(x[[field]])) value[[field]] <- x[[field]]
         }

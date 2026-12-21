@@ -19,5 +19,18 @@ test_vector_input_contract <- function() {
     n$operations[[1L]]$inputs[[1L]]$vector_contract <- candidate
     stopifnot(inherits(tryCatch(normalize(n),error=identity),"error"))
   }
+  specific <- m
+  input <- specific$operations[[1L]]$inputs[[1L]]
+  input$vector_contract <- NULL
+  input$vector_selection <- list(role="pseudotime",value_kind="continuous")
+  specific$operations[[1L]]$inputs[[1L]] <- input
+  stopifnot(identical(normalize(specific),specific))
+  for (field in c("role", "value_kind")) {
+    n <- specific
+    n$operations[[1L]]$inputs[[1L]]$vector_selection[[field]] <- "guess"
+    stopifnot(inherits(tryCatch(normalize(n),error=identity),"error"))
+  }
+  specific$operations[[1L]]$inputs[[1L]]$vector_contract <- contract
+  stopifnot(inherits(tryCatch(normalize(specific),error=identity),"error"))
   TRUE
 }

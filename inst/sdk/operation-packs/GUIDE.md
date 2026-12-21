@@ -18,10 +18,22 @@ For a selected `cell_vector` or `cell_vector_family` input, declare
 `"vector_contract": {"role":"any","value_kinds":["continuous"]}` when
 any continuous measurement is meaningful. Use `"categorical"` for labels
 or list both kinds if the method accepts both. Declare the output
-`value_kind` on the producer. Leave the input explicit if a role matters.
-A continuous vector alone cannot establish pseudotime.
+`value_kind` on the producer.
 
-## Observation table inputs
+When a particular role matters, producers can declare `"vector_role": "clustering"`
+alongside `"value_kind": "categorical"`. A consumer can request
+`"vector_selection": {"role":"clustering","value_kind":"categorical"}`.
+This authorizes selection from a collection only when the exact producer
+definition certifies the role. An unlabelled categorical vector needs a human
+or agent to select it explicitly. Roles describe what the operation produces.
+Never assign a role based on a key name or on an expected downstream use.
+The current vocabulary also includes `pseudotime`, `lineage_weights`,
+`trajectory_membership`, `trajectory_confidence` and `path_scores`.
+Declare either `vector_selection` or `vector_contract` on an input.
+The former only narrows collection candidates. The latter also validates
+explicit references at execution.
+
+## Table inputs
 
 Declare `table_contract` on an `obs_table` input when your runner requires a
 specific scientific role and named columns. For example, a consumer of a
@@ -45,6 +57,26 @@ their storage type. `numeric` accepts either integer or double. Extra columns
 and other column orders are allowed. Core checks these requirements before
 the callback, including on an explicitly selected input. A missing declaration
 leaves scientific compatibility unspecified.
+
+For an observation or feature table that also permits custom explicit inputs,
+use `table_selection` with a list of acceptable type and column specifications.
+For example, PCA can recognize a ranked feature selection from a collection
+using the following declaration.
+
+```json
+"table_selection": [{
+  "type": "feature_selection_table",
+  "columns": {"feature_id": "character", "rank": "numeric", "selected": "logical"}
+}]
+```
+
+A single matching schema permits a candidate. Two distinct matching outputs
+require a choice. The ordinary method checks always apply to the selected
+reference. If your observation table uses caller-defined columns, declare
+`"column_parameters": ["feature_col","value_col"]` with the actual parameter
+names instead. Core checks that the parameters exist and reports them when
+the caller needs to select the table explicitly. Use only one of these three
+table declarations per input.
 
 Inspect `wb_op_interface(name)$inputs` for consumer requirements and
 `wb_op_interface(name)$produces` for declared table roles. Producers with

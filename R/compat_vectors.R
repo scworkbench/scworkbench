@@ -1,4 +1,5 @@
-# Only consumers that explicitly accept any scientific role may use this route.
+# A general vector contract constrains values for all invocations. Role-based
+# selection below narrows collections only. Explicit references remain valid.
 # A value kind never implies a specialist role such as depth or pseudotime.
 .wb_vector_accepts <- function(contract, type) {
   identical(contract$role, "any") && .wb_compat_text(type) &&
@@ -8,17 +9,35 @@
 .wb_compat_vector <- function(bundle, session, ref, input, op, slot) {
   unknown <- function(reason) .wb_compat_result("unknown", reason)
   contract <- slot$vector_contract
-  if (!identical(contract$role, "any") || !identical(slot$participation, "selected") ||
-      length(setdiff(names(slot), c("name","kind","required","participation","vector_contract"))))
+  selection <- slot$vector_selection
+  if ((is.null(selection) && (!identical(contract$role, "any") ||
+        !identical(slot$participation, "selected"))) ||
+      length(setdiff(names(slot), c("name","kind","required","participation","vector_contract","vector_selection"))))
     return(unknown("Select the scientific vector explicitly"))
   source <- .wb_compat_source(bundle, session, ref)
   if (is.null(source)) return(unknown("Unavailable vector source"))
   if (!identical(source$kind, slot$kind))
     return(.wb_compat_result("incompatible", "Different primitive kind"))
   if (!is.null(source$run)) {
-    if (is.null(.wb_compat_validate_staged(source, session, ref, input)))
+    completed <- .wb_compat_validate_staged(source, session, ref, input)
+    if (is.null(completed))
       return(unknown("Missing completed vector output"))
     type <- source$value$value_type
+    if (!is.null(selection)) {
+      # The current producer may supply semantics only for that exact sealed definition.
+      name <- completed$ledger$operation
+      rec <- .wb_operation_pack_registry$operations[[name]]
+      if (is.null(rec)) return(unknown("Producer definition unavailable"))
+      registration <- .wb_operation_pack_registry$packs[[rec$namespace]]$registration
+      digest <- registration$identity$operation_definition_identities[[name]]$sha256
+      if (!.wb_compat_text(digest) || !identical(digest, completed$ledger$source$definition$sha256))
+        return(unknown("Producer definition changed"))
+      outputs <- rec$definition$current_definition$outputs
+      selected <- Filter(function(x) identical(x$name, ref$output), outputs)
+      if (length(selected) != 1L || !identical(selected[[1L]]$kind, slot$kind) ||
+          !identical(selected[[1L]]$value_kind, type)) return(unknown("Missing vector definition"))
+      spec <- selected[[1L]]
+    }
   } else {
     # Compare retained typed payload metadata with its producing contract.
     # The ordinary readers validate the selected cells and keys at execution.
@@ -37,6 +56,15 @@
     type <- header$value_type
   }
   if (!.wb_compat_text(type)) return(unknown("Missing vector value kind"))
+  if (!is.null(selection)) {
+    if (!identical(selection$value_kind, type))
+      return(.wb_compat_result("incompatible", paste("Requires", selection$value_kind, "values")))
+    if (!.wb_compat_text(spec$vector_role))
+      return(unknown("Producer does not certify a vector role. Select the intended output explicitly"))
+    if (!identical(selection$role, spec$vector_role))
+      return(.wb_compat_result("incompatible", paste("Requires", selection$role, "but found", spec$vector_role)))
+    return(.wb_compat_result("compatible", paste("Verified", type, selection$role)))
+  }
   if (!.wb_vector_accepts(contract, type))
     return(.wb_compat_result("incompatible", paste("Requires",
       paste(unlist(contract$value_kinds), collapse = " or "), "values, found", type)))

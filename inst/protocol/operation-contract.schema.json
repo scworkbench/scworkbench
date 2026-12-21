@@ -49,6 +49,32 @@
     }
   },
   "$defs": {
+    "table_requirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "columns"],
+      "properties": {
+        "type": {"type": "string", "pattern": "^\\S(.*\\S)?$"},
+        "columns": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {"pattern": "[^\\s]"},
+          "additionalProperties": {
+            "type": "string",
+            "enum": ["character", "integer", "double", "numeric", "logical"]
+          }
+        }
+      }
+    },
+    "vector_role": {"enum": ["clustering", "pseudotime", "lineage_weights", "trajectory_membership", "trajectory_confidence", "path_scores"]},
+    "vector_selection": {
+      "type": "object", "additionalProperties": false,
+      "required": ["role", "value_kind"],
+      "properties": {
+        "role": {"$ref": "#/$defs/vector_role"},
+        "value_kind": {"enum": ["continuous", "categorical"]}
+      }
+    },
     "vector_contract": {
       "type": "object",
       "additionalProperties": false,
@@ -139,7 +165,7 @@
             "kind",
             "participation"
           ],
-          "if": {"required": ["table_contract"]},
+          "if": {"anyOf": [{"required": ["table_contract"]}, {"required": ["column_parameters"]}]},
           "then": {"properties": {"kind": {"const": "obs_table"}}},
           "properties": {
             "name": {
@@ -160,22 +186,14 @@
             "required": {
               "type": "boolean"
             },
-            "table_contract": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": ["type", "columns"],
-              "properties": {
-                "type": {"type": "string", "pattern": "^\\S(.*\\S)?$"},
-                "columns": {
-                  "type": "object",
-                  "minProperties": 1,
-                  "propertyNames": {"pattern": "[^\\s]"},
-                  "additionalProperties": {
-                    "type": "string",
-                    "enum": ["character", "integer", "double", "numeric", "logical"]
-                  }
-                }
-              }
+            "table_contract": {"$ref": "#/$defs/table_requirement"},
+            "column_parameters": {
+              "type": "array", "minItems": 1, "uniqueItems": true,
+              "items": {"type": "string", "minLength": 1}
+            },
+            "table_selection": {
+              "type": "array", "minItems": 1, "uniqueItems": true,
+              "items": {"$ref": "#/$defs/table_requirement"}
             },
             "reference_policy": {
               "enum": [
@@ -201,6 +219,7 @@
             "kind": {
               "const": "cell_vector"
             },
+            "vector_selection": {"$ref": "#/$defs/vector_selection"},
             "vector_contract": {"$ref": "#/$defs/vector_contract"},
             "participation": {
               "const": "selected"
@@ -225,6 +244,7 @@
             "kind": {
               "const": "cell_vector_family"
             },
+            "vector_selection": {"$ref": "#/$defs/vector_selection"},
             "vector_contract": {"$ref": "#/$defs/vector_contract"},
             "participation": {
               "enum": [
@@ -514,6 +534,7 @@
             "axis_source": {
               "type": "string"
             },
+            "vector_role": {"$ref": "#/$defs/vector_role"},
             "value_kind": {
               "enum": [
                 "continuous",

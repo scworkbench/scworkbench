@@ -9,12 +9,18 @@
   unknown <- function(why) .wb_compat_result("unknown", why)
   reject <- function(why) .wb_compat_result("incompatible", why)
   if (is.null(value) || !.wb_compat_text(value$kind)) return(unknown("Unresolved output"))
-  if (!identical(slot$kind, "obs_table"))
+  if (!slot$kind %in% c("obs_table","feature_table"))
     return(unknown("Unsupported input kind"))
   if (!identical(value$kind, slot$kind)) return(reject("Different primitive kind"))
-  if (is.null(slot$table_contract))
+  if (!is.null(slot$column_parameters))
+    return(unknown(paste("Select a table explicitly. Column parameters:",
+      paste(unlist(slot$column_parameters, use.names = FALSE), collapse = ", "))))
+  if (is.null(slot$table_contract) && is.null(slot$table_selection))
     return(unknown("No consumer table contract"))
-  supported <- c("name", "kind", "participation", "required", "reference_policy", "table_contract")
+  supported <- c("name", "kind", "participation", "required", "reference_policy", "table_contract", "table_selection")
+  if (identical(slot$kind, "feature_table") &&
+      identical(slot$feature_associations, list(policy = "supplied")))
+    supported <- c(supported, "feature_associations")
   if (length(setdiff(names(slot), supported)) ||
       !identical(slot$participation, "reference") ||
       (!is.null(slot$reference_policy) && !identical(slot$reference_policy, "completed_producer_bound_v1")))
@@ -23,7 +29,9 @@
     return(unknown("Missing scientific table role"))
   if (!is.data.frame(value$table) || anyDuplicated(names(value$table)))
     return(unknown("Unavailable or ambiguous column schema"))
-  errors <- .wb_pack_table_contract_errors(slot$table_contract, value)
+  contracts <- slot$table_selection %||% list(slot$table_contract)
+  checks <- lapply(contracts, .wb_pack_table_contract_errors, value = value, kind = slot$kind)
+  errors <- if (all(lengths(checks) > 0L)) unlist(checks, use.names = FALSE)
   if (length(errors)) return(reject(paste(errors, collapse = " / ")))
   .wb_compat_result("compatible", "Declared table role and columns match")
 }
@@ -89,7 +97,7 @@
   source <- .wb_compat_source(bundle, session, ref)
   if (is.null(source)) return(NULL)
   kind <- source$kind
-  if (!identical(kind, "obs_table")) return(list(kind = kind))
+  if (!kind %in% c("obs_table","feature_table")) return(list(kind = kind))
   if (!is.null(source$run)) {
     if (is.null(.wb_compat_validate_staged(source, session, ref, input, table_preflight)))
       return(NULL)
@@ -146,7 +154,7 @@ wb_client_compatibility <- function(bundle, operation, input, candidates, sessio
         cell_vector = , cell_vector_family = .wb_compat_vector(bundle, session, ref, input, op, slot),
         model_ref = .wb_compat_model(bundle, session, ref, input, op, slot),
         space = , space_2d = .wb_compat_space(bundle, session, ref, input, op, slot),
-        obs_table = .wb_compat_slot(slot,
+        feature_table = , obs_table = .wb_compat_slot(slot,
           .wb_compat_value(bundle, session, ref, input, table_preflight)),
         .wb_compat_result("unknown", "Unsupported input kind"))
     }, error = function(e) .wb_compat_result("unknown", conditionMessage(e)))

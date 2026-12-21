@@ -160,12 +160,19 @@
           identical(input$matrix_contract$measurement, "counts")),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID",
         "A count value policy requires the counts measurement.")
-      if (!is.null(input$table_contract)) {
-        cols <- names(input$table_contract$columns)
-        .wb_operation_pack_assert(identical(input$kind, "obs_table") &&
+      .wb_operation_pack_assert((is.null(input$table_selection) || is.null(input$table_contract)) &&
+        (is.null(input$vector_selection) || is.null(input$vector_contract)),
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Do not mix selection and invocation requirements.")
+      if (!is.null(input$column_parameters))
+        .wb_operation_pack_assert(is.null(input$table_contract) && is.null(input$table_selection) &&
+          all(unlist(input$column_parameters) %in% names(op$params_schema$properties)),
+          "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Flexible table columns require declared parameters.")
+      for (schema in c(input$table_selection, if (!is.null(input$table_contract)) list(input$table_contract))) {
+        cols <- names(schema$columns)
+        .wb_operation_pack_assert(input$kind %in% c("obs_table","feature_table") &&
           length(cols) > 0L && !anyDuplicated(cols) && !anyNA(cols) && all(nzchar(trimws(cols))),
           "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID",
-          "Observation table contracts require unique, nonempty column names.")
+          "Table contracts require unique, nonempty column names.")
       }
       keys <- c(input$block_size_parameter, input$feature_selection_parameter %||% character())
       .wb_operation_pack_assert(all(keys %in% names(op$params_schema$properties)),
@@ -564,9 +571,9 @@
 
 # Shared by preflight and execution. Inspect typed columns in place, without
 # converting rows, guessing semantics from names or duplicating the payload.
-.wb_pack_table_contract_errors <- function(contract, value) {
-  if (!identical(value$kind, "obs_table") || !is.data.frame(value$table))
-    return("Expected an observation table")
+.wb_pack_table_contract_errors <- function(contract, value, kind = "obs_table") {
+  if (!identical(value$kind, kind) || !is.data.frame(value$table))
+    return(paste("Expected", kind))
   if (!identical(value$table_type, contract$type))
     return(paste0("Expected table type ", contract$type, ", found ",
       value$table_type %||% "<unknown>"))

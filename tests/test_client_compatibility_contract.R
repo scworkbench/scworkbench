@@ -14,6 +14,19 @@ test_client_compatibility_contract <- function() {
     status(wb_prim_obs_table(value$table["id"], "measurements")) == "incompatible",
     status(wb_prim_obs_table(transform(value$table, x = factor(x)), "measurements")) ==
       "incompatible")
+  # A list of alternative schemas still needs a certified table type.
+  flexible <- slot
+  flexible$table_contract <- NULL
+  flexible$column_parameters <- list("value_col","index_col")
+  diagnosis <- .wb_compat_slot(flexible, value)
+  stopifnot(diagnosis$status=="unknown", grepl("index_col", diagnosis$reason))
+  alternative <- slot
+  alternative$table_selection <- list(slot$table_contract, list(type="other",columns=list(extra="logical")))
+  alternative$table_contract <- NULL
+  stopifnot(status(value, alternative)=="compatible",
+    status(wb_prim_obs_table(value$table, "other"),alternative)=="compatible",
+    status(wb_prim_obs_table(value$table["id"], "other"),alternative)=="incompatible",
+    status(wb_prim_obs_table(value$table, "unrelated"),alternative)=="incompatible")
   # Every permutation of up to four siblings, including unknown alternatives.
   for (n in 1:4) {
     grid <- expand.grid(rep(list(c("compatible", "unknown", "incompatible")), n),
