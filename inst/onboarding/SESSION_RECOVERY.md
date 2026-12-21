@@ -47,23 +47,23 @@ After the writer exits, [inspect results, history and sessions](CONTINUE_ANALYSI
 
 ### Restart from a retained fit
 
-When a fit succeeds, save the named keys immediately. For example, after a PeakVI fit in `example.bundle` use the following in the original process.
+If the fit is your checkpoint, retain all its outputs together and save their named keys. This ends the current session. Select other outputs you still need in the same publication using `wb$keep()` instead. For example, after a PeakVI fit in `example.bundle` use the following in the original process.
 
 ```r
-saved <- wb$keep(latent = fit$space, model = fit$model, summary = fit$fit_summary)
+saved <- fit$keep()
 saveRDS(wb$keys(saved), "fit_keys.rds")
 wb$close()
 ```
 
-If a downstream script fails, start the next process here. The file holds a named character vector. Use `keys[["latent"]]` for one key. After reopening the collection, `refs$latent` is a reference you can pass directly to an operation.
+If a downstream script fails, start the next process here. The file holds a named character vector. Use `keys[["space"]]` for one key. After reopening the collection, `refs$space` is a reference you can pass directly to an operation.
 
 ```r
 wb <- scwbClient::scwb_open("example.bundle", packs = c("scwbLatent", "scwbRepresentation"))
 keys <- readRDS("fit_keys.rds")
 refs <- wb$reopen(keys)
-ids <- refs$latent$cells()
+ids <- refs$space$cells()
 stopifnot(length(ids) > 0L, !anyNA(ids), !anyDuplicated(ids))
-wb$guide("knn_neighbors", from = refs$latent, format = "compact")
+wb$guide("knn_neighbors", from = refs$space, format = "compact")
 wb$close()
 ```
 
