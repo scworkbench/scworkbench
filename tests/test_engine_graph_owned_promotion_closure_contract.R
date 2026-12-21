@@ -93,7 +93,7 @@ test_engine_graph_owned_closure_malformed_actual_sql_contract <- function() {
       # registry equality after rollback, not against this legitimate live row.
       if (broken && staged) stopifnot(identical(before$artifacts, x$artifact_rows()))
       if (broken && staged) DBI::dbExecute(con,
-        "UPDATE artifact_graph_rows SET record_json='{}' WHERE component='nodes' AND row_ordinal=0;")
+        "UPDATE artifact_graph_rows SET node_id='' WHERE component='nodes' AND row_ordinal=0;")
       original(con, artifact_id, budgets)
     })
     before <- x$logical_rows(); pending <- x$pending()
@@ -168,13 +168,13 @@ test_engine_graph_owned_closure_borrowed_seal_and_collision_contract <- function
     borrowed <- x$graph; attr(borrowed, "graph_stage") <- stage
     run <- x$run(borrowed); before <- x$logical_rows(); pending <- x$pending()
     DBI::dbExecute(stage$con,
-      "UPDATE artifact_graph_rows SET record_json='{\"node_id\":\"changed\"}' WHERE component='nodes' AND row_ordinal=0;")
+      "UPDATE artifact_graph_rows SET node_id='changed' WHERE component='nodes' AND row_ordinal=0;")
     failure <- tryCatch(x$promote(run), error = identity)
     stopifnot(inherits(failure, "error"), grepl("GRAPH_SEAL_MISMATCH", conditionMessage(failure), fixed = TRUE),
       identical(before, x$logical_rows()), identical(pending, x$pending()),
       file.exists(stage$path), DBI::dbIsValid(stage$con))
     DBI::dbExecute(stage$con,
-      "UPDATE artifact_graph_rows SET record_json='{\"node_id\":\"c2\"}' WHERE component='nodes' AND row_ordinal=0;")
+      "UPDATE artifact_graph_rows SET node_id='c2' WHERE component='nodes' AND row_ordinal=0;")
     first <- x$promote(run); id <- first$promoted$artifact_id[[1L]]
     before <- x$logical_rows(); pending <- x$pending(); collision <- TRUE
     x$replace(".wb_new_artifact_id", function(original) function(...) {

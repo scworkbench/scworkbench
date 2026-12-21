@@ -5,14 +5,14 @@ test_graph_abi4_actual_payload_count_contract <- function() {
   root <- tempfile("graph_count_admission_")
   dir.create(file.path(root, "outputs", "result"), recursive = TRUE)
   on.exit({get(".wb_graph_stage_discard", ns)(staged); unlink(root, recursive = TRUE)}, add = TRUE)
-  parts <- file.path(root, "outputs", "result", "graph.parts.ndjson")
+  parts <- file.path(root, "outputs", "result", "graph.parts.scg")
   observations <- get(".wb_graph_export_parts", ns)(staged$con, "staged", parts)
   seal <- c(list(output_name = "result", grant_identity = list(),
     component_counts = c(list(header = "1"), as.list(staged$counts)),
     component_observations = observations, complete = TRUE), wb_graph_identity(graph))
   write_seal <- function(seal) get(".wb_operation_pack_v2_atomic_json", ns)(
     list(schema = "scworkbench.graph.staged_payload.v1", output_name = "result",
-      parts_file = "graph.parts.ndjson", observation = seal),
+      parts_file = "graph.parts.scg", observation = seal),
     file.path(root, "outputs", "result", "payload.json"))
   fixture <- jsonlite::read_json("tests/fixtures/graph-abi4-draft-interop.json", simplifyVector = FALSE)
   grant <- list(resource_budgets = fixture$request$graph_write_grants[[1L]]$resource_budgets)

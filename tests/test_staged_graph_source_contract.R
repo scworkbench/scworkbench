@@ -101,7 +101,7 @@ test_staged_graph_occurrence_integrity_contract <- function() {
  },finally=writeBin(backup,file))
  .wb_pack_graph_source_current(work,grant,issued)
  # Full explicit record validation still reads actual serialized graph data.
- parts <- file.path(parent,'outputs','result','graph.parts.ndjson')
+ parts <- file.path(parent,'outputs','result','graph.parts.scg')
  original <- readBin(parts,'raw',n=file.info(parts)$size)
  tryCatch({
    writeBin(charToRaw('{broken graph transport\n'),parts)

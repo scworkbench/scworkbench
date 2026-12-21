@@ -87,9 +87,9 @@ wb_graph_identity <- function(graph) {
       # Existence/order use the authoritative graph rows, not a full node list.
       query <- paste0("SELECT m.record_json,n.row_ordinal node_ordinal FROM artifact_graph_rows m ",
         "LEFT JOIN artifact_graph_rows n ON n.artifact_id=m.artifact_id AND n.component='nodes' ",
-        "AND json_extract(n.record_json,'$.node_id')=json_extract(m.record_json,'$.node_id') ",
+        "AND n.node_id=m.node_id ",
         "WHERE m.artifact_id=? AND m.component='binding_mappings' ",
-        "AND json_extract(m.record_json,'$.binding_id')=? ORDER BY m.row_ordinal;")
+        "AND m.binding_id=? ORDER BY m.row_ordinal;")
       cursor <- DBI::dbSendQuery(con, query, params = list(artifact_id, header$binding_id))
       tryCatch(repeat {
         if (as.numeric(expected_mapping) %% budgets$partition_rows == 0)
@@ -116,7 +116,7 @@ wb_graph_identity <- function(graph) {
   }, page = budgets$partition_rows, bytes = budgets$partition_bytes)
   bad <- DBI::dbGetQuery(con, paste0("SELECT 1 FROM artifact_graph_rows m ",
     "LEFT JOIN artifact_graph_rows b ON b.artifact_id=m.artifact_id AND b.component='bindings' ",
-    "AND json_extract(b.record_json,'$.binding_id')=json_extract(m.record_json,'$.binding_id') ",
+    "AND b.binding_id=m.binding_id ",
     "WHERE m.artifact_id=? AND m.component='binding_mappings' AND b.row_ordinal IS NULL LIMIT 1;"),
     params = list(artifact_id))
   .wb_graph_require(!nrow(bad), "GRAPH_BINDINGS_INVALID", "Mapping without a binding.")
@@ -257,7 +257,7 @@ wb_graph_identity <- function(graph) {
                 mapping_first <<- FALSE
               }
             }, page = budgets$partition_rows, bytes = budgets$partition_bytes,
-              predicate = "AND json_extract(record_json,'$.binding_id')=?",
+              predicate = "AND binding_id=?",
               params = list(binding$binding_id))
             emit("]")
           } else emit(.wb_operation_pack_canonical_json(binding[[name]]))

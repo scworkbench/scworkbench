@@ -68,7 +68,9 @@ test_source_table_admission_storage_conflict_atomicity_contract <- function(root
   # Deliberate owned corruption is a negative fixture, never part of the public recipe.
   fs::dir_copy(file.path(root,'source.bundle'), file.path(root,'corrupt.bundle'))
   bad <- wb_open_bundle(file.path(root,'corrupt.bundle'))
-  DBI::dbExecute(bad$con, "UPDATE artifact_table_rows SET row_json=replace(row_json,'3.141592653589793','2.141592653589793') WHERE artifact_id='design_a' AND row_idx=1")
+  stopifnot(identical(prim$table_storage$format,"scworkbench.table.sql.v1"),
+    !nrow(DBI::dbGetQuery(bad$con,"SELECT 1 FROM artifact_table_rows WHERE artifact_id='design_a'")))
+  DBI::dbExecute(bad$con,paste0("UPDATE ",scworkbench:::.wb_sql_table_name("design_a")," SET v2=2.141592653589793 WHERE ord=1"))
   stopifnot(wb_entity_certificate(bad,'artifact','design_a')$identity$verification_status=='content_identity_mismatch')
   .source_table_error(wb_import_table(bad,prim,'design_a',source,'id','reuse'),'Source artifact conflict')
   wb_close_bundle(bad)

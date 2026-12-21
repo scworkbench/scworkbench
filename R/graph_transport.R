@@ -53,44 +53,6 @@
   invisible(TRUE)
 }
 
-.wb_graph_ndjson_reader <- function(path, line_bytes) {
-  .wb_graph_require(is.numeric(line_bytes) && length(line_bytes) == 1L &&
-    is.finite(line_bytes) && line_bytes > 0 && line_bytes <= 2147483647,
-    "GRAPH_RESOURCE_POLICY_INVALID", "Invalid transport record budget.")
-  con <- file(path, "rb")
-  closed <- FALSE; buffer <- raw()
-  retire <- function() {if (!closed) close(con); closed <<- TRUE; invisible(TRUE)}
-  next_line <- function() {
-    .wb_graph_require(!closed, "GRAPH_READER_RETIRED", "Transport reader retired.")
-    repeat {
-      positions <- which(buffer == as.raw(10))
-      if (length(positions)) {
-        end <- positions[[1]]
-        .wb_graph_require(end > 1L && end - 1L <= line_bytes,
-          "GRAPH_RESOURCE_EXCEEDED", "Empty/oversized graph transport line.")
-        raw_line <- buffer[seq_len(end - 1L)]
-        .wb_graph_require(!any(raw_line == as.raw(0)), "GRAPH_PAYLOAD_INVALID",
-          "Embedded NUL in graph transport; byte framing must not truncate payload evidence.")
-        line <- iconv(rawToChar(raw_line), from = "UTF-8", to = "UTF-8", sub = NA_character_)
-        .wb_graph_require(!is.na(line),
-          "GRAPH_PAYLOAD_INVALID", "Graph transport record is not valid UTF-8.")
-        buffer <<- if (end < length(buffer)) buffer[seq.int(end + 1L, length(buffer))] else raw()
-        return(line)
-      }
-      .wb_graph_require(length(buffer) <= line_bytes,
-        "GRAPH_RESOURCE_EXCEEDED", "Graph transport record exceeds byte budget before decoding.")
-      chunk <- readBin(con, "raw", n = min(65536L, line_bytes + 1L - length(buffer)))
-      if (!length(chunk)) {
-        .wb_graph_require(!length(buffer), "GRAPH_READER_INCOMPLETE",
-          "Interrupted graph transport: final newline missing.")
-        retire(); return(NULL)
-      }
-      buffer <<- c(buffer, chunk)
-    }
-  }
-  list(next_line = next_line, close = retire)
-}
-
 .wb_graph_import_parts <- function(path, budgets = list(), expected = NULL,
   connections = list(), cache_slots = 1L, .immutable_seal = FALSE,
   .compare_stage = NULL, .recovery = NULL, .snapshot_binding = NULL) {
@@ -119,7 +81,7 @@
   state <- if (is.environment(.recovery) && isTRUE(.immutable_seal) && is.null(.compare_stage))
     .wb_graph_snapshot_restore(.recovery, budgets, cache_kib, .snapshot_binding)
   restored <- !is.null(state)
-  reader <- if (!restored) .wb_graph_ndjson_reader(path, frame_budgets$partition_bytes)
+  reader <- if (!restored) .wb_graph_frame_reader(path, frame_budgets)
   succeeded <- FALSE
   comparing <- !is.null(.compare_stage)
   .wb_graph_require(!comparing || !isTRUE(.immutable_seal), "GRAPH_PAYLOAD_INVALID",
@@ -138,9 +100,8 @@
   observations <- if (restored) .recovery$observations else .wb_graph_observations_new()
   first <- !restored
   while (!restored) {
-    line <- reader$next_line()
-    if (is.null(line)) break
-    part <- .wb_graph_parse_partition(line, frame_budgets$partition_bytes)
+    part <- reader$next_frame()
+    if (is.null(part)) break
     .wb_graph_partition_validate(part, frame_budgets)
     if (first) {
       .wb_graph_require(part$component == "header" && part$first_ordinal == "0" &&
@@ -309,7 +270,7 @@
   observations <- .wb_graph_observations_new()
   emit <- function(part) {
     .wb_graph_partition_validate(part, budgets)
-    writeBin(charToRaw(paste0(.wb_graph_partition_encode(part), "\n")), output)
+    .wb_graph_frame_write(part,output)
     observations <<- .wb_graph_observe_part(observations, part)
     .wb_progress_units(paste("wrote graph", part$component), observations[[part$component]]$rows)
   }

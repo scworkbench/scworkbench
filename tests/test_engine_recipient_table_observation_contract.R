@@ -1,4 +1,7 @@
 .engine_recipient_table_fixture <- function(meta = list(label = "ordinary")) {
+  # These fixtures exercise the legacy row-JSON codec and its exact digest.
+  old_layout <- options(scworkbench.native_tables=FALSE)
+  on.exit(options(old_layout),add=TRUE)
   root <- tempfile("recipient_table_observation_")
   b <- wb_init_bundle(root)
   closed <- FALSE

@@ -419,11 +419,9 @@ test_graph_resource_padded_mapping_cursor_contract <- function() {
     associations = list(binding))
   stage <- scworkbench:::.wb_graph_stage_small(graph, list(partition_bytes = 2048))
   on.exit(scworkbench:::.wb_graph_stage_discard(stage), add = TRUE)
-  rows <- DBI::dbGetQuery(stage$con,
-    "SELECT row_ordinal,record_json FROM artifact_graph_rows WHERE component='binding_mappings';")
-  for (i in seq_len(nrow(rows))) DBI::dbExecute(stage$con,
-    "UPDATE artifact_graph_rows SET record_json=? WHERE component='binding_mappings' AND row_ordinal=?;",
-    params = list(paste0(rows$record_json[[i]], paste(rep(" ", 1800L), collapse = "")), rows$row_ordinal[[i]]))
+  cols <- DBI::dbGetQuery(stage$con,"PRAGMA table_info(artifact_graph_rows)")$name
+  DBI::dbExecute(stage$con,paste0("CREATE TEMP VIEW artifact_graph_rows AS SELECT ",
+    paste(cols,collapse=","),",CASE WHEN component='binding_mappings' THEN record_json||printf('%1800s','') ELSE record_json END AS record_json FROM main.artifact_graph_rows"))
   batches <- 0L
   old <- options(scworkbench.graph_storage_test_hook = function(event, evidence) {
     if (event == "binding_mapping_batch") {

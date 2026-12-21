@@ -32,12 +32,9 @@ test_engine_graph_aggregate_bounded_batches_contract <- function() {
 test_engine_graph_aggregate_giant_utf8_whitespace_contract <- function() {
   f<-.engine_graph_aggregate_fixture(5L,4096L,512L,unicode=TRUE);stage<-f$stage
   on.exit(scworkbench:::.wb_graph_stage_discard(stage),add=TRUE)
-  for(i in seq_along(f$graph$content$edges)) {
-    text<-scworkbench:::.wb_operation_pack_canonical_json(f$graph$content$edges[[i]])
-    text<-paste0(text,strrep(" ",4096L-nchar(text,type="bytes")))
-    DBI::dbExecute(stage$con,"UPDATE artifact_graph_rows SET record_json=? WHERE component='edges' AND row_ordinal=?",
-      params=list(text,i-1L))
-  }
+  cols <- DBI::dbGetQuery(stage$con,"PRAGMA table_info(artifact_graph_rows)")$name
+  DBI::dbExecute(stage$con,paste0("CREATE TEMP VIEW artifact_graph_rows AS SELECT ",
+    paste(cols,collapse=","),",CASE WHEN component='edges' THEN record_json||printf('%*s',4096-octet_length(record_json),'') ELSE record_json END AS record_json FROM main.artifact_graph_rows"))
   batches<-list();saved<-options(scworkbench.graph_storage_test_hook=function(event,state) {
     if(event=="edge_aggregate_batch")batches[[length(batches)+1L]]<<-state
   });on.exit(options(saved),add=TRUE)
@@ -52,17 +49,17 @@ test_engine_graph_aggregate_giant_utf8_whitespace_contract <- function() {
 test_engine_graph_aggregate_growth_and_cursor_cleanup_contract <- function() {
   f<-.engine_graph_aggregate_fixture();stage<-f$stage
   on.exit(scworkbench:::.wb_graph_stage_discard(stage),add=TRUE)
-  rows<-DBI::dbGetQuery(stage$con,"SELECT row_ordinal,record_json FROM artifact_graph_rows WHERE component='edges' ORDER BY row_ordinal")
+  cols <- DBI::dbGetQuery(stage$con,"PRAGMA table_info(artifact_graph_rows)")$name
   for(mode in c("growth","nontext","fault","drop")) {
     fired<-FALSE
     saved<-options(scworkbench.graph_storage_test_hook=function(event,state) {
       if(event=="edge_aggregate_ready" && mode!="fault") {
         fired<<-TRUE
-        if(mode=="drop") DBI::dbExecute(state$con,
-          "DELETE FROM artifact_graph_rows WHERE component='edges'") else if(mode=="growth") DBI::dbExecute(state$con,
-          "UPDATE artifact_graph_rows SET record_json=record_json||? WHERE component='edges'",
-          params=list(strrep(" ",as.integer(state$observed_max_edge_bytes)+1L))) else
-          DBI::dbExecute(state$con,"UPDATE artifact_graph_rows SET record_json=CAST(record_json AS BLOB) WHERE component='edges'")
+        projection <- switch(mode, growth="record_json||printf('%1024s','')",nontext="CAST(record_json AS BLOB)",drop="record_json")
+        DBI::dbExecute(state$con,paste0("CREATE TEMP VIEW artifact_graph_rows AS SELECT ",
+          paste(cols,collapse=","),",CASE WHEN component='edges' THEN ",projection,
+          " ELSE record_json END AS record_json FROM main.artifact_graph_rows",
+          if(mode=="drop") " WHERE component!='edges'" else ""))
       }
       if(event=="edge_aggregate_batch" && mode=="fault") {
         fired<<-TRUE;stop("GRAPH_AGGREGATE_BATCH_FAULT")
@@ -77,12 +74,7 @@ test_engine_graph_aggregate_growth_and_cursor_cleanup_contract <- function() {
     # An unclosed cursor would cause RSQLite's subsequent-query close warning.
     withCallingHandlers(stopifnot(DBI::dbGetQuery(stage$con,"SELECT 1 AS ok")$ok[[1L]]==1L),
       warning=function(w)stop(conditionMessage(w)))
-    if(mode=="drop") DBI::dbAppendTable(stage$con,"artifact_graph_rows",data.frame(
-      artifact_id="staged",component="edges",row_ordinal=rows$row_ordinal,
-      record_json=rows$record_json,stringsAsFactors=FALSE)) else
-      for(i in seq_len(nrow(rows)))DBI::dbExecute(stage$con,
-        "UPDATE artifact_graph_rows SET record_json=? WHERE component='edges' AND row_ordinal=?",
-        params=list(rows$record_json[[i]],rows$row_ordinal[[i]]))
+    if(mode!="fault") DBI::dbExecute(stage$con,"DROP VIEW temp.artifact_graph_rows")
   }
   stopifnot(identical(scworkbench:::.wb_graph_sql_identities(stage$con,"staged",stage$budgets)$content_identity,
     wb_graph_identity(f$graph)$content_identity))
@@ -121,8 +113,8 @@ test_engine_graph_aggregate_empty_mixed_and_caller_transaction_contract <- funct
     DBI::dbExecute(stage$con,"RELEASE aggregate_caller;")
     DBI::dbRollback(stage$con)
     if(length(graph$content$edges)) {
-      DBI::dbExecute(stage$con,paste0("UPDATE artifact_graph_rows SET record_json=",
-        "json_set(record_json,'$.role','member') WHERE component='incidences' AND row_ordinal=1;"))
+      DBI::dbExecute(stage$con,paste0("UPDATE artifact_graph_rows SET role=",
+        "'member' WHERE component='incidences' AND row_ordinal=1;"))
       failure<-tryCatch(scworkbench:::.wb_graph_sql_identities(stage$con,"staged",stage$budgets),error=identity)
       stopifnot(inherits(failure,"wb_graph_error"),failure$code=="GRAPH_ARITY_INVALID")
     }

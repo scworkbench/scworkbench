@@ -54,7 +54,7 @@
         present(file.path(call, "outputs", output$name, "values.h5"))) return(TRUE)
     if (all_published && output$kind == "graph" &&
         any(vapply(file.path(call, "outputs", output$name,
-          c("graph.parts.ndjson", "payload.json")), present, logical(1)))) return(TRUE)
+          c("graph.parts.scg", "payload.json")), present, logical(1)))) return(TRUE)
     if (all_published && output$kind == "model_ref" &&
         present(file.path(call, "outputs", output$name, "model_tree"))) return(TRUE)
   }
@@ -205,7 +205,7 @@
     }
     if (isTRUE(checked$ok) && all(vapply(checked$ledger$outputs, `[[`, character(1), "name") %in% checked$published_outputs)) {
       for (output in checked$ledger$outputs) if (output$kind == "graph") {
-        unlink(file.path(call, "outputs", output$name, "graph.parts.ndjson"), force = TRUE)
+        unlink(file.path(call, "outputs", output$name, "graph.parts.scg"), force = TRUE)
         unlink(file.path(call, "outputs", output$name, "payload.json"), force = TRUE)
       }
       for (output in checked$ledger$outputs) if (output$kind == "model_ref") {

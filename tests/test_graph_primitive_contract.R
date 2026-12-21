@@ -91,9 +91,9 @@ test_graph_sql_stream_identity_contract <- function() {
         if (length(content$incidences)) {
           replacement <- content$incidences[[1]]
           replacement$node_id <- "foreign"
-          DBI::dbExecute(stage$con, paste0("UPDATE artifact_graph_rows SET record_json=? ",
+          DBI::dbExecute(stage$con, paste0("UPDATE artifact_graph_rows SET node_id=? ",
             "WHERE component='incidences' AND row_ordinal=0;"), params = list(
-              scworkbench:::.wb_operation_pack_canonical_json(replacement)))
+              replacement$node_id))
           stopifnot(inherits(tryCatch(scworkbench:::.wb_graph_sql_content_hash(
             stage$con, "staged", stage$budgets), error = identity), "wb_graph_error"))
         }
@@ -142,8 +142,8 @@ test_graph_sql_transaction_roundtrip_contract <- function() {
     identical(info$descriptor_identity, before$descriptor_identity),
     identical(loaded$artifact_id, artifact),
     identical(wb_art_graph_slice(bundle, artifact, "nodes")[[1]]$node_id, "isolated"))
-  DBI::dbExecute(con, "UPDATE artifact_graph_rows SET record_json=? WHERE component='nodes';",
-    params = list('{"node_id":"changed"}'))
+  DBI::dbExecute(con, "UPDATE artifact_graph_rows SET node_id=? WHERE component='nodes';",
+    params = list("changed"))
   stopifnot(inherits(tryCatch(wb_art_load(bundle, artifact), error = identity), "wb_graph_error"))
   TRUE
 }
@@ -198,7 +198,7 @@ test_graph_hidden_row_closure_contract <- function() {
     tryCatch({
       DBI::dbExecute(stage$con, "PRAGMA ignore_check_constraints=ON;")
       DBI::dbExecute(stage$con, paste0("INSERT INTO artifact_graph_rows ",
-        "(artifact_id,component,row_ordinal,record_json) VALUES('staged',?,?,?);"),
+        "(artifact_id,component,row_ordinal,node_id) VALUES('staged',?,?,?);"),
         params = list(attack$component, attack$ordinal, '{"node_id":"hidden"}'))
       error <- tryCatch(scworkbench:::.wb_graph_sql_identities(stage$con, "staged"),
         error = identity)
@@ -243,13 +243,10 @@ test_graph_padded_edge_byte_admission_contract <- function() {
   stage <- scworkbench:::.wb_graph_stage_small(graph,
     list(partition_bytes = 4096, partition_rows = 512L))
   on.exit(scworkbench:::.wb_graph_stage_discard(stage), add = TRUE)
-  for (i in seq_along(edges)) {
-    text <- scworkbench:::.wb_operation_pack_canonical_json(edges[[i]])
-    text <- paste0(text, strrep(" ", 4096 - nchar(text, type = "bytes")))
-    DBI::dbExecute(stage$con,
-      "UPDATE artifact_graph_rows SET record_json=? WHERE component='edges' AND row_ordinal=?;",
-      params = list(text, i - 1L))
-  }
+  # Inject extra canonicalization bytes without changing the native columns.
+  cols <- DBI::dbGetQuery(stage$con,"PRAGMA table_info(artifact_graph_rows)")$name
+  DBI::dbExecute(stage$con,paste0("CREATE TEMP VIEW artifact_graph_rows AS SELECT ",
+    paste(cols,collapse=","),",CASE WHEN component='edges' THEN record_json||printf('%*s',4096-octet_length(record_json),'') ELSE record_json END AS record_json FROM main.artifact_graph_rows"))
   batches <- list()
   old <- options(scworkbench.graph_storage_test_hook = function(event, state) {
     if (event == "edge_aggregate_batch") batches[[length(batches) + 1L]] <<- state
@@ -307,8 +304,8 @@ test_graph_sql_binding_descriptor_frozen_identity_contract <- function() {
           row <- scworkbench:::.wb_graph_parse(DBI::dbGetQuery(stage$con,
             "SELECT record_json FROM artifact_graph_rows WHERE component='binding_mappings' ORDER BY row_ordinal LIMIT 1;")$record_json[[1]])
           row$mapping_ordinal <- "1"
-          DBI::dbExecute(stage$con, "UPDATE artifact_graph_rows SET record_json=? WHERE component='binding_mappings' AND row_ordinal=0;",
-            params = list(scworkbench:::.wb_operation_pack_canonical_json(row)))
+          DBI::dbExecute(stage$con, "UPDATE artifact_graph_rows SET mapping_ordinal=? WHERE component='binding_mappings' AND row_ordinal=0;",
+            params = list(row$mapping_ordinal))
           stopifnot(inherits(tryCatch(scworkbench:::.wb_graph_sql_identities(stage$con,
             "staged", stage$budgets), error = identity), "wb_graph_error"))
         }
@@ -369,17 +366,31 @@ test_graph_bounded_transport_seal_contract <- function() {
   loaded <- scworkbench:::.wb_graph_import_parts(path, expected = expected)
   stopifnot(identical(loaded$seal$content_identity, expected$content_identity))
   scworkbench:::.wb_graph_stage_discard(loaded)
-  lines <- readLines(path, warn = FALSE)
+  reader <- scworkbench:::.wb_graph_frame_reader(path,scworkbench:::.wb_graph_budgets())
+  lines <- list()
+  repeat {
+    part <- reader$next_frame()
+    if (is.null(part)) break
+    lines[[length(lines)+1L]] <- part
+  }
+  encode <- function(parts) {
+    out <- rawConnection(raw(),"wb")
+    on.exit(close(out))
+    for (part in parts) scworkbench:::.wb_graph_frame_write(part,out)
+    rawConnectionValue(out)
+  }
+  stopifnot(identical(encode(lines),readBin(path,"raw",file.size(path))),
+    !"record_json" %in% DBI::dbGetQuery(stage$con,"PRAGMA table_info(artifact_graph_rows)")$name)
   cases <- list(lines[-1], c(lines[1], lines), lines[-length(lines)], lines[c(1, 3, 2, 4:length(lines))])
-  node <- scworkbench:::.wb_graph_parse(lines[[2]])
+  node <- lines[[2]]
   node$rows[[1]]$node_id <- "self_rehashed_foreign"
   node$partition_identity <- NULL
   node$partition_identity <- scworkbench:::.wb_graph_identity("scworkbench.graph.partition.v1", node)
-  altered <- lines; altered[[2]] <- scworkbench:::.wb_operation_pack_canonical_json(node)
+  altered <- lines; altered[[2]] <- node
   cases[[length(cases) + 1L]] <- altered
   before <- sort(list.files(tempdir(), pattern = "^scwb_graph_stage_", full.names = TRUE))
   for (case in cases) {
-    writeLines(case, changed, useBytes = TRUE)
+    writeBin(encode(case),changed)
     error <- tryCatch(scworkbench:::.wb_graph_import_parts(changed, expected = expected), error = identity)
     stopifnot(inherits(error, "wb_graph_error"),
       identical(before, sort(list.files(tempdir(), pattern = "^scwb_graph_stage_", full.names = TRUE))))
@@ -388,15 +399,17 @@ test_graph_bounded_transport_seal_contract <- function() {
   error <- tryCatch(scworkbench:::.wb_graph_import_parts(path,
     budgets = list(partition_bytes = 100)), error = identity)
   stopifnot(inherits(error, "wb_graph_error"), error$code == "GRAPH_RESOURCE_EXCEEDED")
-  writeChar(lines[[1]], changed, eos = NULL, useBytes = TRUE)
+  writeBin(utils::head(encode(lines[1]),-1L),changed)
   error <- tryCatch(scworkbench:::.wb_graph_import_parts(changed), error = identity)
   stopifnot(inherits(error, "wb_graph_error"), error$code == "GRAPH_READER_INCOMPLETE")
   # A correctly self-hashed prefix must not survive a byte decoder that warns
   # and truncates at NUL. Exercise after a valid header so owned-stage cleanup
   # is required, not merely rejection before allocating the SQLite stage.
-  raw_cases <- list(c(charToRaw(paste0(lines[[1]], "\n", lines[[2]])), as.raw(0), charToRaw("garbage\n")),
-    c(charToRaw(paste0(lines[[1]], "\n", lines[[2]])), as.raw(255), charToRaw("\n")),
-    charToRaw(paste0(lines[[1]], "\n", lines[[2]], " trailing\n")))
+  raw_cases <- lapply(list(as.raw(0),as.raw(255),charToRaw("garbage")),function(bad) {
+    second <- encode(lines[2])
+    payload <- c(second[-(1:4)],bad)
+    c(encode(lines[1]),writeBin(length(payload),raw(),endian="little"),payload)
+  })
   for (bytes in raw_cases) {
     writeBin(bytes, changed)
     error <- tryCatch(scworkbench:::.wb_graph_import_parts(changed, expected = expected), error = identity)

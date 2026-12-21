@@ -174,13 +174,18 @@ test_graph_small_forced_out_of_core_public_lifecycle_contract <- function() {
     !any(file.exists(setdiff(paths, retained_stage$path))))
   transition <- .wb_pack_call_path(emitted$session$staging_bundle, emitted$run$run_id)
   ledger <- jsonlite::read_json(file.path(transition, "invocation.json"))
-  token <- file.path(transition, "outputs", "result", "graph.parts.ndjson")
+  token <- file.path(transition, "outputs", "result", "graph.parts.scg")
   stopifnot(file.exists(token), file.info(token)$size > 8192, file.info(token)$size <= 16777216)
-  partitions <- lapply(readLines(token, warn = FALSE, encoding = "UTF-8"),
-    function(line) jsonlite::fromJSON(line, simplifyVector = FALSE))
+  reader <- scworkbench:::.wb_graph_frame_reader(token,scworkbench:::.wb_graph_budgets(list(partition_rows=2L,partition_bytes=4096)))
+  partitions <- list()
+  repeat {
+    part <- reader$next_frame()
+    if (is.null(part)) break
+    partitions[[length(partitions)+1L]] <- part
+  }
   stopifnot(all(vapply(partitions, function(part) as.numeric(part$row_count) <= 2, logical(1))))
   token_bytes <- file.info(token)$size
-  max_part_bytes <- max(nchar(readLines(token, warn = FALSE, encoding = "UTF-8"), type = "bytes"))
+  max_part_bytes <- max(vapply(partitions,function(part)nchar(scworkbench:::.wb_graph_partition_encode(part),type="bytes"),numeric(1)))
   stopifnot(max_part_bytes <= 4096)
   axes <- Filter(function(x) x$name == "result", ledger$outputs)[[1L]]$graph_policy$authorized_source_axes
   axis_fields <- c("input_name", "source_binding_id", "axis_kind", "source_ref", "source_snapshot_identity",

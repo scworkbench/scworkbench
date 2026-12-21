@@ -230,17 +230,18 @@ wb_art_graph_slice <- function(bundle, artifact_id, component, offset = "0", lim
   published_records_bytes <- bit64::as.integer64(0)
   for (component in .wb_graph_components()) .wb_graph_scan(stage$con, "staged", component,
     function(rows) {
-      published_records_bytes <<- published_records_bytes + bit64::as.integer64(sum(nchar(rows$record_json, type = "bytes")))
+      published_records_bytes <<- published_records_bytes + bit64::as.integer64(sum(rows$canonical_nbytes))
       .wb_graph_require(!is.na(published_records_bytes) && published_records_bytes <=
         .wb_graph_i64(stage$budgets$published_bytes), "GRAPH_RESOURCE_EXCEEDED",
         "Graph retained component bytes exceed publication budget.")
       rows$artifact_id <- artifact_id; rows$component <- component
       rows$row_ordinal <- bit64::as.integer64(rows$row_ordinal)
+      rows$canonical_nbytes <- NULL
       DBI::dbAppendTable(bundle$con, "artifact_graph_rows", rows)
       .wb_progress_units("copied graph records", published_records_bytes, unit = "bytes")
       .wb_graph_disk_admit(bundle$con, stage$budgets, baseline)
       .wb_promotion_transaction_fault("graph_component_rows", component = component)
-    }, page = stage$budgets$partition_rows, bytes = stage$budgets$partition_bytes)
+    }, page = stage$budgets$partition_rows, bytes = stage$budgets$partition_bytes, native=TRUE)
   .wb_graph_sources_assert(bundle, stage$con, "staged", stage$budgets)
   if (!is.null(source_guard)) .wb_graph_require(identical(source_guard,
     .wb_promotion_graph_source_guard(stage)), "GRAPH_PAYLOAD_INVALID",
@@ -265,7 +266,7 @@ wb_art_graph_slice <- function(bundle, artifact_id, component, offset = "0", lim
             "Mapped axis member is absent from its authenticated source.")
         }
       }, page = budgets$partition_rows, bytes = budgets$partition_bytes,
-        predicate = "AND json_extract(record_json,'$.binding_id')=?",
+        predicate = "AND binding_id=?",
         params = list(binding$binding_id))
     }
   }, page = budgets$partition_rows, bytes = budgets$partition_bytes)
@@ -318,7 +319,7 @@ wb_art_graph_edges <- function(bundle, artifact_id, max_edges = 1000000L) {
     "GRAPH_RESOURCE_EXCEEDED", "Graph exceeds edge limit. Use wb_art_graph_slice().")
   # Match by identity and ordinal. Different components need not share row order.
   read <- function(component, fields, filter = "", extra = list()) {
-    columns <- paste0("json_extract(record_json,'$.", fields, "') AS ", fields)
+    columns <- fields
     DBI::dbGetQuery(bundle$con, paste0("SELECT ", paste(columns, collapse = ","),
       " FROM artifact_graph_rows WHERE artifact_id=? AND component=? ", filter,
       " ORDER BY row_ordinal"), params = c(list(artifact_id, component), extra))
@@ -335,14 +336,14 @@ wb_art_graph_edges <- function(bundle, artifact_id, max_edges = 1000000L) {
   }
   out <- data.frame(edge_id = e$edge_id, source = endpoint(0), target = endpoint(1),
                     direction = e$direction)
-  edge_scope <- "AND json_extract(record_json,'$.scope')='edge'"
+  edge_scope <- "AND scope='edge'"
   fields <- read("attribute_fields", c("name", "field_ordinal", "type"), edge_scope)
   for (name in intersect(c("weight", "distance"), fields$name)) {
     field <- fields[fields$name == name, ]
     .wb_graph_require(nrow(field) == 1L && field$type == "float64_le_hex",
       "GRAPH_ADAPTER_UNSUPPORTED", paste("Expected a double precision edge attribute", name))
     v <- read("attribute_values", c("entity_ordinal", "value"),
-      paste(edge_scope, "AND json_extract(record_json,'$.field_ordinal')=?"), list(field$field_ordinal))
+      paste(edge_scope, "AND field_ordinal=?"), list(field$field_ordinal))
     at <- as.numeric(v$entity_ordinal) + 1
     .wb_graph_require(length(at) == n && !anyDuplicated(at) && all(at >= 1 & at <= n),
       "GRAPH_ORDINAL_INVALID", "Incomplete edge attribute.")

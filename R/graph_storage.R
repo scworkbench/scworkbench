@@ -329,31 +329,31 @@
     "artifact_id TEXT NOT NULL,component TEXT NOT NULL CHECK(component IN (",
     paste0("'", .wb_graph_components(), "'", collapse = ","), ")),",
     "row_ordinal INTEGER NOT NULL CHECK(typeof(row_ordinal)='integer' AND row_ordinal>=0),",
-    "record_json TEXT NOT NULL CHECK(json_valid(record_json)),PRIMARY KEY(artifact_id,component,row_ordinal),",
+    .wb_graph_column_ddl(),",PRIMARY KEY(artifact_id,component,row_ordinal),",
     "FOREIGN KEY(artifact_id) REFERENCES artifact_graph_meta(artifact_id) DEFERRABLE INITIALLY DEFERRED);"))
   unique_fields <- list(nodes = "node_id", edges = "edge_id", incidences = "incidence_id",
     bindings = "binding_id")
   for (component in names(unique_fields)) DBI::dbExecute(con, paste0(
     "CREATE UNIQUE INDEX IF NOT EXISTS graph_", component, "_id ON artifact_graph_rows",
-    "(artifact_id,json_extract(record_json,'$.", unique_fields[[component]],
-    "')) WHERE component='", component, "';"))
+    "(artifact_id,", unique_fields[[component]],
+    ") WHERE component='", component, "';"))
   DBI::dbExecute(con, paste0("CREATE UNIQUE INDEX IF NOT EXISTS graph_edge_incidence ",
-    "ON artifact_graph_rows(artifact_id,json_extract(record_json,'$.edge_id'),",
-    "json_extract(record_json,'$.ordinal')) WHERE component='incidences';"))
+    "ON artifact_graph_rows(artifact_id,edge_id,",
+    "ordinal) WHERE component='incidences';"))
   DBI::dbExecute(con, paste0("CREATE UNIQUE INDEX IF NOT EXISTS graph_field_id ",
-    "ON artifact_graph_rows(artifact_id,json_extract(record_json,'$.scope'),",
-    "json_extract(record_json,'$.field_ordinal')) WHERE component='attribute_fields';"))
+    "ON artifact_graph_rows(artifact_id,scope,",
+    "field_ordinal) WHERE component='attribute_fields';"))
   DBI::dbExecute(con, paste0("CREATE UNIQUE INDEX IF NOT EXISTS graph_field_name ",
-    "ON artifact_graph_rows(artifact_id,json_extract(record_json,'$.scope'),",
-    "json_extract(record_json,'$.name')) WHERE component='attribute_fields';"))
+    "ON artifact_graph_rows(artifact_id,scope,",
+    "name) WHERE component='attribute_fields';"))
   DBI::dbExecute(con, paste0("CREATE UNIQUE INDEX IF NOT EXISTS graph_value_key ",
-    "ON artifact_graph_rows(artifact_id,json_extract(record_json,'$.scope'),",
-    "json_extract(record_json,'$.field_ordinal'),json_extract(record_json,'$.entity_ordinal')) ",
+    "ON artifact_graph_rows(artifact_id,scope,",
+    "field_ordinal,entity_ordinal) ",
     "WHERE component='attribute_values';"))
   for (field in c("node_id", "axis_id")) DBI::dbExecute(con, paste0(
     "CREATE UNIQUE INDEX IF NOT EXISTS graph_mapping_", field,
-    " ON artifact_graph_rows(artifact_id,json_extract(record_json,'$.binding_id'),",
-    "json_extract(record_json,'$.", field, "')) WHERE component='binding_mappings';"))
+    " ON artifact_graph_rows(artifact_id,binding_id,",
+    field, ") WHERE component='binding_mappings';"))
   invisible(TRUE)
 }
 
@@ -438,7 +438,7 @@
 })
 
 .wb_graph_page <- function(con, artifact_id, component, after, page, bytes,
-                           predicate = "", params = list()) {
+                           predicate = "", params = list(), native = FALSE) {
   .wb_graph_require(is.numeric(page) && length(page) == 1L &&
     is.finite(page) && page > 0 && page == floor(page) && page <= 2147483647 &&
     is.numeric(bytes) && length(bytes) == 1L && is.finite(bytes) && bytes > 0,
@@ -476,12 +476,17 @@
     .wb_graph_require(admitted > 0L, "GRAPH_RESOURCE_EXCEEDED",
       "Single graph record exceeds the admitted decoded-partition budget.")
     ordinals <- as.character(header$row_ordinal[seq_len(admitted)])
-    rows <- DBI::dbGetQuery(con, paste0("SELECT row_ordinal,record_json",
+    projection <- if (native) {
+      fields <- .wb_graph_columns[[component]]
+      if (component=="attribute_values") fields <- c(fields,"value_bool")
+      paste(c("octet_length(record_json) AS canonical_nbytes",fields),collapse=",")
+    } else "record_json"
+    rows <- DBI::dbGetQuery(con, paste0("SELECT row_ordinal,",projection,
       " FROM artifact_graph_rows", where,
       " AND row_ordinal<=CAST(? AS INTEGER) ORDER BY row_ordinal;"),
       params = c(values, list(ordinals[[admitted]])))
     .wb_graph_require(identical(as.character(rows$row_ordinal), ordinals) &&
-      identical(as.numeric(nchar(enc2utf8(rows$record_json), type = "bytes")),
+      identical(as.numeric(if(native) rows$canonical_nbytes else nchar(enc2utf8(rows$record_json), type = "bytes")),
         lengths[seq_len(admitted)]), "GRAPH_SOURCE_PAYLOAD_INVALID",
       "Graph page differs from its admitted ordinal/encoded-length header.")
   }
@@ -491,13 +496,13 @@
 }
 
 .wb_graph_scan <- function(con, artifact_id, component, callback, page = 512L,
-                           predicate = "", params = list(), bytes = 1048576) {
+                           predicate = "", params = list(), bytes = 1048576, native = FALSE) {
   # RSQLite has one live result per connection. Keyset pages are independently
   # closed before callbacks, permitting bounded nested field/value scans.
   after <- "0"
   repeat {
     rows <- .wb_graph_page(con, artifact_id, component, after, page, bytes,
-      predicate, params)
+      predicate, params, native=native)
     if (!nrow(rows)) break
     callback(rows)
     after <- .wb_graph_add_count(as.character(rows$row_ordinal[[nrow(rows)]]), 1L)
@@ -522,13 +527,16 @@
     "GRAPH_PART_ORDER_INVALID", "Partition is stale, repeated or missing.")
   if (!length(rows)) {state$component <- index; return(invisible(TRUE))}
   encoded <- .wb_graph_rows_json(component, rows, state$budgets$partition_bytes)
-  if (is.null(encoded)) encoded <- vapply(rows, .wb_operation_pack_canonical_json, character(1))
+  if (is.null(encoded)) {
+    .wb_graph_rows_validate(component,rows,state$budgets$partition_bytes)
+    encoded <- vapply(rows, .wb_operation_pack_canonical_json, character(1))
+  }
   .wb_graph_require(sum(nchar(encoded, type = "bytes")) <= state$budgets$partition_bytes,
     "GRAPH_RESOURCE_EXCEEDED", "Decoded partition byte budget exceeded.")
   ordinals <- as.character(.wb_graph_i64(start) + bit64::as.integer64(seq_along(rows) - 1L))
   tryCatch(DBI::dbWithTransaction(state$con, {
     DBI::dbAppendTable(state$con, "artifact_graph_rows", data.frame(artifact_id = "staged",
-      component = component, row_ordinal = bit64::as.integer64(ordinals), record_json = encoded))
+      component = component, row_ordinal = bit64::as.integer64(ordinals), .wb_graph_native_rows(component,rows)))
     .wb_graph_disk_admit(state$con, state$budgets)
   }), error = function(error) {
     if (inherits(error, "wb_graph_error")) stop(error)
@@ -578,6 +586,8 @@
 
 .wb_graph_validate_sql <- function(con, artifact_id, budgets = .wb_graph_budgets()) {
   .wb_graph_backend_assert(con)
+  .wb_graph_require("node_id" %in% DBI::dbGetQuery(con,"PRAGMA main.table_info(artifact_graph_rows)")$name,
+    "GRAPH_VERSION_UNSUPPORTED","Expected native graph columns. Open row-JSON bundles with their original runtime.")
   database <- DBI::dbGetQuery(con, "PRAGMA database_list;")
   database_path <- database$file[database$name == "main"][[1L]]
   oversized <- DBI::dbGetQuery(con, paste0("SELECT 1 FROM artifact_graph_rows WHERE artifact_id=? ",
@@ -609,7 +619,7 @@
     attribute_fields = c("scope", "name"), attribute_values = c("scope", "field_ordinal", "entity_ordinal"),
     bindings = "binding_id", binding_mappings = c("binding_id", "node_id"))
   for (component in names(unique_keys)) {
-    group <- paste0("json_extract(record_json,'$.", unique_keys[[component]], "')", collapse = ",")
+    group <- paste(unique_keys[[component]], collapse = ",")
     duplicate <- DBI::dbGetQuery(con, paste0("SELECT 1 FROM artifact_graph_rows ",
       "WHERE artifact_id=? AND component=? GROUP BY ", group, " HAVING COUNT(*)>1 LIMIT 1;"),
       params = list(artifact_id, component))
@@ -617,7 +627,7 @@
   }
   duplicate <- DBI::dbGetQuery(con, paste0("SELECT 1 FROM artifact_graph_rows ",
     "WHERE artifact_id=? AND component='binding_mappings' GROUP BY ",
-    "json_extract(record_json,'$.binding_id'),json_extract(record_json,'$.axis_id') ",
+    "binding_id,axis_id ",
     "HAVING COUNT(*)>1 LIMIT 1;"), params = list(artifact_id))
   .wb_graph_require(!nrow(duplicate), "GRAPH_BINDINGS_INVALID", "Noninjective axis mapping.")
   max_edge_bytes <- 0
@@ -657,12 +667,12 @@
     observed_max_edge_bytes=max_edge_bytes,max_rows=aggregate_rows))
   edge_sql <- paste0("SELECT CASE WHEN typeof(e.record_json)='text' AND ",
     "octet_length(e.record_json)<=? THEN e.record_json ELSE NULL END edge_json,COUNT(i.row_ordinal) n,",
-    "MIN(json_extract(i.record_json,'$.ordinal')) lo,MAX(json_extract(i.record_json,'$.ordinal')) hi,",
-    "SUM(json_extract(i.record_json,'$.role')='tail') tails,",
-    "SUM(json_extract(i.record_json,'$.role')='head') heads,",
-    "SUM(json_extract(i.record_json,'$.role')='member') members ",
+    "MIN(i.ordinal) lo,MAX(i.ordinal) hi,",
+    "SUM(i.role='tail') tails,",
+    "SUM(i.role='head') heads,",
+    "SUM(i.role='member') members ",
     "FROM artifact_graph_rows e LEFT JOIN artifact_graph_rows i ON i.artifact_id=e.artifact_id ",
-    "AND i.component='incidences' AND json_extract(i.record_json,'$.edge_id')=json_extract(e.record_json,'$.edge_id') ",
+    "AND i.component='incidences' AND i.edge_id=e.edge_id ",
     "WHERE e.artifact_id=? AND e.component='edges' GROUP BY e.row_ordinal ORDER BY e.row_ordinal;")
   cursor <- DBI::dbSendQuery(con, edge_sql, params = list(max_edge_bytes,artifact_id))
   tryCatch(repeat {
@@ -703,18 +713,18 @@
   # Existence/order are independently checked against indexed durable rows.
   bad <- DBI::dbGetQuery(con, paste0("SELECT 1 FROM artifact_graph_rows i ",
     "LEFT JOIN artifact_graph_rows n ON n.artifact_id=i.artifact_id AND n.component='nodes' ",
-    "AND json_extract(n.record_json,'$.node_id')=json_extract(i.record_json,'$.node_id') ",
+    "AND n.node_id=i.node_id ",
     "LEFT JOIN artifact_graph_rows e ON e.artifact_id=i.artifact_id AND e.component='edges' ",
-    "AND json_extract(e.record_json,'$.edge_id')=json_extract(i.record_json,'$.edge_id') ",
+    "AND e.edge_id=i.edge_id ",
     "WHERE i.artifact_id=? AND i.component='incidences' AND ",
     "(n.row_ordinal IS NULL OR e.row_ordinal IS NULL) LIMIT 1;"), params = list(artifact_id))
   .wb_graph_require(!nrow(bad), "GRAPH_INCIDENCE_DANGLING", "Dangling incidence.")
   order_cursor <- DBI::dbSendQuery(con, paste0("SELECT e.row_ordinal edge_ordinal,",
-    "json_extract(i.record_json,'$.ordinal') ordinal,",
-    "json_extract(i.record_json,'$.role') role,json_extract(e.record_json,'$.kind') kind,",
-    "json_extract(e.record_json,'$.direction') direction FROM artifact_graph_rows i ",
+    "i.ordinal ordinal,",
+    "i.role role,e.kind kind,",
+    "e.direction direction FROM artifact_graph_rows i ",
     "JOIN artifact_graph_rows e ON e.artifact_id=i.artifact_id AND e.component='edges' ",
-    "AND json_extract(e.record_json,'$.edge_id')=json_extract(i.record_json,'$.edge_id') ",
+    "AND e.edge_id=i.edge_id ",
     "WHERE i.artifact_id=? AND i.component='incidences' ORDER BY i.row_ordinal;"),
     params = list(artifact_id))
   previous_edge <- bit64::as.integer64(-1)
@@ -781,7 +791,7 @@
           expected <<- .wb_graph_add_count(expected, 1L)
         }
       }, page = budgets$partition_rows, bytes = budgets$partition_bytes,
-      predicate = "AND json_extract(record_json,'$.scope')=? AND json_extract(record_json,'$.field_ordinal')=?",
+      predicate = "AND scope=? AND field_ordinal=?",
       params = list(field$scope, field$field_ordinal))
       .wb_graph_require(identical(expected, counts[[field$scope]]),
         "GRAPH_ATTRIBUTE_INVALID", "Attribute dense coverage mismatch.")
@@ -789,8 +799,8 @@
   }, page = budgets$partition_rows, bytes = budgets$partition_bytes)
   bad <- DBI::dbGetQuery(con, paste0("SELECT 1 FROM artifact_graph_rows v ",
     "LEFT JOIN artifact_graph_rows f ON f.artifact_id=v.artifact_id ",
-    "AND f.component='attribute_fields' AND json_extract(f.record_json,'$.scope')=json_extract(v.record_json,'$.scope') ",
-    "AND json_extract(f.record_json,'$.field_ordinal')=json_extract(v.record_json,'$.field_ordinal') ",
+    "AND f.component='attribute_fields' AND f.scope=v.scope ",
+    "AND f.field_ordinal=v.field_ordinal ",
     "WHERE v.artifact_id=? AND v.component='attribute_values' AND f.row_ordinal IS NULL LIMIT 1;"),
     params = list(artifact_id))
   .wb_graph_require(!nrow(bad), "GRAPH_ATTRIBUTE_INVALID", "Undeclared attribute values.")
@@ -860,12 +870,12 @@
             ',"nullable":', .wb_operation_pack_canonical_json(field$nullable),
             ',"type":', .wb_operation_pack_canonical_json(field$type), ',"values":'))
           array("attribute_values",
-            "AND json_extract(record_json,'$.scope')=? AND json_extract(record_json,'$.field_ordinal')=?",
+            "AND scope=? AND field_ordinal=?",
             list(scope, field$field_ordinal))
           emit("}"); first_field <<- FALSE
         }
       }, page = budgets$partition_rows, bytes = budgets$partition_bytes,
-        predicate = "AND json_extract(record_json,'$.scope')=?", params = list(scope))
+        predicate = "AND scope=?", params = list(scope))
       emit("]"); first_scope <- FALSE
     }
     mode <- DBI::dbGetQuery(con, "SELECT direction_mode FROM artifact_graph_meta WHERE artifact_id=?;",

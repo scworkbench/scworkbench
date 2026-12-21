@@ -103,7 +103,7 @@ test_engine_fresh_graph_record_and_seal_tamper_contract <- function() {
     original <- check()
     stopifnot(isTRUE(original$ok))
     for (target in c("invocation.json", file.path("outputs/result",
-        c("payload.rds", "payload.json", "graph.parts.ndjson")))) {
+        c("payload.rds", "payload.json", "graph.parts.scg")))) {
       path <- file.path(record, target)
       bytes <- readBin(path, "raw", file.size(path))
       writeBin(c(bytes, charToRaw("broken")), path)
@@ -139,7 +139,7 @@ test_engine_fresh_graph_hook_failure_cleanup_retry_contract <- function() {
         ledger_path <- files[endsWith(files, paste0("/", transition_id, "/invocation.json"))]
         stopifnot(length(ledger_path) == 1L)
         if (identical(scenario, "parts_before")) {
-          cat("not-json", file = file.path(dirname(ledger_path), "outputs/result/graph.parts.ndjson"), append = TRUE)
+          cat("not-json", file = file.path(dirname(ledger_path), "outputs/result/graph.parts.scg"), append = TRUE)
         } else {
           ledger <- jsonlite::read_json(ledger_path)
           ledger$run_id <- paste0(ledger$run_id, "_foreign")
@@ -220,7 +220,7 @@ test_engine_fresh_graph_eligibility_fallback_contract <- function() {
     stopifnot(inherits(error, "wb_graph_error"), calls == 0L,
       grepl("GRAPH_RESOURCE_EXCEEDED", conditionMessage(error), fixed = TRUE))
     grant <- output$graph_policy
-    path <- file.path(record, "outputs/result/graph.parts.ndjson")
+    path <- file.path(record, "outputs/result/graph.parts.scg")
     moved <- file.path(x$root, "outside")
     stopifnot(file.rename(path, moved), file.symlink(moved, path))
     error <- tryCatch(read(), error = identity)

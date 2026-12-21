@@ -1,24 +1,6 @@
 # Native observation and feature tables
 
-Set `options(scworkbench.native_tables = TRUE)` **before constructing new table
-primitives** in R to use this format. Deploy matching core and PyBench readers
-together. Leave this option off for recipients using earlier releases. Their
-typed getters reject the new marker, and direct queries against the old row
-store miss the payload. SQLite must support STRICT tables (3.37 or later).
-This change performs no migration. Existing primitives, checkpoints and stored
-tables keep their original declaration even across changes to this option.
-Target replay selects the recorded terminal table scheme during dispatch,
-then restores the caller's setting. Exact comparisons remain mandatory.
-A custom operation that forces two different storage schemes on otherwise
-eligible outputs must reproduce that choice itself.
-
-Use the existing getters and SDK readers. The R writer selects
-`scworkbench.table.sql.v1` for one to 400 uniquely named ordinary scalar
-integer, logical, character or double columns when the metadata envelope has a
-stable JSON round trip. Empty tables with declared columns are supported.
-Row names are outside the table contract. Keep scientific keys as columns.
-Unsupported columns and metadata use existing typed JSON rules, including their
-existing rejections. PyBench's scoped writer continues to produce typed JSON.
+New R table primitives default to native SQLite storage. Deploy matching core and PyBench readers together. The R writer accepts one to 400 uniquely named scalar integer, logical, character or double columns and round-trippable metadata. Keep scientific keys as columns. Unsupported columns or metadata fail before publication. Explicit legacy replay may request the earlier format with `options(scworkbench.native_tables = FALSE)`. Existing artifacts retain their declared format. The scoped PyBench writer still uses typed JSON.
 Both old row JSON identity schemes retain their existing preimages and hashes.
 
 ## Storage and verification

@@ -99,6 +99,9 @@ test_large_payload_native_sha256_contract <- function() {
 }
 
 test_large_materialization_promotion_rollback_contract <- function() {
+  # These fixtures exercise the legacy row-JSON codec and its exact digest.
+  old_layout <- options(scworkbench.native_tables=FALSE)
+  on.exit(options(old_layout),add=TRUE)
   root <- tempfile("scwb_large_materialization_")
   b <- wb_init_bundle(root,overwrite=TRUE)
   old_digest_hook <- getOption("scworkbench.provenance_digest_test_hook")

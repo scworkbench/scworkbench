@@ -1,4 +1,4 @@
-# Opt-in scalar SQLite storage. Old JSON envelopes and their digests are unchanged.
+# Default scalar SQLite storage. Old JSON envelopes and their digests are unchanged.
 .wb_sql_table_format <- "scworkbench.table.sql.v1"
 .wb_sql_table_native <- function(p) identical(p$table_storage$format,.wb_sql_table_format)
 .wb_sql_table_name <- function(id)
@@ -10,14 +10,18 @@
 
 .wb_sql_table_declaration <- function(table,meta) {
   d <- .wb_table_storage_declaration(table)
-  if (isTRUE(getOption("scworkbench.native_tables",FALSE)) &&
+  if (identical(getOption("scworkbench.native_tables"),FALSE)) return(d)
+  .wb_assert(!any(vapply(table,function(x) is.list(x) || !is.null(dim(x)),logical(1))),
+    "List/matrix table columns have no supported scalar round-trip contract")
+  if (
       ncol(table)>0L && ncol(table)<=400L && !any(d$columns$types=="legacy") &&
       !anyDuplicated(names(table)) && !anyNA(names(table)) && all(nzchar(names(table))) &&
       isTRUE(tryCatch({
         text <- .wb_sql_table_meta(d$columns,meta)
         back <- jsonlite::fromJSON(text,simplifyVector=TRUE)$meta
         identical(text,.wb_sql_table_meta(d$columns,back))
-      },error=function(e) FALSE))) d$format <- .wb_sql_table_format
+      },error=function(e) FALSE))) d$format <- .wb_sql_table_format else
+    stop("Unsupported native table. Use plain uniquely named scalar columns (1–400) and round-trippable metadata.",call.=FALSE)
   d
 }
 

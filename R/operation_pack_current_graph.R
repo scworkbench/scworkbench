@@ -125,7 +125,7 @@
 .wb_pack_graph_record_files <- function(path, outputs) {
   files <- unlist(lapply(outputs, function(output) {
     c(output$path, if (output$kind == "graph")
-      file.path("outputs", output$name, c("payload.json", "graph.parts.ndjson")))
+      file.path("outputs", output$name, c("payload.json", "graph.parts.scg")))
   }), use.names = FALSE)
   paths <- file.path(path, files)
   .wb_graph_require(all(file.exists(paths) & !nzchar(Sys.readlink(paths))),

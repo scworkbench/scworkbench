@@ -27,7 +27,7 @@
 
 .wb_operation_pack_v4_graph_binding <- function(bundle, artifact_id, binding_id, budgets) {
   rows <- .wb_graph_page(bundle$con, artifact_id, "bindings", "0", 1L, budgets$partition_bytes,
-    predicate = "AND json_extract(record_json,'$.binding_id')=?", params = list(binding_id))
+    predicate = "AND binding_id=?", params = list(binding_id))
   .wb_graph_require(nrow(rows) == 1L, "GRAPH_BINDING_SELECTION_INVALID", "Selected binding is absent.")
   binding <- .wb_graph_parse(rows$record_json[[1L]]); binding$binding_ordinal <- NULL
   binding
@@ -304,7 +304,7 @@
           "GRAPH_RESOURCE_EXCEEDED", "Graph output count budget exceeded.")
       root <- file.path(stage_root, "outputs", name)
       dir.create(root, recursive = TRUE, showWarnings = FALSE)
-      parts <- file.path(root, "graph.parts.ndjson")
+      parts <- file.path(root, "graph.parts.scg")
       observations <- .wb_graph_export_parts(staged$con, "staged", parts, staged$budgets)
       .wb_graph_require(file.info(parts)$size <= as.numeric(grant$resource_budgets$max_staged_bytes),
         "GRAPH_RESOURCE_EXCEEDED", "Graph transport exceeds staged budget.")
@@ -315,7 +315,7 @@
       sealed$sealed_output_identity <- .wb_operation_pack_v2_identity_scoped(
         "scworkbench.graph.sealed_output.v1", "seal excluding sealed_output_identity", sealed)
       .wb_operation_pack_v2_atomic_json(list(schema = "scworkbench.graph.staged_payload.v1",
-        output_name = name, parts_file = "graph.parts.ndjson", observation = sealed),
+        output_name = name, parts_file = "graph.parts.scg", observation = sealed),
         file.path(root, "payload.json"))
       .wb_graph_require(sum(file.info(c(parts, file.path(root, "payload.json")))$size) <=
         as.numeric(grant$resource_budgets$max_staged_bytes), "GRAPH_RESOURCE_EXCEEDED",
@@ -365,7 +365,7 @@
   connections = list(), cache_slots = 1L, .immutable_seal = FALSE,
   .compare_stage = NULL, .recovery = NULL) {
   path <- file.path(root, "outputs", name, "payload.json")
-  parts <- file.path(root, "outputs", name, "graph.parts.ndjson")
+  parts <- file.path(root, "outputs", name, "graph.parts.scg")
   for (target in c(path, parts)) .wb_graph_require(file.exists(target) &&
     !nzchar(Sys.readlink(target)) && !dir.exists(target), "GRAPH_PAYLOAD_INVALID", "Missing or linked graph payload.")
   .wb_graph_require(file.info(path)$size <= 16384,
@@ -375,7 +375,7 @@
   compact <- .wb_graph_parse(raw)
   .wb_graph_closed(compact, c("schema", "output_name", "parts_file", "observation"), "staged graph payload")
   .wb_graph_require(compact$schema == "scworkbench.graph.staged_payload.v1" &&
-    identical(compact$output_name, name) && identical(compact$parts_file, "graph.parts.ndjson") &&
+    identical(compact$output_name, name) && identical(compact$parts_file, "graph.parts.scg") &&
     identical(.wb_operation_pack_canonical_json(compact$observation),
       .wb_operation_pack_canonical_json(observation)), "GRAPH_SEAL_MISMATCH", "Compact graph payload disagrees with receipt.")
   .wb_graph_require(sum(file.info(c(parts, path))$size) <= as.numeric(grant$resource_budgets$max_staged_bytes),

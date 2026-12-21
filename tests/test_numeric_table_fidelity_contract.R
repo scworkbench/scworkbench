@@ -18,6 +18,9 @@
 }
 
 test_numeric_table_precision_types_missing_and_reopen_contract <- function() {
+  # These fixtures exercise the legacy row-JSON codec and its exact digest.
+  old_layout <- options(scworkbench.native_tables=FALSE)
+  on.exit(options(old_layout),add=TRUE)
   root <- tempfile("numeric_table_"); b <- wb_init_bundle(root)
   on.exit({try(wb_close_bundle(b), silent = TRUE); unlink(root, recursive = TRUE)}, add = TRUE)
   values <- c(0.0499545077, .05 - .Machine$double.eps / 8,
@@ -80,6 +83,9 @@ test_numeric_table_precision_types_missing_and_reopen_contract <- function() {
 }
 
 test_numeric_table_fallback_and_legacy_contract <- function() {
+  # These fixtures exercise the legacy row-JSON codec and its exact digest.
+  old_layout <- options(scworkbench.native_tables=FALSE)
+  on.exit(options(old_layout),add=TRUE)
   root <- tempfile("numeric_table_fallback_"); b <- wb_init_bundle(root)
   on.exit({try(wb_close_bundle(b), silent = TRUE); unlink(root, recursive = TRUE)}, add = TRUE)
   table <- data.frame(feature_id = c("a", "b"), value = c(pi, NA_real_),

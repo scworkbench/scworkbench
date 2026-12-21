@@ -188,7 +188,7 @@ if (mode %in% c("writer", "writer_two")) {
       if (is.environment(owned)) scworkbench:::.wb_graph_stage_discard(owned)
     }
     wb_close_bundle(probe$staging_bundle)
-    parts <- file.path(p$stage, "operation_calls", p$transition_id, "outputs", "result", "graph.parts.ndjson")
+    parts <- file.path(p$stage, "operation_calls", p$transition_id, "outputs", "result", "graph.parts.scg")
     original <- readBin(parts, "raw", n = file.info(parts)$size)
     scratch <- function() sort(list.files(tempdir(), pattern = "^scwb_graph_stage_", full.names = TRUE))
     before <- scratch()
@@ -288,7 +288,7 @@ if (mode %in% c("writer", "writer_two")) {
       1L, recovery$snapshot$binding), silent = TRUE)
     stopifnot(inherits(failure, "try-error"), grepl("GRAPH_RESOURCE_EXCEEDED", failure),
       identical(before, scratch()))
-    parts <- file.path(p$stage, "operation_calls", p$transition_id, "outputs", "result", "graph.parts.ndjson")
+    parts <- file.path(p$stage, "operation_calls", p$transition_id, "outputs", "result", "graph.parts.scg")
     original <- readBin(parts, "raw", n = file.info(parts)$size)
     writeBin(c(original, charToRaw("malformed")), parts)
     failed_load <- scworkbench:::.wb_operation_pack_record_validate(

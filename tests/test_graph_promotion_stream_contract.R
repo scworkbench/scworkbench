@@ -33,7 +33,7 @@ test_graph_promotion_stream_identity_and_corruption_contract <- function() {
         # Prime the long-lived immutable cache, then change actual file bytes.
         .wb_graph_page(stage$con,'staged','nodes','0',512L,1048576)
         mutation <- DBI::dbConnect(RSQLite::SQLite(),stage$path)
-        DBI::dbExecute(mutation,"UPDATE artifact_graph_rows SET record_json='{\"node_id\":\"changed.actual\"}' WHERE component='nodes' AND row_ordinal=0;")
+        DBI::dbExecute(mutation,"UPDATE artifact_graph_rows SET node_id='changed.actual' WHERE component='nodes' AND row_ordinal=0;")
         DBI::dbDisconnect(mutation)
         failure <- tryCatch(.wb_graph_import_parts(path,stage$budgets,expected=expected,
           .compare_stage=stage),error=identity)
@@ -103,13 +103,13 @@ test_graph_promotion_postcommit_recovery_and_source_custody_contract <- function
       identical(source_before,.pg_files(x$session$staging_bundle$dir)))
     id<-wb_art_list(x$bundle,type='graph')$artifact_id
     call<-.wb_pack_call_path(x$bundle,x$run$run_id)
-    stopifnot(file.exists(file.path(call,'outputs/result/graph.parts.ndjson')))
+    stopifnot(file.exists(file.path(call,'outputs/result/graph.parts.scg')))
     wb_close_bundle(x$bundle)
     recovered<-wb_open_bundle(x$root)
     on.exit(wb_close_bundle(recovered),add=TRUE)
     checked<-.wb_operation_pack_record_validate(call,bundle=recovered)
     stopifnot(checked$ok,!.wb_promotion_retirement_pending(call,checked),
-      !file.exists(file.path(call,'outputs/result/graph.parts.ndjson')),
+      !file.exists(file.path(call,'outputs/result/graph.parts.scg')),
       identical(source_before,.pg_files(x$session$staging_bundle$dir)),
       identical(wb_art_graph_info(recovered,id)$content_identity,x$run$outputs$result$content_identity))
     retry<-wb_session_promote_current(recovered,x$session,outputs='result')
@@ -153,7 +153,7 @@ test_graph_promotion_retirement_live_database_mutation_contract <- function() {
     source_before<-.pg_files(x$session$staging_bundle$dir)
     options(scworkbench.promotion_transaction_test_hook=function(event,...) {
       if(event=='after_retire_payload') DBI::dbExecute(x$bundle$con,
-        "UPDATE artifact_graph_rows SET record_json='{\"node_id\":\"corrupted.retained\"}' WHERE component='nodes' AND row_ordinal=0;")
+        "UPDATE artifact_graph_rows SET node_id='corrupted.retained' WHERE component='nodes' AND row_ordinal=0;")
     })
     failure<-tryCatch(wb_session_promote_current(x$bundle,x$session,outputs='result'),error=identity)
     options(scworkbench.promotion_transaction_test_hook=NULL)

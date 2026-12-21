@@ -106,8 +106,8 @@ test_graph_float64_row_batch_contract <- function() {
   identities <- get(".wb_graph_sql_identities", ns)
   stopifnot(identical(identities(stage$con, "staged", stage$budgets)[names(expected)], expected))
   update <- function(row) DBI::dbExecute(stage$con, paste0(
-    "UPDATE artifact_graph_rows SET record_json=? ",
-    "WHERE component='attribute_values' AND row_ordinal=0;"), params = list(canon(row)))
+    "UPDATE artifact_graph_rows SET entity_ordinal=?,value=? ",
+    "WHERE component='attribute_values' AND row_ordinal=0;"), params = list(row$entity_ordinal,row$value))
   for (field in c("entity_ordinal", "value")) {
     damaged <- rows[[1L]]
     damaged[[field]] <- if (field == "value") "000000000000f07f" else "99"
