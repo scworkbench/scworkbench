@@ -127,7 +127,7 @@
     admission <- DBI::dbGetQuery(con, paste0("SELECT COUNT(*) n,COALESCE(MAX(",
       byte_expression, "),0) bytes FROM ", table, " WHERE artifact_id=?;"), params = list(artifact_id))
     maximum_bytes <- as.numeric(admission$bytes[[1L]])
-    batch_rows <- min(64L, budgets$partition_rows)
+    batch_rows <- min(512L, budgets$partition_rows)
     while (batch_rows > 1L) {
       carrier_bytes <- 4096 + batch_rows * 1536
       encoded_bytes <- 2 + batch_rows * (6 * maximum_bytes + 256)

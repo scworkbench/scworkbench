@@ -60,6 +60,8 @@ test_graph_object_source_batch_identity_admission_restoration_contract <- functi
       actual <- run(observed,kind)
       stopifnot(identical(expected,actual))
       if (count == 5001L) {
+        roomy <- scworkbench:::.wb_graph_budgets(list(partition_bytes=4194304L,partition_rows=1024L))
+        stopifnot(identical(expected,run(observed,kind,roomy)))
         elapsed <- system.time(actual <- run(observed,kind))[["elapsed"]]
         cat("OBJECT_CLOSURE_BATCH_PROTOTYPE kind=",kind," rows=",count," exact_identity=PASS elapsed=",elapsed,"\n",sep="")
       }

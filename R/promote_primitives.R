@@ -51,10 +51,20 @@
       identical(class(con)[[1L]], "SQLiteConnection") &&
       identical(class(df), "data.frame") &&
       all(names(attributes(df)) %in% c("names", "row.names", "class")) &&
-      is.null(con@ref$wb_graph_policy) && !is.object(guard) &&
+      !is.object(guard) &&
       is.null(attributes(guard)) && is.numeric(guard) &&
       length(guard) == 1L && !is.na(guard) && is.finite(guard) && guard > 0
-    if (ordinary) min(32 * 1024^2, guard * 1024^2 / 4) else 0
+    limit <- if (ordinary) min(32 * 1024^2, guard * 1024^2 / 4) else 0
+    policy <- con@ref$wb_graph_policy
+    if (is.null(policy)) limit else if (identical(table, "artifact_pseudotime") &&
+        identical(policy, .wb_graph_budgets(policy))) {
+      # A kNN distance family can contain millions of rows. During graph
+      # publication only spend slack beyond the full cache, decoded partition
+      # and session-copy reservations. Keep all other guarded writes scalar.
+      spare <- as.numeric(policy$memory_bytes) - policy$sqlite_cache_kib * 1024 -
+        8 * policy$partition_bytes - .wb_graph_session_copy_reservation(policy)
+      min(limit, policy$partition_bytes, max(0, spare))
+    } else 0
   }, error = function(e) 0)
   batch_ok <- function(indices) tryCatch({
     carrier <- 65536 + 256 * length(indices) * length(fields)
@@ -83,6 +93,8 @@
     TRUE
   }, error = function(e) FALSE)
   size <- min(chunk_size, 1000L)
+  if (allowance > 0 && !is.null(con@ref$wb_graph_policy))
+    size <- min(size, 256L, con@ref$wb_graph_policy$partition_rows)
   start <- 1
   while (start <= nrow(df)) {
     end <- min(nrow(df), as.double(start) + size - 1)

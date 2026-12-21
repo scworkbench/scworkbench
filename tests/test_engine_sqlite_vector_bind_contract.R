@@ -286,6 +286,23 @@ test_engine_sqlite_vector_bind_resource_and_cleanup_fallback_contract <- functio
   helper(con, "target", rows)
   stopifnot(all(spy$state$lengths == 1L), DBI::dbGetQuery(con,
     "SELECT COUNT(*) n FROM target")$n[[1L]] == 5L)
+  # Only the distance-family writer can batch under an admitted graph budget.
+  DBI::dbExecute(con, "CREATE TABLE artifact_pseudotime(artifact_id TEXT,cell_id TEXT,lineage_id TEXT,pseudotime REAL,payload_ordinal INTEGER)")
+  values <- data.frame(artifact_id = "k", cell_id = paste0("c", 1:5), lineage_id="distance",
+    pseudotime=1:5 / 7, payload_ordinal=bit64::as.integer64(0:4))
+  policy <- scworkbench:::.wb_graph_budgets(list(partition_rows=3L))
+  con@ref$wb_graph_policy <- policy
+  spy$state$lengths <- integer()
+  helper(con, "artifact_pseudotime", values)
+  stopifnot(identical(as.integer(spy$state$lengths), c(3L,2L)),
+    identical(DBI::dbGetQuery(con, "SELECT pseudotime FROM artifact_pseudotime ORDER BY payload_ordinal")$pseudotime,
+      values$pseudotime))
+  policy$memory_bytes <- "16777216"
+  policy$collect_bytes <- 16777216L
+  con@ref$wb_graph_policy <- policy
+  spy$state$lengths <- integer()
+  helper(con, "artifact_pseudotime", values)
+  stopifnot(identical(as.integer(spy$state$lengths),rep(1L,5L)))
   con@ref$wb_graph_policy <- NULL
   TRUE
 }
