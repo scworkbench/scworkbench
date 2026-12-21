@@ -608,17 +608,32 @@ wb_operation_pack_register <- function(manifest, operations) {
 
 #' Validate an Installed R Operation Pack Without Activating It
 #'
-#' Validation is read-only with respect to bundles and the process-local
+#' By default validation is read-only with respect to bundles and the process-local
 #' operation registry, but it loads and executes the package's declared entry
 #' point. Treat it as an explicit trust decision. Passing conformance means the
 #' pack matches engine contracts; it is not scientific validation of a method.
 #'
 #' @param package Installed R package name.
 #' @param lib.loc Optional R library location.
-#' @return A machine-readable conformance report containing canonical pack,
+#' @param manifest_only Preview the installed declaration and method records
+#'   without loading or running the pack. This does not authenticate the runner.
+#' @return With manifest_only, a list of namespace, package and declared interfaces.
+#'   Otherwise a machine-readable conformance report containing canonical pack,
 #'   manifest, and operation-definition identities.
 #' @export
-wb_operation_pack_validate <- function(package, lib.loc = NULL) {
+wb_operation_pack_validate <- function(package, lib.loc = NULL, manifest_only = FALSE) {
+  if (!identical(manifest_only, FALSE)) {
+    stopifnot(identical(manifest_only, TRUE))
+    path <- .wb_operation_pack_manifest_path(package, lib.loc)
+    desc <- as.list(read.dcf(file.path(dirname(dirname(path)), "DESCRIPTION"))[1, ])
+    manifest <- .wb_pack_normalize(.wb_operation_pack_v3_read_manifest(path), package, desc)
+    methods <- .wb_pack_methods(dirname(dirname(path)), manifest)
+    defs <- .wb_pack_definitions(manifest, methods)
+    names(defs) <- vapply(manifest$operations, `[[`, "", "qualified_name")
+    interfaces <- .wb_interfaces_from_catalog(defs, defs, function(id) defs[[id]])
+    return(list(namespace = manifest$namespace, package = package,
+      interfaces = lapply(interfaces, .wb_complete_interface)))
+  }
   registration <- .wb_pack_invoke(package, lib.loc)
   structure(list(ok = TRUE, activated = FALSE, identity = registration$identity,
     operations = names(registration$definitions)), class = c("wb_operation_pack_conformance", "list"))

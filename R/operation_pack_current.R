@@ -493,7 +493,15 @@
     manifest_identity = mid, manifest_sha256 = mid$sha256,
     distribution_identity = content, pack_identity = pid, pack_sha256 = pid$sha256,
     operation_definition_identities = defs, operation_definition_sha256 = lapply(defs, `[[`, "sha256"))
-  operations <- lapply(manifest$operations, function(op) {
+  operations <- .wb_pack_definitions(manifest, methods)
+  structure(list(manifest = manifest, runners = runners, identity = identity,
+    definitions = stats::setNames(operations, expected),
+    runtime_attestation = list(backend = "R", package = manifest$package, distribution_identity = content)),
+    class = c("wb_operation_pack_registration_current", "wb_operation_pack_registration", "list"))
+}
+
+.wb_pack_definitions <- function(manifest, methods) {
+  lapply(manifest$operations, function(op) {
     # These catalog fields are derived, not author-supplied administrative facts.
     op$inputs <- lapply(op$inputs, function(x) { x$required <- x$required %||% TRUE; x })
     op$outputs <- lapply(op$outputs, function(x) {
@@ -540,10 +548,6 @@
       vapply(op$inputs, `[[`, character(1), "name"))
     definition
   })
-  structure(list(manifest = manifest, runners = runners, identity = identity,
-    definitions = stats::setNames(operations, expected),
-    runtime_attestation = list(backend = "R", package = manifest$package, distribution_identity = content)),
-    class = c("wb_operation_pack_registration_current", "wb_operation_pack_registration", "list"))
 }
 
 .wb_pack_invoke <- function(package, lib.loc = NULL) {

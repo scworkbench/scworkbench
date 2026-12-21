@@ -4,19 +4,23 @@
 \alias{wb_operation_pack_validate}
 \title{Validate an Installed R Operation Pack Without Activating It}
 \usage{
-wb_operation_pack_validate(package, lib.loc = NULL)
+wb_operation_pack_validate(package, lib.loc = NULL, manifest_only = FALSE)
 }
 \arguments{
 \item{package}{Installed R package name.}
 
 \item{lib.loc}{Optional R library location.}
+
+\item{manifest_only}{Preview the installed declaration and method records
+without loading or running the pack. This does not authenticate the runner.}
 }
 \value{
-A machine-readable conformance report containing canonical pack,
+With manifest_only, a list of namespace, package and declared interfaces.
+Otherwise a machine-readable conformance report containing canonical pack,
 manifest, and operation-definition identities.
 }
 \description{
-Validation is read-only with respect to bundles and the process-local
+By default validation is read-only with respect to bundles and the process-local
 operation registry, but it loads and executes the package's declared entry
 point. Treat it as an explicit trust decision. Passing conformance means the
 pack matches engine contracts; it is not scientific validation of a method.

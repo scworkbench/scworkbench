@@ -3,6 +3,10 @@
 .wb_op_interface_registry <- function() {
   cat <- .wb_operation_catalog()
   execution_ops <- .wb_ops()
+  .wb_interfaces_from_catalog(cat, execution_ops, function(id) .wb_operation_pack_registry$operations[[id]]$definition)
+}
+
+.wb_interfaces_from_catalog <- function(cat, execution_ops, definition) {
   lapply(cat, function(x) {
     inputs <- x$inputs %||% list()
     declared_inputs <- c(x$requires %||% list(), x$optional_requires %||% list())
@@ -35,7 +39,7 @@
       item$output_name <- nm
       item$primitive_kind <- as.character(item$kind %||% declared[[nm]])[1]
       item$durability_role <- if (nm %in% terminals &&
-        .wb_operation_pack_direct_materialization(.wb_operation_pack_registry$operations[[as.character(x$op_name)]]$definition,
+        .wb_operation_pack_direct_materialization(definition(as.character(x$op_name)),
           nm, item$primitive_kind)) "direct_materialization" else
         if (nm %in% terminals) "terminal_artifact" else "materialization"
       item$promotable_directly <- nm %in% terminals
@@ -103,14 +107,17 @@ wb_list_ops <- function() {
 #' @export
 wb_op_interface <- function(op_name, bundle = NULL) {
   op_name <- .wb_operation_name_resolve(op_name)
-  operation_short_name <- sub("^.*::", "", op_name)
   reg <- .wb_op_interface_registry()
 
   if (!op_name %in% names(reg)) {
     stop("Unknown op: ", op_name, call. = FALSE)
   }
 
-  spec <- reg[[op_name]]
+  .wb_complete_interface(reg[[op_name]], bundle)
+}
+
+.wb_complete_interface <- function(spec, bundle = NULL) {
+  operation_short_name <- sub("^.*::", "", spec$op_name)
 
   # ensure inputs list exists
   if (is.null(spec$inputs)) spec$inputs <- list()
