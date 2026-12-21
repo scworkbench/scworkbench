@@ -31,6 +31,9 @@ test_file_backed_dense_space_storage_contract <- function() {
   wb_close_bundle(b)
   b <- wb_open_bundle(root)
   got2 <- wb_space(b, "s2")
+  stopifnot(identical(wb_space_axis(b, "s2"), list(cell_id = cells, n_dims = 2L)),
+            identical(wb_space_axis(b, "partial", "stored")$cell_id, partial_ids),
+            identical(wb_space_axis(b, "partial")$cell_id, cells[cells %in% partial_ids]))
   stopifnot(is.data.frame(got2), identical(got2$cell_id, cells),
             isTRUE(all.equal(unname(as.matrix(got2[, c("x", "y")])), unname(expected$s2))))
   for (id in c("s30", "s50", "partial")) {

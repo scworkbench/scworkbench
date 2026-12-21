@@ -411,3 +411,46 @@ wb_cell_coverage <- function(bundle, cell_set, inputs = list(), resolved = NULL,
                                                inputs = list(), min_cells = 10L) {
   .wb_effective_cells(bundle, cell_set %||% "core", inputs, op_name, min_cells)
 }
+
+#' Space axes without loading coordinate values
+#'
+#' Returns all represented cells, including incomplete SQL coordinate rows.
+#' For complete-case filtering use `wb_cells_with_space()`.
+#' The default follows `wb_space()`. For a dense HDF5 payload, `"stored"`
+#' returns the physical cell order verified against the registered axis hash.
+#' SQL spaces use canonical bundle order for both options.
+#'
+#' @param bundle Open bundle handle.
+#' @param space_id Registered space identifier.
+#' @param order Either `"data"` or `"stored"`.
+#' @return A list with character vector `cell_id` and integer `n_dims`.
+#' @export
+wb_space_axis <- function(bundle, space_id, order = c("data", "stored")) {
+  order <- match.arg(order)
+  .wb_assert(inherits(bundle, "scworkbench_bundle"), "Expected an open bundle.")
+  .wb_assert(is.character(space_id) && length(space_id) == 1L &&
+               !is.na(space_id) && nzchar(space_id), "Expected one space ID.")
+  con <- bundle$con
+  row <- .wb_get_spaces_row(con, space_id)
+  dense <- identical(row$storage[[1L]], .wb_space_payload_storage())
+  dims <- as.integer(row$dims[[1L]])
+  if (dense) {
+    reg <- .wb_space_payload_registry_row(bundle, space_id)
+    path <- .wb_space_payload_path(bundle, reg, must_exist = TRUE)
+    meta <- .wb_space_payload_validate_file(path, expected = reg)
+    ids <- meta$cell_ids
+    .wb_assert(identical(meta$n_dims, dims), "Space registry dimension mismatch.")
+  } else {
+    wide <- grepl("^wide:space_2d", row$storage[[1L]]) ||
+      (isTRUE(dims == 2L) && .wb_table_exists(con, "space_2d"))
+    ids <- DBI::dbGetQuery(con, if (wide)
+      "SELECT cell_id FROM space_2d WHERE space_id=?"
+      else "SELECT DISTINCT cell_id FROM space_coords WHERE space_id=?",
+      params = list(space_id))$cell_id
+  }
+  canonical <- wb_cells(bundle, cell_set = "all")
+  .wb_assert(!anyDuplicated(ids) && all(ids %in% canonical),
+             "Space contains duplicate or unknown cells.")
+  if (!dense || order == "data") ids <- canonical[canonical %in% ids]
+  list(cell_id = ids, n_dims = dims)
+}
