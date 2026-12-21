@@ -14,6 +14,10 @@ The history records how a result was made. A **decision capsule** records why so
 | A running job or results missing after a restart | [Check the session before repeating work](SESSION_RECOVERY.md) | `sessions` |
 | No data yet | [Try the small RNA map tutorial](RNA_MAP_TUTORIAL.md) | `tutorial` |
 
+**Restarting after an error?** Check `scwbClient::scwb_status(path)` first. Once the writer exits, look in `wb$results()` for a retained fit before rerunning a script. [Resume at the failed step](SESSION_RECOVERY.md) with its saved key or a staged checkpoint.
+
+For a short view of an installed operation, try `wb$guide("knn_neighbors", format = "compact")` with scwbRepresentation active.
+
 ## How an analysis works
 
 **Core** imports data and maintains the record. **Operation packs** supply scientific methods. **scwbClient** is the usual R interface for finding and running those methods. Use the same bundle across scripts, notebooks and agent sessions.

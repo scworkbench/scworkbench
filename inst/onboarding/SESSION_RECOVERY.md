@@ -45,6 +45,31 @@ finalization succeeds. See the [transfer instructions](PLAYBOOK.md).
 
 After the writer exits, [inspect results, history and sessions](CONTINUE_ANALYSIS.md). If the result is retained, retrieve its key and retry only the failed step. If a session contains unfinished work, preserve its workspace beside the working bundle, including link targets.
 
+### Restart from a retained fit
+
+When a fit succeeds, save the named keys immediately. For example, after a PeakVI fit in `example.bundle` use the following in the original process.
+
+```r
+saved <- wb$keep(latent = fit$space, model = fit$model, summary = fit$fit_summary)
+saveRDS(wb$keys(saved), "fit_keys.rds")
+wb$close()
+```
+
+If a downstream script fails, start the next process here. The file holds a named character vector. Use `keys[["latent"]]` for one key. After reopening the collection, `refs$latent` is a reference you can pass directly to an operation.
+
+```r
+wb <- scwbClient::scwb_open("example.bundle", packs = c("scwbLatent", "scwbRepresentation"))
+keys <- readRDS("fit_keys.rds")
+refs <- wb$reopen(keys)
+x <- wb$data(refs$latent)
+ids <- if (is.matrix(x)) rownames(x) else x[["cell_id"]]
+stopifnot(length(ids) == nrow(x), !anyNA(ids), !anyDuplicated(ids))
+wb$guide("knn_neighbors", from = refs$latent, format = "compact")
+wb$close()
+```
+
+A latent matrix uses row names for cell IDs. A 2D coordinate table can carry a `cell_id` column. Without a keys file, inspect `wb$results()` and `wb$history()` to identify the intended fit, then use `wb$get(key)` on its exact retained key.
+
 ## 3. Resume a known checkpoint
 
 On a writable copy with the original packs available, inspect `wb$sessions()`. A promoted session already saved its results. This example assumes exactly one active checkpoint and a confirmed exit of its writer. If several are active, match the session ID to the original job and select its full workspace path. If none are active, inspect the reported states and the recovery playbook. Keep custom workspace roots and mounted paths consistent.
@@ -59,5 +84,7 @@ wb$resume(active[[1]])
 print(wb$staged())
 wb$close()
 ```
+
+If a local reader blocked publication, close that reader first. Check for an existing receipt and retained output. If the result is still staged, resume the workspace identified by the error and retry publication of that output. For example, after `wb$resume(workspace)` and before closing, inspect `st <- wb$staged()`, select the intended row by run and output, then pass its exact key to `wb$get()`. A completed staged calculation can be kept without executing it again.
 
 This inspection closes without keeping. To continue, retrieve the desired staged reference with `wb$get(key)` while the resumed client is open. Verify the output, then use `saved <- wb$keep(result = ref)`, inspect `wb$receipt()` and record `saved$result$key`. If a client reports a paused checkpoint, resolve the reported error before using `wb$resume()` to revalidate it. See [recovery details](PLAYBOOK.md).
