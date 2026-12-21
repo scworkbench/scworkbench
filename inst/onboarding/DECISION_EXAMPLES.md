@@ -27,7 +27,7 @@ scworkbench::wb_attach_matrix(b, "rna", counts, feature_type = "gene")
 scworkbench::wb_close_bundle(b)
 
 wb <- scwbClient::scwb_open(path, packs = "scwbRepresentation")
-fit <- wb$ops$scwbrepresentation$pca_fit(
+fit <- wb$ops$pca_fit(
   matrix = "rna", n_components = 5L, seed = 1L)
 first <- wb$keep(space = fit$space, loadings = fit$loadings,
                  summary = fit$fit_summary)
@@ -82,7 +82,7 @@ and both keys. Compare the runs before accepting the new space as evidence.
 
 ```r
 Sys.sleep(1.1)
-fit <- wb$ops$scwbrepresentation$pca_fit(
+fit <- wb$ops$pca_fit(
   matrix = "rna", n_components = 4L, seed = 2L, space_id_out = "four_pc")
 second <- wb$keep(space = fit$space, loadings = fit$loadings,
                   summary = fit$fit_summary)

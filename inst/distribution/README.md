@@ -57,11 +57,11 @@ To build a SIF, follow the source checkout's containers/apptainer/DISTRIBUTION.m
 
 | Pack | Method area | Current methods | Contract |
 | --- | --- | --- | --- |
-| scwbStatistics | Statistical association | 16 | current |
+| scwbStatistics | Statistical association | 17 | current |
 | scwbGenePrograms | Gene programs and signatures | 12 | current |
 | scwbRNA | RNA preprocessing and Seurat VST for genes or peaks | 5 | current |
 | scwbRepresentation | Representations and neighbours | 7 | current |
-| scwbTrajectory | Trajectory analysis | 34 | current |
+| scwbTrajectory | Trajectory analysis | 37 | current |
 | scwbLatent | Model-bound latent spaces | 6 | current |
 | scwbATAC | TF-IDF, peak selection, motif activity and reference projection | 5 | current |
 | scwbNetworks | Network analysis | 11 | current |
