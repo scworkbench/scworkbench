@@ -443,6 +443,39 @@
     is.finite(page) && page > 0 && page == floor(page) && page <= 2147483647 &&
     is.numeric(bytes) && length(bytes) == 1L && is.finite(bytes) && bytes > 0,
     "GRAPH_RESOURCE_POLICY_INVALID", "Invalid graph page row/byte limit.")
+  # Ordinal/length carriers have their own finite allowance even for tiny JSON.
+  header_limit <- min(page, max(1, floor(bytes / 256)), 16384)
+  where <- paste0(" WHERE artifact_id=? AND component=? ", predicate,
+    " AND row_ordinal>=CAST(? AS INTEGER)")
+  values <- c(list(artifact_id, component), params, list(after))
+  # A single statement reads one SQLite snapshot. Admit equal byte shares
+  # before returning text to R. A wide row needs the original variable-size
+  # admission below, so discard this probe and read a fresh complete page.
+  if (!native) {
+    # OFFSET 0 keeps the ordered LIMIT in a subquery so SQLite can project
+    # virtual JSON once. Check order explicitly across the outer projection.
+    rows <- DBI::dbGetQuery(con, paste0("SELECT row_ordinal,octet_length(record_json) n,",
+      "CASE WHEN octet_length(record_json)<=? THEN record_json END record_json",
+      " FROM (SELECT row_ordinal,record_json FROM artifact_graph_rows", where,
+      " ORDER BY row_ordinal LIMIT ? OFFSET 0);"),
+      params = c(list(floor(bytes / header_limit)), values, list(header_limit)))
+    if (!nrow(rows)) {
+      rows$record_json <- character()
+      rows$n <- NULL
+      return(rows)
+    }
+    ord <- bit64::as.integer64(rows$row_ordinal)
+    if (is.character(rows$record_json) && !anyNA(rows$record_json) &&
+        !anyNA(ord) && all(ord[-1L] > ord[-length(ord)])) {
+      .wb_graph_require(identical(as.numeric(rows$n),
+        as.numeric(nchar(enc2utf8(rows$record_json), type = "bytes"))),
+        "GRAPH_SOURCE_PAYLOAD_INVALID",
+        "Graph page differs from its admitted ordinal/encoded-length header.")
+      rows$n <- NULL
+      return(rows)
+    }
+    rm(rows, ord)
+  }
   # One private snapshot across the two bounded reads. SAVEPOINT nests without
   # committing or rolling back caller-owned transactions, including RO handles.
   scope <- .wb_graph_page_scope()
@@ -452,11 +485,6 @@
     try(DBI::dbExecute(con, paste0("ROLLBACK TO ", scope, ";")), silent = TRUE)
     try(DBI::dbExecute(con, paste0("RELEASE ", scope, ";")), silent = TRUE)
   }, add = TRUE)
-  # Ordinal/length carriers have their own finite allowance even for tiny JSON.
-  header_limit <- min(page, max(1, floor(bytes / 256)), 16384)
-  where <- paste0(" WHERE artifact_id=? AND component=? ", predicate,
-    " AND row_ordinal>=CAST(? AS INTEGER)")
-  values <- c(list(artifact_id, component), params, list(after))
   header <- DBI::dbGetQuery(con, paste0("SELECT row_ordinal,octet_length(record_json) n",
     " FROM artifact_graph_rows", where, " ORDER BY row_ordinal LIMIT ?;"),
     params = c(values, list(header_limit)))

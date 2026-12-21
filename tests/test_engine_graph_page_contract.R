@@ -161,9 +161,9 @@ test_engine_graph_page_header_bounds_and_corruption_contract <- function() {
       probe <- getOption('scworkbench.graph_page_bound_probe')
       if (!is.null(probe) && startsWith(statement, 'SELECT row_ordinal,octet_length')) {
         probe$headers[[length(probe$headers) + 1L]] <- returnValue()
-        if (probe$mode == 'delete') DBI::dbExecute(probe$con,
+        if (probe$mode == 'delete' && !('record_json' %in% names(returnValue()))) DBI::dbExecute(probe$con,
           "DELETE FROM artifact_graph_rows WHERE row_ordinal=0;")
-        if (probe$mode == 'length') DBI::dbExecute(probe$con,
+        if (probe$mode == 'length' && !('record_json' %in% names(returnValue()))) DBI::dbExecute(probe$con,
           "UPDATE artifact_graph_rows SET record_json='{\"changed\":true}' WHERE row_ordinal=0;")
       }
       if (!is.null(probe) && startsWith(statement, 'SELECT row_ordinal,record_json'))
@@ -182,9 +182,19 @@ test_engine_graph_page_header_bounds_and_corruption_contract <- function() {
   count <- state$payload_queries
   stopifnot(nrow(page(con, 'missing', 'nodes', '0', 512L, 1048576L)) == 0L,
     identical(state$payload_queries, count))
+  # A wide second record forces the two-read path. Inject corruption
+  # between its header and payload, inside its private savepoint.
+  wide <- paste0('{"wide":"', strrep('x', 300L), '"}')
+  DBI::dbExecute(con, 'UPDATE artifact_graph_rows SET record_json=? WHERE row_ordinal=1',
+    params = list(wide))
+  count <- length(state$headers)
+  actual <- page(con, 'a', 'nodes', '0', 2L, 512L)
+  stopifnot(identical(actual$record_json, c('{}', wide)),
+    identical(state$headers[[count + 1L]]$record_json, c('{}', NA_character_)),
+    length(state$headers) == count + 2L)
   for (mode in c('delete', 'length')) {
     state$mode <- mode
-    error <- tryCatch(page(con, 'a', 'nodes', '0', 512L, 1048576L), error = identity)
+    error <- tryCatch(page(con, 'a', 'nodes', '0', 2L, 512L), error = identity)
     stopifnot(inherits(error, 'error'), grepl('GRAPH_SOURCE_PAYLOAD_INVALID', conditionMessage(error)),
       identical(DBI::dbGetQuery(con,
         'SELECT record_json FROM artifact_graph_rows WHERE row_ordinal=0')$record_json, '{}'))
