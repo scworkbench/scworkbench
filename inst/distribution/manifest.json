@@ -41,11 +41,11 @@
     {
       "package": "scwbRepresentation",
       "namespace": "scwbrepresentation",
-      "version": "0.1.2",
-      "source_commit": "5cffd5ac883b04bd8e96da41f7f6e52c2ee86d1c",
-      "manifest_source_sha256": "604797d20518d8c13fb794c6995d3ab89f5088d522e8a494ad1d68daaf445294",
+      "version": "0.1.3",
+      "source_commit": "ae93c5d296d780422cfa4e260b7b626d14cf8e0b",
+      "manifest_source_sha256": "1388cbcf043384a9110964ce1c536b291e719164a4494d272539a5dbdefc7d41",
       "operation_count": 7,
-      "manifest_sha256": "e63d012191ec381ce7af36b565865abfdf1b13ddd0008758cf4624f57fc4416c"
+      "manifest_sha256": "da6dead15b8e95e397f3ac2b58f4b689be273b4506a6845e5cdcf7bdc88304fd"
     },
     {
       "package": "scwbTrajectory",
