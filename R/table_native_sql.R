@@ -39,7 +39,7 @@
     "List/matrix table columns have no supported scalar round-trip contract")
   .wb_assert(ncol(table)>0L && ncol(table)<=400L && !anyDuplicated(names(table)) &&
     !anyNA(names(table)) && all(nzchar(names(table))),
-    "Native tables require 1–400 uniquely named columns")
+    "Native tables require 1\u2013400 uniquely named columns")
   storage <- .wb_sql_table_storage(d$columns,table)
   text <- .wb_sql_table_meta(storage,meta)
   back <- .wb_table_read_envelope(text)$meta
