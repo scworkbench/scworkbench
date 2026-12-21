@@ -292,10 +292,10 @@
     phase_reached = as.character(phase %||% "completed")[1],
     source_type = source_type,
     source_path = source_path %||% NA_character_,
-    assays_imported_json = jsonlite::toJSON(as.character(assays_imported), auto_unbox = TRUE, null = "null"),
-    spaces_imported_json = jsonlite::toJSON(as.character(spaces_imported), auto_unbox = TRUE, null = "null"),
-    categorical_sets_json = jsonlite::toJSON(as.character(categorical_sets), auto_unbox = TRUE, null = "null"),
-    categorical_dispositions_json = jsonlite::toJSON(categorical_dispositions, auto_unbox = TRUE, null = "null", na = "null"),
+    assays_imported_json = as.character(jsonlite::toJSON(as.character(assays_imported), auto_unbox = TRUE, null = "null")),
+    spaces_imported_json = as.character(jsonlite::toJSON(as.character(spaces_imported), auto_unbox = TRUE, null = "null")),
+    categorical_sets_json = as.character(jsonlite::toJSON(as.character(categorical_sets), auto_unbox = TRUE, null = "null")),
+    categorical_dispositions_json = as.character(jsonlite::toJSON(categorical_dispositions, auto_unbox = TRUE, null = "null", na = "null")),
     rowdata_artifact_id = rowdata_artifact_id %||% NA_character_,
     duplicate_cell_id_policy = as.character(cell_id_policy$duplicate_cell_id_policy %||% NA_character_)[1],
     duplicate_cell_id_rows = as.integer(cell_id_policy$duplicate_cell_id_rows %||% NA_integer_)[1],
@@ -305,7 +305,7 @@
     duplicate_feature_id_rows = as.integer(feature_id_policy$duplicate_feature_id_rows %||% NA_integer_)[1],
     duplicate_feature_id_unique_values = as.integer(feature_id_policy$duplicate_feature_id_unique_values %||% NA_integer_)[1],
     original_feature_id_column = as.character(feature_id_policy$original_feature_id_column %||% NA_character_)[1],
-    unsupported_json = jsonlite::toJSON(.wb_json_sanitize(unsupported), auto_unbox = TRUE, null = "null"),
+    unsupported_json = as.character(jsonlite::toJSON(.wb_json_sanitize(unsupported), auto_unbox = TRUE, null = "null")),
     created_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),
     stringsAsFactors = FALSE
   )

@@ -68,11 +68,11 @@
     n_cells = as.integer(vv$n_cells %||% NA_integer_),
     n_errors = as.integer(length(vv$errors %||% character(0))),
     n_warnings = as.integer(length(vv$warnings %||% character(0))),
-    errors_json = jsonlite::toJSON(as.character(vv$errors %||% character(0)), auto_unbox = TRUE, null = "null"),
-    warnings_json = jsonlite::toJSON(as.character(vv$warnings %||% character(0)), auto_unbox = TRUE, null = "null"),
-    validation_json = jsonlite::toJSON(.wb_json_sanitize(vv), auto_unbox = TRUE, null = "null"),
-    normalization_json = jsonlite::toJSON(.wb_json_sanitize(nn), auto_unbox = TRUE, null = "null"),
-    result_json = jsonlite::toJSON(.wb_json_sanitize(rr), auto_unbox = TRUE, null = "null"),
+    errors_json = as.character(jsonlite::toJSON(as.character(vv$errors %||% character(0)), auto_unbox = TRUE, null = "null")),
+    warnings_json = as.character(jsonlite::toJSON(as.character(vv$warnings %||% character(0)), auto_unbox = TRUE, null = "null")),
+    validation_json = as.character(jsonlite::toJSON(.wb_json_sanitize(vv), auto_unbox = TRUE, null = "null")),
+    normalization_json = as.character(jsonlite::toJSON(.wb_json_sanitize(nn), auto_unbox = TRUE, null = "null")),
+    result_json = as.character(jsonlite::toJSON(.wb_json_sanitize(rr), auto_unbox = TRUE, null = "null")),
     created_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"),
     stringsAsFactors = FALSE
   )
