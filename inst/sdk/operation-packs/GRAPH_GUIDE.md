@@ -89,3 +89,15 @@ materializing edge lists in the client. A directed alternative blocks automatic
 selection because it may require a projection. Pass an explicit reference
 when the analysis depends on such a choice. The runner still checks attributes,
 weights, parameters and node correspondence.
+
+### Optional native column callbacks
+
+A native undirected graph writer may expose `write_columns(x)`. The single
+argument is a plain list of UTF-8 node IDs (`nodes`), one-based integer
+endpoint vectors (`src`, `dst`) and finite double edge columns (`weight`,
+`distance`). The graph is unbound with ordinary member incidences and
+one-based generated IDs formatted as `edge.%09d` and `incidence.%09d`.
+Use the row writer for other schemas or when the callback returns false.
+Finish either route with the issued writer's `finish()`. A matching reader
+offers `read_columns()` as an exclusive, once-only alternative to iterating
+`next_part()`. The existing component reader works for both layouts.

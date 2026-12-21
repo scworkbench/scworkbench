@@ -74,6 +74,10 @@
   before <- if(eligible).wb_graph_retained_epoch(con,artifact_id,budgets) else NULL
   prior <- con@ref$wb_graph_retained_observation
   reusable <- !is.null(before) && is.list(prior) && identical(prior$key,before)
+  if (reusable) {
+    meta <- .wb_graph_column_meta(con,artifact_id)
+    if (!is.null(meta)) .wb_graph_column_check(.wb_graph_column_path(con,artifact_id),meta$sha)
+  }
   if(!reusable) {con@ref$wb_graph_retained_observation<-NULL;prior<-NULL}
   verify_claims <- function(observed) {
   row <- DBI::dbGetQuery(bundle$con,
@@ -89,6 +93,9 @@
     .wb_graph_require(identical(.wb_operation_pack_canonical_json(observed[[field]]),
       .wb_operation_pack_canonical_json(.wb_graph_parse(row[[paste0(field, "_json")]][[1]]))),
       "GRAPH_CONTENT_IDENTITY_MISMATCH", paste0("Retained graph differs at ", field))
+  if (!is.null(.wb_graph_column_meta(con,artifact_id)))
+    .wb_graph_require(identical(observed$canonical_bytes,row$canonical_bytes[[1]]),
+      "GRAPH_CONTENT_IDENTITY_MISMATCH","Graph canonical length differs.")
   expected <- observed[c("content_identity", "binding_identity", "descriptor_identity")]
   .wb_graph_certificate_scan(bundle$con, artifact_id, function(certificate) .wb_graph_require(
     !is.na(certificate$retained_payload_identity_json[[1]]) &&
@@ -146,7 +153,7 @@ wb_art_graph_info <- function(bundle, artifact_id, budgets = list()) {
   source <- tryCatch({.wb_graph_sources_assert(bundle, bundle$con, artifact_id,
       .wb_graph_budgets(budgets)); list(status = "verified")}, error = function(error)
         list(status = "unverified", reason = conditionMessage(error)))
-  c(list(artifact_id = artifact_id, storage_profile = "graph_sqlite_v1",
+  c(list(artifact_id = artifact_id, storage_profile = if(is.null(.wb_graph_column_meta(bundle$con,artifact_id))) "graph_sqlite_v1" else "graph_hdf5_v1",
     source_authority = source,
     component_counts = counts), identity)
 }
@@ -171,6 +178,12 @@ wb_art_graph_slice <- function(bundle, artifact_id, component, offset = "0", lim
     is.numeric(partition_bytes) && length(partition_bytes) == 1L &&
     is.finite(partition_bytes) && partition_bytes > 0,
     "GRAPH_RESOURCE_EXCEEDED", "Invalid bounded slice request.")
+  meta <- .wb_graph_column_meta(bundle$con,artifact_id)
+  if (!is.null(meta)) {
+    .wb_graph_retained_identities(bundle,artifact_id)
+    x <- .wb_graph_column_read(.wb_graph_column_path(bundle$con,artifact_id),meta,.wb_graph_effective_budgets(bundle$con))
+    return(.wb_graph_column_rows(x,component,offset,limit,partition_bytes))
+  }
   rows <- .wb_graph_page(bundle$con, artifact_id, component, offset, limit, partition_bytes)
   lapply(rows$record_json, function(json) {
     row <- .wb_graph_parse(json); .wb_graph_row_validate(component, row); row
@@ -218,17 +231,28 @@ wb_art_graph_slice <- function(bundle, artifact_id, component, offset = "0", lim
       format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"), created_by %||% NA_character_, run$op_name,
       .wb_run_input_space_id(run), .wb_run_input_matrix_id(run), NA_character_,
       .wb_prov_json(run, parent_artifacts, output_name = out_name), as.character(utils::packageVersion("scworkbench"))))
+  meta <- .wb_graph_column_meta(stage$con,"staged")
+  profile <- DBI::dbGetQuery(stage$con,"SELECT profile FROM artifact_graph_meta")$profile[[1]]
+  if (!is.null(meta)) {
+    src <- paste0(stage$path,".h5")
+    .wb_graph_require(file.size(src)<=as.numeric(stage$budgets$published_bytes),
+      "GRAPH_RESOURCE_EXCEEDED","Graph file exceeds publication budget.")
+    target <- .wb_promotion_workspace_path(workspace,file.path("artifact_payloads",paste0(artifact_id,".h5")))
+    .wb_graph_require(file.copy(src,target),"GRAPH_PAYLOAD_INVALID","Graph publication copy failed.")
+    .wb_graph_column_check(target,meta$sha)
+    workspace$graph_checks[[artifact_id]] <- meta$sha
+  }
   DBI::dbExecute(bundle$con, paste0("INSERT INTO artifact_graph_meta(artifact_id,profile,",
     "direction_mode,content_identity_json,binding_identity_json,descriptor_json,",
-    "descriptor_identity_json,canonical_bytes) VALUES(?,'graph_sqlite_v1',?,?,?,?,?,?);"),
-    params = list(artifact_id, DBI::dbGetQuery(stage$con,
+    "descriptor_identity_json,canonical_bytes) VALUES(?,?,?,?,?,?,?,?);"),
+    params = list(artifact_id, profile, DBI::dbGetQuery(stage$con,
       "SELECT direction_mode FROM artifact_graph_meta;")$direction_mode[[1]],
       .wb_operation_pack_canonical_json(identity$content_identity),
       .wb_operation_pack_canonical_json(identity$binding_identity),
       .wb_operation_pack_canonical_json(identity$descriptor),
       .wb_operation_pack_canonical_json(identity$descriptor_identity), identity$canonical_bytes))
   published_records_bytes <- bit64::as.integer64(0)
-  for (component in .wb_graph_components()) .wb_graph_scan(stage$con, "staged", component,
+  if (is.null(meta)) for (component in .wb_graph_components()) .wb_graph_scan(stage$con, "staged", component,
     function(rows) {
       published_records_bytes <<- published_records_bytes + bit64::as.integer64(sum(rows$canonical_nbytes))
       .wb_graph_require(!is.na(published_records_bytes) && published_records_bytes <=
@@ -279,7 +303,7 @@ wb_art_graph_slice <- function(bundle, artifact_id, component, offset = "0", lim
   if (!is.environment(stage) || !isTRUE(stage$finished)) return(NULL)
   guard <- .wb_operation_pack_v4_graph_stage_guard(stage)
   if (is.null(guard)) return(NULL)
-  guard[c("connection", "target", "file_identity", "sha256")]
+  guard[c("connection", "target", "file_identity", "sha256","columns")]
 }
 
 .wb_promotion_graph_observed <- function(workspace, run_id, output, prim) {
@@ -317,6 +341,12 @@ wb_art_graph_edges <- function(bundle, artifact_id, max_edges = 1000000L) {
   n <- as.numeric(info$component_counts$edges)
   .wb_graph_require(n <= min(max_edges, .Machine$integer.max / 2),
     "GRAPH_RESOURCE_EXCEEDED", "Graph exceeds edge limit. Use wb_art_graph_slice().")
+  meta <- .wb_graph_column_meta(bundle$con,artifact_id)
+  if (!is.null(meta)) {
+    x <- .wb_graph_column_read(.wb_graph_column_path(bundle$con,artifact_id),meta,.wb_graph_effective_budgets(bundle$con))
+    return(data.frame(edge_id=sprintf("edge.%09d",seq_len(n)),source=x$nodes[x$src],
+      target=x$nodes[x$dst],direction="undirected",weight=x$weight,distance=x$distance))
+  }
   # Match by identity and ordinal. Different components need not share row order.
   read <- function(component, fields, filter = "", extra = list()) {
     columns <- fields

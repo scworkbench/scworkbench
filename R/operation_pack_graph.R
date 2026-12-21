@@ -181,6 +181,19 @@
   state$limits <- .wb_graph_effective_budgets(bundle$con, .wb_graph_budgets(list(
     partition_rows = as.numeric(grant$partition_limits$max_rows),
     partition_bytes = as.numeric(grant$partition_limits$max_decoded_bytes))))
+  meta <- .wb_graph_column_meta(bundle$con,.source_id)
+  columns <- NULL
+  if (!is.null(meta)) {
+    columns <- .wb_graph_column_read(.wb_graph_column_path(bundle$con,.source_id),meta,state$limits)
+    state$columns <- function() {
+      .wb_graph_require(!state$complete && state$component==1L && state$offset=="0",
+        "GRAPH_READER_RETIRED","Graph columns require a fresh cursor.")
+      .source_assert()
+      state$observations <- .wb_graph_column_observations(meta)
+      state$complete <- TRUE
+      columns
+    }
+  }
   state$expected <- function() {
     while (state$component <= length(components) &&
       state$offset == state$counts[[components[[state$component]]]]) {
@@ -198,6 +211,13 @@
       .wb_graph_require(nrow(mode) == 1L, "GRAPH_SOURCE_AUTHORITY_INVALID", "Graph source header changed.")
       return(.wb_graph_partition("header", "0", list(list(
         schema = "scworkbench.graph.content.v1", direction_mode = mode$direction_mode[[1L]]))))
+    }
+    if (!is.null(columns)) {
+      rows <- .wb_graph_column_rows(columns,component,state$offset,state$limits$partition_rows,
+        state$limits$partition_bytes-1024)
+      part <- .wb_graph_partition(component,state$offset,rows)
+      .wb_graph_partition_validate(part,state$limits)
+      return(part)
     }
     rows <- .wb_graph_page(bundle$con, .source_id, component, state$offset,
       state$limits$partition_rows, state$limits$partition_bytes - 1024)
@@ -255,6 +275,10 @@
       mode <- cursor$peek()$rows[[1L]]$direction_mode
       list(header = c(list(direction_mode = mode, component_counts = grant$component_counts),
         grant[c("content_identity", "binding_identity", "descriptor_identity")]),
+        read_columns = if (is.function(cursor$columns)) function() {
+          .wb_graph_require(!state$used,"GRAPH_READER_RETIRED","Invocation has ended.")
+          cursor$columns()
+        },
         next_part = function() {
           .wb_graph_require(!state$used, "GRAPH_READER_RETIRED", "Invocation has ended.")
           part <- cursor$peek(); cursor$accept(part); part
@@ -279,7 +303,14 @@
       cache_kib = bundle$con@ref$wb_graph_cache_kib)
     state$graph_opened[[name]] <- staged
     finished <- FALSE
-    list(write_part = function(component, rows) {
+    columns <- FALSE
+    list(write_columns = function(x) {
+      .wb_graph_require(!finished && !state$used && !columns && all(staged$counts=="0") &&
+        header$direction_mode=="undirected","GRAPH_WRITER_RETIRED","Expected fresh undirected graph writer.")
+      columns <<- .wb_graph_column_write(staged,x)
+      invisible(columns)
+    }, write_part = function(component, rows) {
+      .wb_graph_require(!columns,"GRAPH_WRITER_RETIRED","Cannot mix rows with graph columns.")
       .wb_graph_require(!finished && !state$used, "GRAPH_WRITER_RETIRED", "Graph writer finished.")
       .wb_graph_require(component %in% .wb_graph_components(), "GRAPH_PART_ORDER_INVALID", "Unknown graph component.")
       .wb_graph_rows_validate(component, rows, staged$budgets$partition_bytes)
@@ -305,7 +336,12 @@
       root <- file.path(stage_root, "outputs", name)
       dir.create(root, recursive = TRUE, showWarnings = FALSE)
       parts <- file.path(root, "graph.parts.scg")
-      observations <- .wb_graph_export_parts(staged$con, "staged", parts, staged$budgets)
+      observations <- if (columns) {
+        meta <- .wb_graph_column_meta(staged$con,"staged")
+        .wb_graph_require(file.copy(paste0(staged$path,".h5"),parts),"GRAPH_PAYLOAD_INVALID","Graph transport copy failed.")
+        .wb_graph_column_check(parts,meta$sha)
+        .wb_graph_column_observations(meta)
+      } else .wb_graph_export_parts(staged$con, "staged", parts, staged$budgets)
       .wb_graph_require(file.info(parts)$size <= as.numeric(grant$resource_budgets$max_staged_bytes),
         "GRAPH_RESOURCE_EXCEEDED", "Graph transport exceeds staged budget.")
       sealed <- list(output_name = name, grant_identity = grant$grant_identity,
@@ -400,7 +436,7 @@
     .wb_graph_require(identical(binding$transport, .wb_prov_sha256_file(parts)),
       "GRAPH_SEAL_MISMATCH", "Graph transport changed during import.")
     size <- file.info(staged$path)$size
-    if (size <= binding$available) {
+    if (is.null(.wb_graph_column_meta(staged$con,"staged")) && size <= binding$available) {
       staged$snapshot <- list(schema = "graph_sqlite_v1", binding = binding,
         size = size, database = .wb_prov_sha256_file(staged$path))
     }
@@ -435,6 +471,7 @@
         any(file.exists(paste0(stage$path, c("-wal", "-shm", "-journal"))))) return(NULL)
     list(connection = stage$con@ref, target = target,
       file_identity = .wb_graph_file_identity(stage$path),
+      columns = .wb_graph_column_guard(stage),
       sha256 = .wb_prov_sha256_file(stage$path),
       policy = stage$con@ref$wb_graph_policy,
       cache_cap = stage$con@ref$wb_graph_cache_kib,
@@ -548,6 +585,7 @@
         nzchar(Sys.readlink(stage$path)) ||
         any(file.exists(paste0(stage$path, c("-wal", "-shm", "-journal"))))) return(NULL)
     list(connection = stage$con@ref, file_identity = .wb_graph_file_identity(stage$path),
+      columns = .wb_graph_column_guard(stage),
       seal = stage$seal, observations = stage$observations)
   }, error = function(error) NULL)
 }

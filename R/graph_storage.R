@@ -324,7 +324,7 @@
     "content_identity_json TEXT,binding_identity_json TEXT,descriptor_json TEXT,",
     "descriptor_identity_json TEXT,canonical_bytes TEXT,",
     if (retained) "FOREIGN KEY(artifact_id) REFERENCES artifacts(artifact_id) DEFERRABLE INITIALLY DEFERRED" else
-      "CHECK(profile='graph_sqlite_v1')", ");"))
+      "CHECK(profile='graph_sqlite_v1' OR profile LIKE 'graph_hdf5_v1:%')", ");"))
   DBI::dbExecute(con, paste0("CREATE TABLE IF NOT EXISTS artifact_graph_rows (",
     "artifact_id TEXT NOT NULL,component TEXT NOT NULL CHECK(component IN (",
     paste0("'", .wb_graph_components(), "'", collapse = ","), ")),",
@@ -422,7 +422,7 @@
 .wb_graph_stage_discard <- function(state) {
   if (!isTRUE(state$closed)) {
     if (!is.null(state$con) && DBI::dbIsValid(state$con)) DBI::dbDisconnect(state$con)
-    for (path in c(state$path, paste0(state$path, c("-wal", "-shm", "-journal"))))
+    for (path in c(state$path, paste0(state$path, c(".h5", "-wal", "-shm", "-journal"))))
       if (file.exists(path)) unlink(path)
     state$closed <- TRUE
   }
@@ -782,6 +782,8 @@
 }
 
 .wb_graph_count <- function(con, artifact_id, component) {
+  meta <- .wb_graph_column_meta(con,artifact_id)
+  if (!is.null(meta)) return(meta$counts[[component]])
   DBI::dbGetQuery(con, paste0("SELECT CAST(COUNT(*) AS TEXT) n FROM artifact_graph_rows ",
     "WHERE artifact_id=? AND component=?;"), params = list(artifact_id, component))$n[[1]]
 }
@@ -836,6 +838,13 @@
 }
 
 .wb_graph_sql_content_hash <- function(con, artifact_id, budgets = .wb_graph_budgets()) {
+  meta <- .wb_graph_column_meta(con,artifact_id)
+  if (!is.null(meta)) {
+    .wb_graph_require(!nrow(DBI::dbGetQuery(con,"SELECT 1 FROM artifact_graph_rows WHERE artifact_id=? LIMIT 1",
+      params=list(artifact_id))),"GRAPH_PAYLOAD_INVALID","Unexpected rows alongside graph columns.")
+    x <- .wb_graph_column_read(.wb_graph_column_path(con,artifact_id),meta,budgets)
+    return(.wb_graph_column_content(x,budgets))
+  }
   .wb_graph_validate_sql(con, artifact_id, budgets)
   scratch_path <- NULL
   if (isTRUE(attr(con, "wb_graph_owned_stage"))) {

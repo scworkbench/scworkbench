@@ -81,7 +81,8 @@
   state <- if (is.environment(.recovery) && isTRUE(.immutable_seal) && is.null(.compare_stage))
     .wb_graph_snapshot_restore(.recovery, budgets, cache_kib, .snapshot_binding)
   restored <- !is.null(state)
-  reader <- if (!restored) .wb_graph_frame_reader(path, frame_budgets)
+  columns <- identical(expected$component_observations$header$chain_identity$scheme,"scworkbench.graph.hdf5.v1")
+  reader <- if (!restored && !columns) .wb_graph_frame_reader(path, frame_budgets)
   succeeded <- FALSE
   comparing <- !is.null(.compare_stage)
   .wb_graph_require(!comparing || !isTRUE(.immutable_seal), "GRAPH_PAYLOAD_INVALID",
@@ -92,14 +93,34 @@
   counts_seen <- stats::setNames(rep("0", length(.wb_graph_components())), .wb_graph_components())
   component_seen <- 1L
   on.exit({
-    if (!restored) reader$close()
+    if (!is.null(reader)) reader$close()
     if (!succeeded && !comparing && !is.null(state)) .wb_graph_stage_discard(state)
   }, add = TRUE)
   # Transport and receipt digests bind the partition chain. Independently
   # recompute SQL identities and check actual row counts on both routes.
   observations <- if (restored) .recovery$observations else .wb_graph_observations_new()
   first <- !restored
-  while (!restored) {
+  if (columns) {
+    counts <- expected$component_counts
+    .wb_graph_require(!restored && all(grepl("^[1-9][0-9]{0,8}$",c(counts$nodes,counts$edges))),
+      "GRAPH_PAYLOAD_INVALID","Invalid graph column counts.")
+    counts_seen <- .wb_graph_column_counts(as.numeric(counts$nodes),as.numeric(counts$edges))
+    meta <- list(sha=.wb_prov_sha256_file(path),counts=counts_seen)
+    observations <- .wb_graph_column_observations(meta)
+    .wb_graph_require(identical(meta$sha,expected$component_observations$header$chain_identity$sha256),
+      "GRAPH_SEAL_MISMATCH","Graph transport bytes differ.")
+    if (comparing) {
+      state <- .compare_stage
+      .wb_graph_require(identical(meta,.wb_graph_column_meta(state$con,"staged")),
+        "GRAPH_SEAL_MISMATCH","Graph source and transport differ.")
+    } else {
+      state <- .wb_graph_stage_new("undirected",budgets,cache_kib)
+      .wb_graph_require(file.copy(path,paste0(state$path,".h5")),"GRAPH_PAYLOAD_INVALID","Graph stage copy failed.")
+      .wb_graph_column_attach(state,meta)
+    }
+    first <- FALSE
+  }
+  while (!restored && !columns) {
     part <- reader$next_frame()
     if (is.null(part)) break
     .wb_graph_partition_validate(part, frame_budgets)

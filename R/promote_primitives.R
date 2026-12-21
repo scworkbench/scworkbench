@@ -736,6 +736,8 @@ wb_promote_analysis <- function(bundle,
   .wb_promotion_transaction_fault(
     "after_payload_move_before_database_commit", commit_id = commit_id,
     workspace = workspace)
+  for (id in names(workspace$graph_checks))
+    .wb_graph_column_check(.wb_graph_column_path(bundle$con,id),workspace$graph_checks[[id]])
   if (!is.null(target_reproduction_receipts)) {
     .wb_target_reproduction_atomicity_hook(
       "after_receipt_insertions_before_sqlite_commit",

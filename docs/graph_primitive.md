@@ -52,3 +52,42 @@ and [current operation-pack contract](operation_packs.md). The optional igraph a
 preserves ordinary graphs with homogeneous actual direction and rejects actual
 mixed-direction/hypergraph/unsupported or stale carrier conversions. No silent
 simplification, projection or attribute loss is permitted.
+
+## Compact ordinary graphs
+
+`graph_hdf5_v1` is a physical layout of the same graph. Eligible graphs are
+nonempty, ordinary, undirected and unbound. The ordered node IDs are
+UTF-8 without controls. Edge and incidence IDs are generated with one-based
+`edge.%09d` and `incidence.%09d` ordinals. Each edge has two consecutive
+member incidences in endpoint order. Both edge fields, `weight` then
+`distance`, are nonnullable finite binary64. Loops, isolates, parallel
+edges and signed zero are preserved. User IDs, other fields, empty graphs,
+bindings, mixed directions and hyperedges remain supported through the
+general graph writer. Neither profile silently projects graph content.
+
+Native writers can offer the complete list of vectors through
+`writer$write_columns(list(nodes=ids, src=i, dst=j, weight=w, distance=d))`
+after opening an undirected graph. Endpoint indices are one-based integers.
+A false result declines a graph above the materialization reservation before
+writing and allows the existing row writer to continue. Invalid values raise
+an error. A successful offer is exclusive with row writes and requires the
+usual `finish()`. When present, `reader$read_columns()` consumes a fresh
+reader exactly once. Generic consumers can still iterate `next_part()`.
+Public info, slices and edge export retain their existing contracts.
+
+The five HDF5 datasets are `nodes` (newline-separated UTF-8 bytes, U8),
+`src`, `dst` (I32LE) and `weight`, `distance` (F64LE). The sealed invocation
+uses the existing `graph.parts.scg` slot with the HDF5 observation scheme
+`scworkbench.graph.hdf5.v1`. Its bytes and grant are verified on import
+and durable resume. There is no separate SQLite row checkpoint. Promotion
+publishes `artifact_payloads/<artifact_id>.h5` via the ordinary commit
+workspace. The graph metadata profile field encodes
+`graph_hdf5_v1:<sha256>:<node-count>:<edge-count>`. Scientific rows remain
+absent from SQLite. Readers check the file digest even on warm metadata
+hits. Identity construction feeds bounded batches of canonical bytes from
+typed vectors to SHA-256, preserving the original v1 roots independently of
+HDF5 layout. The portable fallback uses the existing spill budget.
+
+Compact validation and slices admit the column vectors together under the
+reader budget. The default 64 MiB reservation therefore limits eligibility.
+The general profile retains its partitioned large-graph execution path.
