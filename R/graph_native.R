@@ -20,6 +20,12 @@
   types <- ifelse(all %in% c("ordinal","nullable","value_bool")," INTEGER"," TEXT")
   pair <- function(key) {
     value <- if (key %in% .wb_graph_descriptors) paste0("json(",key,")") else switch(key,
+      # Preserve the frozen number grammar in the virtual projection. Plain
+      # SQLite integers would force every ordinary edge through scalar parsing.
+      # Use only decimal digits here so multi-digit ordinals never round.
+      ordinal = paste0("json(CASE ordinal WHEN 0 THEN '0' WHEN 1 THEN '1e0' ELSE ",
+        "rtrim(substr(ordinal,1,1)||'.'||rtrim(substr(ordinal,2),'0'),'.')",
+        "||'e'||(length(ordinal)-1) END)"),
       nullable = "json(CASE nullable WHEN 1 THEN 'true' ELSE 'false' END)",
       value = "CASE WHEN value_bool IS NULL THEN value ELSE json(CASE value_bool WHEN 1 THEN 'true' ELSE 'false' END) END",
       key)
@@ -37,6 +43,7 @@
   },character(1))
   paste0(paste0(all,types,collapse=","),",record_json TEXT GENERATED ALWAYS AS (CASE component",
     paste(expr,collapse="")," END) VIRTUAL,",
+    "CHECK(ordinal IS NULL OR (typeof(ordinal)='integer' AND ordinal>=0)),",
     "CHECK(nullable IN (0,1)), CHECK(value_bool IN (0,1)), CHECK(value_bool IS NULL OR value IS NULL),",
     "CHECK(CASE component",paste(rules,collapse="")," ELSE 0 END)")
 }

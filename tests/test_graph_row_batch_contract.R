@@ -4,6 +4,13 @@ encode<-get('.wb_graph_rows_json',ns);decode<-get('.wb_graph_parse_rows',ns);par
 fixtures<-list(nodes=list(list(node_id='a'),list(node_id='space id'),list(node_id='x/<>')),
  edges=list(list(edge_id='ab',kind='ordinary',direction='undirected'),list(edge_id='h',kind='hyper',direction='directed')),
  incidences=lapply(c(0,1,2,10,101,10001,2147483648,999999999999999),function(i)list(node_id='a',edge_id='ab',incidence_id=paste0('i',i),role='member',ordinal=i)))
+stage <- scworkbench:::.wb_graph_stage_new("undirected",list())
+on.exit(scworkbench:::.wb_graph_stage_discard(stage),add=TRUE)
+scworkbench:::.wb_graph_append(stage,"incidences",fixtures$incidences)
+projected <- DBI::dbGetQuery(stage$con,
+  "SELECT record_json FROM artifact_graph_rows WHERE component='incidences' ORDER BY row_ordinal")$record_json
+stopifnot(identical(projected,vapply(fixtures$incidences,canon,character(1))),
+  scworkbench:::.wb_graph_json_rows_valid("incidences",projected,1048576))
 for(component in names(fixtures)){
  rows<-fixtures[[component]];old<-vapply(rows,canon,character(1));new<-encode(component,rows)
  stopifnot(!is.null(new),identical(old,new))
