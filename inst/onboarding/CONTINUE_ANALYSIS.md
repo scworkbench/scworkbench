@@ -3,7 +3,9 @@
 [Start here](START_HERE.md) · [Primitives](PRIMITIVES.md) · Next [read results](RESULTS.md)
 
 If a job might still be running, [check its status first](SESSION_RECOVERY.md). The example below reads committed results on a local Linux working bundle.
-Keep it short because publication waits for readers. In a dashboard, close
+You can read retained results during session snapshots and private computation.
+Close promptly because publication can time out while a reader is open.
+If the bundle requires exclusive access, retry once the writer finishes. In a dashboard, close
 the client before drawing each refresh. On a finalized, unchanging copy
 received from someone else, add `immutable = TRUE`. No operation packs are required for the initial inventory.
 

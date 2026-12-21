@@ -59,7 +59,7 @@
   # Authentication observes committed state under exclusion; it does not
   # publish a mutation or refresh the durable manifest.
   source_lock <- .wb_bundle_writer_lock_acquire(bundle,
-    operation = "durable session source identity")
+    operation = "durable session source identity", observe_source = TRUE)
   on.exit(.wb_bundle_writer_lock_release(source_lock), add = TRUE)
   {
     .wb_assert(!RSQLite::sqliteIsTransacting(bundle$con),

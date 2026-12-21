@@ -22,7 +22,9 @@ schema migration or bundle mutation.}
 \item{immutable}{Defaults to read_only for recipient inspection. For a short
 local read on Linux use read_only=TRUE, immutable=FALSE. This allows SQLite
 to use WAL and SHM and holds a shared guard against committed publication.
-Close promptly. Use the same core version in all local processes.
+Local readers can overlap session source checks, snapshots and private
+execution. Publication can time out while readers remain open. Close
+promptly and use the same core version in all local processes.
 Use immutable=TRUE only for finalized, unchanging recipient copies.}
 }
 \value{

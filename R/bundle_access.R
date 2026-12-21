@@ -12,7 +12,9 @@
 #' @param immutable Defaults to read_only for recipient inspection. For a short
 #'   local read on Linux use read_only=TRUE, immutable=FALSE. This allows SQLite
 #'   to use WAL and SHM and holds a shared guard against committed publication.
-#'   Close promptly. Use the same core version in all local processes.
+#'   Local readers can overlap session source checks, snapshots and private
+#'   execution. Publication can time out while readers remain open. Close
+#'   promptly and use the same core version in all local processes.
 #'   Use immutable=TRUE only for finalized, unchanging recipient copies.
 #' @details
 #' Default opening checks metadata readiness and recovers recognized unfinished
@@ -53,10 +55,14 @@ wb_open_bundle <- function(bundle_dir, validate = FALSE, read_only = FALSE, immu
   }
   if (isTRUE(read_only)) {
     lock_info <- wb_bundle_writer_lock_info(bundle_dir)
-    if (isTRUE(lock_info$locked)) {
+    observing <- local_reader && identical(lock_info$owner$access, "source_observation") &&
+      identical(lock_info$owner_status, "live")
+    if (isTRUE(lock_info$locked) && !observing) {
       stop(
-        if (local_reader) "Publication in progress. Retry this read after the writer releases its lock. " else
-          "Recipient read-only open refused while an exclusive bundle writer is active. ",
+        if (!local_reader) "Recipient read-only open refused while an exclusive bundle writer is active. " else
+        if (!identical(lock_info$owner_status, "live"))
+          "Cannot verify an active owner. Inspect the bundle lock before retrying. " else
+          "Exclusive bundle access in progress. Retry this read after the writer releases its lock. ",
         .wb_writer_lock_diagnostic(lock_info),
         call. = FALSE
       )

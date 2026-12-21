@@ -80,7 +80,9 @@ test_exclusive_bundle_writer_lock_safety_closure_contract <- function() {
   unlink(cleanup, recursive = TRUE, force = TRUE)
 
   # PID reuse is dead when a recorded process-birth identity no longer matches.
+  # Exercise the same-namespace PID fallback without a kernel ownership guard.
   fingerprinted <- owner
+  fingerprinted$operation_guard <- FALSE
   fingerprinted$process_birth <- list(fingerprint = "boot-a:start-a")
   reused <- scworkbench:::.wb_writer_lock_pid_status(
     fingerprinted,
@@ -110,6 +112,21 @@ test_exclusive_bundle_writer_lock_safety_closure_contract <- function() {
       stale_after_seconds = 3600
     )
     stopifnot(identical(recovered$owner_status, "dead"), !dir.exists(shared))
+
+    # Neither a namespace collision nor a legacy owner record proves death.
+    for (namespace in list("pid:[different]", NULL)) {
+      fingerprinted$pid_namespace <- namespace
+      stopifnot(dir.create(shared))
+      scworkbench:::.wb_writer_lock_write_metadata(shared, fingerprinted)
+      info <- wb_bundle_writer_lock_info(target, stale_after_seconds = 0)
+      denied <- try(wb_recover_bundle_writer_lock(target, info$recovery_requires_confirmation,
+        stale_after_seconds = 0), silent = TRUE)
+      stopifnot(identical(info$owner_status, "unknown"), inherits(denied, "try-error"),
+        dir.exists(shared))
+      wb_recover_bundle_writer_lock(target, info$recovery_requires_confirmation,
+        stale_after_seconds = 0, allow_unknown_owner = TRUE)
+    }
+    stopifnot(scworkbench:::.wb_writer_lock_process_probe(.Machine$integer.max)$status == "unknown")
   }
 
   # Permission-denied or otherwise ambiguous probes remain unknown. Legacy

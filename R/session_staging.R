@@ -193,7 +193,7 @@
   # but do not use the mutation publisher: otherwise even a failed private
   # invocation durably rewrites the source manifest's publication timestamp.
   snapshot_lock <- .wb_bundle_writer_lock_acquire(bundle,
-    operation = "session staging snapshot")
+    operation = "session staging snapshot", observe_source = TRUE)
   tryCatch({
     if (!is.null(session$durable)) .wb_session_validate_source(session, bundle)
     copy_policy <- bundle$con@ref$wb_graph_policy

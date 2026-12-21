@@ -192,9 +192,9 @@
     }
     proc_path <- file.path("/proc", as.character(pid))
     return(list(
-      status = if (dir.exists(proc_path)) "unknown" else "dead",
+      status = "unknown",
       birth_fingerprint = NA_character_,
-      detail = if (dir.exists(proc_path)) "Linux process exists but birth identity is unreadable" else "Linux process directory is absent"
+      detail = if (dir.exists(proc_path)) "Linux process exists but birth identity is unreadable" else "Linux process is not visible in this /proc view"
     ))
   }
   if (.Platform$OS.type == "windows") {
@@ -292,8 +292,11 @@ wb_bundle_writer_lock_info <- function(bundle_or_dir, stale_after_seconds = 3600
       identical(metadata$process_birth$boot_id, .wb_writer_lock_linux_birth()$boot_id) &&
       !is.null(metadata$process_birth$boot_id)
     owner_status <- if (!same || is.null(held) || !local) "unknown" else if (held) "live" else "dead"
-  } else if (!is.null(metadata$pid_namespace) &&
-             !identical(metadata$pid_namespace, Sys.readlink("/proc/self/ns/pid"))) {
+  } else if (locked && identical(Sys.info()[["sysname"]], "Linux") &&
+             (!isTRUE(nzchar(metadata$pid_namespace, keepNA = TRUE)) ||
+              !identical(metadata$pid_namespace, Sys.readlink("/proc/self/ns/pid")))) {
+    # Legacy locks may have been created in another PID namespace. Even
+    # a visible PID with different start ticks cannot prove reuse here.
     owner_status <- "unknown"
   }
   age <- if (locked) .wb_writer_lock_age(lock_path, metadata) else NA_real_
@@ -326,6 +329,7 @@ wb_bundle_writer_lock_info <- function(bundle_or_dir, stale_after_seconds = 3600
     prefix, " for ", info$bundle_path, ". ",
     "lock_path=", info$lock_path,
     "; owner_status=", info$owner_status,
+    "; access=", as.character(owner$access %||% "unknown"),
     "; pid=", as.character(owner$pid %||% "unknown"),
     "; host=", as.character(owner$host %||% "unknown"),
     "; operation=", as.character(owner$operation %||% "unknown"),
@@ -398,7 +402,8 @@ wb_bundle_writer_lock_info <- function(bundle_or_dir, stale_after_seconds = 3600
 .wb_bundle_writer_lock_acquire <- function(bundle_or_dir,
                                            operation = "committed mutation",
                                            timeout_seconds = getOption("scworkbench.writer_lock_timeout_seconds", 10),
-                                           poll_seconds = getOption("scworkbench.writer_lock_poll_seconds", 0.05)) {
+                                           poll_seconds = getOption("scworkbench.writer_lock_poll_seconds", 0.05),
+                                           observe_source = FALSE) {
   bundle_handle <- if (inherits(bundle_or_dir, "scworkbench_bundle")) bundle_or_dir else NULL
   target <- .wb_writer_lock_target(bundle_or_dir)
   key <- .wb_writer_lock_key(target)
@@ -412,6 +417,10 @@ wb_bundle_writer_lock_info <- function(bundle_or_dir, stale_after_seconds = 3600
   if (exists(key, envir = .wb_writer_lock_state$held, inherits = FALSE)) {
     entry <- get(key, envir = .wb_writer_lock_state$held, inherits = FALSE)
     if (identical(as.integer(entry$pid), as.integer(Sys.getpid()))) {
+      # Never upgrade an observation in place. Readers can already have
+      # admitted themselves against its immutable access declaration.
+      .wb_assert(!isTRUE(entry$observe_source) || isTRUE(observe_source),
+                 "Cannot publish during a session source observation.")
       entry$depth <- as.integer(entry$depth) + 1L
       entry$operations <- c(entry$operations, as.character(operation)[1])
       assign(key, entry, envir = .wb_writer_lock_state$held)
@@ -449,7 +458,8 @@ wb_bundle_writer_lock_info <- function(bundle_or_dir, stale_after_seconds = 3600
       token <- .wb_writer_lock_token()
       metadata <- .wb_writer_lock_metadata(target, token, operation)
       guard <- NULL
-      if (identical(operation, "durable session operation") && identical(Sys.info()[["sysname"]], "Linux")) {
+      metadata$access <- if (isTRUE(observe_source)) "source_observation" else "exclusive"
+      if (identical(Sys.info()[["sysname"]], "Linux")) {
         metadata$pid_namespace <- Sys.readlink("/proc/self/ns/pid")
         guard <- .Call(C_scwb_operation_owner, lock_path, TRUE)
         metadata$operation_guard <- !is.null(guard)
@@ -467,10 +477,11 @@ wb_bundle_writer_lock_info <- function(bundle_or_dir, stale_after_seconds = 3600
           call. = FALSE
         )
       }
-      # A working reader may be resolving paths outside SQLite. No new
-      # reader can pass its writer check while this lock directory exists.
+      # Only source authentication and snapshot creation admit concurrent
+      # readers. Every exclusive owner blocks new readers before draining
+      # existing ones, including those resolving paths outside SQLite.
       # Kernel-owned shared directory locks disappear on reader exit.
-      if (dir.exists(target) && identical(Sys.info()[["sysname"]], "Linux")) {
+      if (!isTRUE(observe_source) && dir.exists(target) && identical(Sys.info()[["sysname"]], "Linux")) {
         admitted <- FALSE
         tryCatch({
           repeat {
@@ -492,7 +503,7 @@ wb_bundle_writer_lock_info <- function(bundle_or_dir, stale_after_seconds = 3600
       entry <- list(
         key = key, target = target, lock_path = lock_path, token = token, guard = guard,
         pid = as.integer(Sys.getpid()), depth = 1L,
-        operations = as.character(operation)[1]
+        observe_source = observe_source, operations = as.character(operation)[1]
       )
       assign(key, entry, envir = .wb_writer_lock_state$held)
       return(structure(list(key = key, token = token, pid = entry$pid), class = "scworkbench_writer_lock"))
