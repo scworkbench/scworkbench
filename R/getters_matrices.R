@@ -316,10 +316,24 @@ wb_matrix_read_features <- function(bundle,
       sort_bytes = if (is.null(admission)) 67108864L else admission$sort_bytes)
     if (!is.null(admission)) admission$verify(path)
   }
-  read <- function(features, cells) {
+  read <- function(features, cells, lazy = FALSE) {
     .wb_assert((is.null(selected_features) || all(features %in% selected_features)) &&
       (is.null(selected_cells) || all(cells %in% selected_cells)),
       "Requested matrix block is outside its selected reader projection.")
+    # The plan already projected each fragment onto the admitted axes.
+    # Only one covering column-major fragment can be exposed without assembly.
+    if (isTRUE(lazy) && length(matrices) == 1L) {
+      source <- matrices[[1L]]
+      if (identical(BPCells::storage_order(source$matrix), "col")) {
+        ri <- match(features, source$features)
+        ci <- match(cells, source$cells)
+        if (!anyNA(ri) && !anyNA(ci)) {
+          block <- source$matrix[ri, ci, drop = FALSE]
+          dimnames(block) <- list(features, cells)
+          return(block)
+        }
+      }
+    }
     # A common logical matrix consists of disjoint full-feature cell fragments.
     # Sparse indexed replacement is disproportionately expensive for this case.
     # Decide eligibility using metadata only, before reading any values. Keep

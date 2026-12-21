@@ -11,8 +11,8 @@ preserving that order. A matrix stored in a different column order is read
 by cell ID. Its stored axis stays unchanged. Reference inputs retain their
 own admitted axis. Callback blocks follow the logical axes across fragments.
 
-For numerical modes the signature is
-`readers[[reader_name]](features = NULL, cells = NULL)`. Set `reader_name`
+For numerical modes the R signature is
+`readers[[reader_name]](features = NULL, cells = NULL, lazy = FALSE)`. Set `reader_name`
 on the matrix input declaration to replace the reader's name. It defaults
 to the input name. The input's own name still keys `context$inputs` and
 declarations that refer to that input, such as output `axis_source`.
@@ -93,3 +93,31 @@ an artifact ID for it.
 
 The installed [tutorial](scripts/tutorial.R) checks both matrix output modes,
 ordered feature blocks, an indexed summary, promotion and fresh continuation.
+
+## Streaming a reduction in R
+
+When the default means all features, declare a nullable array with default
+`null` and name it in `feature_selection_parameter`. The admitted feature
+IDs are in `context$inputs[[input_name]]$features`. Only add an explicit
+`feature_ids_or_all_v1` binding if the runner also needs every ID in its
+parameter list. Explicit selections preserve their order, including a
+single feature.
+
+For an operation that accepts both iterable and ordinary blocks, request
+`lazy = TRUE` on each scheduled numerical read. Core still validates the
+selection and declared value policy. A single covering column-major
+BPCells fragment can supply a lazy block. Other layouts use the ordinary
+reader. Consume the view inside the runner and retain only declared outputs.
+Do not inspect storage slots or save a view for another invocation.
+
+```r
+block <- readers$read_block(lazy = TRUE)
+sums <- if (inherits(block$values, "IterableMatrix")) {
+  BPCells::colSums(block$values)
+} else {
+  Matrix::colSums(block$values)
+}
+```
+
+Declare both packages in Imports for this example. The schedule, completion
+checks and logical matrix identity are independent of the chosen backend.

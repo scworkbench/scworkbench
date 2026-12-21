@@ -29,6 +29,26 @@ test_matrix_repeated_axes_layout_contract <- function() {
   root <- tempfile("matrix_repeats_"); fixture <- .matrix_selection_fixture(root)
   b <- fixture$bundle; x <- fixture$values
   on.exit({wb_close_bundle(b);unlink(root,recursive=TRUE)},add=TRUE)
+  # Lazy and ordinary projections must agree, even when the getter has
+  # to assemble disjoint fragments and cannot supply an iterable view.
+  for (id in c("one","many")) {
+    f <- c("g3","g1"); cells <- c("c4","c2","c1")
+    plan <- scworkbench:::.wb_matrix_stream_reader(b,id,"cells",f,cells)
+    block <- plan$read(f,cells,lazy=TRUE)
+    stopifnot(inherits(block,if (id=="one") "IterableMatrix" else "sparseMatrix"),
+      identical(dimnames(block),list(f,cells)),
+      identical(as.matrix(block),x[f,cells,drop=FALSE]),
+      identical(as.matrix(plan$read(f,cells)),x[f,cells,drop=FALSE]),
+      inherits(try(plan$read("g2",cells,lazy=TRUE),silent=TRUE),"try-error"))
+    plan$close()
+  }
+  for (v in c(0, 3, -1, 0.5, 1e-8, 1.01e-8, 2^53, Inf, NaN, NA_real_)) {
+    sparse <- Matrix::sparseMatrix(i=1L,j=2L,x=v,dims=c(2,3))
+    lazy <- BPCells::write_matrix_memory(sparse)
+    expected <- is.finite(v) && v >= 0 && abs(v-round(v)) <= 1e-8
+    valid <- scworkbench:::.wb_matrix_counts_valid
+    stopifnot(identical(valid(sparse),expected), identical(valid(lazy),expected))
+  }
   fs <- list(rownames(x),rev(rownames(x)),c("g3","g1","g3"),character())
   cs <- list(colnames(x),rev(colnames(x)),c("c4","c1","c4"),character())
   for (id in c("one","many")) for (f in fs) for (c in cs) {

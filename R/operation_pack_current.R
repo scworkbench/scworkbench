@@ -721,9 +721,16 @@
         (!is.null(input$feature_selection_parameter) || !is.null(input$cell_selection_parameter))) {
       features <- params[[input$feature_selection_parameter %||% ""]]
       cells <- params[[input$cell_selection_parameter %||% ""]] %||% bound[[input$name]]$cell_id
-      bound[[input$name]] <- .wb_operation_pack_v5_bind_matrix(bundle, resolved[[input$name]],
-        as.character(unlist(cells, use.names = FALSE)),
-        if (is.null(features)) NULL else as.character(unlist(features, use.names = FALSE)))
+      # A nullable selector means all features of this authenticated matrix.
+      # Explicit singleton IDs still travel as arrays, never JSON scalars.
+      if (!is.null(features) && is.character(features))
+        params[[input$feature_selection_parameter]] <- unname(as.list(features))
+      cells <- as.character(unlist(cells, use.names = FALSE))
+      if (!is.null(features)) features <- as.character(unlist(features, use.names = FALSE))
+      if (!identical(cells, bound[[input$name]]$cell_id) ||
+          (!is.null(features) && !identical(features, bound[[input$name]]$feature_id)))
+        bound[[input$name]] <- .wb_operation_pack_v5_bind_matrix(bundle, resolved[[input$name]],
+          cells, features)
     }
     for (key in names(params)) if (identical(op$params_schema$properties[[key]]$type, "array"))
       params[[key]] <- unname(as.list(params[[key]]))

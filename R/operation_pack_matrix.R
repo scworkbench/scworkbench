@@ -110,6 +110,21 @@
   invisible(TRUE)
 }
 
+# Check sparse entries before delivery, including fractional and nonfinite
+# counts in double-backed BPCells sources. Never round or cast to validate.
+.wb_matrix_counts_valid <- function(values) {
+    valid <- function(x, ...) {
+        if (is.double(x)) return(.Call(C_scwb_matrix_counts_valid, x))
+        all(is.finite(x)) && all(x >= 0) && all(abs(x - round(x)) <= 1e-08)
+    }
+    if (inherits(values, "IterableMatrix")) {
+        if (identical(BPCells::matrix_type(values), "uint32_t")) return(TRUE)
+        checks <- BPCells::apply_by_col(values, valid)
+        return(length(checks) == ncol(values) && all(vapply(checks, isTRUE, logical(1))))
+    }
+    valid(if (inherits(values, "sparseMatrix")) values@x else values)
+}
+
 .wb_operation_pack_v5_native_adapter <- function(adapter, request, operation, inputs, bundle, stage_root) {
     declarations <- attr(operation, "primitive_contract")$inputs
     for (record in request$inputs) {
@@ -161,7 +176,7 @@
             width <- if (is.null(declaration$block_size_parameter))
                 length(cells)
             else as.integer(request$params[[declaration$block_size_parameter]])
-            read <- function(features_requested = NULL, cells_requested = NULL) {
+            read <- function(features_requested = NULL, cells_requested = NULL, lazy = FALSE) {
                 axis <- if (mode == "ordered_features")
                   features
                 else cells
@@ -188,12 +203,8 @@
                     "execution")
                 values <- if (is.null(plan))
                   value$values[match(f, features), match(selected, cells), drop = FALSE]
-                else plan$read(f, selected)
-                numbers <- if (inherits(values, "sparseMatrix"))
-                  values@x
-                else values
-                if (identical(declaration$value_policy, "nonnegative_integer_v1") && (any(!is.finite(numbers)) || any(numbers <
-                  0) || any(abs(numbers - round(numbers)) > 1e-08)))
+                else plan$read(f, selected, lazy = lazy)
+                if (identical(declaration$value_policy, "nonnegative_integer_v1") && !.wb_matrix_counts_valid(values))
                   .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH", "Typed matrix slice violates its nonnegative integer policy.",
                     "execution")
                 cursor <<- if (mode %in% c("indexed_selection", "indexed_multipass"))
@@ -202,7 +213,8 @@
                 calls <<- calls + 1L
                 observations[[calls]] <<- list(feature_count = length(f), cell_count = length(selected))
                 result <- structure(list(kind = "matrix", values = values, feature_id = f, cell_id = selected, dimensions = as.integer(dim(values)),
-                  storage_profile = "matrix_ordinary_v1", meta = list()), class = "wb_primitive")
+                  storage_profile = if (inherits(values, "IterableMatrix"))
+                    "matrix_backed_chunked_v1" else "matrix_ordinary_v1", meta = list()), class = "wb_primitive")
                 result$matrix_id <- value$matrix_id
                 result
             }
@@ -218,7 +230,7 @@
         adapter$readers[[name]] <- NULL
         adapter$readers[[reader_name]] <- local({
             owned <- adapter$state$native_readers[[name]]$read
-            function(features = NULL, cells = NULL) owned(features, cells)
+            function(features = NULL, cells = NULL, lazy = FALSE) owned(features, cells, lazy)
         })
     }
     .wb_operation_pack_v5_matrix_writers(adapter, request, operation, stage_root)
