@@ -404,6 +404,27 @@
   .wb_session_validate_payloads(session, run_ids = selected, .outputs = outputs)
 }
 
+# Advisory only. Inspect live markers in this workspace root without reading
+# staged databases or loading another session's serialized R objects.
+.wb_session_warn_overlap <- function(root, source, current = NULL) {
+  dirs <- list.dirs(root, full.names = TRUE, recursive = FALSE)
+  dirs <- setdiff(dirs, current)
+  dirs <- dirs[file.exists(file.path(dirs, "OPERATION.json"))]
+  for (dir in dirs) {
+    peer <- .wb_session_inspect(dir, source = source)
+    if (!identical(peer$state, "running")) next
+    warning(warningCondition(paste0(
+      peer$op_name, " is running in session ", peer$session_id, " on this bundle. ",
+      if (is.null(current)) "Retain the running session before starting another analysis. " else
+        "Publishing now can prevent the running session from retaining its results. ",
+      "Only the first session to publish against this snapshot can succeed. ",
+      "Run independent steps in one session or start the second after the first publishes."),
+      class = "scwb_concurrent_publication", session_id = peer$session_id,
+      operation = peer$op_name, workspace = dir, call = NULL))
+  }
+  invisible(NULL)
+}
+
 #' Create A Durable, Resumable Analysis Session
 #' @param bundle Writable source bundle.
 #' @param workspace_root Durable workspace parent. Defaults to option
@@ -432,11 +453,13 @@ wb_session_create <- function(bundle, workspace_root = .wb_session_workspace_roo
       )
     }
   }
+  source <- .wb_session_source_identity(bundle)
+  .wb_session_warn_overlap(root, source)
   workspace <- .wb_session_contained_path(root, file.path(root, s$session_id), "workspace")
   dir.create(workspace, recursive = TRUE, showWarnings = FALSE)
   s$staging_dir <- .wb_session_contained_path(root, file.path(workspace, "stage"), "stage")
   s$durable <- list(workspace = normalizePath(workspace, winslash = "/", mustWork = TRUE),
-                    source_identity = .wb_session_source_identity(bundle), state = "creating",
+                    source_identity = source, state = "creating",
                     ownership_token = .wb_writer_lock_token(), workspace_root = root,
                     payload_identities = list(), runtime_attestations = list(session = .wb_prov_runtime_fingerprint("session")),
                     checkpoint_generation = NULL, checkpoint_metadata_sha256 = NULL,
@@ -458,7 +481,7 @@ wb_session_list <- function(workspace_root = .wb_session_workspace_root()) {
   wb_session_status(workspace_root)[c("workspace", "session_id", "state", "updated_at")]
 }
 
-.wb_session_inspect <- function(d) {
+.wb_session_inspect <- function(d, source = NULL) {
   row <- data.frame(workspace = d, session_id = NA_character_, state = "corrupt",
                     updated_at = NA_character_, op_name = NA_character_, run_id = NA_character_,
                     started_at = NA_character_, elapsed_seconds = NA_real_, owner_status = NA_character_,
@@ -480,6 +503,11 @@ wb_session_list <- function(workspace_root = .wb_session_workspace_root()) {
   valid <- function(x) is.character(x) && length(x) == 1L && !is.na(x) && nzchar(x)
   x <- read_json(pointer$metadata_path)
   if (!is.list(x) || !valid(x$session_id) || !valid(x$state) || !valid(x$updated_at)) return(row)
+  if (!is.null(source)) {
+    identity <- x$source_identity
+    if (!is.list(identity) || !identical(identity$bundle_dir, source$bundle_dir) ||
+        !identical(identity$scientific_state_fingerprint, source$scientific_state_fingerprint)) return(row)
+  }
   row$session_id <- x$session_id
   row$last_activity <- row$updated_at <- x$updated_at
   row$state <- x$state

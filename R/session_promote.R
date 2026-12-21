@@ -65,6 +65,8 @@ wb_session_promote_current <- function(bundle,
     .wb_session_assert_mutation_owner(session)
     .wb_session_validate_checkpoint_state(session)
     .wb_session_validate_source(session, bundle)
+    .wb_session_warn_overlap(dirname(session$durable$workspace),
+      session$durable$source_identity, session$durable$workspace)
   }
   .wb_assert(!is.null(session$head_run_id) && nzchar(session$head_run_id),
              "session$head_run_id is NULL/empty. Run at least one op before promoting.")

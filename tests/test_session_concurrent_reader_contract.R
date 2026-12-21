@@ -45,7 +45,33 @@ test_session_concurrent_reader_contract <- function() {
     !wb_bundle_writer_lock_info(target)$locked, file.create(release))
   child$wait(40000)
   if (!identical(child$get_exit_status(), 0L)) stop(paste(readLines(log), collapse = "\n"))
-  stopifnot(promote()$promoted$status[[1]] == "ok")
+  # A live operation in a sibling workspace uses the same snapshot. A
+  # caller can stop at either warning before invalidating that session.
+  sessions <- file.path(root, "sessions")
+  peer <- wb_session_create(b, sessions)
+  expect_overlap <- function(expr) {
+    w <- tryCatch(force(expr), scwb_concurrent_publication = identity)
+    stopifnot(inherits(w, "scwb_concurrent_publication"),
+      identical(w$operation, "metadata_cell_vector"), identical(w$session_id, peer$session_id))
+  }
+  scworkbench:::.wb_session_operation_marker(peer, "metadata_cell_vector", "example")
+  check_live <- function() {
+    lock <- scworkbench:::.wb_bundle_writer_lock_acquire(peer$durable$workspace,
+      operation = "durable session operation")
+    on.exit(scworkbench:::.wb_bundle_writer_lock_release(lock))
+    expect_overlap(wb_session_create(b, sessions))
+    expect_overlap(promote())
+    different <- peer$durable$source_identity
+    different$bundle_dir <- paste0(target, "-other")
+    withCallingHandlers(scworkbench:::.wb_session_warn_overlap(sessions, different),
+      scwb_concurrent_publication = function(w) stop("unrelated bundle"))
+  }
+  check_live()
+  # Interrupted markers must not report a live operation.
+  withCallingHandlers(stopifnot(promote()$promoted$status[[1]] == "ok"),
+    scwb_concurrent_publication = function(w) stop("interrupted operation"))
+  stale <- try(wb_session_resume(b, peer$durable$workspace), silent = TRUE)
+  stopifnot(inherits(stale, "try-error"), grepl("DURABLE_SESSION_SOURCE_CHANGED", stale))
 
   # An operation label cannot grant reader access. A nested source
   # observation under an actual writer must leave the outer mode exclusive.

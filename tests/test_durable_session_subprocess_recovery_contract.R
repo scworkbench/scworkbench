@@ -79,6 +79,12 @@ test_durable_session_subprocess_recovery_contract <- function() {
             is.finite(live$elapsed_seconds), live$elapsed_seconds >= 0,
             identical(wb_session_list(root)$state, "running"),
             wb_session_wait(root, "child_kill", timeout = 0.1, poll = 0.05)$timed_out)
+  # The child owns a real operation marker and lock in a different process.
+  peer_warning <- tryCatch(wb_session_create(b, root),
+    scwb_concurrent_publication = identity)
+  stopifnot(inherits(peer_warning, "scwb_concurrent_publication"),
+    identical(peer_warning$session_id, "child_kill"),
+    identical(peer_warning$operation, "metadata_cell_vector"))
   tools::pskill(as.integer(pid), signal = 9L)
   Sys.sleep(0.5)
   stopped <- wb_session_wait(root, "child_kill", timeout = 3, poll = 0.1)

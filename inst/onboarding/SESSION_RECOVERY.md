@@ -4,6 +4,17 @@
 
 ## 1. Is another process working?
 
+Keep independent computations in one session when possible. Otherwise
+finish and retain the first session before starting the next. Two sessions
+can compute against the same snapshot, but publishing one changes the
+snapshot and can make the other impossible to retain. Waiting until both
+computations finish does not fix that conflict.
+
+Session creation and promotion warn about verified running operations on
+the same snapshot in the same workspace root. The warning is advisory.
+Idle sessions, operations in other workspace roots and unverified owners
+can still conflict. Check the source before planning parallel work.
+
 For long operations scwbClient 0.2.4 prints the operation, phase and elapsed
 time to standard error every 30 seconds. Graph steps report measured rows or bytes. Retention also
 counts runs processed, including dependencies. These counters describe
