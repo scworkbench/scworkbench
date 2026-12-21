@@ -6,7 +6,7 @@
 
 **Preserve the presentation too.** Link figures, tables, reports and their generating scripts to the retained results in an [analysis capsule](ANALYSIS_CAPSULES.md#external-analyses-and-reports). A colleague can then recover the exact files you showed.
 
-The history records how a result was made. A **decision capsule** records why someone chose it, with links to the exact evidence. After keeping results, use `wb$decide()`. When taking over, read `wb$decisions()` before changing the analysis. Before handoff, check `wb$review_decisions()` for [possible changes to evidence](ANALYSIS_CAPSULES.md#review-possible-changes-to-decision-evidence).
+The history records how a result was made. A **decision capsule** records why someone chose it, with links to the exact evidence. Use `wb$decide()` with retained results. For a worked example, [create, revise and reaffirm a decision](DECISION_EXAMPLES.md) or run `scwbClient::scwb_help("decision_examples")`. When taking over, read `wb$decisions()` before changing the analysis. Before handoff, check `wb$review_decisions()` for [possible changes to evidence](ANALYSIS_CAPSULES.md#review-possible-changes-to-decision-evidence).
 
 ## What do you have?
 

@@ -473,7 +473,7 @@ Inspect `wb$review_decisions()` before handoff. Compare the original and
 candidate evidence. Use `wb$resolve_decision()` to reaffirm, revise or
 preserve a separate branch. Refresh after each action. For changes to
 methods or inputs, review each decision bound to the old result manually.
-Use `wb$decide(..., supersedes = current_id)` with complete evidence for each
+Use `wb$revise_decision(current_id, ...)` with complete evidence for each
 replacement and verify the returned ID against the new result before handoff.
 See [decision capsules](ANALYSIS_CAPSULES.md#retain-decision-notes).
 

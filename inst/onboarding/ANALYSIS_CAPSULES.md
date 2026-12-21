@@ -10,7 +10,10 @@ populations to exclude, which branch to carry forward or which uncertainty
 still requires review. The bundle holds the authoritative record. There is
 no separate decision log to synchronize.
 
-With scwbClient 0.2.2 or later, keep the evidence first. In this example
+[Run the decision examples](DECISION_EXAMPLES.md) with scwbClient 0.2.7 or later.
+Use retained evidence directly, including results reopened with `wb$get(key)`.
+If outputs are staged, inspect them and finish the active session with
+`wb$keep()` before recording a decision. In this example
 `map`, `groups` and `markers` are retained references from the open client.
 The illustration records a pending review without claiming a reviewer
 has approved an exclusion.
@@ -63,7 +66,8 @@ advisory. A new run can be a deliberate alternative.
 pending <- wb$review_decisions()
 print(pending)
 # After choosing the relevant row, inspect both results and the judgment.
-item <- pending[1, , drop = FALSE]
+stopifnot(nrow(pending) == 1L)  # This example assumes a single candidate.
+item <- pending
 print(wb$decision(item$capsule_id)$reports)
 print(wb$history(wb$get(item$original)))
 print(wb$history(wb$get(item$candidate)))
@@ -82,7 +86,7 @@ print(wb$review_decisions())
 - `"reaffirm"` carries the rationale forward with the new evidence.
 - `"revise"` requires a new `rationale`. Both actions supersede the
   previous note and retain its other evidence, alternatives and uncertainty.
-  Use `wb$decide(..., supersedes = id)` for a more extensive rewrite.
+  Use `wb$revise_decision()` for a more extensive rewrite.
 - `"preserve"` keeps the original decision current and records the two
   results as separate branches. Read the record with
   `wb$decision(item$capsule_id)$preserved_branches`.
@@ -102,17 +106,17 @@ Recomputing a result leaves every decision bound to its original evidence.
 Before handoff, find all affected decisions with `wb$decisions(old_markers)`.
 Review each report and its inputs. Leave unrelated decisions alone.
 If the revised result replaces the original basis for a decision, give the
-current ID to `supersedes` and supply the complete evidence, including
+current ID to `wb$revise_decision()` and supply the complete evidence, including
 unchanged inputs. Here `updated_markers` is the newly retained result.
 
 ```r
 previous <- wb$decision(note$capsule_id)
-revision <- wb$decide(
+revision <- wb$revise_decision(
+  current_decision_id = previous$capsule_id,
   title = previous$title,
   rationale = "The marker threshold changed. Review the corrected table before excluding cells.",
   evidence = list(map = map, partition = groups, markers = updated_markers),
-  decided_by = "Example analyst",
-  supersedes = previous$capsule_id)
+  decided_by = "Example analyst")
 stopifnot(revision$capsule_id %in% wb$decisions(updated_markers)$capsule_id,
           wb$decision(previous$capsule_id)$superseded_by == revision$capsule_id)
 print(wb$decisions(include_history = TRUE))
@@ -120,8 +124,10 @@ print(wb$decisions(include_history = TRUE))
 
 The default list and handoff show current decisions. History includes
 direct predecessor and successor IDs. The old report and evidence stay
-readable. A duplicate title or stale predecessor means registration failed.
-Inspect the current record before retrying. Never report a failed write
+readable. An identical retry of a creation or revision returns the same
+capsule ID while that version is current. If a changed request conflicts
+with a current title or names a stale predecessor, inspect the current
+record before retrying. Never report a failed write
 as a completed revision. A separate comment with a unique title and
 `correction_of = note$capsule_id` leaves both entries current.
 
