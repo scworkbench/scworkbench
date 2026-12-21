@@ -13,15 +13,29 @@
   if (identical(getOption("scworkbench.native_tables"),FALSE)) return(d)
   .wb_assert(!any(vapply(table,function(x) is.list(x) || !is.null(dim(x)),logical(1))),
     "List/matrix table columns have no supported scalar round-trip contract")
-  if (
-      ncol(table)>0L && ncol(table)<=400L && !any(d$columns$types=="legacy") &&
-      !anyDuplicated(names(table)) && !anyNA(names(table)) && all(nzchar(names(table))) &&
-      isTRUE(tryCatch({
-        text <- .wb_sql_table_meta(d$columns,meta)
-        back <- jsonlite::fromJSON(text,simplifyVector=TRUE)$meta
-        identical(text,.wb_sql_table_meta(d$columns,back))
-      },error=function(e) FALSE))) d$format <- .wb_sql_table_format else
-    stop("Unsupported native table. Use plain uniquely named scalar columns (1–400) and round-trippable metadata.",call.=FALSE)
+  .wb_assert(ncol(table)>0L && ncol(table)<=400L && !anyDuplicated(names(table)) &&
+    !anyNA(names(table)) && all(nzchar(names(table))),
+    "Native tables require 1–400 uniquely named columns")
+  attributed <- d$columns$types=="legacy"
+  if (any(attributed)) {
+    # Preserve the input representation used by contract checks. The historic
+    # codec projects nonempty factors and dates to labels during publication.
+    eligible <- nrow(table)>0L && all(vapply(table[attributed],function(x)
+      is.factor(x) || identical(class(x),"Date") || identical(class(x),"json"),logical(1)))
+    fields <- paste(names(table)[attributed],collapse=", ")
+    .wb_assert(eligible && !isTRUE(getOption("scworkbench.native_tables")),
+      paste0("Unsupported native table columns (",fields,"). Convert explicitly to scalar columns."))
+    warning("Using typed JSON table storage for attributed columns (",fields,
+      "). The legacy projection does not preserve R classes or factor levels. ",
+      "Convert these columns to character for native SQLite storage.",call.=FALSE)
+    return(d)
+  }
+  .wb_assert(isTRUE(tryCatch({
+    text <- .wb_sql_table_meta(d$columns,meta)
+    back <- jsonlite::fromJSON(text,simplifyVector=TRUE)$meta
+    identical(text,.wb_sql_table_meta(d$columns,back))
+  },error=function(e) FALSE)), "Native table metadata must round-trip without changes")
+  d$format <- .wb_sql_table_format
   d
 }
 
