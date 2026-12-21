@@ -1502,6 +1502,7 @@ wb_promote_analysis <- function(bundle,
   artifact_id <- artifact_id %||% .wb_new_artifact_id(artifact_type, bundle)
   created_at <- format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z")
   storage <- .wb_table_storage(prim)
+  if (.wb_sql_table_native(prim)) storage <- .wb_sql_table_storage(storage,prim$table)
   prov_json <- .wb_prov_json(run, parent_artifacts, output_name = out_name)
   if (!is.null(storage)) {
     provenance <- jsonlite::fromJSON(prov_json, simplifyVector = FALSE)

@@ -528,7 +528,7 @@ wb_art_load <- function(bundle, artifact_id, expected_kind = NULL,
       .wb_assert(nrow(rows) >= 0, paste0("wb_art_load(): failed reading table rows for ", artifact_id))
 
       meta <- if (!is.null(info$meta_json[[1]]) && nzchar(as.character(info$meta_json[[1]]))) {
-        jsonlite::fromJSON(as.character(info$meta_json[[1]]), simplifyVector = TRUE)
+        .wb_table_read_envelope(as.character(info$meta_json[[1]]))
       } else {
         list()
       }
@@ -568,7 +568,7 @@ wb_art_load <- function(bundle, artifact_id, expected_kind = NULL,
         params = list(artifact_id)
       )
       meta <- if (!is.null(info$meta_json[[1]]) && nzchar(as.character(info$meta_json[[1]]))) {
-        jsonlite::fromJSON(as.character(info$meta_json[[1]]), simplifyVector = TRUE)
+        .wb_table_read_envelope(as.character(info$meta_json[[1]]))
       } else {
         list()
       }

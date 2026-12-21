@@ -8,6 +8,30 @@
   list(storage_format=.wb_sql_table_format,columns=storage,meta=.wb_json_sanitize(meta)),
   auto_unbox=TRUE,null="null",na="null",digits=17))
 
+# Physical labels match the historical projection. Input validation still sees
+# the original R columns and their attributed types, never integer factor codes.
+.wb_sql_table_storage <- function(storage,table) {
+  attributed <- storage$types=="legacy"
+  if (!any(attributed)) return(storage)
+  supported <- vapply(table[attributed],function(x)
+    identical(class(x),"factor") || identical(class(x),c("ordered","factor")) ||
+      identical(class(x),"Date") || (identical(class(x),"json") && is.character(x)),logical(1))
+  .wb_assert(nrow(table)>0L && all(supported),paste0("Unsupported native table columns (",
+    paste(names(table)[attributed],collapse=", "),"). Convert explicitly to scalar columns."))
+  storage$types[attributed] <- "character"
+  storage
+}
+
+# A one-element JSON array is not a scalar. Keep the ordinary simplified
+# representation only when encoding it reproduces the complete envelope.
+.wb_table_read_envelope <- function(text) {
+  envelope <- jsonlite::fromJSON(text,simplifyVector=TRUE)
+  if (is.list(envelope) && identical(envelope$storage_format,.wb_sql_table_format) &&
+      !identical(text,.wb_sql_table_meta(envelope$columns,envelope$meta)))
+    envelope$meta <- jsonlite::fromJSON(text,simplifyVector=FALSE)$meta
+  envelope
+}
+
 .wb_sql_table_declaration <- function(table,meta) {
   d <- .wb_table_storage_declaration(table)
   if (identical(getOption("scworkbench.native_tables"),FALSE)) return(d)
@@ -16,25 +40,11 @@
   .wb_assert(ncol(table)>0L && ncol(table)<=400L && !anyDuplicated(names(table)) &&
     !anyNA(names(table)) && all(nzchar(names(table))),
     "Native tables require 1–400 uniquely named columns")
-  attributed <- d$columns$types=="legacy"
-  if (any(attributed)) {
-    # Preserve the input representation used by contract checks. The historic
-    # codec projects nonempty factors and dates to labels during publication.
-    eligible <- nrow(table)>0L && all(vapply(table[attributed],function(x)
-      is.factor(x) || identical(class(x),"Date") || identical(class(x),"json"),logical(1)))
-    fields <- paste(names(table)[attributed],collapse=", ")
-    .wb_assert(eligible && !isTRUE(getOption("scworkbench.native_tables")),
-      paste0("Unsupported native table columns (",fields,"). Convert explicitly to scalar columns."))
-    warning("Using typed JSON table storage for attributed columns (",fields,
-      "). The legacy projection does not preserve R classes or factor levels. ",
-      "Convert these columns to character for native SQLite storage.",call.=FALSE)
-    return(d)
-  }
-  .wb_assert(isTRUE(tryCatch({
-    text <- .wb_sql_table_meta(d$columns,meta)
-    back <- jsonlite::fromJSON(text,simplifyVector=TRUE)$meta
-    identical(text,.wb_sql_table_meta(d$columns,back))
-  },error=function(e) FALSE)), "Native table metadata must round-trip without changes")
+  storage <- .wb_sql_table_storage(d$columns,table)
+  text <- .wb_sql_table_meta(storage,meta)
+  back <- .wb_table_read_envelope(text)$meta
+  .wb_assert(identical(text,.wb_sql_table_meta(storage,back)),
+    "Native table metadata must round-trip without changes")
   d$format <- .wb_sql_table_format
   d
 }
@@ -56,6 +66,7 @@
   names(b) <- paste0("v",seq_along(b))
   for (key in names(b)) {
     v <- b[[key]]
+    if (is.object(v)) v <- as.character(v)
     if (is.logical(v)) b[[key]] <- as.integer(v)
     if (is.character(v)) {
       .wb_assert(all(is.na(v) | validUTF8(enc2utf8(v))),"Invalid UTF-8 table text")
@@ -123,7 +134,7 @@
 }
 .wb_sql_table_finish <- function(state) paste(sprintf("%02x",as.integer(state)),collapse="")
 .wb_sql_table_content <- function(p) {
-  storage <- .wb_table_storage(p)
+  storage <- .wb_sql_table_storage(.wb_table_storage(p),p$table)
   .wb_sql_table_ddl("check",storage)
   text <- .wb_sql_table_meta(storage,p$meta)
   state <- .wb_sql_table_start(p$kind,p$table_type,p$entity_kind %||% "feature",text)

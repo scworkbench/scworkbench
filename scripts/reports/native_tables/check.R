@@ -27,14 +27,17 @@ old <- wb_prim_obs_table(data.frame(x=c(3,NA_real_)))
 legacy <- publish(old)
 options(scworkbench.native_tables=NULL)
 stopifnot(identical(wb_art_load(b,legacy)$table_storage,old$table_storage))
-notices <- character()
-projected <- withCallingHandlers(wb_prim_obs_table(data.frame(f=factor("a"))),
- warning=function(w){notices <<- c(notices,conditionMessage(w));invokeRestart("muffleWarning")})
-stopifnot(length(notices)==1L,grepl("typed JSON",notices),is.factor(projected$table$f),
- identical(projected$table_storage$format,"scworkbench.table.typed-json.v1"))
-options(scworkbench.native_tables=TRUE)
-reject(wb_prim_obs_table(data.frame(f=factor("a"))))
-options(scworkbench.native_tables=NULL)
+projected <- wb_prim_obs_table(data.frame(f=factor(c("a",NA,"b")),
+  day=as.Date(c("2024-01-01",NA,"2024-01-03"))),
+  meta=list(selected_fields=list("sample"),sources=list(list(name="input",count=2L))))
+stopifnot(is.factor(projected$table$f), internal("sql_table_native")(projected))
+proj_id <- publish(projected)
+loaded <- wb_art_load(b,proj_id)
+stopifnot(identical(loaded$table$f,as.character(projected$table$f)),
+  identical(loaded$table$day,as.character(projected$table$day)),
+  identical(loaded$meta,projected$meta),
+  identical(internal("sql_table_content")(loaded),internal("sql_table_content")(projected)))
+reject(wb_prim_obs_table(data.frame(f=I(list(1,2)))))
 p <- wb_prim_feature_table(x,meta=list(label="β"))
 stopifnot(internal("sql_table_native")(p))
 id <- publish(p)
