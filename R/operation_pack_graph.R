@@ -284,6 +284,7 @@
       .wb_graph_require(component %in% .wb_graph_components(), "GRAPH_PART_ORDER_INVALID", "Unknown graph component.")
       .wb_graph_rows_validate(component, rows, staged$budgets$partition_bytes)
       .wb_graph_append(staged, component, rows)
+      .wb_progress_units(paste("staged graph", component), staged$counts[[component]])
       invisible(NULL)
     }, finish = function() {
       .wb_graph_require(!finished && !state$used, "GRAPH_WRITER_RETIRED", "Graph writer finished.")

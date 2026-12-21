@@ -5,7 +5,11 @@
 ## 1. Is another process working?
 
 For long operations scwbClient 0.2.4 prints the operation, phase and elapsed
-time to standard error every 30 seconds. Retention reports publication time.
+time to standard error every 30 seconds. Graph steps report measured rows or bytes. Retention also
+counts runs processed, including dependencies. These counters describe
+individual steps. Wait for the receipt before treating results as committed.
+If a counter repeats with the same timestamp, the worker is alive but has
+reported no new units.
 Use `scwb_open(path, interval = 10)` to change the interval or `progress = FALSE`
 to disable the observer. An unchanged phase during training gives no estimate
 of the remaining epochs. If your launcher buffers output, check status separately.
@@ -21,7 +25,16 @@ Check `owner_status`, `phase`, `elapsed_seconds` and `last_activity`. A live ope
 
 Match the operation and session to the job you launched. For a live operation use `scwbClient::scwb_wait(path, session_id = id, timeout = 600)` with the reported ID. A timeout, WAL file, lock warning or unknown remote owner leaves the outcome unresolved. Leave the locks alone. Check the original process and logs. A missing operation marker alone cannot establish that a result was saved.
 
-If a read-only open reports unresolved WAL sidecars, leave the sidecars
+To export committed results while another process computes, use
+`scwbClient::scwb_open(path, read_only = TRUE)` on local Linux storage
+with the same updated core in each process. SQLite may create or use WAL
+and SHM files. An exclusive publication blocks new readers. Retry once
+it finishes. Close readers promptly to avoid delaying publication.
+The equivalent core call is `wb_open_bundle(path, read_only = TRUE, immutable = FALSE)`.
+
+Use `scwbClient::scwb_open(path, read_only = TRUE, immutable = TRUE)` for
+a finalized recipient copy that will not change. If a recipient open
+reports unresolved WAL sidecars, leave the sidecars
 in place. Once all writers have finished, close other connections. On a
 complete writable copy open a core bundle handle `b`, check
 `scworkbench::wb_finalize_recipient_bundle(b)$ready` and close it with

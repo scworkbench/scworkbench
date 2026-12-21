@@ -222,6 +222,8 @@
       }
     }
     observations <- .wb_graph_observe_part(observations, part)
+    .wb_progress_units(paste("read graph", part$component), observations[[part$component]]$rows,
+      if (is.list(expected) && is.list(expected$component_counts)) expected$component_counts[[part$component]])
   }
   .wb_graph_require(!first, "GRAPH_READER_INCOMPLETE", "Missing graph header.")
   if (isTRUE(.immutable_seal) && !restored) {
@@ -309,6 +311,7 @@
     .wb_graph_partition_validate(part, budgets)
     writeBin(charToRaw(paste0(.wb_graph_partition_encode(part), "\n")), output)
     observations <<- .wb_graph_observe_part(observations, part)
+    .wb_progress_units(paste("wrote graph", part$component), observations[[part$component]]$rows)
   }
   mode <- DBI::dbGetQuery(con, "SELECT direction_mode FROM artifact_graph_meta WHERE artifact_id=?;",
     params = list(artifact_id))$direction_mode[[1]]

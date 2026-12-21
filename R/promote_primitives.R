@@ -534,6 +534,7 @@ wb_promote_analysis <- function(bundle,
 
   rows <- list()
   row_i <- 0L
+  processed <- 0L
 
   for (rid in topo) {
     run <- runs[[rid]]
@@ -652,7 +653,8 @@ wb_promote_analysis <- function(bundle,
         output=out_name,artifact_id=NA_character_,status="ok",error=NA_character_,
         stringsAsFactors=FALSE)
     }
-
+    processed <- processed + 1L
+    .wb_progress_units("processed for retention", processed, length(topo), "runs")
   }
 
   promoted_df <- do.call(rbind, rows)

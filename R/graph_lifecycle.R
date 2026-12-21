@@ -237,6 +237,7 @@ wb_art_graph_slice <- function(bundle, artifact_id, component, offset = "0", lim
       rows$artifact_id <- artifact_id; rows$component <- component
       rows$row_ordinal <- bit64::as.integer64(rows$row_ordinal)
       DBI::dbAppendTable(bundle$con, "artifact_graph_rows", rows)
+      .wb_progress_units("copied graph records", published_records_bytes, unit = "bytes")
       .wb_graph_disk_admit(bundle$con, stage$budgets, baseline)
       .wb_promotion_transaction_fault("graph_component_rows", component = component)
     }, page = stage$budgets$partition_rows, bytes = stage$budgets$partition_bytes)
