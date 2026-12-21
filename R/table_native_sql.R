@@ -126,7 +126,7 @@
   invisible(TRUE)
 }
 
-.wb_sql_table_scan <- function(con,id,load=FALSE) {
+.wb_sql_table_scan <- function(con,id,load=FALSE,observe_only=FALSE) {
   h <- DBI::dbGetQuery(con,paste0("SELECT a.type,a.provenance_json,t.table_type,t.entity_kind,t.meta_json ",
     "FROM artifacts a JOIN artifact_tables t ON t.artifact_id=a.artifact_id WHERE a.artifact_id=?"),params=list(id))
   .wb_assert(nrow(h)==1L,"Missing SQL table header")
@@ -178,6 +178,8 @@
     state <- .wb_sql_table_step(state,b)
   }
   observed <- .wb_sql_table_finish(state)
+  # Audit callers need the observed hash to distinguish corruption from missing data.
+  if (!load && isTRUE(observe_only)) return(observed)
   .wb_assert(identical(observed,prov$table_sql_sha256),"SQL table content mismatch")
   if (!load) return(observed)
   x <- do.call(rbind,pieces)

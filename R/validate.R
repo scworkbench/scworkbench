@@ -437,7 +437,7 @@ wb_bundle_validation_report <- function(bundle_dir,
   stored_table_actual_identity <- function(id) {
     complete <- FALSE
     on.exit(if (!complete) table_observations <<- list(), add = TRUE)
-    actual <- function() list(content_sha256 = .wb_prov_stored_table_content_sha256(con, id),
+    actual <- function() list(content_sha256 = .wb_prov_stored_table_content_sha256(con, id, observe_only = TRUE),
       content_identity_scheme = .wb_table_stored_identity_scheme(con, id))
     key <- function() {
       tryCatch({

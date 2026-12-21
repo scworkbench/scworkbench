@@ -518,13 +518,13 @@
   state
 }
 
-.wb_prov_stored_table_content_sha256 <- function(con, artifact_id, chunk_size = 1000L) {
+.wb_prov_stored_table_content_sha256 <- function(con, artifact_id, chunk_size = 1000L, observe_only = FALSE) {
   info <- DBI::dbGetQuery(con, "SELECT a.type, t.table_type, t.entity_kind, t.meta_json FROM artifacts a JOIN artifact_tables t ON t.artifact_id=a.artifact_id WHERE a.artifact_id=?;", params=list(artifact_id))
   .wb_assert(nrow(info)==1L, paste0("Missing stored table artifact identity header: ",artifact_id))
   meta_text <- as.character(info$meta_json[1] %||% "{}")[1]
   meta <- if (!is.na(meta_text) && nzchar(meta_text)) jsonlite::fromJSON(meta_text,simplifyVector=TRUE) else list()
   if (is.list(meta) && identical(meta$storage_format,.wb_sql_table_format) &&
-      .wb_table_artifact_is_typed(con,artifact_id)) return(.wb_sql_table_scan(con,artifact_id))
+      .wb_table_artifact_is_typed(con,artifact_id)) return(.wb_sql_table_scan(con,artifact_id,observe_only=observe_only))
   decoded <- .wb_table_decode_meta(meta, .wb_table_artifact_is_typed(con, artifact_id))
   storage <- decoded$storage
   meta <- decoded$meta
