@@ -41,6 +41,22 @@
   .deep_validation_codes(path, level = level)
 }
 
+.deep_validation_alter_table <- function(path) {
+  con <- DBI::dbConnect(RSQLite::SQLite(),file.path(path,"db","app.sqlite"))
+  on.exit(DBI::dbDisconnect(con))
+  # The reference terminal writes a text key in column one. Preserve a valid
+  # scalar representation so validation must detect a content hash mismatch.
+  id <- DBI::dbGetQuery(con,"SELECT artifact_id FROM artifact_tables WHERE table_type='synthetic_pair_detail'")$artifact_id
+  stopifnot(length(id)==1L)
+  t <- scworkbench:::.wb_sql_table_name(id)
+  affected <- if (DBI::dbExistsTable(con,t)) {
+    DBI::dbExecute(con,paste0("UPDATE ",t," SET v1=v1 || '_changed' WHERE ord=1 AND v1 IS NOT NULL"))
+  } else DBI::dbExecute(con,
+    "UPDATE artifact_table_rows SET row_json=json_set(row_json,'$.corruption_marker','changed') WHERE artifact_id=? AND row_idx=1",
+    params=list(id))
+  stopifnot(affected==1L)
+}
+
 test_deep_bundle_integrity_validation_contract <- function() {
   contract_test_activate_core_conformance_pack()
   root <- tempfile("scwb_deep_validation_")
@@ -178,11 +194,7 @@ test_deep_bundle_integrity_validation_contract <- function() {
   stopifnot(isFALSE(altered_model_report$path_contract$unsafe_payloads_loaded))
   stopifnot(!"MODEL_PAYLOAD_UNREADABLE" %in% altered_model_report$diagnostics$code)
 
-  altered_artifact <- .deep_validation_mutant(base, root, "altered_artifact", function(p) {
-    con <- DBI::dbConnect(RSQLite::SQLite(), file.path(p,"db","app.sqlite")); row <- DBI::dbGetQuery(con,"SELECT artifact_id,row_json FROM artifact_table_rows LIMIT 1;")
-    x <- jsonlite::fromJSON(row$row_json[1],simplifyVector=FALSE); x$corruption_marker <- "changed"
-    DBI::dbExecute(con,"UPDATE artifact_table_rows SET row_json=? WHERE artifact_id=? AND row_idx=1;",params=list(jsonlite::toJSON(x,auto_unbox=TRUE,null="null"),row$artifact_id[1])); DBI::dbDisconnect(con)
-  })
+  altered_artifact <- .deep_validation_mutant(base, root, "altered_artifact", .deep_validation_alter_table)
   expect("ARTIFACT_CONTENT_IDENTITY_MISMATCH", altered_artifact)
   missing_artifact <- .deep_validation_mutant(base, root, "missing_artifact", function(p) {
     .deep_validation_db(p,"DELETE FROM artifact_tables WHERE artifact_id=(SELECT artifact_id FROM artifacts WHERE type IN ('feature_table','obs_table') LIMIT 1);")
@@ -429,12 +441,7 @@ test_deep_bundle_integrity_validation_closure_contract <- function() {
   })
   expect("MODEL_CONTENT_IDENTITY_MISMATCH", changed_model)
 
-  changed_artifact <- run_mutant("valid_artifact_tamper", function(path) {
-    con <- DBI::dbConnect(RSQLite::SQLite(), file.path(path, "db", "app.sqlite")); on.exit(DBI::dbDisconnect(con), add = TRUE)
-    row <- DBI::dbGetQuery(con, "SELECT artifact_id,row_json FROM artifact_table_rows LIMIT 1;")
-    value <- jsonlite::fromJSON(row$row_json[1], simplifyVector = FALSE); value$valid_tamper <- TRUE
-    DBI::dbExecute(con, "UPDATE artifact_table_rows SET row_json=? WHERE artifact_id=? AND row_idx=1;", params = list(jsonlite::toJSON(value, auto_unbox = TRUE, null = "null"), row$artifact_id[1]))
-  })
+  changed_artifact <- run_mutant("valid_artifact_tamper", .deep_validation_alter_table)
   expect("ARTIFACT_CONTENT_IDENTITY_MISMATCH", changed_artifact)
 
   wal_path <- file.path(root, "active_wal.bundle")

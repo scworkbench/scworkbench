@@ -36,6 +36,15 @@
     substring(files, nchar(root) + 2L))
 }
 
+.rr_corrupt_rows <- function(con, id) {
+  t <- .wb_sql_table_name(id)
+  affected <- if (DBI::dbExistsTable(con,t)) {
+    # Break the native contiguous ordinal contract without removing the table.
+    DBI::dbExecute(con,paste0("UPDATE ",t," SET ord=0 WHERE ord=1"))
+  } else DBI::dbExecute(con, "UPDATE artifact_table_rows SET row_json='{' WHERE artifact_id=? AND row_idx=1", params=list(id))
+  stopifnot(affected==1L)
+}
+
 test_completed_retirement_repeated_recovery_contract <- function() {
   f <- .rr_fixture(3L); b <- f$bundle
   on.exit({try(wb_close_bundle(b), silent = TRUE); unlink(f$root, recursive = TRUE)}, add = TRUE)
@@ -112,7 +121,7 @@ test_pending_retirement_fault_retry_and_corruption_contract <- function() {
   # recipient audit still reject corrupted payloads without mutating them.
   f <- .rr_fixture(); roots <- c(roots, f$root); b <- f$bundle
   id <- setdiff(wb_art_list(b)$artifact_id, "ground")[[1L]]
-  DBI::dbExecute(b$con, "UPDATE artifact_table_rows SET row_json='{' WHERE artifact_id=?;", params = list(id))
+  .rr_corrupt_rows(b$con,id)
   wb_close_bundle(b); before <- .rr_files(f$root)
   reopened <- wb_open_bundle(f$root)
   .rr_error(wb_art_load(reopened,id));wb_close_bundle(reopened)
@@ -143,7 +152,7 @@ test_staged_missing_artifact_fallback_authority_contract <- function() {
     list(a = wb_ref_artifact("early", "source_table"))))
   stopifnot(identical(class(direct), class(resolved)),
     identical(conditionMessage(direct), conditionMessage(resolved)))
-  DBI::dbExecute(staged$bundle$con, "UPDATE artifact_table_rows SET row_json='{' WHERE artifact_id='early';")
+  .rr_corrupt_rows(staged$bundle$con,"early")
   direct <- .rr_error(wb_art_load(staged$bundle, "early"))
   resolved <- .rr_error(.wb_resolve_input(staged$bundle, s, "a", "obs_table",
     list(a = wb_ref_artifact("early", "source_table"))))

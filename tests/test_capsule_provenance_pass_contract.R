@@ -27,17 +27,25 @@ test_capsule_provenance_pass_contract <- function() {
     identical(row$content_identity_scheme,before$content_identity_scheme),
     identical(row$observed_identity,before$observed))
   # The next invocation must observe committed and current-connection writes.
-  original <- DBI::dbGetQuery(b$con,"SELECT row_json FROM artifact_table_rows WHERE artifact_id='ground' AND row_idx=(SELECT MIN(row_idx) FROM artifact_table_rows WHERE artifact_id='ground');")$row_json
+  t <- .wb_sql_table_name("ground")
+  native <- DBI::dbExistsTable(b$con,t)
+  select <- if (native) paste0("SELECT v2 FROM ",t," WHERE ord=1") else
+    "SELECT row_json FROM artifact_table_rows WHERE artifact_id='ground' ORDER BY row_idx LIMIT 1"
+  original <- DBI::dbGetQuery(b$con,select)[[1L]]
   stopifnot(length(original)==1L)
+  mutate <- function(con, value=if(native) 9 else '{"id":"a","value":9}') {
+    sql <- if (native) paste0("UPDATE ",t," SET v2=? WHERE ord=1") else
+      "UPDATE artifact_table_rows SET row_json=? WHERE artifact_id='ground' AND row_idx=1"
+    stopifnot(DBI::dbExecute(con,sql,params=list(value))==1L)
+  }
   for (transaction in c(FALSE,TRUE)) {
     if (transaction) DBI::dbBegin(b$con)
-    DBI::dbExecute(b$con,"UPDATE artifact_table_rows SET row_json=? WHERE artifact_id='ground' AND row_idx=(SELECT MIN(row_idx) FROM artifact_table_rows WHERE artifact_id='ground');",
-      params=list('{"id":"a","value":9}'))
+    mutate(b$con)
     err <- .cp_error(.wb_capsule_inputs_prepare(b,refs[1:2]))
     stopifnot(grepl("CAPSULE_INPUT_CORRUPT",conditionMessage(err),fixed=TRUE))
     if (transaction) {
       stopifnot(RSQLite::sqliteIsTransacting(b$con)); DBI::dbRollback(b$con)
-    } else DBI::dbExecute(b$con,"UPDATE artifact_table_rows SET row_json=? WHERE artifact_id='ground' AND row_idx=(SELECT MIN(row_idx) FROM artifact_table_rows WHERE artifact_id='ground');",params=list(original))
+    } else mutate(b$con,original)
     stopifnot(identical(.wb_capsule_inputs_prepare(b,refs[1L])[[1L]]$content_sha256,before$content_sha256))
   }
   DBI::dbBegin(b$con)
@@ -52,10 +60,10 @@ test_capsule_provenance_pass_contract <- function() {
   .cp_error(.wb_capsule_inputs_prepare(b,list(absent=wb_ref_entity("artifact","absent"))))
   # No graph survives a pass, even when writes occur through a second handle.
   other <- DBI::dbConnect(RSQLite::SQLite(),file.path(b$dir,b$manifest$storage$sqlite$path))
-  DBI::dbExecute(other,"UPDATE artifact_table_rows SET row_json=? WHERE artifact_id='ground' AND row_idx=(SELECT MIN(row_idx) FROM artifact_table_rows WHERE artifact_id='ground');",params=list('{"id":"a","value":9}'))
+  mutate(other)
   DBI::dbDisconnect(other)
   .cp_error(.wb_capsule_inputs_prepare(b,refs[1L]))
-  DBI::dbExecute(b$con,"UPDATE artifact_table_rows SET row_json=? WHERE artifact_id='ground' AND row_idx=(SELECT MIN(row_idx) FROM artifact_table_rows WHERE artifact_id='ground');",params=list(original))
+  mutate(b$con,original)
   stopifnot(identical(.wb_capsule_inputs_prepare(b,refs[1L])[[1L]]$content_sha256,before$content_sha256))
   # Mutation during a pass cannot publish mixed-state observations.
   done <- FALSE
@@ -109,6 +117,20 @@ test_capsule_source_file_changes_contract <- function() {
   list(bundle=b,id=ids[[1L]])
 }
 
+# Mutate the physical rows actually consumed by the getter. A successful
+# SQL statement against an empty compatibility table is not a fault injection.
+.cp_alter_row <- function(con,id,remove=FALSE) {
+  t <- .wb_sql_table_name(id)
+  affected <- if (DBI::dbExistsTable(con,t)) {
+    action <- if (remove) paste0("DELETE FROM ",t) else paste0("UPDATE ",t," SET v1=NULL")
+    DBI::dbExecute(con,paste0(action," WHERE ord=1"))
+  } else {
+    action <- if (remove) "DELETE FROM artifact_table_rows" else "UPDATE artifact_table_rows SET row_json='{}'"
+    DBI::dbExecute(con,paste0(action," WHERE artifact_id=? AND row_idx=1"),params=list(id))
+  }
+  stopifnot(affected==1L)
+}
+
 test_recovery_stored_table_identity_contract <- function() {
   f <- .cp_published_fixture(); b <- f$bundle; id <- f$id
   on.exit({try(wb_close_bundle(b),silent=TRUE);unlink(b$dir,recursive=TRUE)},add=TRUE)
@@ -119,7 +141,7 @@ test_recovery_stored_table_identity_contract <- function() {
   producer <- .wb_certificate_producer(b$con,"artifact",id)
   published <- .wb_pack_published_primitive(b,producer$run_id,producer$output$output_name)
   stopifnot(isTRUE(published$published),identical(published$value,value))
-  DBI::dbExecute(b$con,"UPDATE artifact_table_rows SET row_json='{}' WHERE artifact_id=? AND row_idx=(SELECT MIN(row_idx) FROM artifact_table_rows WHERE artifact_id=?);",params=list(id,id))
+  .cp_alter_row(b$con,id)
   .cp_error(.wb_pack_published_primitive(b,producer$run_id,producer$output$output_name))
   TRUE
 }
@@ -134,15 +156,21 @@ test_recovery_table_payload_claims_contract <- function() {
       check <- function() .wb_pack_published_primitive(b,producer$run_id,producer$output$output_name)
       stopifnot(isTRUE(check()$published))
       DBI::dbBegin(b$con)
-      if (fault=="row") DBI::dbExecute(b$con,"UPDATE artifact_table_rows SET row_json='{}' WHERE artifact_id=? AND row_idx=(SELECT MIN(row_idx) FROM artifact_table_rows WHERE artifact_id=?);",params=list(id,id))
+      if (fault=="row") .cp_alter_row(b$con,id)
       if (fault=="header") DBI::dbExecute(b$con,"UPDATE artifact_tables SET table_type='changed' WHERE artifact_id=?;",params=list(id))
       if (fault=="meta") DBI::dbExecute(b$con,"UPDATE artifact_tables SET meta_json=json_set(meta_json,'$.repair_corruption','changed') WHERE artifact_id=?;",params=list(id))
-      if (fault=="order") {
+      if (fault=="order" && DBI::dbExistsTable(b$con,.wb_sql_table_name(id))) {
+        t <- .wb_sql_table_name(id)
+        n <- DBI::dbGetQuery(b$con,paste0("SELECT COUNT(*) FROM ",t))[[1L]]
+        stopifnot(n>1L,
+          DBI::dbExecute(b$con,paste0("UPDATE ",t," SET ord=-ord"))==n,
+          DBI::dbExecute(b$con,paste0("UPDATE ",t," SET ord=?+ord"),params=list(n+1L))==n)
+      } else if (fault=="order") {
         idx <- DBI::dbGetQuery(b$con,"SELECT MIN(row_idx)+MAX(row_idx) n FROM artifact_table_rows WHERE artifact_id=?;",params=list(id))$n
         DBI::dbExecute(b$con,"UPDATE artifact_table_rows SET row_idx=row_idx+1000 WHERE artifact_id=?;",params=list(id))
         DBI::dbExecute(b$con,"UPDATE artifact_table_rows SET row_idx=?-row_idx WHERE artifact_id=?;",params=list(idx+1000L,id))
       }
-      if (fault=="missing") DBI::dbExecute(b$con,"DELETE FROM artifact_table_rows WHERE artifact_id=? AND row_idx=(SELECT MIN(row_idx) FROM artifact_table_rows WHERE artifact_id=?);",params=list(id,id))
+      if (fault=="missing") .cp_alter_row(b$con,id,remove=TRUE)
       actual <- tryCatch(.wb_prov_stored_table_content_sha256(b$con,id),error=identity)
       stopifnot(inherits(actual,"error") || !identical(actual,expected))
       # Published authority intentionally reads committed state. The direct
@@ -202,10 +230,10 @@ test_capsule_validation_shared_pass_contract <- function() {
     diagnostics
   }
   stopifnot(!length(validate()),counts$cert==10L)
-  original <- DBI::dbGetQuery(b$con,"SELECT row_json FROM artifact_table_rows WHERE artifact_id='changed' ORDER BY row_idx LIMIT 1;")$row_json
+
   .wb_entity_lifecycle_upsert(b$con,"artifact","retracted")
   DBI::dbBegin(b$con)
-  DBI::dbExecute(b$con,"UPDATE artifact_table_rows SET row_json='{}' WHERE artifact_id='changed' AND row_idx=(SELECT MIN(row_idx) FROM artifact_table_rows WHERE artifact_id='changed');")
+  .cp_alter_row(b$con,"changed")
   DBI::dbExecute(b$con,"UPDATE analysis_capsule_inputs SET entity_id='absent_now' WHERE input_name='absent';")
   DBI::dbExecute(b$con,"UPDATE entity_lifecycle SET lifecycle_state='retracted' WHERE entity_kind='artifact' AND entity_id='retracted';")
   diagnostics <- validate()

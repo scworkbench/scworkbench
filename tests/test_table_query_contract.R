@@ -42,7 +42,13 @@ test_table_query_accepted_names_fresh_reopen_contract <- function() {
   table <- as.data.frame(setNames(rep(list(c("x","y","x")),length(names)),names),check.names=FALSE)
   id <- .table_query_publish(b,table)
   empty <- .table_query_publish(b,table[0,])
-  bytes <- DBI::dbGetQuery(b$con,"SELECT row_json FROM artifact_table_rows WHERE artifact_id=? ORDER BY row_idx",params=list(id))
+  physical_rows <- function(b) {
+    t <- scworkbench:::.wb_sql_table_name(id)
+    if (DBI::dbExistsTable(b$con,t)) DBI::dbGetQuery(b$con,paste0("SELECT * FROM ",t," ORDER BY ord"))
+    else DBI::dbGetQuery(b$con,"SELECT row_json FROM artifact_table_rows WHERE artifact_id=? ORDER BY row_idx",params=list(id))
+  }
+  bytes <- physical_rows(b)
+  stopifnot(nrow(bytes)==nrow(table))
   check <- function(b) {
     stopifnot(identical(wb_art_load(b,id)$table,table))
     for (nm in names) {
@@ -53,7 +59,7 @@ test_table_query_accepted_names_fresh_reopen_contract <- function() {
     }
     for (nm in list(character(),c("ordinary","a.b"),NA_character_,1L,"", "unknown"))
       stopifnot(inherits(try(wb_art_table_distinct(b,id,nm),silent=TRUE),"try-error"))
-    stopifnot(identical(bytes,DBI::dbGetQuery(b$con,"SELECT row_json FROM artifact_table_rows WHERE artifact_id=? ORDER BY row_idx",params=list(id))))
+    stopifnot(identical(bytes,physical_rows(b)))
   }
   check(b); stopifnot(wb_finalize_recipient_bundle(b)$ready);wb_close_bundle(b)
   # A separate process loads the installed package and queries every accepted name.

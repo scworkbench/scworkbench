@@ -31,7 +31,8 @@ test_source_table_admission_storage_conflict_atomicity_contract <- function(root
     length(wb_cells(b)) == 0L, nrow(wb_matrices(b)) == 0L,
     wb_entity_certificate(b, 'artifact', a$artifact_id)$identity$verification_status == 'content_verified',
     wb_target_reproduction_plan(b, 'artifact:design_a')$status == 'source_state')
-  state <- function() lapply(c('artifacts','artifact_table_rows','prov_heads','prov_runs','prov_run_outputs','prov_source_inputs'),
+  state <- function() lapply(c('artifacts','artifact_table_rows',
+    sort(grep('^scwb_tab_[a-f0-9]{64}$',DBI::dbListTables(b$con),value=TRUE)),'prov_heads','prov_runs','prov_run_outputs','prov_source_inputs'),
     function(t) DBI::dbGetQuery(b$con, paste0('SELECT * FROM ', t)))
   before <- state(); manifest <- readBin(file.path(b$dir,'manifest.json'), 'raw', file.info(file.path(b$dir,'manifest.json'))$size)
   stopifnot(identical(wb_import_table(b, prim, 'design_a', source, 'id', 'reuse'), a), identical(state(), before), identical(manifest, readBin(file.path(b$dir,'manifest.json'),'raw',file.info(file.path(b$dir,'manifest.json'))$size)))
@@ -196,11 +197,14 @@ test_source_table_admission_local_file_manifest_recovery_contract <- function(ro
   .source_table_error(wb_import_table(b,table,'local_table',source,'id'),'injected manifest publication failure')
   # Existing ingestion semantics: SQL committed, manifest publication failed.
   stopifnot(identical(before,manifest()),identical(wb_art_load(b,'local_table')$table,table$table))
-  rows<-DBI::dbGetQuery(b$con,'SELECT * FROM artifact_table_rows')
+  physical_rows <- function() DBI::dbGetQuery(b$con,paste0('SELECT * FROM ',
+    scworkbench:::.wb_sql_table_name('local_table'),' ORDER BY ord'))
+  rows<-physical_rows()
+  stopifnot(nrow(rows)==1L)
   heads<-wb_prov_list_heads(b)
   options(scworkbench.manifest_test_hook=old)
   ref<-wb_import_table(b,table,'local_table',source,'id','reuse')
-  stopifnot(identical(rows,DBI::dbGetQuery(b$con,'SELECT * FROM artifact_table_rows')),
+  stopifnot(identical(rows,physical_rows()),
     identical(heads,wb_prov_list_heads(b)),!identical(before,manifest()))
   declared<-wb_prov_source_inputs(b)
   stopifnot(all(is.na(declared$accession)),all(declared$checksum_value==wb_source_sha256(path)),
