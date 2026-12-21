@@ -19,6 +19,11 @@ without activating the pack or executing tutorial code. A walkthrough
 supplements the method record and runnable example. Keep machine-readable
 requirements in the contract.
 
+For a short caution in the compact guide, place a single Markdown line
+beginning with `> Tip: ` within the first five lines of the walkthrough.
+The client prints the first such line as text. Accepted parameter choices
+come directly from the contract.
+
 ## Write for a first analysis
 
 In your pack’s [operation declaration](templates/current-R/inst/scworkbench/operation-pack.json), describe the question the operation
