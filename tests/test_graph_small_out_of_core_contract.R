@@ -1,5 +1,6 @@
 # Small fixtures force bounded storage infrastructure; large physical stress is deferred.
 test_graph_small_forced_out_of_core_public_lifecycle_contract <- function() {
+  source("tests/fixtures/graph_fault_support.R", local = TRUE)
   registry <- scworkbench:::.wb_operation_pack_registry
   registry_preimage <- as.list(registry, all.names = TRUE)
   namespaces_preimage <- loadedNamespaces()
@@ -226,8 +227,8 @@ test_graph_small_forced_out_of_core_public_lifecycle_contract <- function() {
     failed <- tryCatch(wb_session_promote_current(bundle, emitted$session, outputs = "result"), error = identity)
     options(scworkbench.promotion_transaction_test_hook = NULL)
     assert_restored()
-    stopifnot(inherits(failed, "error"), grepl(paste0("small-promotion-fault-", boundary), conditionMessage(failed), fixed = TRUE),
-      identical(baseline, counts()), identical(filenames, list.files(bundle$dir, recursive = TRUE, all.files = TRUE, no.. = TRUE)),
+    graph_expect_fault(failed, paste0("small-promotion-fault-", boundary))
+    stopifnot(identical(baseline, counts()), identical(filenames, list.files(bundle$dir, recursive = TRUE, all.files = TRUE, no.. = TRUE)),
       file.exists(retained_stage$path), !any(file.exists(setdiff(paths, retained_stage$path))))
   }
   promotion <- wb_session_promote_current(bundle, emitted$session, outputs = "result")
@@ -247,8 +248,8 @@ test_graph_small_forced_out_of_core_public_lifecycle_contract <- function() {
     failed <- tryCatch(wb_session_run_op(wb_session_new(), bundle, "graphsmallfixture::copy_small", inputs = read_inputs), error = identity)
     options(scworkbench.operation_pack_v2_test_hook = NULL)
     assert_restored()
-    stopifnot(inherits(failed, "error"), grepl(paste0("small-execution-fault-", boundary), conditionMessage(failed), fixed = TRUE),
-      identical(before, graph_small_fingerprint(bundle$dir)),
+    graph_expect_fault(failed, paste0("small-execution-fault-", boundary))
+    stopifnot(identical(before, graph_small_fingerprint(bundle$dir)),
       identical(scratch, sort(list.dirs(scworkbench:::.wb_session_stage_root(), recursive = FALSE))), !any(file.exists(paths)))
   }
   before <- graph_small_fingerprint(bundle$dir)

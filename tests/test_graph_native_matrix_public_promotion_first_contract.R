@@ -1,4 +1,5 @@
 test_graph_native_matrix_public_promotion_first_lifecycle_contract <- function() {
+  source("tests/fixtures/graph_fault_support.R", local = TRUE)
   source("tests/fixtures/current_pack_support.R", local = TRUE)
   wb_operation_pack_load("scwbReplacementTest",
     lib.loc = .current_pack_library("current-replacement", "scwbReplacementTest"))
@@ -89,8 +90,8 @@ test_graph_native_matrix_public_promotion_first_lifecycle_contract <- function()
     on.exit(options(promotion_hook),add=TRUE)
     failed <- tryCatch(wb_session_promote_current(bundle,bound$session,outputs="result"),error=identity)
     options(promotion_hook)
-    stopifnot(inherits(failed,"error"),grepl(paste0("native-graph-promotion-fault-",boundary),conditionMessage(failed),fixed=TRUE),
-      identical(before,counts()),identical(before_payloads,list.files(root,recursive=TRUE,all.files=TRUE,no..=TRUE)))
+    graph_expect_fault(failed, paste0("native-graph-promotion-fault-", boundary))
+    stopifnot(identical(before,counts()),identical(before_payloads,list.files(root,recursive=TRUE,all.files=TRUE,no..=TRUE)))
   }
   # Change the actual durable source after issuance; an unchanged cloned input
   # and correctly hashed request cannot bypass independent source revalidation.
@@ -125,8 +126,8 @@ test_graph_native_matrix_public_promotion_first_lifecycle_contract <- function()
     failed <- tryCatch(wb_session_run_op(wb_session_new(),bundle,
       "ordinaryopenfixture::matrix_to_bound_graph",inputs=list(matrix="RNA_log",cell_set="set:selected",min_cells=1L)),error=identity)
     options(execution_hook)
-    stopifnot(inherits(failed,"error"),grepl(paste0("native-graph-execution-fault-",boundary),conditionMessage(failed),fixed=TRUE),
-      identical(before,counts()),identical(private_before,sort(list.dirs(scworkbench:::.wb_session_stage_root(),recursive=FALSE))))
+    graph_expect_fault(failed, paste0("native-graph-execution-fault-", boundary))
+    stopifnot(identical(before,counts()),identical(private_before,sort(list.dirs(scworkbench:::.wb_session_stage_root(),recursive=FALSE))))
   }
   promoted <- wb_session_promote_current(bundle, bound$session, outputs = "result")
   id <- promoted$promoted$artifact_id[promoted$promoted$output == "result"][[1L]]

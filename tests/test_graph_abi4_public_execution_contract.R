@@ -1,4 +1,5 @@
 test_graph_abi4_public_r_execution_contract <- function() {
+  source("tests/fixtures/graph_fault_support.R", local = TRUE)
   root <- tempfile("graph_public_bundle_")
   bundle <- run <- next_run <- bound <- NULL
   on.exit({
@@ -47,9 +48,8 @@ test_graph_abi4_public_r_execution_contract <- function() {
     on.exit(options(old_hook), add = TRUE)
     failed <- tryCatch(wb_session_promote_current(bundle, bound$session, outputs = "result"), error = identity)
     options(old_hook)
-    stopifnot(inherits(failed, "error"),
-      grepl(paste0("graph-public-promotion-fault-", boundary), conditionMessage(failed), fixed = TRUE),
-      identical(counts(), before),
+    graph_expect_fault(failed, paste0("graph-public-promotion-fault-", boundary))
+    stopifnot(identical(counts(), before),
       identical(list.files(root, recursive = TRUE, all.files = TRUE, no.. = TRUE), before_payloads))
   }
   promoted_bound <- wb_session_promote_current(bundle, bound$session, outputs = "result")
@@ -72,9 +72,8 @@ test_graph_abi4_public_r_execution_contract <- function() {
       "ordinaryopenfixture::graph_and_cell_metadata", inputs = list(source = wb_ref_artifact(id, "result"),
         metadata = wb_ref_artifact(metadata_id, "vector"), min_cells = 1L)), error = identity)
     options(hook)
-    stopifnot(inherits(failed, "error"),
-      grepl(paste0("graph-execution-fault-", boundary), conditionMessage(failed), fixed = TRUE),
-      identical(counts(), baseline),
+    graph_expect_fault(failed, paste0("graph-execution-fault-", boundary))
+    stopifnot(identical(counts(), baseline),
       identical(list.files(root, recursive = TRUE, all.files = TRUE, no.. = TRUE), payloads),
       identical(list.dirs(scworkbench:::.wb_session_stage_root(), recursive = FALSE), scratch_before))
   }
