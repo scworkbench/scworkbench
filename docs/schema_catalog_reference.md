@@ -103,6 +103,11 @@ Every identifier-bearing child relationship in the 59-table durable schema is cl
 | `artifact_curves_2d` | `lineage_id` | `external or local namespace` | `symbolic_or_external` | artifact-local lineage identity |
 | `artifact_graph_meta` | `artifact_id` | `artifacts(artifact_id)` | `sqlite_foreign_key` | Exact central FK signature; DEFERRABLE INITIALLY DEFERRED |
 | `artifact_graph_rows` | `artifact_id` | `artifact_graph_meta(artifact_id)` | `sqlite_foreign_key` | Exact central FK signature; DEFERRABLE INITIALLY DEFERRED |
+| `artifact_graph_rows` | `axis_id` | `axis member of the authenticated binding source` | `application_validated` | GRAPH_SOURCE_AUTHORITY_INVALID at promotion and source inspection |
+| `artifact_graph_rows` | `binding_id` | `bindings in the same graph referenced by mappings` | `application_validated` | GRAPH_BINDINGS_INVALID |
+| `artifact_graph_rows` | `edge_id` | `edges in the same graph referenced by incidences` | `application_validated` | GRAPH_INCIDENCE_DANGLING |
+| `artifact_graph_rows` | `incidence_id` | `external or local namespace` | `symbolic_or_external` | artifact-local incidence identity, unique within the graph |
+| `artifact_graph_rows` | `node_id` | `nodes in the same graph referenced by incidences and binding mappings` | `application_validated` | GRAPH_INCIDENCE_DANGLING / GRAPH_BINDINGS_INVALID |
 | `artifact_labels` | `artifact_id` | `artifacts(artifact_id)` | `sqlite_foreign_key` | Exact central FK signature; DEFERRABLE INITIALLY DEFERRED |
 | `artifact_labels` | `cell_id` | `cells(cell_id)` | `sqlite_foreign_key` | Exact central FK signature; DEFERRABLE INITIALLY DEFERRED |
 | `artifact_model_ref` | `artifact_id` | `artifacts(artifact_id)` | `sqlite_foreign_key` | Exact central FK signature; DEFERRABLE INITIALLY DEFERRED |

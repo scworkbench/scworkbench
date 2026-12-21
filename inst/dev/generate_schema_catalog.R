@@ -75,7 +75,9 @@ generate_schema_catalog <- function(root = ".", output = file.path(root, "docs",
     "analysis_capsule_outputs.output_id"
   )
   unclassified <- setdiff(candidates, c(classified, row_owned))
-  stopifnot(!length(unclassified), all(row_owned %in% candidates))
+  if (length(unclassified)) stop("Unclassified durable identifiers: ",
+    paste(unclassified, collapse = ", "), call. = FALSE)
+  stopifnot(all(row_owned %in% candidates))
   wb_close_bundle(scratch_bundle)
   scratch_bundle <- NULL
   unlink(scratch, recursive = TRUE, force = TRUE)

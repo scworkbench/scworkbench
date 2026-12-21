@@ -540,6 +540,10 @@
   # full identity, or whose parent is polymorphic/JSON-encoded, are checked by
   # the exhaustive deep validator instead of an ordinary SQLite FK.
   app <- list(
+    list("artifact_graph_rows", "node_id", "nodes in the same graph referenced by incidences and binding mappings", "GRAPH_INCIDENCE_DANGLING / GRAPH_BINDINGS_INVALID"),
+    list("artifact_graph_rows", "edge_id", "edges in the same graph referenced by incidences", "GRAPH_INCIDENCE_DANGLING"),
+    list("artifact_graph_rows", "binding_id", "bindings in the same graph referenced by mappings", "GRAPH_BINDINGS_INVALID"),
+    list("artifact_graph_rows", "axis_id", "axis member of the authenticated binding source", "GRAPH_SOURCE_AUTHORITY_INVALID at promotion and source inspection"),
     list("cells", "dataset_id", "datasets(dataset_id)", "DANGLING_DATASET_REFERENCE"),
     list("matrix_fragments", "feature_ids_json", "features(matrix_id, feature_id) via matrix_id", "MATRIX_FRAGMENT_FEATURE_ORDER_MISMATCH / payload identity checks"),
     list("matrix_fragments", "cell_ids_json", "cells(cell_id)", "MATRIX_FRAGMENT_CELL_COVERAGE_GAP / payload identity checks"),
@@ -567,6 +571,7 @@
     list("artifact_model_ref", "in_space_id", "optional engine input-space label; may be external"),
     list("artifact_curves_2d", "lineage_id", "artifact-local lineage identity"),
     list("artifact_pseudotime", "lineage_id", "artifact-local lineage identity"),
+    list("artifact_graph_rows", "incidence_id", "artifact-local incidence identity, unique within the graph"),
     list("artifact_relation_rows", "relation_key", "artifact-local relation identity"),
     list("artifact_space_path_rows", "path_id", "artifact-local path identity"),
     list("cell_set_membership", "cell_set", "cell-set namespace; registry is membership-defined"),
