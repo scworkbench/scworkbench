@@ -154,6 +154,16 @@
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Matrix registry reads require a declared matrix input.")
     .wb_operation_pack_assert(!anyDuplicated(ins) && !anyDuplicated(outs),
       "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Duplicate input/output name.")
+    for (entry in op$public_interface$outputs) {
+      if (is.null(entry$columns)) next
+      keys <- vapply(entry$columns, `[[`, character(1), "name")
+      .wb_operation_pack_assert(entry$name %in% outs && !anyDuplicated(keys) &&
+        all(nzchar(trimws(keys))) && all(vapply(entry$columns, function(col)
+          nzchar(trimws(col$description)) && (is.null(col$when) || nzchar(trimws(col$when))), logical(1))),
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID",
+        paste0(op$qualified_name, " output ", entry$name,
+               " needs a declared output, unique column names and nonblank column documentation."))
+    }
     for (input in op$inputs) {
       if (!is.null(input$matrix_contract)) .wb_operation_pack_assert(
         identical(input$kind, "matrix") && (is.null(input$value_policy) ||

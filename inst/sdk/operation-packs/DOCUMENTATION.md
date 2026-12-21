@@ -43,6 +43,14 @@ statistical choices in the declaration next to the runner they describe.
 * Give each output a description identifying its observation unit, scale,
   interpretation and downstream use. Explain which sibling results belong
   together and when missing values indicate withholding.
+* For tabular outputs, add an ordered `columns` array to each matching
+  `public_interface.outputs` entry. Each column has a unique `name`, a
+  `type` (character, integer, double or logical), a `description` explaining
+  meaning and units, and optionally `when` explaining conditional presence.
+  The client exposes the array as a named list in its declared order.
+  Describe the public data view. Keep input compatibility rules in the
+  scientific contracts. Check names and types against the returned values
+  in pack tests, including empty tables where supported.
 * Check the explanation against the implementation and one real result.
   A spelling or placeholder check cannot establish scientific correctness.
 

@@ -24,6 +24,20 @@ test_current_graph_table_admission_contract <- function() {
   n<-m;n$operations[[1L]]$inputs<-list(graph("one"),graph("two"));bad(n)
   n<-m;n$operations[[1L]]$outputs[[2L]]<-n$operations[[1L]]$outputs[[1L]]
   n$operations[[1L]]$outputs[[2L]]$name<-"other";bad(n)
+  # Document public edge rows separately from accepted input table requirements.
+  column <- list(name = "weight", type = "double", description = "Edge weight",
+                 when = "weighted graph")
+  documented <- m
+  documented$operations[[1]]$public_interface <- list(
+    intent = list("graph"), inputs = list(), parameters = list(),
+    outputs = list(list(name = "result", description = "Graph edges", columns = list(column))))
+  stopifnot(identical(normalize(documented), documented))
+  repeated <- documented
+  repeated$operations[[1]]$public_interface$outputs[[1]]$columns[[2]] <- column
+  bad(repeated)
+  invalid <- documented
+  invalid$operations[[1]]$public_interface$outputs[[1]]$columns[[1]]$type <- "guess"
+  stopifnot(inherits(try(normalize(invalid), silent = TRUE), "try-error"))
   # Schema and direct contract are additive. Preserve the unqualified cases above.
   spec <- list(type = "weighted_edges",
     columns = list(node = "character", rank = "integer", weight = "numeric", keep = "logical"))

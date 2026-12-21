@@ -389,7 +389,10 @@
         value
     }), vapply(op$inputs, `[[`, character(1), "name"))
     interface_produces <- stats::setNames(lapply(ordinary, function(x) {
-        value <- list(kind = x$kind, description = public_outputs[[as.character(x$name)[1]]]$description %||% NULL)
+        metadata <- public_outputs[[as.character(x$name)[1]]]
+        value <- list(kind = x$kind, description = metadata$description %||% NULL)
+        if (!is.null(metadata$columns))
+            value$columns <- stats::setNames(metadata$columns, vapply(metadata$columns, `[[`, "", "name"))
         if (!is.null(x$measurement)) value$measurement <- x$measurement
         if (!is.null(x$vector_role)) value$vector_role <- x$vector_role
         if (!is.null(x$value_kind)) value$value_kind <- x$value_kind
