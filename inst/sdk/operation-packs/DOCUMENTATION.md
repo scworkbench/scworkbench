@@ -4,6 +4,21 @@ The pack author owns the scientific explanation, the suggested choices and the
 example. The engine owns validation and execution. The client can read all
 three pieces without knowing the method or loading example code.
 
+## Supply an optional walkthrough
+
+Put a worked Markdown guide beside the declaration in
+`inst/scworkbench/guides/<operation>.md`. Use the exact unqualified operation
+name, including case. Put supporting figures alongside the guide and use
+relative links. Describe the starting data, required packs, choices, expected
+outputs and limitations. Choose examples independently of evaluation assignments.
+
+After installation, run `g <- wb$guide(qualified_name, format = "list")` and
+inspect `g$walkthrough`. It is the installed path, or `NULL` when absent.
+Text and compact guides print the path. Discovery reads the declaration
+without activating the pack or executing tutorial code. A walkthrough
+supplements the method record and runnable example. Keep machine-readable
+requirements in the contract.
+
 ## Write for a first analysis
 
 In your pack’s [operation declaration](templates/current-R/inst/scworkbench/operation-pack.json), describe the question the operation

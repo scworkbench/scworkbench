@@ -33,22 +33,21 @@ with live inspection support.
 Start a fresh R process. Replace the path below and choose trusted installed
 packs for your question from the [pack table](SYSTEM_OVERVIEW.md).
 You can omit `packs` to inspect retained results without activating a method.
-Use `wb$search("leiden")` to find methods in installed packs, then `wb$activate("scwbNetworks")` to make the chosen pack callable.
+Use `wb$search()` to find installed operations and `wb$activate(package)` to activate a trusted pack.
 Activation runs package code and lasts for the R process.
 
 ```r
 path <- "example.bundle"
-packs <- c("scwbRNA", "scwbRepresentation")
-wb <- scwbClient::scwb_open(path, packs = packs, read_only = TRUE)
+wb <- scwbClient::scwb_open(path, read_only = TRUE)
 print(wb$summary())
 print(wb$results())
 print(wb$decisions())
 print(wb$history())
 print(wb$sessions())
-print(wb$search("pca"))
-print(wb$inputs("pca_fit"))
-wb$help("pca_fit")
-guide <- wb$guide("pca_fit")
+print(wb$search("metadata"))
+print(wb$inputs("metadata_cell_vector"))
+wb$help("metadata_cell_vector")
+guide <- wb$guide("metadata_cell_vector")
 print(guide$call)
 if (!is.null(guide$example)) cat(readLines(guide$example$path), sep = "\n")
 wb$close()
@@ -58,9 +57,7 @@ Read the assay, scale, cell population and upstream decisions before choosing
 an input. A suggested input has a matching type. Its scientific suitability
 is your decision. Review examples before running them separately. Discovery
 does not run them. If a method is missing, check the owning package, activate
-it with `wb$refresh("scwbRepresentation")` on an open client, and search
-again. Reacquire functions after a refresh. Use qualified operation names
-such as `scwbrepresentation::pca_fit` to resolve ambiguous short names.
+it with `wb$activate(package)`. Reacquire functions after activation. Use the exact qualified names shown by search to resolve ambiguity.
 
 ## Run, check and retain a result
 
@@ -69,12 +66,11 @@ from raw counts through two saved branches. For an existing project, follow
 the same sequence.
 
 1. Close the inspection client. Reopen a writable working copy with
-   `wb <- scwbClient::scwb_open(path, packs = packs)`. Keep the parent
+   `wb <- scwbClient::scwb_open(path)` and activate the packs you trust. Keep the parent
    directory writable. The default checkpoint location is `paste0(path, ".sessions")`.
 2. Use the exact field names shown by `wb$guide()`. Call the method under
    `wb$ops` using its registered namespace. Core operations live under
-   `wb$ops$core`. A call such as `fit <- wb$ops$scwbrepresentation$pca_fit(matrix = "logrna", n_components = 5L, seed = 1L)`
-   assumes you verified a normalized matrix with ID `logrna`.
+   `wb$ops$core`. See [the workflow](ANALYSIS_WORKFLOW.md) for an example.
 3. Inspect `wb$staged()`. Pass the collection to a supported input
    or supply a specific reference. Use `wb$suggest(from = fit$space)` for candidates and
    `wb$plot(fit$space)` for a visual check with ggplot2. Check cell coverage
@@ -92,17 +88,11 @@ the same sequence.
 
 ## Check the method and retrieve results
 
-Start with `wb$overview()` and `wb$search("leiden")`. Inspect
-`wb$method("graph_from_neighbors", section = "definition")` for graph
-construction and `wb$method("graph_communities", format = "list")` for a
-structured record. The [recipes](RECIPES.md) show how to reuse one graph.
-For marker comparisons, narrow `wb$search(test = "wilcoxon")` by effect
-definition and adjustment scope. Check `wb$validation("markers_wilcox_seurat")`
-for the comparisons covered. See [discovery](DISCOVERY.md) for examples.
+Read the [discovery guide](DISCOVERY.md). Inspect `wb$method(operation)` and any pack walkthrough before deciding whether a method matches your scientific question.
 
 Use `wb$describe(ref)` for metadata and `wb$preview(ref)` for a sample.
 Pass references to the next operation. Use `wb$data(ref)` when an R value
-is needed. For example, `wb$data(fit$fit_summary)` gives the PeakVI summary
+is needed. For example, `wb$data(fit$fit_summary)` gives the fit summary
 as a data frame. Use `wb$export(ref, "summary.tsv")` to create a new file
 outside the bundle. Keep the saved key so the table can be traced to its run.
 
@@ -377,8 +367,8 @@ propose a bounded analysis or request human judgment.
 
 ## Explicit sessions through core
 
-Use `wb_session_new()` only for bounded, cheaply repeatable work. For scVI,
-PeakVI, large embeddings, and any chain that is expensive to repeat, use
+Use `wb_session_new()` only for bounded, cheaply repeatable work. For
+model fits, large embeddings, and any chain that is expensive to repeat, use
 `wb_session_create()` with machine-persistent storage. Every successful
 operation checkpoints before the next one. A detached service is useful
 process protection but is not a substitute for a durable session. After a

@@ -2,11 +2,11 @@
 
 [Start here](START_HERE.md) · [Primitives](PRIMITIVES.md) · Next [prepare a handoff](SCIENTIFIC_RECORD.md)
 
-This example reopens the PCA key saved in the [workflow](ANALYSIS_WORKFLOW.md). For another result, inspect `wb$results()` and choose its actual key. Recreate the reference on each new client.
+This example reopens the label key saved in the [workflow](ANALYSIS_WORKFLOW.md). For another result, inspect `wb$results()` and choose its actual key. Recreate the reference on each new client.
 
 ```r
-wb <- scwbClient::scwb_open("example.bundle", read_only = TRUE)
-ref <- wb$reopen(readRDS("pca-key.rds"))
+wb <- scwbClient::scwb_open("labels.bundle", read_only = TRUE)
+ref <- wb$reopen(readRDS("labels-key.rds"))
 print(wb$history(ref))
 choices <- wb$decisions(for_result = ref)
 print(choices)
@@ -17,16 +17,16 @@ for (id in choices$capsule_id) {
 }
 print(ref$describe())
 print(ref$preview(n = 3L))
-coords <- ref$data()
-stopifnot(is.matrix(coords), ncol(coords) == 5L, !anyDuplicated(rownames(coords)))
-wb$export(ref, "pca-coordinates.tsv")
+values <- ref$data()
+stopifnot(length(values) == 12L, identical(names(values), ref$cells()))
+wb$export(ref, "labels.tsv")
 wb$close()
 ```
 
 | Need | Use on the open client |
 |---|---|
 | Input for another operation | Pass the reference itself |
-| Summary or observation table | `fit$fit_summary$data()` returns a data frame for PeakVI |
+| Summary or observation table | `fit$fit_summary$data()` returns a data frame |
 | Cluster labels | `cl$clusters$data()` gives values named by cell ID |
 | UMAP coordinates | `map$space_2d$data()` gives cell_id, x and y |
 | Labelled plot | `wb$plot(map$space_2d, color_by = cl$clusters, labels = TRUE)` with ggplot2 |
@@ -46,6 +46,6 @@ be recovered by calling `keep()` on their history rows. The inventory also
 shows decisions and session states. It does not validate scientific claims
 or replace recipient integrity validation.
 
-Before publication use `wb$plan_keep(...)` with the same references you intend to keep. Check the unselected outputs across the entire session. Add the exact staged keys you want with `.include`, as in the [graph recipe](RECIPES.md). The warning lists unselected outputs that may remain unresolved. Core can retain required dependencies or companions automatically. Check `wb$receipt()` and `wb$results()` after publication.
+Before publication use `wb$plan_keep(...)` with the same references you intend to keep. Check the unselected outputs across the entire session. Add the exact staged keys you want with `.include`, as in the [selection recipe](RECIPES.md). The warning lists unselected outputs that may remain unresolved. Core can retain required dependencies or companions automatically. Check `wb$receipt()` and `wb$results()` after publication.
 
 Save `wb$keys(saved)` for the complete named collection returned by `keep()`. Use `wb$reopen(keys)` with the same bundle in a fresh R process. Keys locate results in the bundle. They do not contain the data or the reasoning behind an analysis choice. Record that reasoning with the retained evidence in a [decision capsule](ANALYSIS_CAPSULES.md).

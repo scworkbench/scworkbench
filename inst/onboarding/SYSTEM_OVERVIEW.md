@@ -33,22 +33,9 @@ wb_operation_pack_capabilities()
 
 Core alone exposes five operations: `feature_set_import`,
 `feature_set_namespace_transfer`, `cell_set_derive`, `metadata_cell_vector`,
-and `slingshot_adopt`. The table records the pinned distribution manifest.
-Newer packs can add or deprecate methods. Use `wb$search(include_deprecated = TRUE)`
-for the active catalog, including historical methods.
-Installation leaves the catalog unchanged. Each process chooses its packs.
+and `slingshot_adopt`.
 
-| Pack | Method area | Current methods | Contract |
-| --- | --- | --- | --- |
-| scwbStatistics | Statistical association | 16 | current |
-| scwbGenePrograms | Gene programs and signatures | 12 | current |
-| scwbRNA | RNA preprocessing and Seurat VST for genes or peaks | 5 | current |
-| scwbRepresentation | Representations and neighbours | 7 | current |
-| scwbTrajectory | Trajectory analysis | 34 | current |
-| scwbLatent | Model-bound latent spaces | 6 | current |
-| scwbATAC | TF-IDF, peak selection, motif activity and reference projection | 5 | current |
-| scwbNetworks | Network analysis | 11 | current |
-| scwbReferenceMap | Calibration and transfer | 2 | current |
+Use `wb$search(include_deprecated = TRUE)` to see installed operations. Limit the list with `scope = "active"`. Installation alone does not activate a pack. The [distribution inventory](../distribution/README.md) records the packages and operation counts for one release.
 
 For an explicitly installed compatible current R pack, activation is:
 

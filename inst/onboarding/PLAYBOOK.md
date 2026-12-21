@@ -145,8 +145,8 @@ The following instructions cover direct core session management.
 
 ### Long-running operation safety
 
-Use `wb_session_new()` only for bounded work that is cheap to repeat. scVI,
-PeakVI, large embeddings, and other long-running chains belong in a
+Use `wb_session_new()` only for bounded work that is cheap to repeat.
+Model fits, large embeddings, and other long-running chains belong in a
 machine-persistent `wb_session_create()` workspace. Each successful operation
 is checkpointed before the next; a detached service does not replace that
 checkpoint. After a downstream input/script failure or process replacement,
@@ -167,14 +167,14 @@ extract only stable scalar IDs and use `wb_session_view(session)` to inspect
 staged state.
 
 ```r
-wb_operation_pack_load("scwbRNA") # Explicit trust and process-local activation.
+# Assume the bundle contains a verified group metadata column.
 session <- wb_session_new()
 result <- wb_session_run_op(
-  session, bundle, "scwbrna::hvg_select",
-  inputs = list(matrix = "RNA_counts", n_features = 2000L)
+  session, bundle, "metadata_cell_vector",
+  inputs = list(source_column = "group", vector_name = "condition")
 )
 session <- result$session
-promotion <- wb_session_promote_current(bundle, session, outputs = "selected_features")
+promotion <- wb_session_promote_current(bundle, session, outputs = "vector")
 
 # Post-promotion inspection and reporting use durable bundle state.
 artifacts <- wb_art_list(bundle)

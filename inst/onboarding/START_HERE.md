@@ -12,11 +12,12 @@ The history records how a result was made. A **decision capsule** records why so
 | A per-cell table with barcodes and sample labels | [Check and import metadata](METADATA_IMPORT.md) | `metadata` |
 | A bundle from a colleague | [Inspect saved work read-only](CONTINUE_ANALYSIS.md) | `continue` |
 | A running job or results missing after a restart | [Check the session before repeating work](SESSION_RECOVERY.md) | `sessions` |
-| No data yet | [Try the small RNA map tutorial](RNA_MAP_TUTORIAL.md) | `tutorial` |
+| No data yet | [Try the twelve-cell example](ANALYSIS_WORKFLOW.md) | `workflow` |
+| RNA and representation packs installed | [Compare two maps](RNA_MAP_TUTORIAL.md) | `tutorial` |
 
 **Restarting after an error?** Check `scwbClient::scwb_status(path)` first. Once the writer exits, look in `wb$results()` for a retained fit before rerunning a script. [Resume at the failed step](SESSION_RECOVERY.md) with its saved key or a staged checkpoint.
 
-**Looking for a method?** Search installed packs with `wb$search("leiden")`. Inspect the contract with `wb$guide("graph_communities", format = "compact")`. Activate a trusted pack with `wb$activate("scwbNetworks")` before calling its operations.
+**Looking for a method?** Start with `wb$search()`. Use the qualified name in `wb$guide(operation, format = "compact")` for the installed interface and any pack walkthrough. Activate the chosen trusted package with `wb$activate(package)`.
 
 **Working with a result?** Ask `fit$space$methods()` what it supports. Use `fit$space$cells()` to get its cell IDs in coordinate order. Pass `fit$space` directly to the next operation.
 

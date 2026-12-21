@@ -5,8 +5,13 @@ test_post_migration_documentation_contract <- function() {
                                  collapse = "\n")
   overview <- read_doc("inst/onboarding/SYSTEM_OVERVIEW.md")
   profile <- jsonlite::read_json(file.path(root, "inst/distribution/manifest.json"))
+  # Installed task guides teach the protocol. Scientific calls belong to packs.
+  task_guides <- list.files(file.path(root, "inst/onboarding"), pattern = "[.]md$", full.names = TRUE)
+  task_text <- unlist(lapply(task_guides, readLines, warn = FALSE))
   for (pack in profile$packs) {
-    rows <- readLines(file.path(root, "inst/onboarding/SYSTEM_OVERVIEW.md"))
+    stopifnot(!any(grepl(paste0(tolower(pack$package), "::"), task_text, fixed = TRUE)),
+              !any(grepl(paste0("$", tolower(pack$package), "$"), task_text, fixed = TRUE)))
+    rows <- readLines(file.path(root, "inst/distribution/README.md"))
     row <- rows[startsWith(rows, paste0("| ", pack$package, " |"))]
     stopifnot(length(row) == 1L)
     fields <- trimws(strsplit(row, "|", fixed = TRUE)[[1L]])

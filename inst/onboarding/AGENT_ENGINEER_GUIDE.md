@@ -166,16 +166,16 @@ inspect staged entities with documented session interfaces such as
 `wb_session_view(session)`.
 
 ```r
-wb_operation_pack_load("scwbRNA")
+# Assume the bundle contains a verified group metadata column.
 session <- wb_session_new()
 result <- wb_session_run_op(
-  session, bundle, "scwbrna::hvg_select",
-  inputs = list(matrix = "RNA_counts", n_features = 2000L)
+  session, bundle, "metadata_cell_vector",
+  inputs = list(source_column = "group", vector_name = "condition")
 )
 session <- result$session
 
 promotion <- wb_session_promote_current(
-  bundle, session, outputs = "selected_features",
+  bundle, session, outputs = "vector",
   created_by = "operator"
 )
 

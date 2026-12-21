@@ -52,3 +52,17 @@ Rscript --vanilla inst/distribution/install.R \
 ```
 
 To build a SIF, follow the source checkout's containers/apptainer/DISTRIBUTION.md.
+
+## Pinned pack inventory
+
+| Pack | Method area | Current methods | Contract |
+| --- | --- | --- | --- |
+| scwbStatistics | Statistical association | 16 | current |
+| scwbGenePrograms | Gene programs and signatures | 12 | current |
+| scwbRNA | RNA preprocessing and Seurat VST for genes or peaks | 5 | current |
+| scwbRepresentation | Representations and neighbours | 7 | current |
+| scwbTrajectory | Trajectory analysis | 34 | current |
+| scwbLatent | Model-bound latent spaces | 6 | current |
+| scwbATAC | TF-IDF, peak selection, motif activity and reference projection | 5 | current |
+| scwbNetworks | Network analysis | 11 | current |
+| scwbReferenceMap | Calibration and transfer | 2 | current |

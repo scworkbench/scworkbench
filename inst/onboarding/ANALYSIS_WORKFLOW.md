@@ -2,40 +2,28 @@
 
 [Start here](START_HERE.md) · [Primitives](PRIMITIVES.md) · Next [read results](RESULTS.md)
 
-This example continues the [single-assay Seurat import](IMPORT_DATA.md). It needs scwbRNA and scwbRepresentation. The first step checks the matrix ID. For multiple matrices select the verified RNA counts explicitly.
+Run this example once in an empty directory with core and scwbClient. It creates a separate twelve-cell bundle. To work with an imported bundle, skip creation and choose a verified source column from your metadata.
 
 ```r
-path <- "example.bundle"
-b <- scworkbench::wb_open_bundle(path)
-ids <- scworkbench::wb_matrices(b)$matrix_id
+path <- "labels.bundle"
+b <- scworkbench::wb_init_bundle(path)
+ids <- paste0("cell", 1:12)
+scworkbench::wb_define_cells(b, ids, metadata = data.frame(
+  cell_id = ids, group = rep(c("control", "treated"), each = 6L)))
 scworkbench::wb_close_bundle(b)
-stopifnot(length(ids) == 1L)
-wb <- scwbClient::scwb_open(path, packs = c("scwbRNA", "scwbRepresentation"))
-wb$guide("scwbrna::matrix_log_normalize")
-norm <- wb$ops$scwbrna$matrix_log_normalize(
-  matrix = ids[[1]], output_matrix_id = "logrna"
-)
-fit <- wb$ops$scwbrepresentation$pca_fit(
-  matrix = norm, n_components = 5L, seed = 1L
-)
+wb <- scwbClient::scwb_open(path)
+out <- wb$ops$core$metadata_cell_vector(source_column = "group", vector_name = "condition")
 print(wb$staged())
-print(fit$space$preview(n = 3L))
-plan <- wb$plan_keep(normalized = norm$matrix, pca = fit$space)
-print(plan[!plan$selected, c("operation", "output")])
-saved <- wb$keep(normalized = norm$matrix, pca = fit$space)
+print(out$vector$preview())
+print(wb$plan_keep(labels = out$vector))
+saved <- wb$keep(labels = out$vector)
 print(wb$receipt())
-note <- wb$decide(
-  title = "Keep the five-component PCA as an exploratory baseline",
-  rationale = "We need a fixed comparison for a later choice of dimensions.",
-  evidence = list(baseline = saved$pca), decided_by = "Tutorial analyst",
-  uncertainty = "The number of useful components remains open.")
-print(note$capsule_id)
-saveRDS(wb$keys(saved$pca), "pca-key.rds")
+note <- wb$decide(title = "Use recorded treatment groups",
+  rationale = "Keep the original assignments for comparison with later annotations.",
+  evidence = list(baseline = saved$labels), decided_by = "Tutorial analyst",
+  uncertainty = "Treatment groups alone do not describe individual responses.")
+saveRDS(wb$keys(saved$labels), "labels-key.rds")
 wb$close()
 ```
 
-Use output references such as `norm$matrix` as inputs. For a real analysis inspect the staged outputs before keeping them. Check coverage, units, completion and any warnings. Keeping ends the active session. Inspect the receipt for dependencies and skipped outputs. If the fitted model or a summary matters, select it explicitly in the same call.
-
-Record consequential choices after retention, such as selecting a reference population or choosing a primary branch. Give the actual decision maker and evidence. An agent recording a colleague's choice should set `recorded_by` separately. Leave pending judgments open until a reviewer decides. [Read about decision capsules](ANALYSIS_CAPSULES.md#retain-decision-notes).
-
-Record the full returned keys before exporting files. A failed export can then be retried without repeating the fit. [Reopen and verify the PCA](RESULTS.md). For a second branch, follow the [RNA map tutorial](RNA_MAP_TUTORIAL.md).
+Pass references between operations. Before keeping a result check its coverage, units, completion and warnings. Inspect unselected outputs and include any required summaries in the same publication. Keeping ends the active session. Record the decision maker and evidence in a [decision capsule](ANALYSIS_CAPSULES.md). [Reopen and verify the saved labels](RESULTS.md).

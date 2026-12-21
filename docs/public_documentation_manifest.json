@@ -1388,17 +1388,6 @@
       "installed_relative_path": "onboarding/RNA_MAP_TUTORIAL.md"
     },
     {
-      "path": "inst/onboarding/rna-map-preview.png",
-      "class": "public_canonical",
-      "audience": "operator",
-      "status": "current",
-      "canonical_source": "inst/onboarding/rna-map-preview.png",
-      "generator": null,
-      "source_tarball": true,
-      "installed_package": true,
-      "installed_relative_path": "onboarding/rna-map-preview.png"
-    },
-    {
       "path": "inst/onboarding/RUNTIME_ATTESTATION.md",
       "class": "public_canonical",
       "audience": "operator",
@@ -5437,6 +5426,17 @@
     },
     {
       "path": "man/wb_source_sha256.Rd",
+      "class": "generated_public_reference",
+      "audience": "public",
+      "status": "generated",
+      "canonical_source": "R/ roxygen comments",
+      "generator": "devtools::document()",
+      "source_tarball": true,
+      "installed_package": false,
+      "installed_relative_path": null
+    },
+    {
+      "path": "man/wb_space_axis.Rd",
       "class": "generated_public_reference",
       "audience": "public",
       "status": "generated",

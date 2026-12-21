@@ -16,7 +16,7 @@ Suppose PCA has finished. Which output should go into UMAP?
 | `fit$space` | Reference to the cell coordinates | Pass to UMAP or a neighbor search |
 | `fit$loadings` | Reference to the feature loadings | Inspect how genes contribute to components |
 | `fit$space$data()` | Coordinates read into R | Inspect or plot values |
-| `saved$pca$key` | Full key after retention below | Reopen with `wb$get(key)` in a new client |
+| `saved$pca$key` | Full key after retention | Reopen with `wb$get(key)` in a new client |
 
 **A collection is a set of candidate references.** For a supported input, the bench selects one reference only when it can rule out every alternative. The run records the same input as an explicit call. If multiple outputs match or evidence is missing, read the candidate reasons and select a suitable output explicitly. If none fits, use another result. Explicit references still undergo the method's checks.
 
@@ -26,68 +26,34 @@ Use `wb$keep()` with named references such as `pca = fit$space`. Reading values 
 
 ## Try it across two R sessions
 
-Run this example once in an empty working directory. It uses the small RNA dataset in SeuratObject and the scwbRNA and scwbRepresentation packs. For an existing bundle, start by [inspecting saved results](CONTINUE_ANALYSIS.md).
-
-### First session • counts to PCA
+Create a small synthetic bundle in a fresh directory. This uses only core and scwbClient.
 
 ```r
 path <- "primitives.bundle"
-b <- scworkbench::wb_bundle_from_seurat(
-  input = SeuratObject::pbmc_small, bundle_dir = path,
-  assays = "RNA", layers = "counts")
-ids <- scworkbench::wb_matrices(b)$matrix_id
+b <- scworkbench::wb_init_bundle(path)
+ids <- paste0("cell", 1:12)
+scworkbench::wb_define_cells(b, ids, metadata = data.frame(
+  cell_id = ids, group = rep(c("control", "treated"), each = 6L)))
 scworkbench::wb_close_bundle(b)
-stopifnot(length(ids) == 1L)
-
-wb <- scwbClient::scwb_open(path, packs = c("scwbRNA", "scwbRepresentation"))
-norm <- wb$ops$scwbrna$matrix_log_normalize(
-  matrix = ids[[1]], output_matrix_id = "logrna")
-fit <- wb$ops$scwbrepresentation$pca_fit(
-  matrix = norm, n_components = 5L, seed = 1L)
-print(fit)
-print(fit$space$methods())
-print(fit$space$describe())
-print(fit$space$dimensions())
-stopifnot(identical(fit$space$cells(), norm$matrix$cells()))
-print(fit$space$preview(n = 3L))
-plan <- wb$plan_keep(normalized = norm$matrix, pca = fit$space)
-print(plan[, c("operation", "output", "kind", "selected")])
-saved <- wb$keep(normalized = norm$matrix, pca = fit$space,
-                 norm_summary = norm$summary, loadings = fit$loadings,
-                 variance = fit$variance, pca_summary = fit$fit_summary)
-saveRDS(saved$pca$key, "space-key.rds")
+wb <- scwbClient::scwb_open(path)
+out <- wb$ops$core$metadata_cell_vector(source_column = "group", vector_name = "condition")
+print(out$vector$methods())
+stopifnot(identical(ids, out$vector$cells()))
+saved <- out$vector$keep()
+saveRDS(saved$key, "label-key.rds")
 wb$close()
 ```
 
-The input matrix already had an ID. Normalization produced another `matrix` and PCA consumed it directly. The initial plan selects two results. Once we see what would be omitted, we include the summaries, loadings and variance as well. Choose outputs for your own handoff deliberately. The saved key file points to the PCA space in the bundle.
-
-### Second session • saved PCA to UMAP
-
-Restart R in the same directory. The key identifies the retained space inside this bundle. The old client reference expires when the client closes.
+Restart R in the same directory.
 
 ```r
-wb <- scwbClient::scwb_open("primitives.bundle", packs = "scwbRepresentation")
-space <- wb$get(readRDS("space-key.rds"))
-print(space$history())
-print(wb$suggest(from = space, limit = 5L))
-print(wb$inputs("umap_fit"))
-guide <- wb$guide("scwbrepresentation::umap_fit", format = "list")
-print(guide$call_text)
-map <- wb$ops$scwbrepresentation$umap_fit(
-  space = space, dims = 1:5, n_neighbors = 10L, seed = 41L,
-  space_id_out = "demo_umap")
-xy <- map$space_2d$data()
-stopifnot(all(c("cell_id", "x", "y") %in% names(xy)), !anyDuplicated(xy$cell_id))
-print(head(xy))
-print(wb$plan_keep(map = map$space_2d, model = map$model))
-kept <- wb$keep(map = map$space_2d, model = map$model)
-print(kept$map$key)
+wb <- scwbClient::scwb_open("primitives.bundle", read_only = TRUE)
+ref <- wb$get(readRDS("label-key.rds"))
+print(ref$history())
+print(ref$preview())
+stopifnot(length(ref$cells()) == 12L)
 wb$close()
 ```
-
-Use `wb$suggest(from = space)` to find candidate methods by input kind. Use `wb$guide()` to check what each method expects and returns. In the example, `space` is the input argument and `space_2d` is the output name.
-
-The second session uses the saved coordinates without refitting PCA. A PeakVI fit also yields a `space`. For either method, check cell coverage, dimensions and biological meaning before using the result.
 
 ## Recognize the twelve kinds
 
@@ -96,7 +62,7 @@ For the installed definitions, inspect `scworkbench::wb_primitive_catalog_semant
 | Kind | What it represents | Example |
 |---|---|---|
 | `matrix` | Features by cells | RNA counts or normalized expression |
-| `space` | Cells by dimensions | PCA or PeakVI coordinates |
+| `space` | Cells by dimensions | Latent coordinates |
 | `space_2d` | Two display coordinates per cell | UMAP |
 | `cell_vector` | One value per cell | Cluster label or a single pseudotime |
 | `cell_vector_family` | Several keyed vectors over cells | Pseudotime for each lineage |
@@ -104,21 +70,21 @@ For the installed definitions, inspect `scworkbench::wb_primitive_catalog_semant
 | `feature_table` | Rows identified by feature | Loadings or a feature ranking |
 | `obs_table` | Typed records for a particular purpose | Neighbors, community memberships or a fit summary |
 | `graph` | Nodes and edges with attributes | Weighted neighbor graph |
-| `model_ref` | Reference to a fitted model | A PeakVI model for later projection |
+| `model_ref` | Reference to a fitted model | A fitted model for later projection |
 | `path_2d_family` | Ordered curves in two dimensions | Trajectories projected onto a map |
 | `space_path_family` | Paths in a specified multidimensional space | A route through latent coordinates |
 
 ## Before connecting two steps
 
 1. **Find the input.** Use `wb$search()`, then `wb$guide()` and `wb$inputs()` for the chosen operation. Inspect `wb$results()` for retained outputs and `wb$staged()` for current work. Use the exact output name and the full retained key.
-2. **Check the meaning.** A neighbor table and a fit summary are both `obs_table`. Only the neighbor records can supply edges to `graph_from_neighbors`. Counts and log expression are both `matrix`. Check the scale required by the method.
+2. **Check the meaning.** A neighbor table and a fit summary are both `obs_table`. A graph builder needs the neighbor records. Counts and log expression are both `matrix`. Check the scale required by the method.
 3. **Check the scope.** Selectors choose cells or features. Sets preserve membership in a particular universe. Preserve full cell IDs and check alignment. If the analysis needs rank or weight, a list of IDs alone loses information.
 4. **Preserve the source.** When a previous result determines the selection, use its reference where the guide supports it. A pasted list cannot prove where it came from. For a method that accepts literal IDs only, document the source and limitation in a [decision capsule](ANALYSIS_CAPSULES.md). A note cannot restore a computational link.
 5. **Configure the method.** A seed, resolution or number of components is a parameter. A lineage key selects a member of a family. Check the available keys and the method's accepted inputs before choosing one. A family may contain overlapping lineages.
 
 ## Reuse a feature selection
 
-Suppose a previous operator registered the top genes from a retained VST ranking as `ranked` on matrix `rna`. For PCA on that matrix, pass `feature_ids = scworkbench::wb_ref_feature_set("rna", "ranked")` to `wb$ops$scwbrepresentation$pca_fit()`. The bench resolves the IDs in registered order. For a selection recorded with revision history, the run also records the exact revision used. If a method needs the ranking table itself, pass that table's reference instead. Membership alone does not carry scores.
+Suppose a previous operator registered the top genes from a retained VST ranking as `ranked` on matrix `rna`. Where an operation accepts a feature set, pass `feature_ids = scworkbench::wb_ref_feature_set("rna", "ranked")`. The bench resolves the IDs in registered order. For a selection recorded with revision history, the run also records the exact revision used. If a method needs the ranking table itself, pass that table's reference instead. Membership alone does not carry scores.
 
 When defining a selection from a retained ranking, see `?scworkbench::wb_feature_set_register` for the ranked recipe. It checks ordered membership against the source. Use `scworkbench::wb_selection_history(b, "ranked", "rna")` with an open core bundle handle `b` to inspect recorded revisions. Older sets can lack a recorded history.
 
@@ -126,24 +92,4 @@ When defining a selection from a retained ranking, see `?scworkbench::wb_feature
 
 Supply an imported matrix by its exact ID. Check `scworkbench::wb_matrices(b)` on the open core bundle for the layer and feature type. A matrix name alone cannot establish what its values mean.
 
-| Method | Input |
-|---|---|
-| PeakVI and ATAC operations | Peak counts |
-| scVI and RNA QC | Gene counts |
-| `matrix_log_normalize` | Counts |
-| `de_wilcox_seurat` and `markers_wilcox_seurat` | Library-normalized gene expression on the natural log1p scale |
-
-For either Seurat-style test pass `matrix = norm` from `matrix_log_normalize` on gene counts. For equivalent imported values declare `layer = "log1p_relative_counts"` and `feature_type = "gene"` at intake. Raw counts use `layer = "counts"` with `feature_type = "gene"` or `"peak"` as appropriate. The bench checks the declared measurement of computed outputs. Giving a rescaled matrix a different layer label cannot certify library normalization.
-
-## Follow a clustering result across packs
-
-Use the [clustering recipe](RECIPES.md) for the complete calls. Each row below names the result to pass forward.
-
-| Operation | Named output | Next input |
-|---|---|---|
-| `knn_neighbors` | `neighbors` (neighbor table) | `graph_from_neighbors(neighbors = ...)` |
-| `graph_from_neighbors` | `result` (graph) | `graph_communities(source = ...)` |
-| `graph_communities` | `memberships` (node assignments) | `communities_to_cells(memberships = ..., space = ...)` with the matching space |
-| `communities_to_cells` | `clusters` (cell vector) | Color a map or group cells for a comparison |
-
-Check all cell labels with `table(wb$data(labels$clusters), useNA = "ifany")` if you named the last return value `labels`. The first few rows cannot establish the number or size of clusters.
+Inspect the [owning pack’s guide](DISCOVERY.md) for accepted measurements, schemas and selectors. Preserve the true source scale when importing values.

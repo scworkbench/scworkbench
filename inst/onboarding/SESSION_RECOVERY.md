@@ -17,7 +17,7 @@ of the remaining epochs. If your launcher buffers output, check status separatel
 In a second R process, inspect status before opening the database. Use the same path and any custom `workspace_root` as the original process.
 
 ```r
-path <- "example.bundle"
+path <- "labels.bundle"
 print(scwbClient::scwb_status(path))
 ```
 
@@ -47,7 +47,7 @@ After the writer exits, [inspect results, history and sessions](CONTINUE_ANALYSI
 
 ### Restart from a retained fit
 
-If the fit is your checkpoint, retain all its outputs together and save their named keys. This ends the current session. Select other outputs you still need in the same publication using `wb$keep()` instead. For example, after a PeakVI fit in `example.bundle` use the following in the original process.
+If the fit is your checkpoint, retain all its outputs together and save their named keys. This ends the current session. Select other outputs you still need in the same publication using `wb$keep()` instead. For example, after a fit that produces a space in `example.bundle` use the following in the original process.
 
 ```r
 saved <- fit$keep()
@@ -58,12 +58,12 @@ wb$close()
 If a downstream script fails, start the next process here. The file holds a named character vector. Use `keys[["space"]]` for one key. After reopening the collection, `refs$space` is a reference you can pass directly to an operation.
 
 ```r
-wb <- scwbClient::scwb_open("example.bundle", packs = c("scwbLatent", "scwbRepresentation"))
+wb <- scwbClient::scwb_open("example.bundle")
 keys <- readRDS("fit_keys.rds")
 refs <- wb$reopen(keys)
 ids <- refs$space$cells()
 stopifnot(length(ids) > 0L, !anyNA(ids), !anyDuplicated(ids))
-wb$guide("knn_neighbors", from = refs$space, format = "compact")
+print(wb$suggest(from = refs$space, scope = "all", limit = 5L))
 wb$close()
 ```
 
@@ -74,7 +74,7 @@ A latent matrix uses row names for cell IDs. A 2D coordinate table can carry a `
 On a writable copy with the original packs available, inspect `wb$sessions()`. A promoted session already saved its results. This example assumes exactly one active checkpoint and a confirmed exit of its writer. If several are active, match the session ID to the original job and select its full workspace path. If none are active, inspect the reported states and the recovery playbook. Keep custom workspace roots and mounted paths consistent.
 
 ```r
-wb <- scwbClient::scwb_open("example.bundle", packs = "scwbRepresentation")
+wb <- scwbClient::scwb_open("labels.bundle")
 sessions <- wb$sessions()
 print(sessions)
 active <- sessions$workspace[sessions$state == "active"]
