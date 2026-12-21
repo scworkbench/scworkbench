@@ -16,7 +16,9 @@ The history records how a result was made. A **decision capsule** records why so
 
 **Restarting after an error?** Check `scwbClient::scwb_status(path)` first. Once the writer exits, look in `wb$results()` for a retained fit before rerunning a script. [Resume at the failed step](SESSION_RECOVERY.md) with its saved key or a staged checkpoint.
 
-For a short view of an installed operation, try `wb$guide("knn_neighbors", format = "compact")` with scwbRepresentation active.
+**Looking for a method?** Search installed packs with `wb$search("leiden")`. Inspect the contract with `wb$guide("graph_communities", format = "compact")`. Activate a trusted pack with `wb$activate("scwbNetworks")` before calling its operations.
+
+**Working with a result?** Ask `fit$space$methods()` what it supports. Use `fit$space$cells()` to get its cell IDs in coordinate order. Pass `fit$space` directly to the next operation.
 
 ## How an analysis works
 

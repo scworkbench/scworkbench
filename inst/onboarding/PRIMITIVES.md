@@ -11,10 +11,12 @@ Suppose PCA has finished. Which output should go into UMAP?
 | `fit` | All outputs of the PCA run | Pass as `space = fit` or print it to see the choices |
 | `fit$space` | Reference to the cell coordinates | Pass to UMAP or a neighbor search |
 | `fit$loadings` | Reference to the feature loadings | Inspect how genes contribute to components |
-| `wb$data(fit$space)` | Coordinates read into R | Inspect or plot values |
+| `fit$space$data()` | Coordinates read into R | Inspect or plot values |
 | `saved$pca$key` | Full key after retention below | Reopen with `wb$get(key)` in a new client |
 
 **A collection is a set of candidate references.** For a supported input, the bench selects one reference only when it can rule out every alternative. The run records the same input as an explicit call. If multiple outputs match or evidence is missing, read the candidate reasons and select a suitable output explicitly. If none fits, use another result. Explicit references still undergo the method's checks.
+
+Ask a reference about its own axes. `norm$matrix$features()` returns features in matrix order. A marker table can contain several rows per gene. Use `markers$columns()` to inspect the fields and `markers$features()` for distinct feature IDs on a feature table with a declared feature ID column. The populations compared belong to the analysis history.
 
 Use `wb$keep()` with named references such as `pca = fit$space`. Reading values into R and attaching them again can lose the connection to the run that produced them. Use `wb$preview()` before loading large results.
 
@@ -39,8 +41,11 @@ norm <- wb$ops$scwbrna$matrix_log_normalize(
 fit <- wb$ops$scwbrepresentation$pca_fit(
   matrix = norm, n_components = 5L, seed = 1L)
 print(fit)
-print(wb$describe(fit$space))
-print(wb$preview(fit$space, n = 3L))
+print(fit$space$methods())
+print(fit$space$describe())
+print(fit$space$dimensions())
+stopifnot(identical(fit$space$cells(), norm$matrix$cells()))
+print(fit$space$preview(n = 3L))
 plan <- wb$plan_keep(normalized = norm$matrix, pca = fit$space)
 print(plan[, c("operation", "output", "kind", "selected")])
 saved <- wb$keep(normalized = norm$matrix, pca = fit$space,
@@ -59,7 +64,7 @@ Restart R in the same directory. The key identifies the retained space inside th
 ```r
 wb <- scwbClient::scwb_open("primitives.bundle", packs = "scwbRepresentation")
 space <- wb$get(readRDS("space-key.rds"))
-print(wb$history(space))
+print(space$history())
 print(wb$suggest(from = space, limit = 5L))
 print(wb$inputs("umap_fit"))
 guide <- wb$guide("scwbrepresentation::umap_fit", format = "list")
@@ -67,7 +72,7 @@ print(guide$call_text)
 map <- wb$ops$scwbrepresentation$umap_fit(
   space = space, dims = 1:5, n_neighbors = 10L, seed = 41L,
   space_id_out = "demo_umap")
-xy <- wb$data(map$space_2d)
+xy <- map$space_2d$data()
 stopifnot(all(c("cell_id", "x", "y") %in% names(xy)), !anyDuplicated(xy$cell_id))
 print(head(xy))
 print(wb$plan_keep(map = map$space_2d, model = map$model))

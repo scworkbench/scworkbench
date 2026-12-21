@@ -77,7 +77,7 @@ reference `space` with more than 21 cells. For example, use the fitted
 PeakVI space. Choose the dimensions and settings for your question.
 
 ```r
-ids <- rownames(wb$data(space))
+ids <- space$cells()
 nets <- wb$ops$scwbnetworks
 nn <- wb$ops$scwbrepresentation$knn_neighbors(space = space,
   query_cells = ids, candidate_cells = ids, k = 21L,

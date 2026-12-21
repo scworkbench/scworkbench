@@ -8,7 +8,7 @@ The same bundle works through either interface. To check your installation,
 run `requireNamespace("scwbClient", quietly = TRUE)`. With core alone, start
 with [First analysis](FIRST_ANALYSIS.md).
 
-**Pass result collections between operations.** Try `matrix = norm` for PCA after library normalization and `space = fit` for UMAP after PCA. When selection stops, inspect the candidate reasons. Choose a named output such as `fit$space` only if it matches the intended input. Read values with `wb$data(fit$space)` for inspection. Use `scwbClient::scwb_help("primitives")` for the twelve kinds and an example across two R sessions.
+**Pass result collections between operations.** Try `matrix = norm` for PCA after library normalization and `space = fit` for UMAP after PCA. When selection stops, inspect the candidate reasons. Choose a named output such as `fit$space` only if it matches the intended input. Inspect `fit$space$methods()`, retrieve ordered cell IDs with `fit$space$cells()` and read coordinates with `fit$space$data()`. Use `scwbClient::scwb_help("primitives")` for the twelve kinds and an example across two R sessions.
 
 ## If an operation may still be running
 
@@ -33,7 +33,7 @@ with live inspection support.
 Start a fresh R process. Replace the path below and choose trusted installed
 packs for your question from the [pack table](SYSTEM_OVERVIEW.md).
 You can omit `packs` to inspect retained results without activating a method.
-An installed package becomes available for computation when activated.
+Use `wb$search("leiden")` to find methods in installed packs, then `wb$activate("scwbNetworks")` to make the chosen pack callable.
 Activation runs package code and lasts for the R process.
 
 ```r

@@ -19,7 +19,7 @@ fit <- wb$ops$scwbrepresentation$pca_fit(
   matrix = norm, n_components = 5L, seed = 1L
 )
 print(wb$staged())
-print(wb$preview(fit$space, n = 3L))
+print(fit$space$preview(n = 3L))
 plan <- wb$plan_keep(normalized = norm$matrix, pca = fit$space)
 print(plan[!plan$selected, c("operation", "output")])
 saved <- wb$keep(normalized = norm$matrix, pca = fit$space)

@@ -61,9 +61,8 @@ If a downstream script fails, start the next process here. The file holds a name
 wb <- scwbClient::scwb_open("example.bundle", packs = c("scwbLatent", "scwbRepresentation"))
 keys <- readRDS("fit_keys.rds")
 refs <- wb$reopen(keys)
-x <- wb$data(refs$latent)
-ids <- if (is.matrix(x)) rownames(x) else x[["cell_id"]]
-stopifnot(length(ids) == nrow(x), !anyNA(ids), !anyDuplicated(ids))
+ids <- refs$latent$cells()
+stopifnot(length(ids) > 0L, !anyNA(ids), !anyDuplicated(ids))
 wb$guide("knn_neighbors", from = refs$latent, format = "compact")
 wb$close()
 ```
