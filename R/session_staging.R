@@ -133,11 +133,11 @@
   bytes
 }
 
-.wb_session_stage_open <- function(bundle,stage_dir,copy_bytes=NULL,source_dir=NULL) {
+.wb_session_stage_open <- function(bundle,stage_dir,copy_bytes=NULL,source_dir=NULL,stage_index) {
   if(is.null(bundle$con)) return(.wb_open_bundle(stage_dir,validate=FALSE,staging_source_bundle=bundle,
-    staging_source_dir=source_dir))
+    staging_source_dir=source_dir,stage_index=stage_index))
   policy <- bundle$con@ref$wb_graph_policy
-  if(is.null(policy)) return(.wb_open_bundle(stage_dir,validate=FALSE,staging_source_bundle=bundle))
+  if(is.null(policy)) return(.wb_open_bundle(stage_dir,validate=FALSE,staging_source_bundle=bundle,stage_index=stage_index))
   if(is.null(copy_bytes)) {
     observed <- bundle
     observed$dir <- stage_dir
@@ -147,7 +147,7 @@
   restore <- .wb_graph_aggregate_connection_budget(list(bundle$con),policy,extra=1L)
   on.exit(restore(),add=TRUE)
   opened <- .wb_open_bundle(stage_dir,validate=FALSE,graph_budgets=policy,
-    graph_cache_kib=bundle$con@ref$wb_graph_cache_kib,staging_source_bundle=bundle)
+    graph_cache_kib=bundle$con@ref$wb_graph_cache_kib,staging_source_bundle=bundle,stage_index=stage_index)
   opened$con@ref$wb_graph_session_copy_bytes <- copy_bytes
   opened
 }
@@ -162,7 +162,8 @@
   }
   persisted_stage <- as.character(session$staging_dir %||% "")[1]
   if (nzchar(persisted_stage) && file.exists(file.path(persisted_stage, "manifest.json"))) {
-    stage_bundle <- .wb_session_stage_open(bundle,persisted_stage,source_dir=session$staging_source_dir)
+    stage_bundle <- .wb_session_stage_open(bundle,persisted_stage,source_dir=session$staging_source_dir,
+      stage_index=.wb_stage_index_load(session))
     if(!is.null(bundle$con) && !is.null(bundle$con@ref$wb_graph_policy)) stage_bundle$con@ref$wb_graph_session_copy_bytes <-
       .wb_session_graph_copy_bytes(stage_bundle,bundle$con@ref$wb_graph_policy)
     stage_bundle$staging_source_dir <- as.character(session$staging_source_dir %||% "")[1]
@@ -196,6 +197,7 @@
     operation = "session staging snapshot", observe_source = TRUE)
   tryCatch({
     if (!is.null(session$durable)) .wb_session_validate_source(session, bundle)
+    index <- .wb_stage_index_capture(bundle, session$durable$source_identity)
     copy_policy <- bundle$con@ref$wb_graph_policy
     copy_bytes <- if(is.null(copy_policy)) NULL else .wb_session_graph_copy_bytes(bundle,copy_policy)
     db_rel <- as.character(bundle$manifest$storage$sqlite$path)[1]
@@ -238,7 +240,9 @@
     if (!is.null(session$durable)) .wb_session_validate_source(session, bundle)
   }, finally = .wb_bundle_writer_lock_release(snapshot_lock))
 
-  stage_bundle <- .wb_session_stage_open(bundle,stage_dir,copy_bytes)
+  if (is.null(session$durable)) session$source_index <- index else
+    session$durable$source_index <- .wb_stage_index_save(index, session$durable$workspace)
+  stage_bundle <- .wb_session_stage_open(bundle,stage_dir,copy_bytes,stage_index=index)
   if(!is.null(copy_bytes)) stage_bundle$con@ref$wb_graph_session_copy_bytes <- copy_bytes
   # Runners receive this overlay bundle directly. Retain the known source
   # bundle location solely to resolve already-promoted artifact references

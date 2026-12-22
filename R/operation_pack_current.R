@@ -1339,13 +1339,7 @@
 
 # Resolve one exact actual run, never a latest-name or equal-content candidate.
 .wb_pack_call_path <- function(bundle, run_id) {
-  paths <- list.dirs(.wb_operation_pack_v2_store(bundle), recursive = FALSE, full.names = TRUE)
-  paths <- Filter(function(path) {
-    file <- file.path(path, "invocation.json")
-    file.exists(file) && identical(jsonlite::read_json(file)$run_id, run_id)
-  }, paths)
-  .wb_operation_pack_assert(length(paths) == 1L, "PRIMITIVE_SOURCE_UNAVAILABLE", "The exact invocation is unavailable or ambiguous.")
-  paths[[1L]]
+  .wb_pack_call_location(bundle, run_id)$absolute
 }
 
 # Read the same canonical database through a separate reader on writable

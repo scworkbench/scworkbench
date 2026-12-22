@@ -37,6 +37,7 @@
     session_id <- as.character(session_id %||% .wb_allocate_identifier("session_", 12L, purpose = "operation-pack v2 session"))[1]
     run_id <- as.character(run_id %||% .wb_allocate_identifier("run_", 12L, purpose = "operation-pack v2 run"))[1]
     generation <- as.character(checkpoint_generation)[1]
+    .wb_stage_require_new_transition(bundle, transition_id, run_id)
     pending_root <- .wb_operation_pack_v2_pending_root(bundle)
     dir.create(pending_root, recursive = TRUE, showWarnings = FALSE)
     stage <- file.path(pending_root, .wb_operation_pack_v2_safe_component(transition_id, "transition_id"))
@@ -44,10 +45,10 @@
     if (dir.exists(stage) || dir.exists(final))
         .wb_operation_pack_v2_error("PYBENCH_STALE_STAGING_IDENTITY", "Transition identifier already exists.", "staging")
     dir.create(stage, recursive = TRUE, showWarnings = FALSE)
-    published <- FALSE
+    moved <- published <- FALSE
     on.exit({
         if (dir.exists(stage)) unlink(stage, recursive = TRUE, force = TRUE)
-        if (!published && dir.exists(final)) unlink(final, recursive = TRUE, force = TRUE)
+        if (isTRUE(moved) && !published && dir.exists(final)) unlink(final, recursive = TRUE, force = TRUE)
         .wb_operation_pack_v2_cleanup_empty(bundle)
     }, add = TRUE)
     .wb_operation_pack_v2_fault("resolved", transition_id = transition_id)
@@ -86,6 +87,9 @@
     .wb_pack_sources_current(bundle, request, final_publication = TRUE)
     .wb_pack_assert_space_reads(bundle, request, final = TRUE)
     .wb_operation_pack_v2_fault("before_publication", transition_id = transition_id)
+    .wb_stage_require_new_transition(bundle, transition_id, run_id)
+    if (file.exists(final))
+        .wb_operation_pack_v2_error("PYBENCH_STALE_STAGING_IDENTITY", "Transition identifier already exists.", "publication")
     moved <- try(file.rename(stage, final), silent = TRUE)
     if (!isTRUE(moved) || !dir.exists(final))
         .wb_operation_pack_v2_error("PYBENCH_PUBLICATION_FAILED", "Atomic transition-directory publication failed.", "publication")
