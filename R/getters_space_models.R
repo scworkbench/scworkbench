@@ -47,8 +47,7 @@ wb_space_model_path <- function(bundle, space_id) {
              paste0("Invalid model_path stored for space_id: ", space_id))
 
 
-  .wb_bundle_path_require(bundle, rel, expected_type = "either", must_exist = TRUE,
-                          purpose = paste0("space model ", space_id))
+  .wb_read_path(bundle, rel, expected_type = "either", purpose = paste0("space model ", space_id))
 }
 
 #' Load a fitted space model

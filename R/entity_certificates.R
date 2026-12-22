@@ -370,7 +370,7 @@
     }
     identity <- .wb_certificate_state("unavailable", "payload_not_readable")
     if (identical(tree_path$status, "available")) {
-      abs <- tryCatch(.wb_bundle_path_require(bundle, tree_path$path, expected_type = "either", must_exist = TRUE, purpose = "certificate model payload"), error = function(e) "")
+      abs <- tryCatch(.wb_read_path(bundle, tree_path$path, expected_type = "either", purpose = "certificate model payload"), error = function(e) "")
       if (nzchar(abs)) identity <- .wb_certificate_state("available", value = .wb_prov_path_identity(abs))
     }
     return(list(engine = .wb_certificate_scalar(row$engine), model_type = .wb_certificate_scalar(row$model_type), source_space_id = .wb_certificate_scalar(row$in_space_id), associated_spaces = sort(unique(c(.wb_certificate_scalar(row$in_space_id), .wb_certificate_scalar(row$model_space_id)))), storage = list(path = path, contained_payload_tree_path = tree_path, contained_payload_tree_identity = identity)))
@@ -430,7 +430,7 @@
     } else if (identical(kind, "space")) {
       payload <- .wb_certificate_query(con, "space_payloads", "SELECT * FROM space_payloads WHERE space_id = ?;", list(id))
       .wb_assert(nrow(payload) == 1L, "space payload registry is unavailable")
-      path <- .wb_bundle_path_require(bundle, as.character(payload$path[[1L]]), expected_type = "file", must_exist = TRUE, purpose = "certificate space payload")
+      path <- .wb_read_path(bundle, as.character(payload$path[[1L]]), expected_type = "file", purpose = "certificate space payload")
       checked <- .wb_space_payload_validate_file(path, expected = payload, verify_hash = TRUE, validate_values = FALSE)
       list(content_sha256 = checked$content_sha256, content_identity_scheme = as.character(payload$content_identity_scheme[[1L]]))
     } else if (identical(kind, "model")) {
@@ -442,7 +442,7 @@
         list(content_sha256 = .wb_prov_stored_table_content_sha256(con, id, observe_only = TRUE), content_identity_scheme = .wb_table_stored_identity_scheme(con, id))
       } else if (identical(atype, "model_ref")) {
         row <- .wb_certificate_query(con, "artifact_model_ref", "SELECT model_path FROM artifact_model_ref WHERE artifact_id = ?;", list(id))
-        path <- .wb_bundle_path_require(bundle, as.character(row$model_path[[1L]]), expected_type = "either", must_exist = TRUE, purpose = "certificate artifact model payload")
+        path <- .wb_read_path(bundle, as.character(row$model_path[[1L]]), expected_type = "either", purpose = "certificate artifact model payload")
         .wb_prov_path_identity(path)
       } else if (identical(atype, "cell_vector_family") &&
           !is.null(compact <- .wb_family_artifact_reference(bundle, id))) {

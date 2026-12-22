@@ -592,8 +592,13 @@
   candidates <- list()
   if (!is.null(staging_bundle) && inherits(staging_bundle, "scworkbench_bundle")) candidates <- c(candidates, list(staging_bundle))
   if (inherits(bundle, "scworkbench_bundle")) candidates <- c(candidates, list(bundle))
+  # A stage may carry a live source handle for occurrence checks. Never
+  # prefer that handle to the sealed inventory when reading a staged value.
+  if (inherits(bundle,"scworkbench_bundle") && !is.null(.wb_stage_index(bundle)))
+    candidates <- list(bundle)
   for (candidate_bundle in candidates) {
-    if (startsWith(raw, "operation_calls/") && !is.null(.wb_stage_index(candidate_bundle)))
+    if (!is.null(.wb_stage_index(candidate_bundle)) && (startsWith(raw, "operation_calls/") ||
+        !is.null(.wb_stage_index(candidate_bundle)$payloads[[raw]])))
       return(.wb_read_path(candidate_bundle, raw, purpose = kind))
     status <- .wb_path_status(candidate_bundle$dir, raw, expected_type="either",
                               must_exist=TRUE, purpose=kind)

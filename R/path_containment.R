@@ -105,26 +105,6 @@
   root <- if (inherits(bundle_or_dir, "scworkbench_bundle")) bundle_or_dir$dir else bundle_or_dir
   status <- .wb_path_status(root, path, expected_type = match.arg(expected_type),
                             must_exist = must_exist, purpose = purpose)
-  if (!isTRUE(status$ok) && identical(status$code, "PATH_SYMLINK_ESCAPE") &&
-      inherits(bundle_or_dir, "scworkbench_bundle") &&
-      nzchar(as.character(bundle_or_dir$staging_source_dir %||% "")[1]) &&
-      !.wb_path_is_absolute(path)) {
-    # Session overlays deliberately symlink immutable leaves to their one
-    # recorded source bundle. That transient engine view may read only that
-    # exact source; it can never turn the link into durable state.
-    source_root <- normalizePath(bundle_or_dir$staging_source_dir, winslash = "/", mustWork = TRUE)
-    source_status <- .wb_path_status(
-      source_root, path, expected_type = match.arg(expected_type),
-      must_exist = must_exist, purpose = purpose
-    )
-    resolved <- normalizePath(file.path(bundle_or_dir$dir, path), winslash = "/", mustWork = FALSE)
-    if (isTRUE(source_status$ok) && identical(resolved, source_status$absolute)) {
-      source_status$code <- "OK_TRANSIENT_TRUSTED_OVERLAY"
-      source_status$trust <- "trusted_staging_overlay"
-      source_status$portable <- TRUE
-      return(source_status)
-    }
-  }
   status
 }
 
@@ -192,7 +172,7 @@ wb_bundle_path_status <- function(bundle_or_dir, path,
   contained <- .wb_path_status(bundle$dir, model_path, expected_type = "either",
                                must_exist = TRUE, purpose = "serialized model payload")
   if (!isTRUE(contained$ok)) {
-    resolved <- tryCatch(.wb_bundle_path_require(bundle,model_path,expected_type="either",must_exist=TRUE,purpose="serialized model payload"),error=function(e) "")
+    resolved <- tryCatch(.wb_read_path(bundle,model_path,expected_type="either",purpose="serialized model payload"),error=function(e) "")
     if (nzchar(resolved)) contained <- list(ok=TRUE,code="OK_TRANSIENT_TRUSTED_OVERLAY",absolute=resolved,relative=as.character(model_path)[1],portable=FALSE,external=FALSE,trust="trusted_staging_overlay")
   }
   trusted <- isTRUE(contained$ok) && (isTRUE(provenance_bound) || isTRUE(trusted_runtime))

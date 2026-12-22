@@ -119,10 +119,10 @@ wb_graph_identity <- function(graph) {
   relative <- file.path("artifact_payloads",paste0(id,".h5"))
   pending <- con@ref$wb_payload_workspace$mappings[[relative]]$pending
   if (!is.null(pending) && RSQLite::sqliteIsTransacting(con) && file.exists(pending)) return(pending)
-  owner <- structure(list(dir=dirname(dirname(db)), staging_source_dir=con@ref$wb_staging_source_dir),
+  owner <- structure(list(con=con,dir=dirname(dirname(db)), staging_source_dir=con@ref$wb_staging_source_dir),
     class="scworkbench_bundle")
-  .wb_bundle_path_require(owner,relative,
-    expected_type="file", must_exist=TRUE, purpose="graph payload")
+  .wb_read_path(owner,relative,
+    expected_type="file", purpose="graph payload")
 }
 
 .wb_graph_column_check <- function(path,sha) {

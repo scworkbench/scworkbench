@@ -196,20 +196,10 @@
 
 .wb_space_payload_path <- function(bundle, registry, must_exist = TRUE) {
   rel <- as.character(registry$path[[1L]])
+  if (must_exist) return(.wb_read_path(bundle,rel,"file","dense-space payload"))
   status <- .wb_path_status(bundle$dir, rel,
                             expected_type = "file", must_exist = must_exist,
                             purpose = "dense-space payload")
-  # Session overlays link immutable committed leaves into a private tree. The
-  # only accepted escape is the identical relative path under the explicitly
-  # bound staging source; arbitrary links remain fail-closed.
-  if (!isTRUE(status$ok) && identical(status$code, "PATH_SYMLINK_ESCAPE") &&
-      nzchar(as.character(bundle$staging_source_dir %||% "")[1L])) {
-    source <- .wb_path_status(bundle$staging_source_dir, rel, expected_type = "file",
-                              must_exist = must_exist, purpose = "session source dense-space payload")
-    candidate <- file.path(bundle$dir, rel)
-    resolved_candidate <- normalizePath(candidate, winslash = "/", mustWork = must_exist)
-    if (isTRUE(source$ok) && identical(resolved_candidate, source$absolute)) return(source$absolute)
-  }
   .wb_assert(isTRUE(status$ok), paste0(status$code, ": invalid dense-space payload path."))
   status$absolute
 }
@@ -292,7 +282,9 @@
         action = "overwrite")
     .wb_assert(isTRUE(file.rename(pending, final)), "Failed atomic publication of dense-space payload.")
     published <<- TRUE
-    old_path <- if (nrow(existing)) {
+    # Only a private stage can retire its own provisional predecessor.
+    # A committed file can still be pinned by another paused snapshot.
+    old_path <- if (nrow(existing) && !is.null(.wb_stage_index(bundle))) {
       old <- DBI::dbGetQuery(bundle$con, "SELECT path FROM space_payloads WHERE space_id = ?;",
                              params = list(space_id))
       if (nrow(old)) as.character(old$path[[1L]]) else ""

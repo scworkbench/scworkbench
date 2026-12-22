@@ -713,7 +713,8 @@ wb_capsule_outputs <- function(bundle,capsule_id) {
 }
 
 .wb_capsule_resolve_payload <- function(bundle, rel, expected, purpose) {
-  status <- .wb_path_status(bundle$dir,rel,expected_type="file",must_exist=TRUE,purpose=purpose)
+  owner <- .wb_read_owner(bundle,rel,"file",purpose)
+  status <- .wb_path_status(owner$root,rel,expected_type="file",must_exist=TRUE,purpose=purpose)
   .wb_assert(isTRUE(status$ok),paste0(status$code,": ",purpose))
   .wb_assert(!nzchar(Sys.readlink(status$absolute)),paste0("CAPSULE_SYMLINK_SUBSTITUTION: ",purpose))
   .wb_assert(identical(tolower(.wb_prov_sha256_file(status$absolute)),tolower(expected)),paste0("CAPSULE_CONTENT_MISMATCH: ",purpose))

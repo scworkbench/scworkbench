@@ -1,29 +1,14 @@
-# A core session snapshot projects immutable model leaves as links. This is not
-# a contained model tree and must never be admitted by the strict tree validator.
-# Only this exact projection may read its authenticated committed source instead.
+# Session reads of a committed model require its bound owner and occurrence.
 .wb_art_staged_model_root <- function(bundle, artifact_id, stored_path,
     stage_root, value, manifest) {
   source_dir <- as.character(bundle$staging_source_dir %||% "")[1L]
   if (is.na(source_dir) || !nzchar(source_dir)) return(NULL)
-  paths <- as.character(fs::dir_ls(stage_root, recurse = TRUE, all = TRUE, follow = FALSE))
-  links <- Sys.readlink(paths)
-  linked <- !is.na(links) & nzchar(links)
-  if (!any(linked)) return(NULL) # Real private COW bytes use the normal validator.
   fail <- function(message) .wb_operation_pack_v3_error(
     "PYBENCH_INPUT_IDENTITY_MISMATCH", message, "resolution")
-  stage <- .wb_bundle_root(bundle)
-  expected_stage <- file.path(stage, stored_path)
-  if (.wb_path_is_absolute(stored_path) ||
-      !identical(stage_root, expected_stage) ||
-      nzchar(Sys.readlink(stage_root)))
-    fail("Staged contained model is not its recorded private projection.")
-  relative <- substring(paths, nchar(stage_root) + 2L)
-  if (any(!vapply(relative, .wb_operation_pack_v3_safe_model_entry, logical(1))))
-    fail("Staged model projection has an unsafe relative entry.")
-  directories <- fs::is_dir(paths)
-  if (any(linked[directories]) || any(!linked[!directories]) ||
-      !setequal(relative[!directories], vapply(manifest$entries, `[[`, character(1), "path")))
-    fail("Staged model projection has changed, missing, or unbound entries.")
+  owner <- .wb_read_owner(bundle,stored_path,"directory","staged model")
+  if (owner$scope != "committed") return(NULL)
+  if (!identical(owner$root,source_dir) || !identical(stage_root,owner$absolute))
+    fail("Staged model differs from its bound source.")
   .wb_art_staging_source_observe(bundle, source_dir, function(source) {
     # Durability/occurrence evidence comes from a committed reader, never from
     # uncommitted rows in either the overlay or a caller's source transaction.
@@ -54,9 +39,7 @@
     if (nrow(completed) != 1L) fail("Staged model lacks its actual completed native producer.")
     root <- .wb_bundle_path_require(reader, stored_path, expected_type = "directory",
       must_exist = TRUE, purpose = "committed staged model source")
-    expected <- file.path(root, relative[!directories])
-    if (!identical(unname(links[!directories]), unname(expected)))
-      fail("Staged model link is not its exact recorded source entry.")
+    if (!identical(root,owner$absolute)) fail("Committed model owner changed.")
     # This existing owner validates strict regular source bytes, the manifest,
     # and the model's actual producer content identity. Equal bytes elsewhere
     # are never an alternative source, and no model tree is copied here.

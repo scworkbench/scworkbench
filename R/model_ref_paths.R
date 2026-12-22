@@ -63,7 +63,7 @@
     }
     stop("LEGACY_EXTERNAL_MODEL_REFERENCE: absolute model paths are nonportable and are never loaded implicitly. Use wb_repair_model_ref_paths(..., import_external = TRUE) from a trusted writable source.", call. = FALSE)
   }
-  .wb_bundle_path_require(bundle, raw, expected_type = "either", must_exist = TRUE,
+  .wb_read_path(bundle, raw, expected_type = "either",
                           purpose = "model_ref payload")
 }
 
@@ -95,78 +95,10 @@
     }
     status
   }
-  materialize_bound_overlay <- function(relative, active_status) {
-    source_dir <- as.character(bundle$staging_source_dir %||% "")[1]
-    if (is.na(source_dir) || !nzchar(source_dir)) fail(active_status, relative)
-    source_root <- normalizePath(source_dir, winslash = "/", mustWork = TRUE)
-    source_status <- checked_payload(source_root, relative)
-    if (!isTRUE(source_status$ok)) fail(source_status, relative)
-
-    .wb_assert_mutation_context(
-      bundle = bundle,
-      action = "PyBench session model input materialization",
-      allowed = "session_execution"
-    )
-    destination <- file.path(.wb_bundle_root(bundle), relative)
-    dir.create(dirname(destination), recursive = TRUE, showWarnings = FALSE)
-    staged <- tempfile(
-      pattern = paste0(".", basename(destination), ".pybench-stage-"),
-      tmpdir = dirname(destination)
-    )
-    backup <- tempfile(
-      pattern = paste0(".", basename(destination), ".pybench-backup-"),
-      tmpdir = dirname(destination)
-    )
-    publication_complete <- FALSE
-    moved_old <- FALSE
-    on.exit({
-      if (file.exists(staged) || dir.exists(staged)) {
-        unlink(staged, recursive = TRUE, force = TRUE)
-      }
-      if (!isTRUE(publication_complete) && isTRUE(moved_old) &&
-          (file.exists(backup) || dir.exists(backup))) {
-        if (file.exists(destination) || dir.exists(destination)) {
-          unlink(destination, recursive = TRUE, force = TRUE)
-        }
-        file.rename(backup, destination)
-      }
-      if (isTRUE(publication_complete) && (file.exists(backup) || dir.exists(backup))) {
-        unlink(backup, recursive = TRUE, force = TRUE)
-      }
-    }, add = TRUE)
-
-    copied <- if (dir.exists(source_status$absolute)) {
-      tryCatch({
-        fs::dir_copy(source_status$absolute, staged)
-        TRUE
-      }, error = function(e) FALSE)
-    } else {
-      isTRUE(file.copy(source_status$absolute, staged, copy.mode = TRUE))
-    }
-    .wb_assert(copied, "Failed to materialize the bound session model input.")
-    staged_relative <- file.path(dirname(relative), basename(staged))
-    staged_relative <- sub("^\\./", "", gsub("\\\\", "/", staged_relative))
-    staged_status <- checked_payload(.wb_bundle_root(bundle), staged_relative)
-    .wb_assert(isTRUE(staged_status$ok),
-               paste0(staged_status$code, ": staged PyBench model copy is unsafe."))
-
-    destination_present <- file.exists(destination) || dir.exists(destination) ||
-      nzchar(Sys.readlink(destination))
-    if (destination_present) {
-      moved_old <- isTRUE(file.rename(destination, backup))
-      .wb_assert(moved_old, "Failed to isolate the session overlay model input.")
-    }
-    .wb_assert(isTRUE(file.rename(staged, destination)),
-               "Failed to publish the contained session model input.")
-    publication_complete <- TRUE
-
-    final_status <- checked_payload(.wb_bundle_root(bundle), relative)
-    if (!isTRUE(final_status$ok)) fail(final_status, relative)
-    final_status
-  }
   checked_relative <- function(raw) {
-    status <- checked_payload(.wb_bundle_root(bundle), raw)
-    if (!isTRUE(status$ok)) status <- materialize_bound_overlay(raw, status)
+    owner <- .wb_read_owner(bundle, raw, "either", purpose)
+    status <- checked_payload(owner$root,raw)
+    if (!isTRUE(status$ok)) fail(status,raw)
     status$relative
   }
 
@@ -216,16 +148,9 @@
     if (!startsWith(lexical, paste0(root, "/"))) next
     relative <- substring(lexical, nchar(root) + 2L)
     if (identical(root_name, "active")) return(checked_relative(relative))
-    status <- {
-      source_status <- checked_payload(root, relative)
-      if (!isTRUE(source_status$ok)) source_status else
-        tryCatch({
-          checked_relative(relative)
-          checked_payload(.wb_bundle_root(bundle), relative)
-        }, error = function(e) {
-          stop(e)
-        })
-    }
+    owner <- .wb_read_owner(bundle, relative, "either", purpose)
+    .wb_assert(identical(owner$root, root), "Model path is outside the bound owner.")
+    status <- checked_payload(root, relative)
     if (!isTRUE(status$ok)) fail(status, raw)
     return(status$relative)
   }

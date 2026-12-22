@@ -6,26 +6,6 @@
   root
 }
 
-.wb_session_stage_link_children <- function(source, target) {
-  dir.create(target, recursive = TRUE, showWarnings = FALSE)
-  kids <- list.files(source, all.files = TRUE, no.. = TRUE, full.names = TRUE)
-  for (src in kids) {
-    dst <- file.path(target, basename(src))
-    if (file.exists(dst) || dir.exists(dst)) next
-    # Mutable roots are a copy-on-write overlay.  Linking a whole child
-    # directory would let a staged writer traverse that link and create a new
-    # payload in the live bundle (for example models/umap/<new>.uwot).  Keep
-    # directory nodes private and link only immutable leaf payloads.
-    if (dir.exists(src)) {
-      .wb_session_stage_link_children(src, dst)
-    } else {
-      ok <- file.symlink(src, dst)
-      .wb_assert(isTRUE(ok), paste0("Failed to link immutable session payload: ", src))
-    }
-  }
-  invisible(TRUE)
-}
-
 .wb_session_sqlite_backup <- function(source_con, destination_path) {
   # Only carry the ORIGINAL actual source observation through this read-only
   # helper. All other observations must still be forgotten, including on error.
@@ -168,8 +148,10 @@
   }
   persisted_stage <- as.character(session$staging_dir %||% "")[1]
   if (nzchar(persisted_stage) && file.exists(file.path(persisted_stage, "manifest.json"))) {
+    index <- .wb_stage_index_load(session)
+    .wb_stage_payload_check(persisted_stage,index)
     stage_bundle <- .wb_session_stage_open(bundle,persisted_stage,source_dir=session$staging_source_dir,
-      stage_index=.wb_stage_index_load(session))
+      stage_index=index)
     if(!is.null(bundle$con) && !is.null(bundle$con@ref$wb_graph_policy)) stage_bundle$con@ref$wb_graph_session_copy_bytes <-
       .wb_session_graph_copy_bytes(stage_bundle,bundle$con@ref$wb_graph_policy)
     stage_bundle$staging_source_dir <- as.character(session$staging_source_dir %||% "")[1]
@@ -215,25 +197,8 @@
 
     .wb_assert(file.create(file.path(stage_dir, ".scwb-session-stage")),
                "Unable to identify private session stage.")
-    roots <- list.files(bundle$dir, all.files = TRUE, no.. = TRUE)
-    roots <- setdiff(roots, c("manifest.json", dirname(db_rel), ".git", "operation_calls", ".scwb-session-stage"))
+    # No inherited files or aliases. All writable roots are private.
     mutable <- c("mat", "models", "artifact_models", "artifact_payloads", "space_payloads", "provenance")
-    # All source directories, including provenance and capsule roots, need
-    # private parents. Only legacy immutable leaves use the exact-source overlay.
-    for (nm in roots) {
-      status <- if (dir.exists(file.path(bundle$dir,nm))) {
-        .wb_path_tree_status(bundle$dir,nm,purpose="session staging payload tree")
-      } else .wb_path_status(bundle$dir,nm,expected_type="either",must_exist=TRUE,purpose="session staging payload root")
-      .wb_assert(isTRUE(status$ok),paste0(status$code,": unsafe session staging payload root ",nm))
-      src <- status$absolute
-      dst <- file.path(stage_dir, nm)
-      if (dir.exists(src)) {
-        .wb_session_stage_link_children(src, dst)
-      } else {
-        ok <- file.symlink(src, dst)
-        .wb_assert(isTRUE(ok), paste0("Failed to link bundle payload root into session staging: ", src))
-      }
-    }
     # The operation root is private and created lazily by the first producer.
     for (nm in mutable) {
       dir.create(file.path(stage_dir, nm), recursive = TRUE,

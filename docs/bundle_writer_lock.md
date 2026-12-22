@@ -210,6 +210,16 @@ metadata triggers revalidation. The writer reservation and append-only
 committed transition directories protect lazy readers from cooperating writers.
 An open filesystem handle does not protect against arbitrary external writes.
 
+The v2 session inventory also records the exact registered paths of attached
+matrices, dense spaces, models, graphs, family files and capsule files. Staging
+creates no source links. It pins physical file names, types, sizes, device and
+inode numbers, modification and change times. These checks detect replacement
+without reading entire matrices at snapshot time. They supplement existing
+scientific content checks. They do not authenticate bytes independently.
+Changing or restoring a source file can invalidate a workspace even if its
+contents are identical. A later registry replacement preserves the previous
+matrix or space files for inspection. This may increase retained disk usage.
+
 Keep the original bundle in place while inspecting or resuming a workspace.
 A published bundle can travel independently of the workspace. Older staging
 directories with inherited invocation copies cannot be resumed using this

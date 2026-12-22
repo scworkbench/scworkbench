@@ -258,14 +258,10 @@
   src <- staging_bundle$con
   dst <- bundle$con
   exists <- DBI::dbGetQuery(dst, "SELECT matrix_id FROM matrices WHERE matrix_id = ?;", params = list(matrix_id))
-  old_paths <- character()
+  # Superseding a registry ID does not transfer ownership of the old
+  # files. Paused sessions may still address the earlier physical version.
   if (nrow(exists)) {
     .wb_stage_assert_publication_replace(bundle, prim, "matrix", matrix_id)
-    old_paths <- unique(c(as.character(DBI::dbGetQuery(dst,
-      "SELECT path FROM matrices WHERE matrix_id=?;", params = list(matrix_id))$path),
-      as.character(DBI::dbGetQuery(dst,
-        "SELECT path FROM matrix_fragments WHERE matrix_id=?;",
-        params = list(matrix_id))$path)))
     .wb_operation_pack_v3_retire_materialization_binding(dst, "matrix",
       matrix_id)
     .wb_operation_pack_v3_delete_matrix_registry(dst, matrix_id)
@@ -279,16 +275,6 @@
   .wb_copy_db_rows(src, dst, "matrix_fragments", "matrix_id = ?", list(matrix_id))
   if (nrow(frags)) {
     .wb_stage_copy_fragment_memberships(src, dst, frags)
-  }
-  if (!is.null(workspace) && length(old_paths)) {
-    new_paths <- unique(c(as.character(row$path), as.character(frags$path)))
-    for (path in setdiff(old_paths[nzchar(old_paths)], new_paths)) {
-      # Matrix fragments inside a retained transition are immutable receipt
-      # evidence, even after that occurrence stops owning the registry ID.
-      if (.wb_path_inside(file.path(bundle$dir, path),
-          .wb_operation_pack_v2_store(bundle))) next
-      .wb_promotion_workspace_retire_after_commit(workspace, path)
-    }
   }
   invisible(TRUE)
 }
@@ -393,20 +379,13 @@
     staged_payload <- DBI::dbGetQuery(src, "SELECT * FROM space_payloads WHERE space_id = ?;", params = list(space_id))
     .wb_assert(nrow(staged_space) == 1L && nrow(staged_payload) == 1L,
                paste0("Staged dense-space merge is incomplete for ", space_id, "."))
-    old_payload <- DBI::dbGetQuery(dst, "SELECT path FROM space_payloads WHERE space_id = ?;",
-                                  params = list(space_id))
+    # As with matrices, the historical file belongs to its original version.
     DBI::dbExecute(dst, "DELETE FROM space_payloads WHERE space_id = ?;", params = list(space_id))
     DBI::dbExecute(dst,
       "UPDATE spaces SET source=?, dims=?, storage=?, description=? WHERE space_id=?;",
       params = list(staged_space$source[[1L]], staged_space$dims[[1L]], staged_space$storage[[1L]],
                     staged_space$description[[1L]], space_id))
     .wb_db_append_chunked(dst, "space_payloads", staged_payload)
-    if (!is.null(workspace) && nrow(old_payload)) {
-      old_paths <- setdiff(as.character(old_payload$path), as.character(staged_payload$path))
-      for (path in old_paths[nzchar(old_paths)]) {
-        .wb_promotion_workspace_retire_after_commit(workspace, path)
-      }
-    }
     return(invisible(TRUE))
   }
   row <- DBI::dbGetQuery(src, "SELECT * FROM spaces WHERE space_id = ?;", params = list(space_id))

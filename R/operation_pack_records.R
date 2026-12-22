@@ -961,7 +961,6 @@
     assert_record(!is.na(private_type) && as.character(private_type)=="directory" &&
       (is.na(private_link) || !nzchar(private_link)),"unsafe private promotion root")
   }
-  # Existing session overlays may read through a source provenance directory.
   # An empty pending root is no recovery work. Every actual workspace below
   # still requires contained ownership before it can enter mutation.
   private <- if (dir.exists(private_root)) list.files(private_root,full.names=TRUE,all.files=TRUE,no..=TRUE) else character()

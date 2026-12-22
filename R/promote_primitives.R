@@ -327,6 +327,7 @@ wb_promote_analysis <- function(bundle,
                  identical(pinned, staging_bundle$con@ref$wb_stage_index),
                "Snapshot binding changed before publication.")
   }
+  if (!is.null(staging_bundle)) .wb_stage_payload_check(staging_bundle$dir, .wb_stage_index(staging_bundle))
   expected_source <- attr(staging_bundle, "durable_source_identity", exact = TRUE)
   if (!is.null(expected_source)) .wb_session_validate_source(list(
     durable = list(source_identity = expected_source)), bundle)

@@ -83,20 +83,10 @@
     "Native matrix source payload is missing or outside its contained root.")
   if (!dir.exists(root)) return(.wb_prov_sha256_file(root))
   entries <- .wb_graph_native_tree_entries(root, budgets)
-  # The issuing stage may contain exact committed leaf links. Reuse the accepted
-  # stage trust rule, but retain native R sort (the v3 stage helper uses radix).
-  source <- bundle$staging_source_bundle %||% NULL
   for (entry in entries) {
     resolved <- normalizePath(entry, winslash = "/", mustWork = TRUE)
-    if (!.wb_path_inside(resolved, root)) {
-      suffix <- substring(entry, nchar(root) + 2L)
-      expected <- if (inherits(source, "scworkbench_bundle"))
-        .wb_path_status(source$dir, file.path(relative, suffix), expected_type = "file",
-          must_exist = TRUE, purpose = "native committed matrix leaf") else NULL
-      .wb_graph_require(!dir.exists(entry) && nzchar(Sys.readlink(entry)) &&
-        !is.null(expected) && isTRUE(expected$ok) && identical(resolved, expected$absolute),
-        "GRAPH_SOURCE_PAYLOAD_INVALID", "Native matrix source tree contains an unauthorized escaped entry.")
-    }
+    .wb_graph_require(identical(entry,resolved) && .wb_path_inside(resolved,root),
+      "GRAPH_SOURCE_PAYLOAD_INVALID", "Native matrix source tree contains an unauthorized escaped entry.")
   }
   .wb_graph_token_hash(function(emit) {
     .wb_graph_native_list_start(emit)

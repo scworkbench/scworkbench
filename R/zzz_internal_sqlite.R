@@ -60,9 +60,12 @@
   target <- .wb_sqlite_aux_read_target(con)
   .wb_graph_require(nzchar(target$path), "GRAPH_RESOURCE_ACCOUNTING_UNAVAILABLE",
     "Auxiliary SQLite reader requires file-backed source storage.")
-  if (isTRUE(target$immutable)) return(.wb_sqlite_connect_immutable(
-    target$path, ..., .admission = target$admission))
-  DBI::dbConnect(RSQLite::SQLite(), target$path, flags = RSQLite::SQLITE_RO, ...)
+  reader <- if (isTRUE(target$immutable)) .wb_sqlite_connect_immutable(
+    target$path, ..., .admission = target$admission) else
+      DBI::dbConnect(RSQLite::SQLite(), target$path, flags = RSQLite::SQLITE_RO, ...)
+  reader@ref$wb_stage_index <- con@ref$wb_stage_index
+  reader@ref$wb_staging_source_dir <- con@ref$wb_staging_source_dir
+  reader
 }
 # internal: force a scalar string (or NA)
 .wb_scalar_chr <- function(x) {

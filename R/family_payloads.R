@@ -392,7 +392,7 @@
   workspace <- .wb_family_workspace(bundle)
   if (!is.null(workspace)) return(.wb_prov_resolve_payload_location(bundle, path,
     workspace = workspace, kind = purpose))
-  .wb_bundle_path_require(bundle, path, expected_type = "file", purpose = purpose)
+  .wb_read_path(bundle, path, expected_type = "file", purpose = purpose)
 }
 
 # One final-pass integrity check per distinct declared reference payload. This

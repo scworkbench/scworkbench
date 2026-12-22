@@ -963,8 +963,7 @@ wb_matrix_resolve <- function(bundle, matrix_id) {
 
   # Return absolute paths + metadata
   fr$abs_path <- vapply(fr$path, function(path) {
-    .wb_bundle_path_require(bundle, path, expected_type = "directory",
-                            purpose = paste0("matrix fragment for ", matrix_id))
+    .wb_read_path(bundle, path, expected_type = "directory", purpose = paste0("matrix fragment for ", matrix_id))
   }, character(1))
   fr
 }

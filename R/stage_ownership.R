@@ -33,8 +33,9 @@
   .wb_assert(!length(c(inventory$recover, inventory$pending, inventory$private)),
              "STAGE_SOURCE_UNRECOVERED: recover the source before opening a session.")
   .wb_assert(!anyDuplicated(vapply(records, `[[`, "", "run_id")), "Ambiguous inherited run ID.")
-  list(schema = "scwb.stage.index.v1", source = normalizePath(bundle$dir, mustWork = TRUE),
-       fingerprint = source$scientific_state_fingerprint, records = records)
+  list(schema = "scwb.stage.index.v2", source = normalizePath(bundle$dir, mustWork = TRUE),
+       fingerprint = source$scientific_state_fingerprint, records = records,
+       payloads = .wb_stage_payload_capture(bundle))
 }
 
 .wb_stage_index_save <- function(index, workspace) {
@@ -54,7 +55,7 @@
     return(session$source_index)
   }
   path <- .wb_transition_exact_path(d$workspace, "source-index.rds", "file")
-  .wb_assert(!nzchar(Sys.readlink(path)) && identical(d$source_index$schema, "scwb.stage.index.v1") &&
+  .wb_assert(!nzchar(Sys.readlink(path)) && identical(d$source_index$schema, "scwb.stage.index.v2") &&
                identical(d$source_index$sha256, .wb_prov_sha256_file(path)),
              "DURABLE_SESSION_CORRUPT: source index seal mismatch.")
   index <- readRDS(path)
@@ -150,6 +151,8 @@
 .wb_read_owner <- function(bundle, rel, expected_type = "either", purpose = "scientific result") {
   if (startsWith(rel, "operation_calls/"))
     return(.wb_transition_owner(bundle, rel, expected_type = expected_type))
+  inherited <- .wb_stage_payload_owner(bundle, rel, expected_type)
+  if (!is.null(inherited)) return(inherited)
   list(scope = "local", root = bundle$dir, relative = rel,
        absolute = .wb_bundle_path_require(bundle, rel, expected_type, purpose = purpose),
        transition_id = NULL, seal = NULL)

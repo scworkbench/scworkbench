@@ -467,13 +467,7 @@
 
 
 .wb_operation_pack_v3_matrix_identity_bundle <- function(bundle, matrix_id) {
-  # A directly attached matrix has an exact-source legacy leaf overlay.
-  # Its original tree is the durable identity. Invocation results always
-  # use the stage snapshot so their sealed owner is checked on each read.
-  if (!is.null(.wb_stage_index(bundle))) {
-    fragments <- wb_matrix_fragments(bundle, matrix_id)
-    if (!nrow(fragments) || !all(startsWith(fragments$path, "mat/"))) return(bundle)
-  }
+  if (!is.null(.wb_stage_index(bundle))) return(bundle)
   source <- bundle$staging_source_bundle %||% NULL
   if (inherits(source, "scworkbench_bundle") &&
       nrow(DBI::dbGetQuery(source$con,
@@ -485,27 +479,10 @@
   root <- .wb_read_path(bundle, relative, "directory", "typed-slice matrix fragment")
   entries <- sort(as.character(fs::dir_ls(root, recurse = TRUE,
     type = "any", all = TRUE, follow = FALSE)), method = "radix")
-  source <- bundle$staging_source_bundle %||% NULL
   rows <- lapply(entries, function(entry) {
     suffix <- substring(entry, nchar(root) + 2L)
-    link <- Sys.readlink(entry)
-    if (nzchar(link)) {
-      .wb_assert(!dir.exists(entry) &&
-        inherits(source, "scworkbench_bundle"),
-        "Typed-slice matrix fragment contains an unauthorized link.")
-      expected_relative <- file.path(relative, suffix)
-      expected <- .wb_path_status(source$dir, expected_relative,
-        expected_type = "file", must_exist = TRUE,
-        purpose = "committed typed-slice matrix leaf")
-      .wb_assert(isTRUE(expected$ok) &&
-        identical(normalizePath(entry, winslash = "/", mustWork = TRUE),
-          expected$absolute),
-        "Typed-slice matrix fragment link differs from its committed leaf.")
-    } else {
-      .wb_assert(.wb_path_inside(normalizePath(entry, winslash = "/",
-        mustWork = TRUE), root),
-        "Typed-slice matrix fragment contains an escaped entry.")
-    }
+    .wb_assert(identical(entry,normalizePath(entry, winslash = "/", mustWork = TRUE)) &&
+      .wb_path_inside(entry, root), "Typed-slice matrix fragment contains an escaped entry.")
     if (dir.exists(entry)) return(NULL)
     list(path = suffix, sha256 = .wb_prov_sha256_file(entry))
   })
