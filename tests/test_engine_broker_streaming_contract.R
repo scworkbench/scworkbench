@@ -70,17 +70,19 @@ test_engine_broker_constant_scan_and_stage_source_contract <- function() {
 }
 
 test_engine_broker_mutation_and_fresh_oneoff_contract <- function() {
-  fixture <- .engine_broker_fixture()
-  on.exit(.engine_broker_close(fixture), add = TRUE)
-  stage <- fixture$staged$bundle
-  for (kind in c("registry", "added", "removed", "retargeted", "same_size")) {
+  # Each committed payload edit invalidates its snapshot, including after a
+  # byte-for-byte restore. Exercise the next edit with a fresh session.
+  for (kind in c("registry", "added", "removed", "retargeted", "same_size")) local({
+    fixture <- .engine_broker_fixture()
+    on.exit(.engine_broker_close(fixture), add = TRUE)
+    stage <- fixture$staged$bundle
     guard <- .wb_operation_pack_matrix_light_guard(stage, "counts")
     reader <- .wb_matrix_stream_reader(stage, "counts", "cells")
     on.exit(reader$close(), add = TRUE)
     stopifnot(isTRUE(guard()), identical(as.matrix(reader$read(fixture$features,
       fixture$cells[1:8])), fixture$values[, 1:8, drop = FALSE]))
     fragment <- wb_matrix_fragments(stage, "counts")$path[[1L]]
-    directory <- file.path(stage$dir, fragment)
+    directory <- .wb_read_owner(stage, fragment)$absolute
     if (kind == "registry") {
       old <- DBI::dbGetQuery(stage$con, "SELECT description FROM matrices WHERE matrix_id='counts';")$description
       DBI::dbExecute(stage$con, "UPDATE matrices SET description='changed' WHERE matrix_id='counts';")
@@ -92,28 +94,30 @@ test_engine_broker_mutation_and_fresh_oneoff_contract <- function() {
       restore <- function() unlink(path)
     } else {
       candidates <- list.files(directory, full.names = TRUE)
-      linked <- candidates[nzchar(Sys.readlink(candidates))]
-      stopifnot(length(linked) > 0L)
-      path <- linked[[1L]]; target <- Sys.readlink(path)
-      unlink(path)
-      if (kind == "retargeted") stopifnot(file.symlink(linked[[2L]], path))
+      path <- candidates[[1L]]
+      held <- file.path(fixture$root, "original")
+      stopifnot(file.rename(path, held))
+      if (kind == "retargeted") stopifnot(file.symlink(candidates[[2L]], path))
       if (kind == "same_size") {
-        bytes <- readBin(target, "raw", n = file.info(target)$size)
+        bytes <- readBin(held, "raw", n = file.info(held)$size)
         stopifnot(length(bytes) > 0L)
         bytes[[1L]] <- as.raw(bitwXor(as.integer(bytes[[1L]]), 1L))
         writeBin(bytes, path)
       }
-      restore <- function() { unlink(path); stopifnot(file.symlink(target, path)) }
+      restore <- function() { unlink(path); stopifnot(file.rename(held, path)) }
     }
     rejection <- tryCatch(guard(), error = identity)
     reader$close()
     stopifnot(identical(rejection$code, "PYBENCH_INPUT_IDENTITY_MISMATCH"),
       !dir.exists(reader$root), inherits(try(guard(), silent = TRUE), "try-error"))
     restore()
+    invisible(wb_session_discard(fixture$staged$session))
+    fixture$staged <- .wb_session_stage_bundle(fixture$bundle, wb_session_new())
+    stage <- fixture$staged$bundle
     fresh <- .wb_operation_pack_matrix_light_guard(stage, "counts")
     stopifnot(isTRUE(fresh()), identical(as.matrix(wb_slice(stage, "counts",
       cells = fixture$cells[1:8])), fixture$values[, 1:8, drop = FALSE]))
-  }
+  })
   TRUE
 }
 

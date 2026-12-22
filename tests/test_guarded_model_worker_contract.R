@@ -36,4 +36,5 @@ test_guarded_model_worker_contract <- function() {
     readLines(payload) == "original", identical(list.files(model), "model.pt"),
     identical(readLines(file.path(stage, "inode"), warn = FALSE),
       system2("stat", c("-c", "%i", shQuote(payload)), stdout = TRUE)))
+  TRUE
 }

@@ -217,6 +217,11 @@ test_engine_native_input_executor_rollback_receipt_retry_contract <- function() 
     identical(before, transition_files()),
     identical(registry, scworkbench:::.wb_manifest_registry_snapshot(f$b$con)),
     file.copy(backup, f$path, overwrite = TRUE))
+  # Restoring bytes changes the committed payload stamp. The old snapshot remains stale.
+  stale <- try(f$run(s), silent = TRUE)
+  stopifnot(inherits(stale, "try-error"), grepl("STAGE_SOURCE_CHANGED", stale))
+  invisible(wb_session_discard(s))
+  s <- f$new("retry")
   result <- f$run(s)
   stopifnot(identical(as.numeric(result$run$outputs$sums$value), as.numeric(rowSums(f$values))))
   TRUE

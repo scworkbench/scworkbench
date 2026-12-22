@@ -30,8 +30,9 @@ test_promotion_artifact_payload_atomicity_contract <- function() {
       value_type = "categorical", missing_policy = "error", cell_set = "all",
       min_cells = 1L)
   )
-  on.exit(wb_session_discard(vector_result$session), add = TRUE, after = FALSE)
   vector_run <- vector_result$run
+  # Direct publication is independent of the session that created this in-memory run.
+  invisible(wb_session_discard(vector_result$session))
   runs <- setNames(list(model_a, model_b, vector_run), c(model_a$run_id, model_b$run_id, vector_run$run_id))
 
   calls <- 0L

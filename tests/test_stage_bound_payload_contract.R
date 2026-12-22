@@ -44,6 +44,7 @@ test_stage_bound_payload_contract <- function() {
   fx$.computed_error(wb_session_open(s$durable$workspace),"STAGE_SOURCE_CHANGED")
   unlink(leaf)
   fx$.computed_error(wb_session_resume(b,s$durable$workspace))
+  TRUE
 }
 
 test_stage_bound_model_contract <- function() {
@@ -65,4 +66,5 @@ test_stage_bound_model_contract <- function() {
     identical(observed$model_tree_manifest,model$model_tree_manifest))
   DBI::dbExecute(stage$con, "UPDATE artifact_model_ref SET in_space_id='other' WHERE artifact_id=?;", params=list(id))
   stopifnot(inherits(try(wb_art_load(stage,id),silent=TRUE),"try-error"))
+  TRUE
 }

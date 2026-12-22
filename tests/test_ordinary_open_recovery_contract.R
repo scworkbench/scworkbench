@@ -111,9 +111,13 @@ test_ordinary_open_complete_private_and_published_recovery_contract <- function(
   x<-wb_session_run_op(wb_session_new(),b,"scwbstatistics::keyed_numeric_compare",
     inputs=list(a=ref,b=ref,a_keys="id",b_keys="id",a_values="value",b_values="value",compare_space="raw"))
   stage<-wb_session_view(x$session)
-  wb_finalize_recipient_bundle(stage);wb_close_bundle(stage)
-  fs::dir_copy(stage$dir,private)
-  try(wb_session_discard(x$session),silent=TRUE);x<-NULL
+  # Copy only the complete operation into an ordinary, closed source snapshot.
+  # A private stage is no longer itself an independently openable bundle.
+  wb_close_bundle(b)
+  fs::dir_copy(f$root,private)
+  call_path<-.wb_pack_call_path(stage,x$run$run_id)
+  fs::dir_copy(call_path,file.path(private,"operation_calls",basename(call_path)))
+  invisible(wb_session_discard(x$session));x<-NULL
   spy<-.oo_spy();on.exit(spy$close(),add=TRUE)
   p<-wb_open_bundle(private)
   stopifnot(!length(spy$counts$records),spy$counts$dag==0L)

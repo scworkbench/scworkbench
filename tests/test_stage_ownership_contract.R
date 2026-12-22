@@ -49,4 +49,5 @@ test_stage_ownership_contract <- function() {
   stopifnot(identical(.wb_prov_sha256_file(foreign), seal))
   cat("bad", file = file.path(s$durable$workspace, "source-index.rds"), append = TRUE)
   fx$.computed_error(wb_session_open(s$durable$workspace), "index seal mismatch")
+  TRUE
 }
