@@ -8,14 +8,14 @@
     "slingshot_adopt"
   ],
   "packed_operation_count": 102,
-  "pybench_source_commit": "d13fbc9a43136292f098c907735358f5146f67ed",
+  "pybench_source_commit": "663e08f160647af7bd34a9b5bfb3c692745aeae8",
   "core_start_commit": "e5622ddb4983e61ca0c9470dd1ea352a67f77cd3",
   "packs": [
     {
       "package": "scwbStatistics",
       "namespace": "scwbstatistics",
       "version": "0.1.12",
-      "source_commit": "2303626c701fb74d8c0c0f395d6c9b9925881120",
+      "source_commit": "88ff0f195e46435bcd05e8ab8f40fb0c3c1fe12d",
       "manifest_source_sha256": "f9ed21af55752ab1b10b9f35e51ad8122137e555fe3679183ba65052a465d6f4",
       "manifest_sha256": "49fb738d5e29aff58a971c52757a3a618926100d38cd55781cc23701df54ed6d",
       "operation_count": 17
@@ -60,7 +60,7 @@
       "package": "scwbLatent",
       "namespace": "scwblatent",
       "version": "0.1.9",
-      "source_commit": "30b5ca1688053a6ea921f64448ba96236e5a546a",
+      "source_commit": "62e9cc942c17aae0eebf6d9619dea098d815e64f",
       "manifest_source_sha256": "10bb7592a69f226ea5685088fdc7b1105780e59511c9796231190a82a56efc1b",
       "operation_count": 6,
       "manifest_sha256": "055fc183157a2a71e581039e8b9f4a25eb846ecfc587a286c6081ee5a3ed5534"
