@@ -33,14 +33,18 @@ test_staged_model_source_authority_contract <- function(source_dir = NULL,
     params = list(artifact_id))$model_path[[1L]]
   cases <- list()
   for (fault in c("none", "path_only", "wrong_kind", "missing_model_row", "model_metadata",
-      "producer_anchor", "link_same_bytes_elsewhere", "missing_link", "private_corruption",
+      "producer_anchor", "link_same_bytes_elsewhere", "dangling_link", "private_corruption",
       "mixed_private_and_links")) {
     cat("MODEL_AUTHORITY_CASE", fault, "\n"); flush.console()
     staged <- .wb_session_stage_bundle(b, wb_session_new()); sessions[[length(sessions)+1L]] <- staged$session
     stage <- staged$bundle; root <- file.path(stage$dir, stored)
     entries <- vapply(original$model_tree_manifest$entries, `[[`, character(1), "path")
     leaf <- file.path(root, entries[[1L]])
-    stopifnot(nzchar(Sys.readlink(leaf)))
+    owner <- .wb_read_owner(stage, stored, "directory")
+    stopifnot(identical(owner$scope, "committed"), identical(owner$absolute, original$model_tree_root),
+      !file.exists(root), is.na(Sys.readlink(root)))
+    if (fault %in% c("link_same_bytes_elsewhere", "dangling_link", "private_corruption", "mixed_private_and_links"))
+      stopifnot(dir.create(dirname(leaf), recursive = TRUE))
     if (fault == "path_only") stage$staging_source_bundle <- NULL
     if (fault == "wrong_kind") DBI::dbExecute(stage$con,
       "UPDATE artifacts SET type='obs_table' WHERE artifact_id=?;", params = list(artifact_id))
@@ -59,16 +63,15 @@ test_staged_model_source_authority_contract <- function(source_dir = NULL,
       copy <- file.path(output_root, "same-bytes-unrelated");file.copy(file.path(original$model_tree_root, entries[[1L]]), copy)
       unlink(leaf);stopifnot(file.symlink(copy, leaf))
     }
-    if (fault == "missing_link") unlink(leaf)
+    if (fault == "dangling_link") stopifnot(file.symlink(file.path(output_root,"missing"), leaf))
     if (fault %in% c("private_corruption", "mixed_private_and_links")) {
       unlink(leaf);stopifnot(file.copy(file.path(original$model_tree_root, entries[[1L]]), leaf))
       Sys.chmod(leaf, "0644")
       if (fault == "private_corruption") {
         raw <- readBin(leaf, "raw", file.info(leaf)$size);raw[[1L]] <- as.raw(bitwXor(as.integer(raw[[1L]]), 1L));writeBin(raw, leaf)
-      } else if (length(entries) == 1L) {
-        # A one-entry fully regular COW tree is legitimate, not a link projection.
-        # Corrupt an extra private entry so strict manifest equality rejects it.
-        writeBin(as.raw(1L), file.path(root, "unrecorded-extra"))
+      } else {
+        stopifnot(file.symlink(file.path(original$model_tree_root, entries[[1L]]),
+          file.path(root, "unexpected-link")))
       }
     }
     t <- system.time(value <- tryCatch(wb_art_load(stage, artifact_id,
@@ -76,9 +79,10 @@ test_staged_model_source_authority_contract <- function(source_dir = NULL,
     if (fault %in% c("none", "path_only")) {
       stopifnot(!inherits(value, "error"), identical(value$model_tree_manifest, original$model_tree_manifest),
         identical(value$model_payload_manifest_identity, original$model_payload_manifest_identity),
-        identical(value$model_tree_root, original$model_tree_root), nzchar(Sys.readlink(leaf)))
+        identical(value$model_tree_root, original$model_tree_root), !file.exists(root), is.na(Sys.readlink(root)))
       # A new staged sibling cannot write through directory links into source.
       sibling <- file.path(dirname(root), "owned-cow-sibling")
+      dir.create(dirname(sibling), recursive = TRUE, showWarnings = FALSE)
       writeBin(as.raw(1:3), sibling)
       stopifnot(!file.exists(file.path(dirname(original$model_tree_root), "owned-cow-sibling")))
       private <- file.path(output_root, paste0("read-copy-", fault))
@@ -86,7 +90,7 @@ test_staged_model_source_authority_contract <- function(source_dir = NULL,
       target <- file.path(private, entries[[1L]]);Sys.chmod(target, "0644");writeBin(as.raw(1:3), target)
       stopifnot(identical(model_before, files(original$model_tree_root)))
       cases[[fault]] <- list(status = "PASS", elapsed = unname(t[["elapsed"]]),
-        projected_model_bytes_copied = 0L, stage_links_preserved = TRUE, private_COW = TRUE)
+        projected_model_bytes_copied = 0L, stage_payload_absent = TRUE, private_COW = TRUE)
     } else {
       stopifnot(inherits(value, "error"))
       cases[[fault]] <- list(status = "PASS_REJECTED", message = conditionMessage(value),

@@ -146,6 +146,7 @@ test_typed_effective_cell_coverage_contract <- function() {
     identical(rr_run$run$inputs$coverage$per_input$b$overlap_n, 4L)
   )
 
+  invisible(wb_session_discard(rr_run$session))
   promoted_source <- wb_promote_analysis(
     b, stats::setNames(list(source_run), source_run$run_id),
     head_run_id = source_run$run_id, outputs = "vector", created_by = "test"
@@ -161,6 +162,7 @@ test_typed_effective_cell_coverage_contract <- function() {
   stopifnot(identical(rr_art$run$inputs$effective_n, 4L),
             identical(rr_art$run$inputs$coverage$per_input$a$available_n, 6L))
 
+  invisible(wb_session_discard(rr_art$session))
   matrix_cov <- wb_cell_coverage(
     b, "all", inputs = list(), resolved = list(matrix = wb_prim_matrix("partial_matrix")),
     requirements = list(matrix = "matrix"),

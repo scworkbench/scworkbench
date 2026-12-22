@@ -124,6 +124,7 @@ test_strict_replay_inputs_contract <- function() {
     association_inputs <- replay_runs[[association_replay_id]]$inputs$user_inputs
     stopifnot(identical(association_inputs$a$ref_type, "run"),
               association_inputs$a$run_id != perturbation$run$run_id)
+    invisible(wb_session_discard(validated$replay_session))
   }
   TRUE
 }
