@@ -180,8 +180,8 @@
         "resolution")
     return(absolute)
   }
-  .wb_bundle_path_require(bundle, raw, expected_type = "file",
-    must_exist = TRUE, purpose = "contained model input")
+  .wb_read_path(bundle, raw, expected_type = "file",
+    purpose = "contained model input")
 }
 
 .wb_operation_pack_v3_model_tree_source <- function(bundle, value, engine,
@@ -245,8 +245,8 @@
             "Contained model tree is outside the authenticated bundle boundary.",
             "resolution")
       absolute
-    } else .wb_bundle_path_require(bundle, raw_root,
-      expected_type = "directory", must_exist = TRUE,
+    } else .wb_read_path(bundle, raw_root,
+      expected_type = "directory",
       purpose = "contained model tree")
     observed <- .wb_operation_pack_v3_model_tree_manifest(root, engine,
       model_type, declared$primary_path,
@@ -650,8 +650,11 @@
       .wb_operation_pack_v3_error("PYBENCH_CAPABILITY_MISMATCH",
         "Self-linked model tree exceeds its declared limits.", "resolution")
     root_rel <- paste0("model_payload_reads/", name, "/tree")
-    root <- file.path(stage_root, root_rel)
-    .wb_operation_pack_v3_copy_model_tree(source_tree$root,
+    # The matrix reader can grant a guarded worker access to a sealed
+    # source. A pack that requests an ordinary R path gets a private copy.
+    bound <- matrix_trained && identical(source_tree$historical, FALSE)
+    root <- if (bound) source_tree$root else file.path(stage_root, root_rel)
+    if (!bound) .wb_operation_pack_v3_copy_model_tree(source_tree$root,
       source_tree$manifest, root)
     tree <- .wb_operation_pack_v3_model_tree_manifest(root, engine,
       model_type, source_tree$manifest$primary_path,
@@ -660,7 +663,7 @@
     if (!identical(tree, source_tree$manifest) || !identical(
         payload_identity, source_tree$payload_manifest_identity))
       .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
-        "Self-linked model private copy differs from its durable tree.",
+        "Self-linked model input differs from its durable tree.",
         "staging")
     descriptor <- records[[input_name]]
     descriptor$content_identity <- .wb_operation_pack_v2_identity_plain(
@@ -697,13 +700,14 @@
       contained_payload_identity = descriptor$contained_payload_identity,
       payload_manifest_identity = payload_identity, tree_manifest = tree,
       limits = limits, relative_root = root_rel,
-      access = "verified_private_copy_read_only_v1",
+      access = if (bound) "verified_worker_or_private_copy_v1" else
+        "verified_private_copy_read_only_v1",
       call_discipline = "exactly_once")
     grant$grant_identity <- .wb_operation_pack_v2_identity_scoped(grant$schema,
       "grant excluding grant_identity", grant)
     grants[[name]] <- grant
     values[[name]] <- list(root = root, manifest = tree,
-      fitted_space = fitted_space,
+      private_copy = new.env(parent = emptyenv()), fitted_space = fitted_space,
       matrix_fitted_cells = if (matrix_trained) fitted_cells else NULL,
       matrix_fitted_features = if (matrix_trained) features else NULL)
   }
@@ -886,11 +890,15 @@
             .wb_operation_pack_v3_error("PYBENCH_CAPABILITY_MISMATCH",
               "Contained-model reader is private, no-argument, and exactly once.",
               "execution")
-          .wb_operation_pack_v3_validate_model_read(stage_root, grant)
+          .wb_operation_pack_v3_validate_model_read(stage_root, grant, request)
           state$model_payload_calls[[name]] <- 1L
-          root <- file.path(stage_root, grant$relative_root)
+          bound <- identical(grant$access, "verified_worker_or_private_copy_v1")
+          private <- file.path(stage_root, grant$relative_root)
+          root <- if (bound) model_values[[name]]$root else private
           safe <- function(path) {
-            path <- as.character(path)[1]
+            if (isTRUE(state$used) || !is.character(path) || length(path) != 1L || is.na(path))
+              .wb_operation_pack_v3_error("PYBENCH_CAPABILITY_MISMATCH",
+                "Expired reader or invalid model entry.", "execution")
             if (!path %in% vapply(grant$tree_manifest$entries, `[[`,
                 character(1), "path")) .wb_operation_pack_v3_error(
                   "PYBENCH_CAPABILITY_MISMATCH",
@@ -931,6 +939,36 @@
           if (identical(grant$reader,
               "read_self_linked_contained_model_payload"))
             result$runtime_private_path <- safe else result$path <- safe
+          if (bound) {
+            active <- function() {
+              if (isTRUE(state$used))
+                .wb_operation_pack_v3_error("PYBENCH_CAPABILITY_MISMATCH",
+                  "Model reader has expired.", "execution")
+              .wb_operation_pack_v3_validate_model_read(stage_root, grant, request)
+            }
+            result$read_bytes <- function(path) {
+              active()
+              entry <- safe(path)
+              readBin(entry, "raw", n = file.info(entry)$size)
+            }
+            result$runtime_private_path <- function(path) {
+              active()
+              safe(path)
+              copy <- model_values[[name]]$private_copy
+              if (!isTRUE(copy$created)) {
+                if (file.exists(private)) stop("Unexpected private model tree.")
+                .wb_operation_pack_v3_copy_model_tree(root, grant$tree_manifest, private)
+                copy$created <- TRUE
+                active()
+              }
+              file.path(private, path)
+            }
+            result$start_model_worker <- function(python, script, stage, control, inputs) {
+              active()
+              .wb_start_bound_model_worker(python, script, stage, control, inputs,
+                root, grant$tree_manifest$entries)
+            }
+          }
           result
         }
       }), vapply(all_read_grants, `[[`, character(1), "name"))
@@ -1051,8 +1089,48 @@
   base
 }
 
-.wb_operation_pack_v3_validate_model_read <- function(stage_root, grant) {
+# The runtime owner never enters the public grant, request or process args.
+.wb_start_bound_model_worker <- function(python, script, stage, control, inputs, root,
+    entries) {
+  guard <- system.file("python", "scwb_worker.py", package = "scworkbench", mustWork = TRUE)
+  root <- normalizePath(root, mustWork = TRUE)
+  dirs <- c(stage, control, inputs)
+  if (length(dirs) != 3L || anyDuplicated(dirs) || !all(dir.exists(dirs)) ||
+      any(nzchar(Sys.readlink(dirs))) ||
+      !identical(normalizePath(dirs, mustWork = TRUE), dirs) ||
+      any(dirname(dirs) != normalizePath(tempdir(), mustWork = TRUE)) ||
+      any(vapply(dirs, function(d) .wb_path_inside(root, d) ||
+        .wb_path_inside(d, root) || identical(d, root), logical(1))))
+    stop("Expected disjoint private worker directories.")
+  logs <- file.path(stage, c("stdout.log", "stderr.log"))
+  if (any(file.exists(logs)) || any(!is.na(Sys.readlink(logs))))
+    stop("Worker logs must be new private files.")
+  # Match the complete set of approved entries immediately before loading
+  # even if matrix transport takes a long time. No payload in this seal.
+  expected <- jsonlite::toJSON(unname(entries), auto_unbox = TRUE)
+  worker <- processx::process$new(python, c("-I", "-S", guard, control, stage,
+    "--", "--bound-model", script, "--stage-root", stage), stdin = "|",
+    env = c("current", SCWB_WORKER_STREAM = inputs, SCWB_WORKER_MODEL_ENTRIES = expected),
+    stdout = logs[1], stderr = logs[2])
+  sent <- FALSE
+  on.exit(if (!sent && worker$is_alive()) worker$kill())
+  worker$write_input(paste0(jsonlite::toJSON(root, auto_unbox = TRUE), "\n"))
+  sent <- TRUE
+  worker
+}
+
+.wb_operation_pack_v3_validate_model_read <- function(stage_root, grant, request = NULL) {
   root <- file.path(stage_root, grant$relative_root)
+  if (identical(grant$access, "verified_worker_or_private_copy_v1")) {
+    value <- attr(request, "operation_pack_v3_self_linked_model_read_values")[[grant$name]]
+    if (is.null(value$root)) stop("Missing authenticated model owner.")
+    .wb_check_model_tree(value$root, grant)
+    if (!isTRUE(value$private_copy$created)) return(invisible(TRUE))
+  }
+  .wb_check_model_tree(root, grant)
+}
+
+.wb_check_model_tree <- function(root, grant) {
   engine <- grant$engine %||% grant$selected_model$engine
   model_type <- grant$model_type %||% grant$selected_model$model_type
   observed <- .wb_operation_pack_v3_model_tree_manifest(root, engine,
@@ -1062,7 +1140,7 @@
       !identical(.wb_operation_pack_v3_model_payload_identity(observed),
         grant$payload_manifest_identity))
     .wb_operation_pack_v3_error("PYBENCH_INPUT_IDENTITY_MISMATCH",
-      "Private contained-model bytes changed after authentication.", "audit")
+      "Contained-model bytes changed after authentication.", "audit")
   invisible(TRUE)
 }
 

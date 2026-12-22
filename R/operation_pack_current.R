@@ -961,7 +961,7 @@
   .wb_operation_pack_v3_rf_source_assert_current(bundle, request, attr(request, "registry_inputs"), "audit")
   for (guard in attr(request, "source_guards")) guard()
   for (grant in c(request$self_linked_model_payload_grants, request$model_payload_grants) %||% list())
-    .wb_operation_pack_v3_validate_model_read(attr(request, "current_stage_root"), grant)
+    .wb_operation_pack_v3_validate_model_read(attr(request, "current_stage_root"), grant, request)
   for (record in request$inputs) {
     if (record$descriptor$kind %in% c("space", "space_2d")) {
       id <- sub("space:", "", record$descriptor$source_reference$reference, fixed = TRUE)

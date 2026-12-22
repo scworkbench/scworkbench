@@ -5,6 +5,7 @@ boundary for cooperative scientific workers, not an untrusted code sandbox.
 """
 import ctypes
 import glob
+import json
 import stat
 import os
 import platform
@@ -64,6 +65,24 @@ if __name__ == "__main__":
     try:
         scratch = tempfile.mkdtemp(dir=roots[0])
         restrict(roots)
+        target = sys.argv[split + 1:]
+        os.environ.pop("SCWB_WORKER_MODEL", None)
+        if target[0] == "--bound-model":
+            target = target[1:]
+            # Consume only the binding line. Further bytes on stdin belong
+            # to the worker's matrix stream and must survive exec.
+            line = bytearray()
+            while True:
+                byte = os.read(0, 1)
+                if byte == b"\n":
+                    break
+                if not byte or len(line) > 32768:
+                    raise RuntimeError("invalid model binding")
+                line += byte
+            model = json.loads(line)
+            if not os.path.isdir(model) or os.path.realpath(model) != model:
+                raise RuntimeError("invalid model owner")
+            os.environ["SCWB_WORKER_MODEL"] = model
         os.chdir(scratch)
         for key in ("TMPDIR", "TMP", "TEMP", "HOME", "XDG_CACHE_HOME",
                     "MPLCONFIGDIR", "NUMBA_CACHE_DIR", "CUDA_CACHE_PATH"):
@@ -76,4 +95,4 @@ if __name__ == "__main__":
                     pass
     except Exception as exc:
         sys.exit(f"PYBENCH_WRITE_ISOLATION_UNAVAILABLE: {exc}")
-    os.execv(sys.executable, [sys.executable, "-B", *sys.argv[split + 1:]])
+    os.execv(sys.executable, [sys.executable, "-B", *target])
