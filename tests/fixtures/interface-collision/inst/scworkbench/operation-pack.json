@@ -1,0 +1,25 @@
+{
+  "schema_version": "scworkbench.operation_pack.current",
+  "namespace": "interfaceprobe",
+  "package": {"name": "interfaceProbe", "version": "0.1.0"},
+  "backend": "R",
+  "entry_point": "interfaceProbe::register_operation_pack",
+  "operations": [{
+    "name": "umap_transform",
+    "qualified_name": "interfaceprobe::umap_transform",
+    "runner": ".summarize",
+    "title": "Average measurements",
+    "description": "Average selected readings.",
+    "inputs": [{"name": "in_space_id", "kind": "cell_vector", "participation": "selected",
+      "vector_selection": {"role": "interfaceprobe.intensity", "value_kind": "continuous"}}],
+    "outputs": [{"name": "summary", "kind": "obs_table", "table_type": "probe_summary", "entity_kind": "measurement"}],
+    "params_schema": {"type": "object", "additionalProperties": false,
+      "properties": {"model_space": {"type": "string", "default": "probe_summary", "enum": ["probe_summary"]}}},
+    "public_interface": {
+      "intent": ["average"],
+      "inputs": [{"name": "in_space_id", "label": "Reading", "help": "Intensity."}],
+      "parameters": [{"name": "model_space", "type": "string", "help": "Summary type."}],
+      "outputs": [{"name": "summary", "description": "Mean intensity."}]
+    }
+  }]
+}

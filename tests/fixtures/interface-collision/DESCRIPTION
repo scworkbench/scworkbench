@@ -1,0 +1,8 @@
+Package: interfaceProbe
+Title: interfaceProbe Extension Fixture
+Version: 0.1.0
+Authors@R: person("Lab", "Tester", email = "test@example.org", role = c("aut", "cre"))
+Description: Synthetic operation to test qualified interface discovery.
+License: CC0
+Encoding: UTF-8
+Imports: scworkbench
