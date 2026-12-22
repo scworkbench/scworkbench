@@ -11,18 +11,39 @@ For legacy getters the supervisor passes a transient dictionary of exact
 read bindings for declared single-directory BPCells inputs and file-backed
 dense spaces. It binds the private worker path and the registry-relative
 path to a resolved file or directory. The descriptor contains no matrix
-values. Regular writer and bundle path resolution remain local. Legacy model
-paths and fragmented or otherwise unsupported formats require migration
-to authenticated readers. They must never trigger an implicit tree copy.
+values. Regular writer and bundle path resolution remain local. A serialized
+model requires its own role, one exact registered relative artifact path, a
+verified producer and provenance-bound deserialization trust. The supervisor
+rechecks the model bytes against that producer. Python checks the role, worker,
+request path and physical type. Arbitrary paths, ambiguous registrations,
+unverified legacy models and fragmented matrix formats remain unsupported.
+No failure triggers a recursive copy.
+
+## Matrix-trained model projection
 
 The private latent pack obtains ordered chunks through core readers. The
 worker may read one temporary matrix chunk at a time and acknowledges it
 before R verifies and removes the file. The assembled in-memory training
-matrix remains necessary. The pack reads a verified G1 model tree in place.
-Core still creates a private copy of that selected model for its R reader.
-Removing this remaining copy requires a capability which does not return
-writable durable paths to the R pack. Stage creation and model projection
-are separate measurements.
+matrix remains necessary.
+
+For authenticated matrix-trained trees, the runtime reader offers
+`start_model_worker()`. This launches the installed guard with disjoint
+control, input and output directories. Only after applying write restrictions
+does the guard consume the private model binding from stdin. The original model
+path stays out of the public grant, operation request and command arguments.
+PeakVI and scVI compare the complete ordered list of relative paths, lengths
+and SHA-256 digests again after streaming, before loading the model. The pack's
+explicit pickle trust requirement still applies. Core revalidates the tree
+before publication. The worker never writes to the model's owner.
+
+Session creation, model transport and new model publication are separate
+measurements. The current matrix-trained Python projection requires no
+additional model tree. A caller explicitly requesting `runtime_private_path()`
+still gets a private copy on first use, with the original integrity checks.
+Other model families and historical payloads retain their existing private
+transport where required. Independent Python SDK protocols that consume
+private tree grants are unchanged. The worker capability is issued to the
+current R adapter, not to a serialized SDK request.
 
 ## Platform requirements and limitations
 

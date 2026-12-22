@@ -132,6 +132,37 @@
 
 # Only file-backed inputs explicitly bound by the supervisor are visible
 # through PyBench readers. Ordinary relative-path resolution stays private.
+.wb_pybench_model_binding <- function(bundle, rel) {
+  .wb_assert(is.character(rel) && length(rel) == 1L && !is.na(rel) &&
+    grepl("^(artifact_models|models)/.+", rel),
+    "PYBENCH_INPUT_UNAVAILABLE: expected one registered relative model path.")
+  rows <- DBI::dbGetQuery(bundle$con,
+    "SELECT artifact_id FROM artifact_model_ref WHERE model_path=?;",
+    params = list(rel))
+  .wb_assert(nrow(rows) == 1L,
+    "PYBENCH_INPUT_UNAVAILABLE: model path must identify exactly one artifact.")
+  producer <- .wb_operation_pack_v3_artifact_producer_output(bundle,
+    rows$artifact_id[[1]])
+  .wb_assert(identical(producer$primitive_kind[[1]], "model_ref"),
+    "PYBENCH_INPUT_UNAVAILABLE: producer did not emit a model.")
+  owner <- .wb_read_owner(bundle, rel, "either", "PyBench retained model")
+  lifecycle <- wb_entity_lifecycle(bundle, "artifact", rows$artifact_id[[1]])
+  trust <- .wb_model_deserialization_status(bundle, rel, provenance_bound =
+    nrow(lifecycle) == 1L && identical(as.integer(lifecycle$provenance_bound[[1]]), 1L))
+  .wb_assert(isTRUE(trust$deserialization_allowed),
+    "MODEL_DESERIALIZATION_TRUST_REQUIRED: expected a retained provenance-bound model.")
+  path <- normalizePath(owner$absolute, mustWork = TRUE)
+  directory <- dir.exists(path)
+  if (directory) .wb_assert(isTRUE(.wb_path_tree_status(owner$root, rel)$ok),
+    "PYBENCH_INPUT_UNAVAILABLE: model tree is unsafe.")
+  observed <- .wb_prov_path_identity(path)
+  observed$verification_status <- "content_verified"
+  .wb_operation_pack_v3_assert_artifact_source_identity(list(
+    scheme = producer$content_identity_scheme[[1]], sha256 = producer$content_sha256[[1]]),
+    observed)
+  list(type = if (directory) "directory" else "file", path = path, role = "model")
+}
+
 .wb_pybench_read_bindings <- function(bundle, request, worker_root) {
   paths <- list()
   bind <- function(rel, type) {
@@ -157,8 +188,13 @@
       bind(data$path, "file")
     }
   }
-  if (!is.null(inputs$model_path))
-    stop("PYBENCH_INPUT_UNAVAILABLE: legacy model path requires a verified model reader.")
+  model <- inputs[["model_path"]] %||% inputs[["model"]]
+  if (is.list(model)) model <- model[["model_path"]]
+  if (!is.null(model)) {
+    verified <- .wb_pybench_model_binding(bundle, model)
+    .wb_assert(is.null(paths[[model]]), "PyBench model aliases a data input.")
+    paths[[model]] <- verified
+  }
   jsonlite::toJSON(list(schema = "scwb.pybench.read.v1", worker = worker_root,
                         paths = paths), auto_unbox = TRUE)
 }
@@ -509,7 +545,7 @@
     pre_db <- .wb_pybench_db_snapshot(cloned$bundle$con)
     pre_payload <- .wb_pybench_payload_snapshot(cloned$root)
     request$bundle_dir <- normalizePath(cloned$root, winslash = "/", mustWork = TRUE)
-  env <- c(env, paste0("SCWB_PYBENCH_READS=", .wb_pybench_read_bindings(bundle, request, request$bundle_dir)))
+    env <- c(env, paste0("SCWB_PYBENCH_READS=", .wb_pybench_read_bindings(bundle, request, request$bundle_dir)))
     result <- .wb_pybench_run_module(module, request, bundle = NULL, python_bin = python_bin, env = env,
                                      request_path = request_path, receipt_path = receipt_path, isolated = FALSE,
                                      command_args = command_args, timeout_seconds = timeout_seconds)
