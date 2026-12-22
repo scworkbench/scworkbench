@@ -66,17 +66,21 @@ test_scoped_producer_input_binding_declarations_and_sources <- function(){
 }
 
 .scoped_binding_payload_edit <- function(view,space_id,permute=FALSE){
- row<-.wb_space_payload_registry_row(view,space_id);path<-file.path(view$dir,row$path[[1]])
- target<-Sys.readlink(path);mtime<-file.info(path)$mtime;backup<-tempfile(fileext='.h5')
- stopifnot(file.copy(path,backup))
- if(nzchar(target))stopifnot(unlink(path)==0L,file.copy(backup,path))
+ # Substitute a private registered copy. Mutating inherited bytes would
+ # invalidate the stage itself before the producer binding can be tested.
+ row<-.wb_space_payload_registry_row(view,space_id)
+ original<-.wb_space_payload_path(view,row)
+ rel<-file.path("space_payloads","replacement.h5")
+ path<-file.path(view$dir,rel)
+ dir.create(dirname(path),showWarnings=FALSE)
+ stopifnot(file.copy(original,path))
+ DBI::dbExecute(view$con,"UPDATE space_payloads SET path=? WHERE space_id=?",params=list(rel,space_id))
  values<-rhdf5::h5read(path,'coordinates')
  if(permute)values<-values[,rev(seq_len(ncol(values))),drop=FALSE] else values[1,1]<-values[1,1]+1
  rhdf5::h5write(values,path,'coordinates')
  function(){
-  if(nzchar(target)){unlink(path);stopifnot(file.symlink(target,path))}
-  else{stopifnot(file.copy(backup,path,overwrite=TRUE));Sys.setFileTime(path,mtime)}
-  unlink(backup)
+  DBI::dbExecute(view$con,"UPDATE space_payloads SET path=? WHERE space_id=?",params=list(row$path[[1]],space_id))
+  unlink(path)
  }
 }
 
@@ -85,7 +89,7 @@ test_scoped_producer_input_binding_replacement_and_closure <- function(){
  # Valid new registered payload under the SAME ID must not satisfy old producer input.
  for(permute in c(FALSE,TRUE))local({
   row<-.wb_space_payload_registry_row(view,'F');restore<-.scoped_binding_payload_edit(view,'F',permute)
-  path<-file.path(view$dir,row$path[[1]])
+  path<-.wb_space_payload_path(view,.wb_space_payload_registry_row(view,'F'))
   digest<-.wb_prov_sha256_file(path)
   DBI::dbExecute(view$con,"UPDATE space_payloads SET content_sha256=? WHERE space_id='F';",params=list(digest))
   on.exit({DBI::dbExecute(view$con,"UPDATE space_payloads SET content_sha256=? WHERE space_id='F';",params=list(row$content_sha256[[1]]));restore()})
