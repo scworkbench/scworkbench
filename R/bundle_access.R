@@ -34,7 +34,7 @@ wb_open_bundle <- function(bundle_dir, validate = FALSE, read_only = FALSE, immu
 
 .wb_open_bundle <- function(bundle_dir,validate=FALSE,read_only=FALSE,
     graph_budgets=NULL,graph_cache_kib=NULL,staging_source_bundle=NULL,staging_source_dir=NULL,
-    immutable=read_only) {
+    immutable=read_only,stage_index=NULL) {
   if (!dir.exists(bundle_dir)) stop("Bundle directory does not exist: ", bundle_dir)
 
   # Acquire the reader guard *before* checking for a writer. Writers do the
@@ -140,6 +140,11 @@ wb_open_bundle <- function(bundle_dir, validate = FALSE, read_only = FALSE, immu
     # Inspection reopens an authenticated checkpoint overlay without inventing
     # a live source handle. Install its recorded path before payload recovery.
     bundle$staging_source_dir <- normalizePath(staging_source_dir, winslash = "/", mustWork = TRUE)
+  }
+  if (!is.null(stage_index)) {
+    .wb_assert(identical(stage_index$source, bundle$staging_source_dir), "Session index source mismatch.")
+    bundle$stage_index <- stage_index
+    con@ref$wb_stage_index <- stage_index
   }
   if (!is.null(bundle$staging_source_dir)) con@ref$wb_staging_source_dir <- bundle$staging_source_dir
 

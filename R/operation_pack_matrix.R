@@ -40,7 +40,7 @@
     fail("Matrix source has neither an intake identity nor a retained transition seal.")
   transition <- parts[[at+1L]]; output <- parts[[at+3L]]
   relative <- paste(parts[seq_len(at+1L)],collapse="/")
-  path <- .wb_bundle_path_require(bundle,relative,expected_type="directory",purpose="native source seal")
+  path <- .wb_read_owner(bundle,relative,expected_type="directory",purpose="native source seal")$absolute
   if (file.exists(file.path(path, "invocation.json"))) {
     ledger <- jsonlite::read_json(file.path(path, "invocation.json"), simplifyVector = FALSE)
     if (!identical(ledger$schema, "scworkbench.operation.invocation") ||

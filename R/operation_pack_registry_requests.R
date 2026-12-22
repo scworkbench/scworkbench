@@ -342,7 +342,7 @@
     # between this check and the per-output occurrence comparisons below.
     supported <- c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph")
     if (all(vapply(run$outputs, function(p) p$kind %in% supported, logical(1)))) {
-      path <- .wb_pack_call_path(staging_bundle, rid)
+      path <- .wb_pack_call_location(staging_bundle, rid, scope = "owned")$absolute
       record_before <- .wb_prov_file_tree_sha256(path)
       committed <- .wb_pack_published_primitive(staging_bundle, rid)$committed
       graph_sources <- lapply(run$outputs, function(p) {
@@ -361,6 +361,7 @@
       relative <- .wb_pack_assert_retention(staging_bundle, run, name, primitive, .checked = checked)
       observed <- attr(checked$retained_payloads[[name]], "promotion_graph_observation", exact = TRUE)
       if (!is.null(observed)) workspace$graph_observations[[rid]][[name]] <- observed
+      .wb_transition_owner(staging_bundle, relative, access = "write", expected_type = "directory")
       .wb_prepare_staged_payload(staging_bundle, workspace, relative)
       if (primitive$kind %in% supported)
         .wb_promotion_workspace_retire_after_commit(workspace, file.path(relative, "outputs", name, "payload.rds"))

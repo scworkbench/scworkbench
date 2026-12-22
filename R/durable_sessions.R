@@ -204,7 +204,7 @@
   # identities and timestamps are process/publication mechanics, not graph
   # state; including them would make a valid reopened handle look modified.
   durable <- session$durable %||% list()
-  state <- list(runs = session$runs, head_run_id = session$head_run_id,
+  state <- list(source_index = durable$source_index, runs = session$runs, head_run_id = session$head_run_id,
                 active = session$active, payload_identities = durable$payload_identities,
                 lifecycle_state = durable$state, promotion_receipt = durable$promotion_receipt %||% NULL)
   tmp <- tempfile("scwb_session_state_")
@@ -259,6 +259,7 @@
                  session_id = session$session_id, state = session$durable$state,
                  updated_at = session$durable$updated_at, ownership_token = session$durable$ownership_token,
                  source_identity = session$durable$source_identity,
+                 source_index = session$durable$source_index,
                  checkpoint_sha256 = .wb_prov_sha256_file(rds),
                  checkpoint_state_sha256 = session$durable$checkpoint_state_sha,
                  payload_identities = session$durable$payload_identities,
@@ -635,6 +636,7 @@ wb_session_open <- function(workspace) {
   .wb_assert(identical(as.character(meta$checkpoint_state_sha256 %||% "")[1],
                        .wb_session_checkpoint_state_sha(s)),
              "DURABLE_SESSION_CORRUPT: checkpoint graph-state binding failed.")
+  .wb_assert(identical(s$durable$source_index, meta$source_index), "DURABLE_SESSION_CORRUPT: index binding changed.")
   s$durable$checkpoint_generation <- binding$generation
   s$durable$checkpoint_metadata_sha256 <- as.character(binding$pointer$metadata_sha256)[1]
   s$durable$checkpoint_state_sha <- as.character(meta$checkpoint_state_sha256)[1]

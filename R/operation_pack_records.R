@@ -925,7 +925,7 @@
 
 # Invocation metadata describes publication/recovery state, not current payload
 # authenticity. Full validation remains explicit and in consuming getters.
-.wb_operation_pack_open_inventory <- function(bundle) {
+.wb_operation_pack_open_inventory <- function(bundle, capture = NULL) {
   root <- .wb_operation_pack_v2_store(bundle)
   assert_record <- function(ok, message) .wb_operation_pack_assert(isTRUE(ok),
     "PRIMITIVE_OUTPUT_INVALID", paste0("Invocation readiness refused; state preserved: ",message))
@@ -938,8 +938,14 @@
     info <- fs::file_info(entries,follow=FALSE,fail=FALSE)
     assert_record(all(!is.na(info$type) & as.character(info$type)=="directory"),"unknown or unsafe invocation entry")
   }
+  inherited <- .wb_stage_records(bundle)
+  if (length(inherited)) {
+    assert_record(all(names(inherited) %in% basename(records)), "missing inherited invocation")
+  }
   pending <- if (dir.exists(pending_root)) list.files(pending_root,full.names=TRUE,all.files=TRUE,no..=TRUE) else character()
   if (length(pending)) {
+    assert_record(!length(intersect(names(inherited), basename(pending))),
+                  "pending invocation shadows inherited record")
     info <- fs::file_info(pending,follow=FALSE,fail=FALSE)
     assert_record(all(!is.na(info$type) & as.character(info$type)=="directory") &&
       all(grepl("^transition_[A-Za-z0-9]+$",basename(pending))),"unrecognized pending generation")
@@ -955,6 +961,8 @@
   # An empty pending root is no recovery work. Every actual workspace below
   # still requires contained ownership before it can enter mutation.
   private <- if (dir.exists(private_root)) list.files(private_root,full.names=TRUE,all.files=TRUE,no..=TRUE) else character()
+  if (length(private) && !is.null(bundle$stage_index))
+    assert_record(!nzchar(Sys.readlink(file.path(bundle$dir, "provenance"))), "cannot recover source promotion through a stage")
   if (!length(c(records,pending,private))) return(list(records=records,recover=character(),pending=pending,private=private))
   # One batch of existing durable facts; no payload columns or hashes are read.
   committed <- DBI::dbGetQuery(bundle$con,paste0(
@@ -1035,6 +1043,7 @@
     info <- fs::file_info(file.path(records,"invocation.json"),follow=FALSE,fail=FALSE)
     assert_record(all(!is.na(info$type) & as.character(info$type)=="file"),"missing or unsafe current invocation ledger")
   }
+  run_ids <- character(length(records))
   native_kinds <- c("cell_vector","cell_vector_family","feature_table","obs_table","relation_family",
     "path_2d_family","space_path_family","model_ref","graph")
   for (i in seq_along(records)) {
@@ -1089,8 +1098,15 @@
       parents <- c(parents,file.path(record,"outputs"),file.path(record,"outputs",output$name))
     }
     pending_retirement <- is_committed && .wb_promotion_retirement_pending(record,list(ledger=ledger,published_outputs=published))
+    run_ids[[i]] <- ledger$run_id
+    if (!is.null(capture)) capture(record, ledger, published, is_committed)
+    if (!is.null(inherited[[basename(record)]])) {
+      .wb_transition_owner(bundle, file.path("operation_calls", basename(record)))
+      assert_record(is_committed && !pending_retirement, "inherited invocation cannot enter recovery")
+    }
     if (!identical(ledger$completion,"complete") || pending_retirement) recover <- c(recover,record)
   }
+  assert_record(!anyDuplicated(run_ids), "ambiguous invocation run IDs")
   if (length(parents)) {
     info <- fs::file_info(unique(parents),follow=FALSE,fail=FALSE)
     assert_record(all(is.na(info$type) | as.character(info$type)=="directory"),"unsafe output directory")
@@ -1129,6 +1145,7 @@
   records <- inventory$recover
   audited <- FALSE
   for (record in records) {
+    .wb_transition_owner(bundle, file.path("operation_calls", basename(record)), "write", "directory")
     .wb_operation_pack_assert(file.exists(file.path(record, "invocation.json")),
       "PRIMITIVE_OUTPUT_INVALID", "Only current invocation records are supported; unrecognized record preserved.")
     ledger <- tryCatch(jsonlite::read_json(file.path(record, "invocation.json")), error = identity)
