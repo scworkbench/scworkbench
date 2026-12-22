@@ -41,8 +41,7 @@
   if (is.null(slot$matrix_contract) ||
       length(setdiff(names(slot), c("kind","name","required","participation",
         "reader_name","read_mode","block_size_parameter","feature_selection_parameter",
-        "access_pattern","matrix_contract","value_policy","cell_selection_parameter"))) ||
-      sum(vapply(op$inputs, function(i) identical(i$kind,"matrix"), logical(1))) != 1L)
+        "access_pattern","matrix_contract","value_policy","cell_selection_parameter"))))
     return(unknown("Matrix layer or axis requires explicit selection"))
   source <- .wb_compat_source(bundle, session, ref)
   if (is.null(source)) return(unknown("Unavailable matrix source"))
@@ -81,5 +80,10 @@
         !identical(facts$content_identity_scheme,identity$scheme))
       return(unknown("Unverified matrix binding"))
   }
-  .wb_matrix_match(slot$matrix_contract, info, value)
+  verdict <- .wb_matrix_match(slot$matrix_contract, info, value)
+  # A layer match cannot assign a matrix to one of two distinct populations.
+  if (verdict$status == "compatible" &&
+      sum(vapply(op$inputs, function(i) identical(i$kind, "matrix"), logical(1))) > 1L)
+    return(unknown("Measurement matches. Select the intended matrix axis explicitly."))
+  verdict
 }

@@ -66,12 +66,16 @@
         }
       }
     },
-    "vector_role": {"enum": ["clustering", "pseudotime", "lineage_weights", "trajectory_membership", "trajectory_confidence", "path_scores"]},
+    "vector_role": {"enum": ["clustering", "pseudotime", "lineage_weights", "trajectory_membership", "trajectory_confidence", "path_scores", "trajectory_assignment_status", "trajectory_relative_rank"]},
     "vector_selection": {
       "type": "object", "additionalProperties": false,
       "required": ["role", "value_kind"],
       "properties": {
         "role": {"$ref": "#/$defs/vector_role"},
+        "additional_roles": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": {"$ref": "#/$defs/vector_role"}
+        },
         "value_kind": {"enum": ["continuous", "categorical"]}
       }
     },
@@ -165,7 +169,7 @@
             "kind",
             "participation"
           ],
-          "if": {"anyOf": [{"required": ["table_contract"]}, {"required": ["column_parameters"]}]},
+          "if": {"required": ["table_contract"]},
           "then": {"properties": {"kind": {"const": "obs_table"}}},
           "properties": {
             "name": {

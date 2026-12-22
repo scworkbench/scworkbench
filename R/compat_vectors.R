@@ -11,7 +11,7 @@
   contract <- slot$vector_contract
   selection <- slot$vector_selection
   if ((is.null(selection) && (!identical(contract$role, "any") ||
-        !identical(slot$participation, "selected"))) ||
+        !isTRUE(slot$participation %in% c("selected", "reference")))) ||
       length(setdiff(names(slot), c("name","kind","required","participation","vector_contract","vector_selection"))))
     return(unknown("Select the scientific vector explicitly"))
   source <- .wb_compat_source(bundle, session, ref)
@@ -61,12 +61,18 @@
       return(.wb_compat_result("incompatible", paste("Requires", selection$value_kind, "values")))
     if (!.wb_compat_text(spec$vector_role))
       return(unknown("Producer does not certify a vector role. Select the intended output explicitly"))
-    if (!identical(selection$role, spec$vector_role))
-      return(.wb_compat_result("incompatible", paste("Requires", selection$role, "but found", spec$vector_role)))
-    return(.wb_compat_result("compatible", paste("Verified", type, selection$role)))
+    roles <- c(selection$role, unlist(selection$additional_roles, use.names = FALSE))
+    if (!spec$vector_role %in% roles)
+      return(.wb_compat_result("incompatible", paste("Requires", paste(roles, collapse = " or "),
+        "but found", spec$vector_role)))
+    return(.wb_compat_result("compatible", paste("Verified", type, spec$vector_role)))
   }
   if (!.wb_vector_accepts(contract, type))
     return(.wb_compat_result("incompatible", paste("Requires",
       paste(unlist(contract$value_kinds), collapse = " or "), "values, found", type)))
+  if (identical(slot$participation, "reference") &&
+      sum(vapply(op$inputs, function(i) identical(i$kind, slot$kind) &&
+        identical(i$participation, "reference"), logical(1))) > 1L)
+    return(unknown("Value kind matches. Select the intended reference axis explicitly."))
   .wb_compat_result("compatible", paste("Accepts", type, slot$kind, "of any role"))
 }

@@ -28,12 +28,22 @@ definition certifies the role. An unlabelled categorical vector needs a human
 or agent to select it explicitly. Roles describe what the operation produces.
 Never assign a role based on a key name or on an expected downstream use.
 The current vocabulary also includes `pseudotime`, `lineage_weights`,
-`trajectory_membership`, `trajectory_confidence` and `path_scores`.
+`trajectory_membership`, `trajectory_confidence`, `path_scores`,
+`trajectory_assignment_status` and `trajectory_relative_rank`.
+When more than one role is scientifically valid for the same value kind,
+include the alternatives in `additional_roles`. For example, an ordering
+method may accept `{"role":"pseudotime","additional_roles":["path_scores"],"value_kind":"continuous"}`.
+All listed roles have equal standing. Two matching outputs require an explicit choice.
+An assignment status such as `unassigned` is distinct from membership in a lineage.
 Declare either `vector_selection` or `vector_contract` on an input.
 The former only narrows collection candidates. The latter also validates
 explicit references at execution.
 
 ## Table inputs
+
+When the caller chooses columns on an observation or feature table,
+declare their parameter names in `column_parameters`. Discovery will
+require explicit selection until the mapping is known.
 
 Declare `table_contract` on an `obs_table` input when your runner requires a
 specific scientific role and named columns. For example, a consumer of a

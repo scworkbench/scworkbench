@@ -173,6 +173,10 @@
       .wb_operation_pack_assert((is.null(input$table_selection) || is.null(input$table_contract)) &&
         (is.null(input$vector_selection) || is.null(input$vector_contract)),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Do not mix selection and invocation requirements.")
+      selection <- input$vector_selection
+      if (!is.null(selection$additional_roles))
+        .wb_operation_pack_assert(!selection$role %in% unlist(selection$additional_roles),
+          "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Additional vector roles must differ from the primary role.")
       if (!is.null(input$column_parameters))
         .wb_operation_pack_assert(is.null(input$table_contract) && is.null(input$table_selection) &&
           all(unlist(input$column_parameters) %in% names(op$params_schema$properties)),
