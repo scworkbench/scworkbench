@@ -2,12 +2,12 @@ SchemaVersion: scworkbench.composite-release.v2
 ReleaseVersion: 0.1.14
 ScworkbenchVersion: 0.1.14
 PyBenchVersion: 0.1.0
-PyBenchCommit: d13fbc9a43136292f098c907735358f5146f67ed
+PyBenchCommit: 663e08f160647af7bd34a9b5bfb3c692745aeae8
 PyBenchRepository: https://github.com/scworkbench/pybench.git
 ProtocolVersion: 2
 ProtocolSHA256: d5e80b58e4f18b37d0e906e7dac127fd17fbb88ea56dd83926406691303b655b
 DistributionSchemaVersion: scworkbench.distribution.v1
-DistributionSHA256: 135231a5e95de3cfdc7fc6cdb7abf77264afd9509e08c9f5b275804d3a01ad5b
+DistributionSHA256: d766d13ff5dd43853a48399c47723be1a0117c6d65b493ba7df710a691bcb6d2
 DistributionPackCount: 9
 DistributionPackedOperationCount: 102
 DistributionTotalOperationCount: 107
