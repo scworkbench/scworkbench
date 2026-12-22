@@ -35,19 +35,12 @@
     }
     if (d$role == "label_mapping" && !identical(readers[[d$scope]]$kind, "session_cell_axis"))
       fail("A label mapping requires the declared session cell reader.")
-    if (d$role == "rank_windows") {
-      if (!identical(port$kind, "cell_vector")) fail("Rank windows need an ordered cell vector.")
-      d$interval <- "zero-based [rank_start, rank_end)"
-      d$directions <- c("up", "down")
-      d$omitted <- "whole axis in both directions"
-    }
-    if (d$role %in% c("rank_windows", "label_mapping") &&
+    if (d$role == "label_mapping" &&
         (is.null(d$result) || !identical(outputs[[d$result]]$kind, "obs_table")))
       fail("Resolution requires a declared observation table output.")
     forms <- switch(d$role, feature_groups = c("character vector", "named list of feature ID vectors"),
       feature_selection = "ordered feature IDs", label_mapping = "named suffix-to-label list",
-      feature_pairs = "list of key, feature_a and feature_b records",
-      rank_windows = "list of region_id, direction, rank_start and rank_end records")
+      feature_pairs = "list of key, feature_a and feature_b records")
     put(p$name, d, forms)
   }
   for (port in ports) {
@@ -160,7 +153,7 @@
     d <- specs[[key]]
     x <- inputs[[key]]
     if (d$role == "endpoint" && is.null(x)) x <- inputs[[d$alternative]]
-    if (is.null(x) && !d$role %in% c("label_mapping", "rank_windows")) next
+    if (is.null(x) && d$role != "label_mapping") next
     origin <- if (is.null(x)) "default" else d$origin
     r <- list(role = d$role, scope = d$scope, origin = origin)
     if (d$role %in% c("feature_selection", "feature_groups", "feature_pairs")) {
@@ -201,13 +194,6 @@
       r$universe <- .wb_scientific_axis(cells)
       r$observed <- as.list(unique(as.character(res$outputs[[d$result]]$table$suffix)))
       r$unmapped <- if (is.null(x)) list() else as.list(setdiff(unlist(r$observed), names(x)))
-    } else if (d$role == "rank_windows") {
-      tab <- res$outputs[[d$result]]$table
-      keys <- c("region_id", "direction", "rank_start", "rank_end")
-      r$interval <- d$interval
-      r$direction <- inputs$pseudotime_direction %||% "ascending"
-      r$axis_count <- res$outputs[[d$result]]$meta$n_cells
-      r$windows <- lapply(seq_len(nrow(tab)), function(i) as.list(tab[i, keys, drop = FALSE]))
     } else if (d$role == "reference_collection") {
       # References and conditional dependencies live in the recorded inputs
       # and ordinary producer edges. Keep the order without copying payloads.
