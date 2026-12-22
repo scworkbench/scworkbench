@@ -621,7 +621,7 @@ wb_promote_analysis <- function(bundle,
           out_name = out_name,
           prim = prim,
           name = nm,
-          description = description,
+          description = description %||% .wb_run_pack_definition(run)$interface_produces[[out_name]]$description,
           created_by = created_by,
           parent_artifacts = parent_artifacts,
           workspace = workspace
@@ -809,29 +809,6 @@ wb_promote_analysis <- function(bundle,
   if (nzchar(x)) x else NULL
 }
 
-.wb_name_group_label <- function(x) {
-  if (is.null(x)) return(NULL)
-  if (is.character(x) && length(x) == 1) return(.wb_name_nonempty(x))
-  if (is.list(x) && !is.null(x$ref_type)) {
-    if (identical(as.character(x$ref_type)[1], "run")) {
-      rid <- .wb_name_nonempty(x$run_id)
-      out <- .wb_name_nonempty(x$output)
-      if (!is.null(rid) && !is.null(out)) return(paste0("run:", substr(rid, 1, 8), "/", out))
-    }
-    if (identical(as.character(x$ref_type)[1], "artifact")) {
-      aid <- .wb_name_nonempty(x$artifact_id)
-      out <- .wb_name_nonempty(x$output)
-      if (!is.null(aid) && !is.null(out)) return(paste0("artifact:", substr(aid, 1, 8), "/", out))
-    }
-  }
-  if (is.atomic(x)) {
-    n <- length(x)
-    if (n == 1L) return(as.character(x)[1])
-    return(paste0(n, " ids"))
-  }
-  NULL
-}
-
 .wb_title_compose <- function(..., max_chars = 96L) {
   parts <- unlist(list(...), use.names = FALSE)
   parts <- as.character(parts)
@@ -845,83 +822,35 @@ wb_promote_analysis <- function(bundle,
   txt
 }
 
+# Only the definition that ran can supply retained presentation metadata.
+.wb_run_pack_definition <- function(run) {
+  op_name <- run$op_name
+  definition <- .wb_operation_pack_registry$operations[[op_name]]$definition
+  digest <- definition$source_pack$operation_definition_sha256[[op_name]]
+  if (!is.null(digest) && identical(digest, run$operation_definition_sha256)) definition
+}
+
+.wb_pack_output_title <- function(definition, out_name) {
+  title <- .wb_name_nonempty(definition$title)
+  if (is.null(title) || is.null(definition$interface_produces[[out_name]])) return(NULL)
+  .wb_title_compose(title, paste0("(", out_name, ")"))
+}
+
 .wb_default_artifact_name <- function(run, out_name, prim, name_prefix = NULL) {
   prefix <- .wb_name_nonempty(name_prefix)
-  params <- run$params %||% list()
-  user_inputs <- run$inputs$user_inputs %||% list()
   op_name <- as.character(run$op_name %||% "")[1]
-  display_op_name <- sub("^.*::", "", op_name)
   out_name <- as.character(out_name %||% "")[1]
-
-  matrix_id <- .wb_name_nonempty(params$matrix_id %||% user_inputs$matrix %||% user_inputs$matrix_id)
-  fit_space_id <- .wb_name_nonempty(params$fit_space_id %||% user_inputs$fit_space %||% user_inputs$fit_space_id)
-  plot_space_id <- .wb_name_nonempty(params$plot_space_id %||% user_inputs$plot_space %||% user_inputs$plot_space_id)
-  space_id <- .wb_name_nonempty(params$space_id %||% user_inputs$space %||% user_inputs$space_id)
-  feature_set <- .wb_name_nonempty(params$feature_set %||% user_inputs$feature_set)
-  namespace <- .wb_name_nonempty(params$namespace %||% user_inputs$namespace)
-  group_a <- .wb_name_group_label(params$group_a %||% user_inputs$group_a)
-  group_b <- .wb_name_group_label(params$group_b %||% user_inputs$group_b)
-  n_lineages <- suppressWarnings(as.integer(params$n_lineages %||% params$n_lineages_input %||% NA_integer_))
-
-  base <- switch(
-    display_op_name,
-    de_wilcox = .wb_title_compose("DE:", group_a %||% "A", "vs", group_b %||% "B",
-                                  if (!is.null(matrix_id)) paste0("on ", matrix_id) else NULL),
-    markers_topn = .wb_title_compose("Markers",
-                                     if (!is.null(matrix_id)) paste0("on ", matrix_id) else NULL,
-                                     if (!is.null(params$top_n)) paste0("(top ", as.integer(params$top_n), ")") else NULL),
-    pathway_enrich = .wb_title_compose("Pathway Enrichment:",
-                                       namespace %||% "pathways",
-                                       if (!is.null(params$direction)) paste0("(", params$direction, ")") else NULL),
-    leiden = .wb_title_compose("Leiden Clusters",
-                               if (!is.null(space_id)) paste0("on ", space_id) else NULL,
-                               if (!is.null(params$resolution)) paste0("(res ", as.character(params$resolution), ")") else NULL),
-    slingshot_fit = .wb_title_compose("Slingshot Fit",
-                                      if (!is.null(fit_space_id)) paste0("on ", fit_space_id) else NULL,
-                                      if (is.finite(n_lineages)) paste0("(", n_lineages, " lineages)") else NULL),
-    slingshot_project = .wb_title_compose("Slingshot Curves",
-                                          if (!is.null(plot_space_id)) paste0("in ", plot_space_id) else NULL,
-                                          if (!is.null(fit_space_id)) paste0("(from ", fit_space_id, ")") else NULL),
-    monocle3_fit = .wb_title_compose("Monocle3 Fit",
-                                     if (!is.null(fit_space_id)) paste0("on ", fit_space_id) else NULL,
-                                     if (is.finite(n_lineages)) paste0("(", n_lineages, " lineages)") else NULL),
-    monocle3_project = .wb_title_compose("Monocle3 Curves",
-                                         if (!is.null(plot_space_id)) paste0("in ", plot_space_id) else NULL,
-                                         if (!is.null(fit_space_id)) paste0("(from ", fit_space_id, ")") else NULL),
-    palantir_fit = .wb_title_compose("Palantir Fit",
-                                     if (!is.null(fit_space_id)) paste0("on ", fit_space_id) else NULL),
-    palantir_project = .wb_title_compose("Palantir Trajectories",
-                                         if (!is.null(plot_space_id)) paste0("in ", plot_space_id) else NULL),
-    trajectory_de = .wb_title_compose("Trajectory DE",
-                                      if (!is.null(feature_set)) paste0("for ", feature_set) else NULL,
-                                      if (!is.null(matrix_id)) paste0("on ", matrix_id) else NULL),
-    trajectory_smooth = .wb_title_compose("Trajectory Smooth",
-                                          if (!is.null(feature_set)) paste0("for ", feature_set) else NULL,
-                                          if (!is.null(matrix_id)) paste0("on ", matrix_id) else NULL),
-    trajectory_signature_smooth = .wb_title_compose("Trajectory Signature Smooth",
-                                                    if (!is.null(feature_set)) paste0("for ", feature_set) else NULL,
-                                                    if (!is.null(matrix_id)) paste0("on ", matrix_id) else NULL),
-    trajectory_geneset_dynamics = .wb_title_compose("Trajectory Gene-Set Dynamics",
-                                                    if (!is.null(params$namespace)) paste0("for ", as.character(params$namespace)[1]) else NULL,
-                                                    if (!is.null(matrix_id)) paste0("on ", matrix_id) else NULL),
-    trajectory_signal_dynamics = .wb_title_compose("Trajectory Signal Dynamics",
-                                                   if (!is.null(params$n_signal_keys_input)) paste0("for ", as.integer(params$n_signal_keys_input)[1], " signals") else NULL),
-    trajectory_vector_smooth = .wb_title_compose("Trajectory Signal Smooth",
-                                                 if (!is.null(params$vector_id)) paste0("for ", as.character(params$vector_id)[1]) else NULL),
-    knn_pseudobulk = .wb_title_compose("kNN Pseudobulk",
-                                       if (!is.null(matrix_id)) paste0("on ", matrix_id) else NULL),
-    knn_neighbors = "kNN Neighbors",
-    umap_fit = .wb_title_compose("UMAP",
-                                 if (!is.null(space_id)) paste0("from ", space_id) else NULL),
-    umap_transform = .wb_title_compose("UMAP Projection",
-                                       if (!is.null(space_id)) paste0("from ", space_id) else NULL),
-    metadata_cell_vector = .wb_name_nonempty(params$vector_name) %||% .wb_title_compose("Metadata Vector:", params$source_column),
-    .wb_title_compose(
-      gsub("_", " ", tools::toTitleCase(op_name)),
-      if (nzchar(out_name)) paste0("(", out_name, ")") else NULL
+  base <- .wb_pack_output_title(.wb_run_pack_definition(run), out_name)
+  if (identical(op_name, "metadata_cell_vector")) {
+    base <- .wb_name_nonempty(run$params$vector_name) %||%
+      .wb_title_compose("Metadata Vector:", run$params$source_column)
+  }
+  if (is.null(base)) {
+    base <- .wb_title_compose(
+      if (grepl("::", op_name, fixed = TRUE)) op_name else gsub("_", " ", tools::toTitleCase(op_name)),
+      if (nzchar(out_name)) paste0("(", out_name, ")")
     )
-  )
-
+  }
   if (is.null(base)) base <- paste0(out_name, " (", op_name, ")")
   if (!is.null(prefix)) {
     .wb_title_compose(prefix, "-", base, max_chars = 120L)

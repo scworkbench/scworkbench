@@ -564,6 +564,10 @@ wb_semantic_compatibility_graph <- function(bundle = NULL) {
       hit <- NULL
       for (x in produced) if (identical(as.character(x$name %||% "")[1], out_name)) hit <- x
       k <- .wb_semantic_kind(hit$kind %||% "")
+      if (!is.null(source_pack)) {
+        add_edge(op_id, paste("artifact_type:output", op$op_name, out_name, sep = ":"),
+                 "promotes_as", paste0("promotable:", out_name), source_pack)
+      }
       if (nzchar(k)) add_edge(op_id, paste0("artifact_type:", k), "promotes_as", paste0("promotable:", out_name), source_pack)
     }
   }
