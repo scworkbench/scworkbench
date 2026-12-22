@@ -126,5 +126,20 @@ test_promotion_runtime_fingerprint_legacy_public_commit_contract <- function() {
   expected <- scworkbench:::.wb_promotion_runtime_fingerprint()
   stopifnot(identical(commits$runtime_fingerprint_json[[1L]],
     as.character(jsonlite::toJSON(expected, auto_unbox=TRUE, null="null"))))
+  # Reusing a committed run in a later snapshot must not re-attest it.
+  rid <- result$run$run_id
+  repeat_snapshot <- function(run) scworkbench:::.wb_prov_write_snapshot(
+    bundle, stats::setNames(list(run), rid), rid, rid, promoted$promoted,
+    runtime_fingerprint = list(source_revision = "later-publication"))
+  evidence <- function() DBI::dbGetQuery(bundle$con,
+    "SELECT runtime_fingerprint_json FROM prov_runs WHERE run_id = ?", params = list(rid))[[1L]]
+  original <- evidence()
+  repeat_snapshot(result$run)
+  stopifnot(length(original) == 1L, identical(evidence(), rep(original, 2L)))
+  changed <- result$run
+  changed$params$min_cells <- 99L
+  rejected <- tryCatch(repeat_snapshot(changed), error = identity)
+  stopifnot(inherits(rejected, "error"), grepl("PROVENANCE_NODE_CONFLICT", conditionMessage(rejected)),
+            identical(evidence(), rep(original, 2L)))
   TRUE
 }

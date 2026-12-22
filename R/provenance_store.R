@@ -1571,7 +1571,10 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
       if (is.null(run) || !wb_is_run(run)) next
       # Observe prior membership before inserting this snapshot's run row.
       # Our new uncommitted row is not an earlier published occurrence.
-      prior_run <- .wb_run_is_committed(bundle, rid)
+      prior <- DBI::dbGetQuery(con, paste0(
+        "SELECT DISTINCT run_hash, contract_hash, runtime_fingerprint_json ",
+        "FROM prov_runs WHERE run_id = ? LIMIT 2"), params = list(rid))
+      prior_run <- nrow(prior) > 0L
 
       params_json <- .wb_execution_settings_json(.wb_json_sanitize(run$params %||% list()))
       inputs_json <- .wb_execution_settings_json(.wb_json_sanitize(run$inputs %||% list()))
@@ -1586,6 +1589,22 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
       contract_run <- run
       contract_run$inputs$execution_inputs <- execution_inputs
       contract_json <- .wb_execution_settings_json(.wb_json_sanitize(.wb_prov_contract_snapshot(contract_run)))
+
+      # Re-publishing an ancestor does not execute it again. Its attestation
+      # stays fixed even if the downstream operation loaded new namespaces.
+      # The current publication environment is recorded in prov_commits.
+      contract_hash <- .wb_prov_contract_hash(contract_json)
+      run_runtime_json <- if (prior_run) {
+        .wb_assert(nrow(prior) == 1L && identical(prior$run_hash[[1L]], as.character(run_hash)) &&
+          identical(prior$contract_hash[[1L]], as.character(contract_hash)),
+          paste0("PROVENANCE_NODE_CONFLICT: incompatible prior evidence for run ", rid, "."))
+        prior$runtime_fingerprint_json[[1L]]
+      } else {
+        as.character(jsonlite::toJSON(utils::modifyList(
+          .wb_prov_runtime_fingerprint(
+            run$op_name, operation_pack_runtime = run$operation_pack_runtime %||% NULL),
+          runtime_fingerprint %||% list()), auto_unbox = TRUE, null = "null"))
+      }
 
       DBI::dbExecute(
         con,
@@ -1603,12 +1622,9 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
           as.character(execution_inputs_json),
           as.character(run_hash),
           "1",
-          as.character(jsonlite::toJSON(utils::modifyList(
-            .wb_prov_runtime_fingerprint(
-              run$op_name, operation_pack_runtime = run$operation_pack_runtime %||% NULL),
-            runtime_fingerprint %||% list()), auto_unbox = TRUE, null = "null")),
+          run_runtime_json,
           as.character(contract_json),
-          as.character(.wb_prov_contract_hash(contract_json)),
+          as.character(contract_hash),
           unname(.wb_identity_schemes()[["run"]]),
           unname(.wb_identity_schemes()[["contract"]])
         )
