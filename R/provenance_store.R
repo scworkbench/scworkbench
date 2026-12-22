@@ -2430,17 +2430,6 @@ wb_prov_source_inputs <- function(bundle, run_id = NULL) {
   ui
 }
 
-.wb_drop_key_recursive <- function(x, key) {
-  if (!is.list(x)) return(x)
-  nms <- names(x) %||% character(length(x))
-  keep <- if (length(nms)) !(nms %in% key) else rep(TRUE, length(x))
-  y <- x[keep]
-  if (!length(y)) return(y)
-  y <- lapply(y, .wb_drop_key_recursive, key = key)
-  if (!is.null(names(x))) names(y) <- names(x)[keep]
-  y
-}
-
 .wb_emit_r_object_assign <- function(var_name, obj) {
   txt <- utils::capture.output(base::dput(obj, control = c("keepNA", "keepInteger", "niceNames", "showAttributes", "digits17")))
   if (!length(txt)) return(paste0(var_name, " <- list()"))
@@ -2989,8 +2978,13 @@ wb_prov_emit_r_script <- function(bundle,
       )
       inputs_use <- .wb_prov_compact_inputs(inputs_stored)
     }
-    if (identical(mode, "symbolic")) {
-      inputs_use <- .wb_drop_key_recursive(inputs_use, key = "cell_ids")
+    # Older symbolic snapshots omitted this engine control. Recover only
+    # an explicit user selection, never an expanded set or inferred axis.
+    if (is.null(inputs_use[["cell_ids"]]) &&
+        grepl('"cell_ids"', runs$inputs_json[i], fixed = TRUE)) {
+      stored <- jsonlite::fromJSON(runs$inputs_json[i], simplifyVector = FALSE)
+      ids <- stored[["user_inputs"]][["cell_ids"]]
+      if (!is.null(ids)) inputs_use$cell_ids <- unlist(ids, use.names = FALSE)
     }
     params_use <- jsonlite::fromJSON(
       as.character(runs$params_json[i] %||% "{}"),

@@ -801,6 +801,10 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
     min_cells = as.integer(x$min_cells %||% 10L)
   )
 
+  # Explicit IDs are an analyst-supplied selector. Keep the requested order.
+  # Never substitute the derived effective axis for a named cell set.
+  if (!is.null(x[["cell_ids"]])) out$cell_ids <- x[["cell_ids"]]
+
   ptypes <- .wb_symbolic_param_types(op_name)
   for (nm in names(ptypes)) {
     val <- x[[nm]]
