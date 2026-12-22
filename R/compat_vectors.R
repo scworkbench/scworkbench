@@ -56,17 +56,8 @@
     type <- header$value_type
   }
   if (!.wb_compat_text(type)) return(unknown("Missing vector value kind"))
-  if (!is.null(selection)) {
-    if (!identical(selection$value_kind, type))
-      return(.wb_compat_result("incompatible", paste("Requires", selection$value_kind, "values")))
-    if (!.wb_compat_text(spec$vector_role))
-      return(unknown("Producer does not certify a vector role. Select the intended output explicitly"))
-    roles <- c(selection$role, unlist(selection$additional_roles, use.names = FALSE))
-    if (!spec$vector_role %in% roles)
-      return(.wb_compat_result("incompatible", paste("Requires", paste(roles, collapse = " or "),
-        "but found", spec$vector_role)))
-    return(.wb_compat_result("compatible", paste("Verified", type, spec$vector_role)))
-  }
+  if (!is.null(selection))
+    return(.wb_vector_selection_match(selection, type, spec$vector_role))
   if (!.wb_vector_accepts(contract, type))
     return(.wb_compat_result("incompatible", paste("Requires",
       paste(unlist(contract$value_kinds), collapse = " or "), "values, found", type)))
@@ -75,4 +66,16 @@
         identical(i$participation, "reference"), logical(1))) > 1L)
     return(unknown("Value kind matches. Select the intended reference axis explicitly."))
   .wb_compat_result("compatible", paste("Accepts", type, slot$kind, "of any role"))
+}
+
+.wb_vector_selection_match <- function(selection, type, role) {
+  if (!identical(selection$value_kind, type))
+    return(.wb_compat_result("incompatible", paste("Requires", selection$value_kind, "values")))
+  if (!.wb_compat_text(role))
+    return(.wb_compat_result("unknown", "Producer does not certify a vector role. Select the intended output explicitly"))
+  roles <- c(selection$role, unlist(selection$additional_roles, use.names = FALSE))
+  if (!role %in% roles)
+    return(.wb_compat_result("incompatible", paste("Requires", paste(roles, collapse = " or "),
+      "but found", role)))
+  return(.wb_compat_result("compatible", paste("Verified", type, role)))
 }

@@ -27,9 +27,17 @@ test_vector_input_contract <- function() {
   stopifnot(identical(normalize(specific),specific))
   for (field in c("role", "value_kind")) {
     n <- specific
-    n$operations[[1L]]$inputs[[1L]]$vector_selection[[field]] <- "guess"
+    n$operations[[1L]]$inputs[[1L]]$vector_selection[[field]] <- "bad role"
     stopifnot(inherits(tryCatch(normalize(n),error=identity),"error"))
   }
+  third <- specific
+  third$operations[[1L]]$outputs <- list(list(name="signal_out",kind="cell_vector",
+    vector_role="example.signal_strength",axis_source="signal",value_kind="continuous"))
+  third$operations[[1L]]$inputs[[1L]]$vector_selection <- list(
+    role="other.measurement",additional_roles=list("example.signal_strength"),value_kind="continuous")
+  stopifnot(identical(normalize(third),third))
+  third$operations[[1L]]$inputs[[1L]]$vector_selection$role <- "example.signal_strength"
+  stopifnot(inherits(tryCatch(normalize(third),error=identity),"error"))
   specific$operations[[1L]]$inputs[[1L]]$vector_contract <- contract
   stopifnot(inherits(tryCatch(normalize(specific),error=identity),"error"))
   TRUE

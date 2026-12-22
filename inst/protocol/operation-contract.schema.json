@@ -66,7 +66,10 @@
         }
       }
     },
-    "vector_role": {"enum": ["clustering", "pseudotime", "lineage_weights", "trajectory_membership", "trajectory_confidence", "path_scores", "trajectory_assignment_status", "trajectory_relative_rank"]},
+    "vector_role": {
+      "type": "string",
+      "pattern": "^(?!any$)(?!.*[^a-z0-9_.])[a-z][a-z0-9_]*(?:[.][a-z][a-z0-9_]*)*$"
+    },
     "vector_selection": {
       "type": "object", "additionalProperties": false,
       "required": ["role", "value_kind"],

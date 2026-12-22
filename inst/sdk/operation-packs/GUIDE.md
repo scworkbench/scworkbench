@@ -27,9 +27,17 @@ This authorizes selection from a collection only when the exact producer
 definition certifies the role. An unlabelled categorical vector needs a human
 or agent to select it explicitly. Roles describe what the operation produces.
 Never assign a role based on a key name or on an expected downstream use.
-The current vocabulary also includes `pseudotime`, `lineage_weights`,
-`trajectory_membership`, `trajectory_confidence`, `path_scores`,
-`trajectory_assignment_status` and `trajectory_relative_rank`.
+
+Packs define roles without registering them in core. Use a stable identifier
+such as `example.signal_strength`. Each dot-separated segment starts with a
+lowercase ASCII letter and contains only lowercase ASCII letters, digits
+and underscores. The identifier `any` is reserved for general vector contracts.
+Prefix new roles with your pack namespace to avoid accidental collisions.
+Document the meaning, units and conventions in the pack. Other packs may
+use the same identifier when those semantics agree. Core compares the
+entire identifier exactly. It does not infer a role from a shared suffix
+or require the producer and consumer to belong to the same pack.
+
 When more than one role is scientifically valid for the same value kind,
 include the alternatives in `additional_roles`. For example, an ordering
 method may accept `{"role":"pseudotime","additional_roles":["path_scores"],"value_kind":"continuous"}`.
