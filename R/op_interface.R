@@ -135,27 +135,7 @@ wb_op_interface <- function(op_name, bundle = NULL) {
 }
 
 .wb_complete_interface <- function(spec, bundle = NULL) {
-  operation_short_name <- sub("^.*::", "", spec$op_name)
-
-  # ensure inputs list exists
   if (is.null(spec$inputs)) spec$inputs <- list()
-
-  # ---- kill legacy umap_transform fields (old spec) ----
-  if (identical(operation_short_name, "umap_transform")) {
-
-    # If old input block exists, remove it (we use model_space_id instead)
-    spec$inputs$model_space <- NULL
-    # Hide optional manual override from default client interfaces.
-    # Engine still supports override in runner for expert/internal use.
-    spec$inputs$in_space_id <- NULL
-
-    # If an old param named "model_space" exists, remove it
-    if (!is.null(spec$params) && length(spec$params)) {
-      keep <- vapply(spec$params, function(p) !identical(p$name, "model_space"), logical(1))
-      spec$params <- spec$params[keep]
-    }
-  }
-
 
   # ---- inject / normalize cell_set ----
   if (is.null(spec$inputs$cell_set)) {
@@ -180,41 +160,37 @@ wb_op_interface <- function(op_name, bundle = NULL) {
   spec$inputs$cell_set$required <- FALSE
   spec$inputs$cell_set$non_empty <- TRUE
 
-  # ---- op-specific dynamic inputs (bundle-aware) ----
-  if (!is.null(bundle) && identical(operation_short_name, "umap_transform")) {
-
-    # 1) model choices: spaces that have a stored model
-    model_spaces <- character(0)
-    if (.wb_table_exists(bundle$con, "space_models")) {
-      model_spaces <- DBI::dbGetQuery(
-        bundle$con,
-        "SELECT space_id FROM space_models ORDER BY created_at DESC;"
-      )$space_id
-      model_spaces <- as.character(model_spaces)
+  if (!is.null(bundle)) {
+    op <- .wb_operation_pack_registry$operations[[spec$op_name]]$definition$current_definition
+    readers <- c(op$contained_model_reads, op$self_linked_contained_model_reads)
+    for (slot in op$inputs) {
+      if (!identical(slot$kind, "model_ref") ||
+          !any(vapply(readers, function(x) identical(x$input, slot$name), logical(1)))) next
+      spec$inputs[[slot$name]]$choices <- .wb_interface_model_choices(bundle, spec$op_name, slot$name)
     }
-
-    if (is.null(spec$inputs$model)) spec$inputs$model <- list()
-    spec$inputs$model$type     <- "select"
-    spec$inputs$model$label    <- "Model"
-    spec$inputs$model$required <- TRUE
-    spec$inputs$model$choices  <- model_spaces
-
-    if (is.null(spec$inputs$model$default)) {
-      spec$inputs$model$default <- if (length(model_spaces)) model_spaces[1] else ""
-    }
-    if (!length(model_spaces) && is.null(spec$inputs$model$help)) {
-      spec$inputs$model$help <- paste0(
-        "No stored space models found in this bundle. Run ",
-        "scwbrepresentation::umap_fit from an activated representation pack first."
-      )
-    }
-
   }
 
   spec
 }
 
 
+
+# Offer executable artifact references keyed by ID. Leave selection explicit
+# even for a single match. Compatibility is preflight, not runtime validation.
+.wb_interface_model_choices <- function(bundle, operation, input) {
+  ids <- sort(wb_art_list(bundle, type = "model_ref")$artifact_id)
+  candidates <- list()
+  for (id in ids) {
+    producer <- .wb_certificate_producer(bundle$con, "artifact", id)
+    if (identical(producer$status, "available") &&
+        .wb_compat_text(producer$output$output_name)) {
+      candidates[[id]] <- wb_ref_artifact(id, producer$output$output_name)
+    }
+  }
+  if (!length(candidates)) return(candidates)
+  checks <- wb_client_compatibility(bundle, operation, input, candidates)$checks
+  candidates[checks$candidate[checks$status == "compatible"]]
+}
 
 .wb_validate_op_interface <- function(spec) {
   .wb_assert(!is.null(spec$op_name) && nzchar(spec$op_name), "spec missing op_name")
