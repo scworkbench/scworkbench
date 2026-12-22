@@ -8,6 +8,8 @@ The same bundle works through either interface. To check your installation,
 run `requireNamespace("scwbClient", quietly = TRUE)`. With core alone, start
 with [First analysis](FIRST_ANALYSIS.md).
 
+**Before repeating a calculation, locate the last successful step.** Check `wb$results()` and `wb$history()`. Compare the inputs, selected cells and features, settings and seed with the current question. Reuse a matching result by key. If a save was interrupted, [check the session](SESSION_RECOVERY.md) before deciding the calculation is missing. A new output name alone is no reason to repeat a fit.
+
 **Pass result collections between operations.** Try `matrix = norm` for PCA after library normalization and `space = fit` for UMAP after PCA. When selection stops, inspect the candidate reasons. Choose a named output such as `fit$space` only if it matches the intended input. Inspect `fit$space$methods()`, retrieve ordered cell IDs with `fit$space$cells()` and read coordinates with `fit$space$data()`. Use `scwbClient::scwb_help("primitives")` for the twelve kinds and an example across two R sessions.
 
 ## If an operation may still be running

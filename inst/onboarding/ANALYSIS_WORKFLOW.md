@@ -2,6 +2,8 @@
 
 [Start here](START_HERE.md) · [Primitives](PRIMITIVES.md) · Next [read results](RESULTS.md)
 
+Separate computation from presentation. At a milestone, keep the outputs needed downstream and save their keys immediately. Start the reporting script by reopening those keys. That way you can fix a table join or plot without running the analysis script again.
+
 Run this example once in an empty directory with core and scwbClient. It creates a separate twelve-cell bundle. To work with an imported bundle, skip creation and choose a verified source column from your metadata.
 
 ```r
@@ -17,12 +19,12 @@ print(wb$staged())
 print(out$vector$preview())
 print(wb$plan_keep(labels = out$vector))
 saved <- wb$keep(labels = out$vector)
+saveRDS(wb$keys(saved$labels), "labels-key.rds")
 print(wb$receipt())
 note <- wb$decide(title = "Use recorded treatment groups",
   rationale = "Keep the original assignments for comparison with later annotations.",
   evidence = list(baseline = saved$labels), decided_by = "Tutorial analyst",
   uncertainty = "Treatment groups alone do not describe individual responses.")
-saveRDS(wb$keys(saved$labels), "labels-key.rds")
 wb$close()
 ```
 

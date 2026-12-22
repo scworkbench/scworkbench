@@ -67,7 +67,7 @@ saveRDS(wb$keys(saved), "fit_keys.rds")
 wb$close()
 ```
 
-If a downstream script fails, start the next process here. The file holds a named character vector. Use `keys[["space"]]` for one key. After reopening the collection, `refs$space` is a reference you can pass directly to an operation.
+Suppose a table join fails because the export script used the wrong column name. Leave the fit script alone. Run this in the reporting process to recover the exact space and inspect its cell identifiers. The keys file holds a named character vector. Use `keys[["space"]]` for one key.
 
 ```r
 wb <- scwbClient::scwb_open("example.bundle")
@@ -75,9 +75,13 @@ keys <- readRDS("fit_keys.rds")
 refs <- wb$reopen(keys)
 ids <- refs$space$cells()
 stopifnot(length(ids) > 0L, !anyNA(ids), !anyDuplicated(ids))
+print(wb$history(refs$space))
+print(head(ids))
 print(refs$space$next_ops(limit = 5L))
 wb$close()
 ```
+
+Correct the join using the full cell IDs and rerun the report. If the underlying calculation needs to change, start from the last result that still meets the scientific requirements. For example, a different plot colour leaves the fit usable. A different population for fitting requires a new fit. Record what changed and keep both versions.
 
 A latent matrix uses row names for cell IDs. A 2D coordinate table can carry a `cell_id` column. Without a keys file, inspect `wb$results()` and `wb$history()` to identify the intended fit, then use `wb$get(key)` on its exact retained key.
 

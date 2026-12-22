@@ -2,6 +2,8 @@
 
 **scworkbench is the computational record of an investigation.** A colleague opening the **bundle** should be able to trace a number in a figure back to the cells, measurements, operations and settings that produced it, then continue the analysis without your chat history.
 
+**Save milestones and reuse them.** Before running an expensive step, check `wb$results()` and `wb$history()` for a suitable result. Once a calculation is complete, retain the outputs you need with `wb$keep()` and save their keys with `wb$keys()`. If a later table or plot fails, [reopen the saved results](SESSION_RECOVERY.md#restart-from-a-retained-fit) and retry only the failed step.
+
 **Use scworkbench operations for every scientific data transformation.** Even a percentage on a plot depends on a population and a denominator. Compute it in the bench, keep the result and use plotting code to display it. If you cannot find a suitable operation or chain, [report the gap](EXTERNAL_ANALYSIS.md). For an operations-only assignment, stop there.
 
 **Preserve the presentation too.** Link figures, tables, reports and their generating scripts to the retained results in an [analysis capsule](ANALYSIS_CAPSULES.md#external-analyses-and-reports). A colleague can then recover the exact files you showed.
