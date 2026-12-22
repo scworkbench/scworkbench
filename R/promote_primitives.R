@@ -705,6 +705,7 @@ wb_promote_analysis <- function(bundle,
     .table_observations = table_observations
   )
   DBI::dbExecute(bundle$con, "UPDATE prov_commits SET state = ? WHERE commit_id = ?;", params = list("complete", commit_id))
+  .wb_external_commit(bundle, snapshot_id, topo)
   promoted_df$snapshot_id <- snapshot_id
 
   lineage_df <- .wb_artifact_lineage_statuses(bundle, promoted_df = promoted_df, snapshot_id = snapshot_id)

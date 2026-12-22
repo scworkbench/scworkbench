@@ -23,8 +23,6 @@
       "' declares more than one external-state adoption."))
   for (adoption in adoptions) {
     state <- inputs[[as.character(adoption$state_input)[1]]]
-    source_parameter <- properties[[as.character(
-      adoption$source_parameter)[1]]]
     model <- outputs[[as.character(adoption$model_output)[1]]]
     closure <- as.character(unlist(adoption$required_closure_outputs,
       use.names = FALSE))
@@ -37,8 +35,6 @@
     valid <- !is.null(state) && identical(as.character(state$kind)[1],
       "external_state_candidate") && isTRUE(state$required) &&
       identical(as.character(state$alignment)[1], "none") &&
-      !is.null(source_parameter) && identical(
-        as.character(source_parameter$type %||% "")[1], "object") &&
       !is.null(model) && identical(as.character(model$kind)[1], "model_ref") &&
       !is.null(sibling) && length(adoption$allowed_state_types) > 0L &&
       !anyDuplicated(allowed_types) && length(allowed_states) > 0L &&

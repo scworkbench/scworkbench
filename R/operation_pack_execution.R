@@ -57,6 +57,8 @@
     .wb_operation_pack_v2_fault("preflighted", transition_id = transition_id)
     request <- .wb_pack_prepare(bundle, registration, operation, inputs, params, transition_id, session_id, run_id, generation,
         preflight, stage, effective_cells)
+    if (length(operation$supported_external_state_adoptions))
+        request <- .wb_external_bind(request, operation, inputs, session_id)
     .wb_operation_pack_v2_fault("staged", transition_id = transition_id)
     .wb_operation_pack_v2_dynamic_reread(operation, inputs, preflight)
     .wb_operation_pack_v3_genomic_provider_assert_current(bundle, operation, inputs, preflight)
@@ -67,6 +69,11 @@
     on.exit(adapter$close_matrix_readers(), add = TRUE)
     if ((length(c(request$graph_read_grants, request$graph_write_grants))))
         on.exit(adapter$consume(), add = TRUE, after = FALSE)
+    if (length(request$supported_external_state_adoption_grants)) {
+        grant <- request$supported_external_state_adoption_grants[[1L]]
+        adapter$readers[[grant$name]] <- grant$reader
+        on.exit(grant$close(), add = TRUE)
+    }
     runner <- registration$runners[[op_name]]
     result <- tryCatch(runner(readers = adapter$readers, writers = adapter$writers, params = .wb_operation_pack_v2_deep_copy(params),
         context = .wb_pack_context(request, inputs)), error = identity,

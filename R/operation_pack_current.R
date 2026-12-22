@@ -352,6 +352,7 @@
               if (identical(input$read_mode, "metadata_only")) 0L else 1L,
           "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "A model input requires a scoped payload reader or explicit metadata-only role.")
     }
+    .wb_external_validate(op)
     roles <- .wb_pack_scientific_roles(op)
     imap <- stats::setNames(roles$inputs, ins); omap <- stats::setNames(roles$outputs, outs)
     .wb_operation_pack_v3_phase5_semantic_validate(roles, imap, omap, op$params_schema$properties)
@@ -493,6 +494,8 @@
   for (f in runners) .wb_operation_pack_assert(is.function(f) &&
     identical(names(formals(f)), c("readers", "writers", "params", "context")),
     "OPERATION_PACK_ENTRY_POINT_INVALID", "Runner requires readers, writers, params, context.")
+  for (op in manifest$operations) for (a in op$supported_external_state_adoptions)
+    for (field in c("planner", "prepare")) .wb_external_callback(manifest$package$name, a, field)
   content <- .wb_operation_pack_v2_content_identity(context$installed_path)
   methods <- .wb_pack_methods(context$installed_path, manifest)
   defs <- stats::setNames(lapply(manifest$operations, function(op)
@@ -515,6 +518,8 @@
 
 .wb_pack_definitions <- function(manifest, methods) {
   lapply(manifest$operations, function(op) {
+    # Candidate authority is private and never an ordinary session argument.
+    op$inputs <- Filter(function(x) x$kind != "external_state_candidate", op$inputs)
     # These catalog fields are derived, not author-supplied administrative facts.
     op$inputs <- lapply(op$inputs, function(x) { x$required <- x$required %||% TRUE; x })
     op$outputs <- lapply(op$outputs, function(x) {
@@ -1627,11 +1632,15 @@
     value[[field]] <- .wb_operation_pack_v2_identity_scoped(schema, scope, value)
     value
   }
+  if (length(operation$supported_external_state_adoptions))
+    operation$supported_external_state_adoptions <- lapply(operation$supported_external_state_adoptions,
+      seal, "scworkbench.operation_pack.external_adoption.v1", "declaration_identity",
+      "declaration excluding declaration_identity")
   operation$inputs <- lapply(operation$inputs, function(x) {
     x$required <- x$required %||% TRUE
     x$alignment <- switch(x$kind, matrix = "cell_and_feature_ordered", model_ref = "model_linked",
       space_path_family = "associated_space", path_2d_family = "canonical_row_ordered",
-      feature_table = "feature_ordered", obs_table = "none", "cell_ordered")
+      feature_table = "feature_ordered", obs_table = "none", external_state_candidate = "none", "cell_ordered")
     x
   })
   operation$outputs <- lapply(operation$outputs, function(x) {

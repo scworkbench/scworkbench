@@ -533,6 +533,7 @@ wb_ingest_apply <- function(bundle,
             transaction_open = TRUE
           )
         }
+        .wb_external_record_capture(bundle, source_identity)
         list(result = r0, artifact_id = a0)
       }),
       silent = TRUE

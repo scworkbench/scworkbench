@@ -1009,6 +1009,8 @@
       manifest <- .wb_operation_pack_v3_model_tree_manifest(root,
         grant$engine, grant$model_type, grant$primary_path,
         grant$limits$maximum_file_count, grant$limits$maximum_total_bytes)
+      if (!is.null(adoption)) .wb_assert(identical(manifest, adoption$candidate_snapshot$tree_manifest),
+        "Finished tree differs from the authenticated candidate.")
       sibling <- as.character(grant$schema)[1] %in% c(
         "scworkbench.operation_pack.contained_model_sibling_write_grant.v1",
         "scworkbench.operation_pack.contained_matrix_model_sibling_write_grant.v1",
@@ -1070,6 +1072,8 @@
             "Adoption writer accepts only authenticated entries as raw bytes.",
             "execution")
         target <- file.path(root, relative)
+        .wb_assert(length(relative) == 1L && !file.exists(target) &&
+          identical(bytes, adoption$reader()$read_entry(relative)), "Repeated or substituted adoption entry.")
         dir.create(dirname(target), recursive = TRUE, showWarnings = FALSE)
         con <- file(target, open = "wb")
         tryCatch(writeBin(bytes, con), finally = close(con))
