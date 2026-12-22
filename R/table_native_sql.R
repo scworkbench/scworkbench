@@ -4,8 +4,17 @@
 .wb_sql_table_name <- function(id)
   paste0("scwb_tab_",digest::digest(enc2utf8(id),algo="sha256",serialize=FALSE))
 
-.wb_sql_table_meta <- function(storage,meta) as.character(jsonlite::toJSON(
-  list(storage_format=.wb_sql_table_format,columns=storage,meta=.wb_json_sanitize(meta)),
+# Only the outer envelope and column declaration are JSON. The versioned
+# metadata field is opaque and part of the existing SQL digest preimage.
+.wb_table_envelope <- function(format,storage,meta,codec) {
+  header <- list(storage_format=format,columns=storage)
+  if (is.null(codec)) return(c(header,list(meta=.wb_json_sanitize(meta))))
+  .wb_assert(identical(codec,"r_v1"),"Unsupported table metadata codec")
+  c(header,list(meta_r_v1=.scwb_metadata_encode(meta)))
+}
+
+.wb_sql_table_meta <- function(storage,meta,codec=NULL) as.character(jsonlite::toJSON(
+  .wb_table_envelope(.wb_sql_table_format,storage,meta,codec),
   auto_unbox=TRUE,null="null",na="null",digits=17))
 
 # Physical labels match the historical projection. Input validation still sees
@@ -26,7 +35,7 @@
 # representation only when encoding it reproduces the complete envelope.
 .wb_table_read_envelope <- function(text) {
   envelope <- jsonlite::fromJSON(text,simplifyVector=TRUE)
-  if (is.list(envelope) && identical(envelope$storage_format,.wb_sql_table_format) &&
+  if (is.list(envelope) && "meta" %in% names(envelope) && identical(envelope$storage_format,.wb_sql_table_format) &&
       !identical(text,.wb_sql_table_meta(envelope$columns,envelope$meta)))
     envelope$meta <- jsonlite::fromJSON(text,simplifyVector=FALSE)$meta
   envelope
@@ -34,6 +43,7 @@
 
 .wb_sql_table_declaration <- function(table,meta) {
   d <- .wb_table_storage_declaration(table)
+  d$metadata_codec <- "r_v1"
   if (identical(getOption("scworkbench.native_tables"),FALSE)) return(d)
   .wb_assert(!any(vapply(table,function(x) is.list(x) || !is.null(dim(x)),logical(1))),
     "List/matrix table columns have no supported scalar round-trip contract")
@@ -41,9 +51,9 @@
     !anyNA(names(table)) && all(nzchar(names(table))),
     "Native tables require 1\u2013400 uniquely named columns")
   storage <- .wb_sql_table_storage(d$columns,table)
-  text <- .wb_sql_table_meta(storage,meta)
-  back <- .wb_table_read_envelope(text)$meta
-  .wb_assert(identical(text,.wb_sql_table_meta(storage,back)),
+  text <- .wb_sql_table_meta(storage,meta,d$metadata_codec)
+  back <- .wb_table_decode_meta(.wb_table_read_envelope(text),TRUE)$meta
+  .wb_assert(identical(meta,back,num.eq=FALSE),
     "Native table metadata must round-trip without changes")
   d$format <- .wb_sql_table_format
   d
@@ -136,7 +146,7 @@
 .wb_sql_table_content <- function(p) {
   storage <- .wb_sql_table_storage(.wb_table_storage(p),p$table)
   .wb_sql_table_ddl("check",storage)
-  text <- .wb_sql_table_meta(storage,p$meta)
+  text <- .wb_sql_table_meta(storage,p$meta,p$table_storage$metadata_codec)
   state <- .wb_sql_table_start(p$kind,p$table_type,p$entity_kind %||% "feature",text)
   if (nrow(p$table)) for (i in seq.int(1L,nrow(p$table),1000L))
     state <- .wb_sql_table_step(state,.wb_sql_table_pack(p$table,i:min(i+999L,nrow(p$table))))

@@ -32,7 +32,8 @@
   if (!isTRUE(typed)) return(list(meta = meta, storage = NULL))
   .wb_assert(is.list(meta) && (identical(meta$storage_format,
       "scworkbench.table.typed-json.v1") || identical(meta$storage_format,.wb_sql_table_format)) &&
-      identical(names(meta), c("storage_format", "columns", "meta")),
+      (identical(names(meta), c("storage_format", "columns", "meta")) ||
+       identical(names(meta), c("storage_format", "columns", "meta_r_v1"))),
     "Missing or invalid typed table metadata envelope")
   storage <- meta$columns
   storage$names <- as.character(storage$names)
@@ -42,6 +43,8 @@
     all(nzchar(storage$names)) &&
     all(storage$types %in% c("integer", "double", "logical", "character", "legacy")),
     "Invalid typed table column metadata")
+  if ("meta_r_v1" %in% names(meta))
+    return(list(meta=.scwb_metadata_decode(meta$meta_r_v1),storage=storage,metadata_codec="r_v1"))
   list(meta = meta$meta, storage = storage)
 }
 

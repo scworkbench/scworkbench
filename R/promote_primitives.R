@@ -1498,11 +1498,12 @@ wb_promote_analysis <- function(bundle,
   ))
 
   tbl <- prim$table
-  meta <- .wb_json_sanitize(prim$meta %||% list())
-  if (!is.null(storage)) meta <- list(storage_format = "scworkbench.table.typed-json.v1",
-    columns = storage, meta = meta)
-  meta_json <- if (.wb_sql_table_native(prim)) .wb_sql_table_meta(storage,prim$meta) else
+  codec <- prim$table_storage$metadata_codec
+  meta_json <- if (.wb_sql_table_native(prim)) .wb_sql_table_meta(storage,prim$meta,codec) else {
+    meta <- if (is.null(storage)) .wb_json_sanitize(prim$meta %||% list()) else
+      .wb_table_envelope(prim$table_storage$format,storage,prim$meta,codec)
     jsonlite::toJSON(meta, auto_unbox = TRUE, null = "null")
+  }
 
   DBI::dbExecute(con, "
     INSERT INTO artifact_tables(

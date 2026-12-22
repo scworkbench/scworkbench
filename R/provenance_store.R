@@ -497,12 +497,14 @@
   if (.wb_sql_table_native(prim)) return(.wb_sql_table_content(prim))
   storage <- .wb_table_storage(prim)
   header <- list(
-    identity_version = if (is.null(storage)) "scworkbench.payload.table.stream.v1" else
+    identity_version = if (!is.null(prim$table_storage$metadata_codec)) "scworkbench.payload.table.stream.v3" else
+      if (is.null(storage)) "scworkbench.payload.table.stream.v1" else
       "scworkbench.payload.table.stream.v2",
     kind = as.character(prim$kind),
     table_type = as.character(prim$table_type %||% "generic")[1],
     entity_kind = if (identical(prim$kind, "obs_table")) as.character(prim$entity_kind %||% "generic")[1] else NULL,
-    meta = jsonlite::fromJSON(as.character(jsonlite::toJSON(
+    meta = if (!is.null(prim$table_storage$metadata_codec))
+      .scwb_metadata_encode(prim$meta) else jsonlite::fromJSON(as.character(jsonlite::toJSON(
       .wb_json_sanitize(prim$meta %||% list()), auto_unbox = TRUE, null = "null"
     )), simplifyVector = TRUE)
   )
@@ -527,9 +529,10 @@
       .wb_table_artifact_is_typed(con,artifact_id)) return(.wb_sql_table_scan(con,artifact_id,observe_only=observe_only))
   decoded <- .wb_table_decode_meta(meta, .wb_table_artifact_is_typed(con, artifact_id))
   storage <- decoded$storage
-  meta <- decoded$meta
+  meta <- if (!is.null(decoded$metadata_codec)) meta$meta_r_v1 else decoded$meta
   header <- list(
-    identity_version = if (is.null(storage)) "scworkbench.payload.table.stream.v1" else
+    identity_version = if (!is.null(decoded$metadata_codec)) "scworkbench.payload.table.stream.v3" else
+      if (is.null(storage)) "scworkbench.payload.table.stream.v1" else
       "scworkbench.payload.table.stream.v2",
     kind = as.character(info$type[1]), table_type = as.character(info$table_type[1]),
     entity_kind = if (identical(as.character(info$type[1]),"obs_table")) as.character(info$entity_kind[1]) else NULL,

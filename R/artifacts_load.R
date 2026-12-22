@@ -546,7 +546,8 @@ wb_art_load <- function(bundle, artifact_id, expected_kind = NULL,
         meta = meta
       )
       if (is.null(decoded$storage)) prim$table_storage <- NULL else
-        prim$table_storage <- list(format = format, columns = decoded$storage)
+        prim$table_storage <- c(list(format = format, columns = decoded$storage),
+          if (!is.null(decoded$metadata_codec)) list(metadata_codec = decoded$metadata_codec))
       prim
     },
 
@@ -587,7 +588,8 @@ wb_art_load <- function(bundle, artifact_id, expected_kind = NULL,
         meta = meta
       )
       if (is.null(decoded$storage)) prim$table_storage <- NULL else
-        prim$table_storage <- list(format = format, columns = decoded$storage)
+        prim$table_storage <- c(list(format = format, columns = decoded$storage),
+          if (!is.null(decoded$metadata_codec)) list(metadata_codec = decoded$metadata_codec))
       prim
     },
 
