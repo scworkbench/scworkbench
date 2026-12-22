@@ -3871,8 +3871,7 @@
                     "enum": [
                       "feature_groups",
                       "feature_selection",
-                      "feature_pairs",
-                      "rank_windows"
+                      "feature_pairs"
                     ]
                   },
                   "scope": {
