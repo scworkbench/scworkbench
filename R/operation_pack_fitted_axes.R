@@ -30,6 +30,12 @@
     as.character(x$coverage_policy)[1], character(1))
   declared_siblings <- as.character(unlist(
     sibling$required_sibling_terminals %||% list(), use.names = FALSE))
+  # Keep the full ordered model closure for publication. Paths and tables
+  # have no fitted cell axis. Fail closed for unsupported sibling kinds.
+  non_cell <- c("path_2d_family", "space_path_family", "obs_table",
+    "feature_table")
+  fitted_siblings <- declared_siblings[!vapply(outputs[declared_siblings],
+    function(x) isTRUE(x$kind %in% non_cell), logical(1))]
   output_names <- names(outputs)
   valid_outputs <- length(sibling_names) > 0L && !anyDuplicated(sibling_names) &&
     all(sibling_names %in% output_names) && all(vapply(seq_along(
@@ -56,7 +62,8 @@
     !is.null(source) && identical(as.character(source$kind)[1], "space") &&
     !is.null(sibling) && identical(as.character(
       sibling$source_space_input)[1], source_name) && valid_outputs &&
-    identical(sibling_names, declared_siblings) && sparse_valid &&
+    all(sibling_kinds %in% c("cell_vector", "cell_vector_family")) &&
+    identical(sibling_names, fitted_siblings) && sparse_valid &&
     length(limits) == 4L && all(is.finite(limits)) && all(limits >= 1) &&
     limits[[1L]] <= 1000000 && limits[[2L]] <= 67108864 &&
     limits[[3L]] <= 1024 && limits[[4L]] <= 64
