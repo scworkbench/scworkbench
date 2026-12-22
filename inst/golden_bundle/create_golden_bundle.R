@@ -214,19 +214,16 @@ cluster_result <- wb_session_run_op(
   ),
   notes = "golden bundle promoted artifact fixture"
 )
-cluster_run <- cluster_result$run
-runs <- list()
-runs[[cluster_run$run_id]] <- cluster_run
-invisible(wb_promote_analysis(
+invisible(wb_session_promote_current(
   bundle = b,
-  runs = runs,
-  head_run_id = cluster_run$run_id,
+  session = cluster_result$session,
   name_prefix = "golden_fixture",
   description = "Deterministic cell_vector artifact for cross-repo contract checks.",
   created_by = "make_golden_bundle",
   fail_fast = TRUE
 ))
 
+wb_session_discard(cluster_result$session)
 wb_refresh_manifest(b)
 wb_close_bundle(b)
 
