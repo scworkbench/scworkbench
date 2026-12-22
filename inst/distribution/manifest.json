@@ -79,8 +79,8 @@
       "package": "scwbNetworks",
       "namespace": "scwbnetworks",
       "version": "0.2.0",
-      "source_commit": "737eb7cdcc9384811b4f947e644055118b0fa24d",
-      "source_git_archive_sha256": "c8854c91d24f17bdf1dbda78307d360b1564e5866b8524f40a9b26832be9fb9c",
+      "source_commit": "45de0a8b1035084907d5cc179f5c9d1ea571e89f",
+      "source_git_archive_sha256": "1ec032518ea3789cb88fad3b89f831290bd496418afe599eed707ab14028a001",
       "manifest_source_sha256": "9c00eff26dd403f28f3e5ca3e1416acfcb6cea3a3599d9db615ecc79883ead7f",
       "manifest_sha256": "881d3bdff9435edd3088d12151b3091be02ff20fb8f72c3f5172200df7fd05b0",
       "operation_count": 11
