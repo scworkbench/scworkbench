@@ -203,7 +203,8 @@ wb_close_bundle <- function(bundle) {
     .wb_session_source_forget(con)
     con@ref$wb_manifest_publication_witness <- NULL
     guard <- con@ref$wb_local_reader_guard
-    DBI::dbDisconnect(con)
+    # Discard may revisit the closed view of a paused session.
+    if (DBI::dbIsValid(con)) DBI::dbDisconnect(con)
     if (!is.null(guard)) .Call(C_scwb_operation_owner, guard, FALSE)
     if (inherits(publication, "try-error")) stop(as.character(publication), call. = FALSE)
   }
