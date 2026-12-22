@@ -135,6 +135,26 @@
   invisible(TRUE)
 }
 
+# The sealed writer adds one core-owned axis record after authentication.
+# Check that record separately and compare every imported entry unchanged.
+.wb_check_adopted_tree <- function(manifest, candidate, evidence = NULL) {
+  if (!is.null(evidence)) {
+    .wb_operation_pack_v3_assert_model_tree_manifest(manifest)
+    sidecar <- which(vapply(manifest$entries, function(entry)
+      identical(entry$path, evidence$relative_path), logical(1)))
+    .wb_assert(length(sidecar) == 1L &&
+      identical(manifest$entries[[sidecar]]$sha256, evidence$sha256),
+      "Missing or modified fitted-axis evidence during adoption.")
+    manifest$entries <- manifest$entries[-sidecar]
+    manifest$file_count <- length(manifest$entries)
+    manifest$total_size <- sum(vapply(manifest$entries, function(x) x$size, integer(1)))
+    manifest$manifest_identity <- candidate$manifest_identity
+    .wb_operation_pack_v3_assert_model_tree_manifest(manifest)
+  }
+  .wb_assert(identical(manifest, candidate),
+    "Finished tree differs from the authenticated candidate.")
+}
+
 .wb_operation_pack_v3_copy_model_tree <- function(source_root, manifest,
     target_root) {
   .wb_operation_pack_v3_assert_model_tree_manifest(manifest)
@@ -1009,8 +1029,8 @@
       manifest <- .wb_operation_pack_v3_model_tree_manifest(root,
         grant$engine, grant$model_type, grant$primary_path,
         grant$limits$maximum_file_count, grant$limits$maximum_total_bytes)
-      if (!is.null(adoption)) .wb_assert(identical(manifest, adoption$candidate_snapshot$tree_manifest),
-        "Finished tree differs from the authenticated candidate.")
+      if (!is.null(adoption)) .wb_check_adopted_tree(manifest,
+        adoption$candidate_snapshot$tree_manifest, grant$selected_axis_evidence)
       sibling <- as.character(grant$schema)[1] %in% c(
         "scworkbench.operation_pack.contained_model_sibling_write_grant.v1",
         "scworkbench.operation_pack.contained_matrix_model_sibling_write_grant.v1",
