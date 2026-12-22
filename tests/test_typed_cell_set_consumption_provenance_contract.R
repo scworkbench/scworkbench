@@ -158,3 +158,26 @@ test_typed_cell_set_consumption_provenance_contract <- function() {
             "RUN_NAMED_CELL_SET_STALE_RESOLUTION" %in% .typed_cell_set_report_codes(stale))
   TRUE
 }
+
+test_cell_set_binding_names_are_scoped_to_the_declaration <- function() {
+  root <- tempfile("selector_scope_")
+  b <- wb_init_bundle(root, overwrite = TRUE)
+  on.exit({wb_close_bundle(b); unlink(root, recursive = TRUE)}, add = TRUE)
+  wb_define_cells(b, c("a", "b"))
+  wb_cell_set_replace(b, "set:left", "a", source = "scope")
+  wb_cell_set_replace(b, "set:right", "b", source = "scope")
+  # Simulate an unrelated catalogue where both inputs are independent.
+  # Exercise the former bare spelling as well as a qualified collision.
+  selectors <- .wb_named_cell_set_selectors
+  fixture <- list(params = list(list(name = "start_endpoint", type = "list_or_cell_set"),
+    list(name = "start_cell_set", type = "cell_set")))
+  catalog <- list(trajectory_space_path_segment = fixture,
+    "unrelated::trajectory_space_path_segment" = fixture)
+  environment(selectors) <- list2env(list(.wb_operation_catalog = function() catalog),
+    parent = environment(selectors))
+  for (name in names(catalog)) {
+    records <- selectors(b, name, list(start_endpoint = "set:left", start_cell_set = "set:right"))
+    stopifnot(identical(vapply(records, `[[`, "", "entity_id"), c("set:left", "set:right")))
+  }
+  TRUE
+}

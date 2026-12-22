@@ -62,7 +62,7 @@
   inputs <- inputs %||% list()
   out <- list()
   add <- function(binding_name, token, parameter_type, path = binding_name,
-                  intersection = TRUE, required = FALSE) {
+                  intersection = TRUE, required = FALSE, display_space = NULL) {
     id <- .wb_named_cell_set_canonical_id(
       bundle, token, required = required, binding_name = binding_name
     )
@@ -73,6 +73,7 @@
       parameter_type = as.character(parameter_type)[1],
       declared_value = as.character(token)[1],
       entity_id = id,
+      display_space = display_space,
       intersection = isTRUE(intersection)
     )
     invisible(NULL)
@@ -84,7 +85,27 @@
       intersection = TRUE, required = TRUE)
 
   catalog <- .wb_operation_catalog()
-  params <- catalog[[as.character(op_name)[1]]]$params %||% list()
+  operation <- catalog[[as.character(op_name)[1]]]
+  params <- operation$params %||% list()
+  # Display-axis declarations may expose selectors through string parameters.
+  # Use the axis resolver, including its exclusivity checks, and retain the
+  # actual binding path. These sets are independent of the analysis universe.
+  endpoints <- Filter(function(spec) identical(spec$role, "endpoint"),
+    operation$scientific_arguments %||% list())
+  endpoint_fields <- names(endpoints)
+  for (field in names(endpoints)) {
+    alternative <- endpoints[[field]]$alternative
+    endpoint_fields <- c(endpoint_fields, alternative)
+    value <- inputs[[field]]
+    top <- if (length(alternative)) inputs[[alternative]] else NULL
+    selected <- .wb_operation_pack_v3_endpoint_selector(value, top, field)
+    if (!identical(selected$kind, "named_cell_set")) next
+    binding <- if (is.null(top)) field else alternative
+    path <- if (is.list(value) && !is.null(value)) paste0(field, ".cell_set") else binding
+    add(binding, selected$name, if (is.null(top)) "list_or_cell_set" else "cell_set",
+        path, intersection = FALSE, required = TRUE,
+        display_space = inputs[[endpoints[[field]]$scope]])
+  }
   descriptor_uses_cell_set <- function(value) {
     if (!is.list(value) || is.data.frame(value)) return(TRUE)
     !((!is.null(value$x) && !is.null(value$y)) ||
@@ -93,7 +114,7 @@
   for (param in params) {
     name <- as.character(param$name %||% "")[1]
     type <- as.character(param$type %||% "")[1]
-    if (!nzchar(name) || identical(name, "cell_set") ||
+    if (!nzchar(name) || identical(name, "cell_set") || name %in% endpoint_fields ||
         !type %in% c("cell_set", "cell_ids_or_set", "list_or_cell_set")) next
     value <- inputs[[name]]
     if (is.null(value) || .wb_is_ref_run(value) || .wb_is_ref_artifact(value)) next
@@ -113,22 +134,6 @@
       }
     }
   }
-  # The trajectory endpoint runner gives explicit coordinate/cell descriptors
-  # precedence over its start/end convenience set controls. Mirror that
-  # operation contract here so ignored convenience values never become false
-  # scientific dependencies.
-  if (identical(as.character(op_name)[1], "trajectory_space_path_segment")) {
-    suppress <- character(0)
-    if (!is.null(inputs$start_cell_set)) suppress <- c(suppress, "start_endpoint")
-    if (!is.null(inputs$end_cell_set)) suppress <- c(suppress, "end_endpoint")
-    if (!is.null(inputs$start_endpoint) &&
-        !descriptor_uses_cell_set(inputs$start_endpoint)) suppress <- c(suppress, "start_cell_set")
-    if (!is.null(inputs$end_endpoint) &&
-        !descriptor_uses_cell_set(inputs$end_endpoint)) suppress <- c(suppress, "end_cell_set")
-    if (length(suppress)) {
-      out <- out[!vapply(out, function(x) x$binding_name %in% suppress, logical(1))]
-    }
-  }
   out
 }
 
@@ -137,9 +142,15 @@
   selectors <- .wb_named_cell_set_selectors(bundle, op_name, inputs)
   if (!length(selectors)) return(list())
   effective_universe <- unique(as.character(effective_cells %||% character(0)))
+  display_axes <- list()
   lapply(selectors, function(selector) {
     source_cells <- as.character(wb_cells(bundle, cell_set = selector$entity_id))
-    effective <- if (isTRUE(selector$intersection)) {
+    display <- selector$display_space
+    effective <- if (!is.null(display)) {
+      if (is.null(display_axes[[display]]))
+        display_axes[[display]] <<- .wb_space_payload_native_plan(bundle, display)$meta$cell_ids
+      intersect(source_cells, display_axes[[display]])
+    } else if (isTRUE(selector$intersection)) {
       intersect(source_cells, effective_universe)
     } else source_cells
     source_identity <- .wb_cell_set_membership_identity(source_cells)
@@ -153,7 +164,9 @@
       entity_kind = "cell_set",
       entity_id = selector$entity_id,
       relationship_type = "CONSUMES",
-      resolution_policy = if (isTRUE(selector$intersection)) {
+      resolution_policy = if (!is.null(display)) {
+        "source_membership_intersect_display_space_cells"
+      } else if (isTRUE(selector$intersection)) {
         "source_membership_intersect_operation_effective_cells"
       } else "source_membership",
       entity_content_sha256 = .wb_registry_entity_content_hash(

@@ -2499,7 +2499,11 @@ wb_prov_source_inputs <- function(bundle, run_id = NULL) {
   .wb_assert(is.list(x), "Persisted replay values must be a list.")
   params <- .wb_op_param_records(op_name)
   controls <- .wb_op_engine_input_specs()
+  scientific <- .wb_operation_catalog()[[op_name]]$scientific_arguments
   for (nm in names(x)) {
+    # Endpoint objects are validated as structured scientific inputs even
+    # when the public parameter advertises the scalar set-name shorthand.
+    if (identical(scientific[[nm]]$role, "endpoint") && is.list(x[[nm]])) next
     spec <- params[[nm]] %||% controls[[nm]]
     if (!is.null(spec)) x[[nm]] <- .wb_prov_rehydrate_value(x[[nm]], spec$type)
     else if (is.list(x[[nm]]) && !is.null(x[[nm]]$ref_type)) {
