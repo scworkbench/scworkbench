@@ -4,7 +4,7 @@ test_external_capture_contract <- function() {
   bundle <- wb_init_bundle(root)
   on.exit(wb_close_bundle(bundle), add = TRUE, after = FALSE)
   x <- matrix(seq_len(12), 6L, dimnames = list(paste0("id", 1:6), c("A", "B")))
-  capture <- list(coords = x)
+  capture <- list(coords = x, source_id = "forged", source_sha256 = strrep("0", 64L))
   base <- function(view) list(set_name = "core", cell_ids = rownames(view$coords),
     spaces = list(basis = view$coords))
   z <- wb_external_import(bundle, capture, "fixture", base)
@@ -13,6 +13,54 @@ test_external_capture_contract <- function() {
     !length(wb_external_plan(bundle, ref, capture)),
     !length(wb_external_receipts(bundle)), nrow(wb_prov_source_inputs(bundle)) == 1L)
   reject <- function(expr) stopifnot(inherits(try(force(expr), silent = TRUE), "try-error"))
+  check_reader <- function(b, ref, input, sha) {
+    resolve <- getFromNamespace(".wb_external_resolve", "scworkbench")
+    bind <- getFromNamespace(".wb_external_bind", "scworkbench")
+    pending <- getFromNamespace(".wb_external_pending", "scworkbench")
+    cap <- resolve(b, ref, input)
+    sid <- wb_session_new()$session_id
+    on.exit(pending[[sid]] <- NULL)
+    request <- list(params = list(dims = 1:2))
+    operation <- list(qualified_name = "fixture::adopt",
+      supported_external_state_adoptions = list(list(state_input = "prepared",
+        primary_path = "model.bin", model_output = "model")))
+    dispatch <- function() bind(request, operation, list(wb_prim_space("basis")), sid)
+    binding <- list(source_id = cap$source_id, source_sha256 = cap$sha256,
+      entries = list(model.bin = as.raw(1L)),
+      selection = list(op = "fixture::adopt", space = "basis", dims = as.list(1:2),
+        source_id = ref$source_id))
+    pending[[sid]] <- modifyList(binding, list(source_id = "forged"))
+    reject(dispatch())
+    pending[[sid]] <- modifyList(binding, list(source_sha256 = NULL))
+    reject(dispatch())
+    pending[[sid]] <- binding
+    grant <- dispatch()$supported_external_state_adoption_grants[[1L]]
+    reject(dispatch())
+    p <- grant$reader()
+    stopifnot(identical(p$source_id, ref$source_id), identical(p$source_sha256, sha),
+      identical(p$read_entry(p$primary_path), as.raw(1L)))
+    grant$close()
+    reject(grant$reader())
+    reject(p$read_entry(p$primary_path))
+  }
+  sha <- digest::digest(serialize(capture, NULL, version = 3L), "sha256", serialize = FALSE)
+  check_reader(bundle, ref, capture, sha)
+  file <- tempfile()
+  file_root <- tempfile()
+  on.exit(unlink(c(file, file_root), recursive = TRUE), add = TRUE)
+  fb <- wb_init_bundle(file_root)
+  on.exit(wb_close_bundle(fb), add = TRUE, after = FALSE)
+  saveRDS(capture, file, compress = FALSE, version = 3L)
+  fref <- wb_external_import(fb, file, "fixture", base)$source_ref
+  stopifnot(fref$scope == "external_file", identical(wb_source_sha256(file), sha))
+  check_reader(fb, fref, NULL, sha)
+  # Equal bytes alone cannot authorize a different scope.
+  reject(wb_external_plan(fb, fref, capture))
+  reject(wb_external_plan(bundle, ref, file))
+  reject(wb_external_plan(bundle, modifyList(ref, list(sha256 = capture$source_sha256)), capture))
+  reject(wb_external_plan(bundle, modifyList(ref, list(source_id = fref$source_id)), capture))
+  saveRDS(capture, file, compress = TRUE)
+  reject(wb_external_plan(fb, fref))
   bad <- ref
   bad$snapshot_id <- "wrong"
   reject(wb_external_plan(bundle, bad, capture))

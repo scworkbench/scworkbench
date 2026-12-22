@@ -31,6 +31,9 @@ Import commits the base independently. Explicit adoption checks the capture,
 recomputes plans and stages the selected closure in a temporary session.
 An identical retry returns the committed receipt. Replay runs the conversion
 again and compares its payload and sibling values without publishing.
+The prepared reader returns \code{primary_path}, \code{read_entry},
+\code{source_id} from the registered input and \code{source_sha256} computed
+over the verified RDS file bytes or version 3 serialization of a memory capture.
 The verified bytes identify the capture. They do not prove training history.
 Only use trusted R code and trusted serialized objects.
 }

@@ -166,13 +166,16 @@ wb_external_adapters <- function(packages) {
   row <- rows[rows$source_id == ref$source_id, ]
   .wb_assert(nrow(row) == 1L && identical(row$snapshot_id, ref$snapshot_id) &&
     identical(row$scope, ref$scope) && identical(row$format, ref$format) &&
+    identical(row$checksum_algorithm, "sha256") &&
     identical(row$checksum_value, ref$sha256) && identical(row$role, ref$source_type),
     "Source registration mismatch.")
   if (is.null(capture) && ref$scope == "external_file") capture <- row$path
   if (ref$scope == "external_file")
     .wb_assert(is.character(capture) && length(capture) == 1L && file.exists(capture),
       "Capture unavailable.")
-  .wb_external_capture(capture, ref)
+  cap <- .wb_external_capture(capture, ref)
+  cap$source_id <- row$source_id
+  cap
 }
 
 wb_external_plan <- function(bundle, source_ref, capture = NULL, adapters = list()) {
@@ -218,6 +221,9 @@ wb_external_import <- function(bundle, capture, source_type, base, adapters = li
   binding <- .wb_external_pending[[session_id]]
   .wb_external_pending[[session_id]] <- NULL
   .wb_assert(!is.null(binding) && identical(operation$qualified_name, binding$selection$op) &&
+    identical(binding$source_id, binding$selection$source_id) &&
+    is.character(binding$source_sha256) && length(binding$source_sha256) == 1L &&
+    grepl("^[0-9a-f]{64}$", binding$source_sha256) &&
     identical(inputs[[1L]]$space_id, binding$selection$space) &&
     identical(as.integer(request$params$dims), unlist(binding$selection$dims)),
     "Private external capture binding required.")
@@ -233,7 +239,8 @@ wb_external_import <- function(bundle, capture, source_type, base, adapters = li
     close = function() active <<- FALSE,
     reader = function() {
       .wb_assert(active, "Expired external reader.")
-      list(primary_path = a$primary_path, read_entry = read)
+      list(primary_path = a$primary_path, read_entry = read,
+        source_id = binding$source_id, source_sha256 = binding$source_sha256)
     })
   request$supported_external_state_adoption_grants <- list(grant)
   request
@@ -301,7 +308,8 @@ wb_external_receipts <- function(bundle) {
   if (!is.null(replay)) .wb_assert(identical(existing, list(replay)), "Receipt mismatch.")
   session <- wb_session_new()
   sid <- session$session_id
-  .wb_external_pending[[sid]] <- list(selection = selection, entries = entries, manifest = candidate$tree_manifest)
+  .wb_external_pending[[sid]] <- list(selection = selection, entries = entries,
+    manifest = candidate$tree_manifest, source_id = cap$source_id, source_sha256 = cap$sha256)
   on.exit({
     .wb_external_pending[[sid]] <- NULL
     wb_session_discard(session)
