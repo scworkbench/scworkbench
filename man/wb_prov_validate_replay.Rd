@@ -32,7 +32,8 @@ collide with the replayed output identifiers.}
 }
 \value{
 A named list with \code{summary}, \code{per_run}, \code{per_output}, and
-\code{replay_session}.
+\code{replay_session}. The caller owns this session. Call
+\code{wb_session_discard(result$replay_session)} after inspection to release its writer.
 }
 \description{
 Replays persisted runs and compares output kind plus content SHA-256 where

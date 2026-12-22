@@ -64,8 +64,18 @@ test_payload_content_identity_contract <- function() {
   stored <- DBI::dbGetQuery(b$con, "SELECT output_name, output_hash, structural_fingerprint, content_sha256, content_identity_scheme, verification_level, verification_status FROM prov_run_outputs WHERE snapshot_id = ? AND run_id = ? ORDER BY output_name;", params = list(sid, a$run$run_id))
   stopifnot(nrow(stored) == 2L, all(stored$verification_level == "content"), all(stored$verification_status == "content_verified"), all(grepl("^[0-9a-f]{64}$", stored$content_sha256)),
             all(stored$content_identity_scheme == unname(scworkbench:::.wb_content_identity_schemes()[["table_sql"]])))
+  # Two metadata operations already hold the replay writer at pack dispatch.
+  opts <- options(scworkbench.operation_pack_v2_test_hook = function(event, ...) {
+    if (identical(event, "before_dispatch")) stop("injected replay failure")
+  })
+  failed <- tryCatch(wb_prov_validate_replay(b, snapshot_id = sid, strict = TRUE),
+    error = identity, finally = options(opts))
+  stopifnot(inherits(failed, "error"), grepl("injected replay failure", conditionMessage(failed)))
+  frozen <- wb_freeze_snapshot(b, tempfile("replay-validation-"), snapshot_id = sid)
+  stopifnot(isTRUE(jsonlite::read_json(frozen$files$validation_json)$summary$valid))
   verified <- wb_prov_validate_replay(b, snapshot_id = sid, profile = "strict", strict = TRUE)
   stopifnot(isTRUE(verified$summary$valid), all(verified$per_output$verification_level == "content"))
+  invisible(wb_session_discard(verified$replay_session))
   summary_artifact <- as.character(promoted$promoted$artifact_id[promoted$promoted$output == "summary"])[1]
   recipient <- wb_entity_certificate(b, "artifact", summary_artifact)
   stopifnot(identical(as.character(recipient$identity$verification_status), "content_verified"),
@@ -74,6 +84,7 @@ test_payload_content_identity_contract <- function() {
   # Same-kind/same-shape output with a changed SHA must fail strict content validation.
   DBI::dbExecute(b$con, "UPDATE prov_run_outputs SET content_sha256 = ? WHERE snapshot_id = ? AND run_id = ? AND output_name = ?;", params = list(strrep("0", 64L), sid, a$run$run_id, "summary"))
   altered <- wb_prov_validate_replay(b, snapshot_id = sid, profile = "strict", strict = FALSE)
+  invisible(wb_session_discard(altered$replay_session))
   altered_row <- altered$per_output[altered$per_output$run_id == a$run$run_id & altered$per_output$output_name == "summary", , drop = FALSE]
   stopifnot(nrow(altered_row) == 1L, isTRUE(altered_row$kind_match[1]), !isTRUE(altered_row$hash_match[1]), !isTRUE(altered_row$output_match[1]))
 

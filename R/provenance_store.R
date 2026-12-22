@@ -3061,7 +3061,8 @@ wb_art_emit_r_script <- function(bundle,
 #'   collide with the replayed output identifiers.
 #'
 #' @return A named list with `summary`, `per_run`, `per_output`, and
-#'   `replay_session`.
+#'   `replay_session`. The caller owns this session. Call
+#'   `wb_session_discard(result$replay_session)` after inspection to release its writer.
 #'
 #' @export
 wb_prov_validate_replay <- function(bundle,
@@ -3111,6 +3112,8 @@ wb_prov_validate_replay <- function(bundle,
 
   replay_map <- list()
   sess <- wb_session_new()
+  handed_off <- FALSE
+  on.exit(if (!handed_off) wb_session_discard(sess), add = TRUE)
   execution_bundle <- destination_bundle %||% bundle
   per_run <- list()
   per_out <- list()
@@ -3292,7 +3295,7 @@ wb_prov_validate_replay <- function(bundle,
     stringsAsFactors = FALSE
   )
 
-  list(
+  result <- list(
     snapshot_id = sid,
     summary = list(
       profile = profile,
@@ -3307,6 +3310,8 @@ wb_prov_validate_replay <- function(bundle,
     per_output = out_df,
     replay_session = sess
   )
+  handed_off <- TRUE
+  result
 }
 
 #' Freeze A Provenance Snapshot
@@ -3417,6 +3422,8 @@ wb_freeze_snapshot <- function(bundle,
       profile = validation_profile,
       strict = FALSE
     )
+    # Freeze keeps only the report. Release the private replay writer now.
+    wb_session_discard(val$replay_session)
     val_out <- list(
       snapshot_id = as.character(val$snapshot_id %||% sid),
       summary = val$summary %||% list(),
