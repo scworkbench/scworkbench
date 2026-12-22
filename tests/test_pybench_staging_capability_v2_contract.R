@@ -67,6 +67,9 @@ test_pybench_staging_capability_v2_contract <- function() {
   }, add = TRUE)
   wb_define_cells(b, c("c1", "c2"))
 
+  committed <- file.path(b$dir, "artifact_models", "committed.bin")
+  dir.create(dirname(committed), showWarnings = FALSE)
+  writeLines("original", committed)
   read_module <- tempfile("scwb_read_only_module_")
   dir.create(read_module, recursive = TRUE, showWarnings = FALSE)
   on.exit(unlink(read_module, recursive = TRUE, force = TRUE), add = TRUE)
@@ -74,13 +77,20 @@ test_pybench_staging_capability_v2_contract <- function() {
     "import argparse,json,os,pathlib,sqlite3",
     "p=argparse.ArgumentParser();p.add_argument('--request');p.add_argument('--receipt');a=p.parse_args();q=json.load(open(a.request));root=pathlib.Path(q['bundle_dir'])",
     "db=json.load(open(root/'manifest.json'))['storage']['sqlite']['path'];con=sqlite3.connect('file:'+str(root/db)+'?mode=ro',uri=True);con.execute('PRAGMA query_only=ON');assert con.execute('select count(*) from cells').fetchone()[0]==2;con.close()",
+    "import subprocess,sys",
+    "assert not (root/'artifact_models'/'committed.bin').exists()",
+    "if 'PROBE' in os.environ:",
+    " code='import sys;open(sys.argv[1], \"wb\").write(b\"wrong\")'",
+    " child=subprocess.run([sys.executable,'-c',code,os.environ['PROBE']],capture_output=True)",
+    " assert child.returncode != 0 and b'PermissionError' in child.stderr",
     "if os.environ.get('MOCK_READ_MUTATE'): (root/'forbidden.cache').write_text('x')",
     "r={'message_type':'receipt','protocol_version':'pybench-op-v2','status':'ok','op_name':q['op_name'],'run_id':q['run']['run_id'],'capability_echo':q['execution_capability'],'outputs':{},'write_manifest':[]};json.dump(r,open(a.receipt,'w'))"
   ), file.path(read_module, "mock_read.py"))
   read_req <- .wb_pybench_build_request(b, "mock_read", "read_contract", mode = "read_only")
   source_read_before <- list(db = .wb_pybench_db_snapshot(b$con), payload = .wb_pybench_payload_snapshot(b$dir))
   read_ok <- .wb_pybench_run_module("mock_read", read_req, bundle = b, python_bin = Sys.which("python3"),
-                                    env = paste0("PYTHONPATH=", read_module))
+                                    env = c(paste0("PYTHONPATH=", read_module), paste0("PROBE=", committed)))
+  stopifnot(identical(readLines(committed), "original"))
   stopifnot(read_ok$status == 0L, identical(source_read_before$db, .wb_pybench_db_snapshot(b$con)),
             identical(source_read_before$payload, .wb_pybench_payload_snapshot(b$dir)),
             !file.exists(file.path(b$dir, "forbidden.cache")))

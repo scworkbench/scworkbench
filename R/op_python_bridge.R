@@ -73,7 +73,12 @@
   }
   .wb_pyproto_assert_scalar_chr(py, "python_bin")
 
-  on.exit(unlink(c(request_path, receipt_path), force = TRUE), add = TRUE)
+  # Keep request, receipt and caches outside the worker output diff.
+  scratch <- tempfile("pybench_control_")
+  .wb_assert(dir.create(scratch, mode = "0700"), "Cannot create worker control directory")
+  on.exit(unlink(scratch, recursive = TRUE, force = TRUE), add = TRUE)
+  request_path <- file.path(scratch, "request.json")
+  receipt_path <- file.path(scratch, "receipt.json")
   .wb_pyproto_write_request_json(request_path, request)
 
   cache_root <- file.path(tempdir(), "pybench_cache")
@@ -106,6 +111,8 @@
     vapply(env_split, function(x) paste(x[-1L], collapse = "="), character(1)),
     vapply(env_split, function(x) x[[1L]], character(1))
   ) else character(0)
+  guard <- system.file("python", "scwb_worker.py", package = "scworkbench", mustWork = TRUE)
+  args <- c("-I", "-S", guard, scratch, request$bundle_dir, "--", args)
   process <- tryCatch(
     processx::run(
       py, args = args, env = c("current", env_named), echo = FALSE,
