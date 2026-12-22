@@ -1,10 +1,10 @@
 test_phase8_no_pack_core_surface_contract <- function() {
   expected <- c("feature_set_import", "feature_set_namespace_transfer",
-    "cell_set_derive", "metadata_cell_vector", "slingshot_adopt")
+    "cell_set_derive", "metadata_cell_vector")
   stopifnot(identical(sort(wb_list_ops()), sort(expected)))
 
   exports <- getNamespaceExports("scworkbench")
-  retired <- c("wb_op_knn_graph", "wb_op_meanexpr")
+  retired <- c("wb_op_slingshot_adopt", "wb_slingshot_adoption_model", "wb_list_trajectory_models", "wb_trajectory_lineage_weights", "wb_op_knn_graph", "wb_op_meanexpr")
   stopifnot(!any(retired %in% exports))
   namespace <- asNamespace("scworkbench")
   stopifnot(!any(vapply(c("wb_op_py_protocol_hello",
@@ -35,7 +35,9 @@ test_phase8_primitive_exchange_inventory_contract <- function() {
     kind <- branch$properties$kind
     c(kind$const, unlist(kind$enum))
   }), use.names = FALSE)
-  input_kinds <- kinds("input")
+  # A captured external candidate is an intake grant, outside the primitive vocabulary.
+  stopifnot("external_state_candidate" %in% kinds("input"))
+  input_kinds <- setdiff(kinds("input"), "external_state_candidate")
   output_kinds <- kinds("output")
   legacy_kinds <- c("matrix", "space", "space_2d", "cell_vector",
     "cell_vector_family", "feature_table", "obs_table", "model_ref",

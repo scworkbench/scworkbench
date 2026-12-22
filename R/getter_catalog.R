@@ -393,24 +393,16 @@
       use_when = c("trace claim replacement", "render historical lifecycle relationships")
     ),
     list(
-      function_name = "wb_list_trajectory_models",
-      title = "Trajectory Model Inventory",
-      category = "artifacts",
-      description = "List promoted model_ref trajectory candidates with engine, provenance, and optional pseudotime coverage.",
-      returns = "data.frame",
-      payload_level = "metadata",
-      arguments = c("bundle", "inspect_payload"),
-      use_when = c("choose trajectory model", "review trajectory candidates for reports or agents")
+      function_name = "wb_model_records", title = "Model inventory", category = "artifacts",
+      description = "List retained model records without reading model bytes.",
+      returns = "data.frame", payload_level = "metadata", arguments = "bundle",
+      use_when = "inspect model provenance"
     ),
     list(
-      function_name = "wb_trajectory_lineage_weights",
-      title = "Trajectory Lineage Weights",
-      category = "artifacts",
-      description = "Load Slingshot lineage membership weights as a cell_vector_family from a promoted lineage_weights artifact, promoted sibling trajectory artifact, or in-memory Slingshot model_ref fallback.",
-      returns = "wb_primitive cell_vector_family",
-      payload_level = "payload",
-      arguments = c("bundle", "model_ref", "pseudotime_artifact", "lineage_weights_artifact"),
-      use_when = c("restrict trajectory universes by lineage membership", "filter cells by Slingshot lineage weight", "derive claim-supporting trajectory cell sets")
+      function_name = "wb_art_sibling", title = "Sibling output", category = "artifacts",
+      description = "Find another retained output of the same run and snapshot.",
+      returns = "artifact identifier or NULL", payload_level = "metadata",
+      arguments = c("bundle", "artifact_id", "output_name"), use_when = "find companion outputs"
     ),
     list(
       function_name = "wb_trajectory_fit_info",

@@ -6,7 +6,7 @@ sdk <- "inst/sdk/operation-packs"
 ports <- c(schema[["$defs"]]$input$oneOf, schema[["$defs"]]$output$oneOf)
 kinds <- sort(unique(unlist(lapply(ports, function(port)
   port$properties$kind$const %||% port$properties$kind$enum), use.names = FALSE)))
-scientific <- setdiff(kinds, "cell_set_family_admission")
+scientific <- setdiff(kinds, c("cell_set_family_admission", "external_state_candidate"))
 stopifnot(setequal(scientific, c("matrix", "space", "space_2d", "cell_vector",
   "cell_vector_family", "relation_family", "feature_table", "obs_table",
   "model_ref", "path_2d_family", "space_path_family", "graph")))
@@ -21,7 +21,7 @@ write_json <- function(value, name) jsonlite::write_json(value, file.path(sdk, n
   auto_unbox = TRUE, pretty = TRUE, null = "null", digits = 17)
 write_json(list(contract = "scworkbench.operation_pack.current", capabilities = lapply(scientific, entry),
   declaration_fields = as.list(fields),
-  registry_admission = "cell_set_family_admission is an authenticated capability, not a scientific primitive kind."),
+  registry_admission = "cell_set_family_admission and external_state_candidate denote authenticated capabilities outside the scientific primitive vocabulary."),
   "capabilities-current.json")
 write_json(list(contract = "scworkbench.operation_pack.current", arguments = list(
   readers = "Named invocation-scoped typed accessors.", writers = "Named primitive writers or scoped stream/tree handles.",

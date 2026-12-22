@@ -1,4 +1,7 @@
 test_typed_effective_cell_coverage_contract <- function() {
+  fixture_scope <- new.env()
+  sys.source("tests/fixtures/terminal.R", envir = fixture_scope)
+  on.exit(fixture_scope$registry$operations$fixture_terminal <- NULL, add = TRUE)
   contract_test_activate_core_conformance_pack()
   root <- tempfile("scwb_typed_coverage_")
   b <- wb_init_bundle(root, overwrite = TRUE)
@@ -108,7 +111,7 @@ test_typed_effective_cell_coverage_contract <- function() {
   path_cov <- scworkbench:::.wb_typed_effective_cells(
     b, "all", list(), list(space = wb_prim_space("partial_space"), path = path),
     list(space = "space", path = "space_path_family"),
-    "slingshot_adopt", 1L
+    "fixture_terminal", 1L
   )
   stopifnot(identical(path_cov$cells, cells[c(1, 2, 4, 7, 8, 10, 11)]))
 
@@ -118,12 +121,12 @@ test_typed_effective_cell_coverage_contract <- function() {
   incompatible <- try(scworkbench:::.wb_typed_effective_cells(
     b, "all", list(), list(signal = family, model = model),
     list(signal = "cell_vector_family", model = "model_ref"),
-    "slingshot_adopt", 1L
+    "fixture_terminal", 1L
   ), silent = TRUE)
   orphan_model <- wb_prim_model_ref("missing_model_space", "", engine = "slingshot")
   missing_model_coverage <- try(scworkbench:::.wb_typed_effective_cells(
     b, "all", list(), list(model = orphan_model), list(model = "model_ref"),
-    "slingshot_adopt", 1L
+    "fixture_terminal", 1L
   ), silent = TRUE)
   stopifnot(inherits(incompatible, "try-error"), inherits(missing_model_coverage, "try-error"))
 

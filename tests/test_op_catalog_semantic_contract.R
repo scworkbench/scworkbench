@@ -27,7 +27,7 @@ test_op_catalog_semantic_contract <- function() {
   txt <- paste(readLines(tmp_json, warn = FALSE), collapse = "\n")
   stopifnot(jsonlite::validate(txt))
   md <- readLines(tmp_md, warn = FALSE)
-  stopifnot(any(grepl("^## `slingshot_adopt`", md)),
+  stopifnot(any(grepl("^## `metadata_cell_vector`", md)),
     !any(grepl("^## `slingshot_fit`", md)),
     !any(grepl("^## `monocle3_fit`", md)),
     !any(grepl("^## `monocle3_project`", md)))

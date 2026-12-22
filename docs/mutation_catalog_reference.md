@@ -2,7 +2,7 @@
 
 <!-- Generated from wb_mutation_catalog_semantic(); do not edit entries by hand. -->
 
-Record count: 98
+Record count: 97
 
 Meaningful public transformations: 56
 
@@ -291,20 +291,6 @@ Boundary: `pure`
 Supported route: `direct_pure_computation`
 
 ## `wb_op_metadata_cell_vector`
-
-Category: operation_implementation
-
-Exported: true
-
-Implemented: true
-
-Durable mutation: false
-
-Boundary: `pure`
-
-Supported route: `direct_pure_computation`
-
-## `wb_op_slingshot_adopt`
 
 Category: operation_implementation
 

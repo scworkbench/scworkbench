@@ -7,7 +7,6 @@
 <line x1="370" y1="391" x2="300" y2="175" stroke="#555" stroke-opacity="0.22" stroke-width="1.2" marker-end="url(#arrow)"><title>primitive:matrix consumed_by op:feature_set_import</title></line>
 <line x1="370" y1="391" x2="300" y2="247" stroke="#555" stroke-opacity="0.22" stroke-width="1.2" marker-end="url(#arrow)"><title>primitive:matrix consumed_by op:feature_set_namespace_transfer</title></line>
 <line x1="370" y1="391" x2="300" y2="247" stroke="#555" stroke-opacity="0.22" stroke-width="1.2" marker-end="url(#arrow)"><title>primitive:matrix consumed_by op:feature_set_namespace_transfer</title></line>
-<line x1="370" y1="463" x2="300" y2="391" stroke="#555" stroke-opacity="0.22" stroke-width="1.2" marker-end="url(#arrow)"><title>primitive:model_ref consumed_by op:slingshot_adopt</title></line>
 <line x1="300" y1="103" x2="370" y2="535" stroke="#555" stroke-opacity="0.22" stroke-width="1.2" marker-end="url(#arrow)"><title>op:cell_set_derive produces primitive:obs_table</title></line>
 <line x1="300" y1="103" x2="370" y2="535" stroke="#555" stroke-opacity="0.22" stroke-width="1.2" marker-end="url(#arrow)"><title>op:cell_set_derive produces primitive:obs_table</title></line>
 <line x1="300" y1="175" x2="370" y2="535" stroke="#555" stroke-opacity="0.22" stroke-width="1.2" marker-end="url(#arrow)"><title>op:feature_set_import produces primitive:obs_table</title></line>
@@ -17,11 +16,6 @@
 <line x1="300" y1="247" x2="370" y2="535" stroke="#555" stroke-opacity="0.22" stroke-width="1.2" marker-end="url(#arrow)"><title>op:feature_set_namespace_transfer produces primitive:obs_table</title></line>
 <line x1="300" y1="247" x2="370" y2="535" stroke="#555" stroke-opacity="0.22" stroke-width="1.2" marker-end="url(#arrow)"><title>op:feature_set_namespace_transfer produces primitive:obs_table</title></line>
 <line x1="300" y1="319" x2="370" y2="103" stroke="#555" stroke-opacity="0.22" stroke-width="1.2" marker-end="url(#arrow)"><title>op:metadata_cell_vector produces primitive:cell_vector</title></line>
-<line x1="300" y1="391" x2="370" y2="175" stroke="#555" stroke-opacity="0.22" stroke-width="1.2" marker-end="url(#arrow)"><title>op:slingshot_adopt produces primitive:cell_vector_family</title></line>
-<line x1="300" y1="391" x2="370" y2="175" stroke="#555" stroke-opacity="0.22" stroke-width="1.2" marker-end="url(#arrow)"><title>op:slingshot_adopt produces primitive:cell_vector_family</title></line>
-<line x1="300" y1="391" x2="370" y2="463" stroke="#555" stroke-opacity="0.22" stroke-width="1.2" marker-end="url(#arrow)"><title>op:slingshot_adopt produces primitive:model_ref</title></line>
-<line x1="300" y1="391" x2="370" y2="535" stroke="#555" stroke-opacity="0.22" stroke-width="1.2" marker-end="url(#arrow)"><title>op:slingshot_adopt produces primitive:obs_table</title></line>
-<line x1="300" y1="391" x2="370" y2="607" stroke="#555" stroke-opacity="0.22" stroke-width="1.2" marker-end="url(#arrow)"><title>op:slingshot_adopt produces primitive:path_2d_family</title></line>
 <g><title>op:cell_set_derive
 Materialize a selector-derived or explicitly declared cell universe as a named cell set with lifecycle role/status and manifest tables.</title><rect x="40" y="80" width="260" height="46" rx="8" fill="#b7d9f2" stroke="#555" stroke-opacity="0.55"/><text x="50" y="98" font-family="Helvetica,Arial,sans-serif" font-size="11" font-weight="700">Derived Cell Set</text><text x="50" y="114" font-family="Helvetica,Arial,sans-serif" font-size="9" fill="#333">op:cell_set_derive</text></g>
 <g><title>op:feature_set_import
@@ -30,8 +24,6 @@ Import GMT/RDS/table feature-set libraries into the bundle feature-set registry 
 Transfer matrix-scoped feature-set namespaces between comparable matrices using mirror or intersect semantics.</title><rect x="40" y="224" width="260" height="46" rx="8" fill="#b7d9f2" stroke="#555" stroke-opacity="0.55"/><text x="50" y="242" font-family="Helvetica,Arial,sans-serif" font-size="11" font-weight="700">Feature-Set Namespace Transfer</text><text x="50" y="258" font-family="Helvetica,Arial,sans-serif" font-size="9" fill="#333">op:feature_set_namespace_transfer</text></g>
 <g><title>op:metadata_cell_vector
 Materialize an imported cell metadata column as a typed, provenance-backed cell vector.</title><rect x="40" y="296" width="260" height="46" rx="8" fill="#b7d9f2" stroke="#555" stroke-opacity="0.55"/><text x="50" y="314" font-family="Helvetica,Arial,sans-serif" font-size="11" font-weight="700">Metadata Cell Vector</text><text x="50" y="330" font-family="Helvetica,Arial,sans-serif" font-size="9" fill="#333">op:metadata_cell_vector</text></g>
-<g><title>op:slingshot_adopt
-Adopt a checksummed source-derived Slingshot fit as a complete trajectory family without refitting it.</title><rect x="40" y="368" width="260" height="46" rx="8" fill="#b7d9f2" stroke="#555" stroke-opacity="0.55"/><text x="50" y="386" font-family="Helvetica,Arial,sans-serif" font-size="11" font-weight="700">Adopt an existing Slingshot fit</text><text x="50" y="402" font-family="Helvetica,Arial,sans-serif" font-size="9" fill="#333">op:slingshot_adopt</text></g>
 <g><title>primitive:cell_vector
 One value per cell, continuous or categorical.</title><rect x="370" y="80" width="260" height="46" rx="8" fill="#bde8bf" stroke="#555" stroke-opacity="0.55"/><text x="380" y="98" font-family="Helvetica,Arial,sans-serif" font-size="11" font-weight="700">Cell Vector</text><text x="380" y="114" font-family="Helvetica,Arial,sans-serif" font-size="9" fill="#333">primitive:cell_vector</text></g>
 <g><title>primitive:cell_vector_family

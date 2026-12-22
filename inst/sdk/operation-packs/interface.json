@@ -16,6 +16,7 @@
   ],
   "declaration": "protocol/operation-contract.schema.json",
   "operation_fields": [
+    "supported_external_state_adoptions",
     "name",
     "qualified_name",
     "runner",

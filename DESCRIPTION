@@ -44,7 +44,6 @@ Suggests:
     igraph,
     JASPAR2020,
     methods,
-    monocle3,
     SeuratObject,
     SingleCellExperiment,
     SummarizedExperiment,
@@ -53,7 +52,6 @@ Suggests:
     irlba,
     uwot,
     Seurat,
-    slingshot,
     TFBSTools,
     viridisLite
 Config/scworkbench/PyBench-Version: 0.1.0

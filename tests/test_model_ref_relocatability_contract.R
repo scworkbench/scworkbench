@@ -1,4 +1,7 @@
 test_model_ref_relocatability_contract <- function() {
+  fixture_scope <- new.env()
+  sys.source("tests/fixtures/terminal.R", envir = fixture_scope)
+  on.exit(fixture_scope$registry$operations$fixture_terminal <- NULL, add = TRUE)
   tmp <- tempfile("scwb_model_ref_reloc_")
   b <- wb_init_bundle(tmp, overwrite = TRUE)
 
@@ -24,7 +27,7 @@ test_model_ref_relocatability_contract <- function() {
   )
 
   run <- wb_new_run(
-    op_name = "slingshot_adopt",
+    op_name = "fixture_terminal",
     inputs = list(
       cell_set = "core",
       user_inputs = list(fit_space = wb_prim_space("umap_test")),

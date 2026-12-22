@@ -1,16 +1,3 @@
-.wb_runner_slingshot_adopt <- function(bundle, resolved, effective_cells, inputs = list(), ...) {
-  .wb_assert(!is.null(resolved$model), "slingshot_adopt runner: missing resolved$model.")
-  raw <- wb_op_slingshot_adopt(
-    bundle = bundle,
-    model_ref = resolved$model,
-    cells = as.character(effective_cells),
-    source = inputs$source
-  )
-  .wb_assert(is.list(raw) && is.list(raw$outputs),
-             "slingshot_adopt must return list(outputs=<list>, params=<list>).")
-  raw
-}
-
 .wb_runner_feature_set_import <- function(bundle, resolved, effective_cells, inputs = list(), ...) {
   .wb_assert(!is.null(resolved$matrix), "feature_set_import runner: missing resolved$matrix.")
   .wb_assert(!is.null(inputs$namespace), "feature_set_import runner: inputs$namespace is required.")
@@ -337,51 +324,6 @@
         list(name = "overwrite", type = "bool", default = FALSE, help = "Allow a new immutable artifact to supersede an existing vector with the same name.")
       ),
       interface_produces = list(vector = list(kind = "cell_vector", description = "Typed per-cell vector materialized from imported bundle metadata."))
-    ),
-    slingshot_adopt = list(
-      op_name = "slingshot_adopt",
-      title = "Adopt an existing Slingshot fit",
-      description = "Adopt a checksummed source-derived Slingshot fit as a complete trajectory family without refitting it.",
-      intent = c("trajectory", "adoption", "provenance", "source_derived"),
-      requires = list(model = "model_ref"),
-      produces = list(
-        pseudotime = "cell_vector_family",
-        lineage_weights = "cell_vector_family",
-        curves = "path_2d_family",
-        model = "model_ref",
-        adoption_summary = "obs_table"
-      ),
-      promotable = c("pseudotime", "lineage_weights", "curves", "model", "adoption_summary"),
-      runner = .wb_runner_slingshot_adopt,
-      inputs = list(model = list(required = TRUE, kind = "model_ref")),
-      params = list(
-        list(name = "source", type = "entity_ref", required = TRUE,
-             help = "Registered external_source reference for the object from which the selected Slingshot fit was extracted.")
-      ),
-      interface_produces = list(
-        pseudotime = list(
-          kind = "cell_vector_family", value_kind = "continuous", key = "lineage_id",
-          description = "Source-derived lineage-specific pseudotime values; no refit is performed."
-        ),
-        lineage_weights = list(
-          kind = "cell_vector_family", value_kind = "continuous", key = "lineage_id",
-          family_kind = "trajectory_membership_weight", engine = "slingshot", range = c(0, 1),
-          description = "Source-derived Slingshot lineage membership weights; no refit is performed."
-        ),
-        curves = list(
-          kind = "path_2d_family", key = "lineage_id",
-          description = "Source-derived two-dimensional Slingshot lineage curves."
-        ),
-        model = list(
-          kind = "model_ref",
-          description = "Contained source-derived Slingshot model bound to the adopted trajectory fit family."
-        ),
-        adoption_summary = list(
-          kind = "obs_table",
-          columns = .wb_core_table_columns("adoption_summary"), table_type = "slingshot_adoption_summary",
-          description = "Source checksum, subobject identity, coordinate-alignment result, fit identity, dimensions, and explicit external-execution boundary."
-        )
-      )
     )
   )
   catalog

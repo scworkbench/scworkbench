@@ -1,4 +1,7 @@
 test_trajectory_family_helpers_contract <- function(bundle_dir) {
+  fixture_scope <- new.env()
+  sys.source("tests/fixtures/terminal.R", envir = fixture_scope)
+  on.exit(fixture_scope$registry$operations$fixture_terminal <- NULL, add = TRUE)
   b <- wb_open_bundle(bundle_dir)
   on.exit(wb_close_bundle(b), add = TRUE)
 
@@ -12,7 +15,7 @@ test_trajectory_family_helpers_contract <- function(bundle_dir) {
     seq(0, 1, length.out = length(cell_ids)), value_type = "continuous")
   curve <- wb_prim_path_2d_family(rep("L1", 3L), 1:3,
     c(0, 1, 2), c(0, .5, 1))
-  fit_run <- wb_new_run("slingshot_adopt",
+  fit_run <- wb_new_run("fixture_terminal",
     inputs = list(cell_set = "all", effective_n = length(cell_ids),
       parents = character(), user_inputs = list()),
     params = list(trajectory_fit_id = "family_helper_fixture"),
@@ -91,6 +94,33 @@ test_trajectory_family_helpers_contract <- function(bundle_dir) {
   cv_art <- wb_ref_artifact(curve_id, "curves")
   cv_space_art <- wb_path_2d_family_space_id(b, cv_art, runs = s$runs)
   stopifnot(identical(as.character(cv_space_art), "umap.peakvi_space"))
+
+  TRUE
+}
+
+test_historical_family_readback_contract <- function() {
+  archive <- "tests/fixtures/trajectory_legacy_96a37.tar.gz"
+  expected_path <- "tests/fixtures/trajectory_legacy_96a37_expected.rds"
+  stopifnot(digest::digest(file=archive,algo="sha256",serialize=FALSE)==
+    "bc5986db0284d0138a12994d6e70500d7fd43520e8aa5426c7db0b8a15470318",
+    digest::digest(file=expected_path,algo="sha256",serialize=FALSE)==
+    "c6b5b1b3928b18361e59a508eae1797c88d2bfaf47b7f916fc126311e5028ce9")
+  legacy_root <- tempfile("authentic_trajectory_legacy_")
+  dir.create(legacy_root)
+  on.exit(unlink(legacy_root,recursive=TRUE),add=TRUE)
+  utils::untar(archive,exdir=legacy_root)
+  expected <- readRDS(expected_path)
+  legacy_bundle <- wb_open_bundle(file.path(legacy_root,"authentic.bundle"))
+  tryCatch({
+    legacy_loaded <- wb_art_load(legacy_bundle,expected$id)
+    stopifnot(identical(unclass(legacy_loaded),unclass(expected$primitive)),
+      identical(legacy_loaded$meta$trajectory_fit_id,"legacy_fit_96a37"),
+      identical(legacy_loaded$meta$engine,"slingshot"),
+      identical(legacy_loaded$meta$family_kind,"trajectory_pseudotime"),
+      wb_entity_certificate(legacy_bundle,"artifact",expected$id)$identity$verification_status=="unverified")
+    denied <- tryCatch(scworkbench:::.wb_graph_object_verify(legacy_bundle$con,expected$id),error=identity)
+    stopifnot(inherits(denied,"wb_graph_error"),denied$code=="GRAPH_SOURCE_AUTHORITY_REQUIRED")
+  },finally=wb_close_bundle(legacy_bundle))
 
   TRUE
 }

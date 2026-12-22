@@ -428,21 +428,16 @@ wb_plot_mapper_list <- function(plot_type = NULL) {
       description = "Show ranked feature values as bars.",
       use_when = c("show top ranked features", "compact marker/trend summary"),
       compatible_refs = c("feature_table with feature_id and value/score")
-    ),
-    pseudotime_smooth_panel = list(
-      title = "Pseudotime Smooth Panel",
-      description = "Show per-feature smoothed expression curves along trajectory pseudotime.",
-      use_when = c("plot gene dynamics along trajectory", "inspect trajectory_smooth outputs"),
-      compatible_refs = c("trajectory_smooth obs_table")
-    ),
-    pseudotime_signature_line = list(
-      title = "Pseudotime Signature Line",
-      description = "Show feature-set or signal curves along trajectory pseudotime.",
-      use_when = c("plot gene-set dynamics", "plot UCell/module score dynamics", "plot driver-gene curves"),
-      compatible_refs = c("trajectory_signature_smooth", "trajectory_geneset_dynamics_curve", "trajectory_signal_dynamics_curve")
     )
   )
-  notes[[plot_type]] %||% list(title = plot_type, description = "", use_when = character(0), compatible_refs = character(0))
+  # An installed but inactive pack has no influence on discovery. Two packs
+  # describing the same display must not make load order decide its meaning.
+  candidates <- Filter(Negate(is.null), lapply(.wb_operation_pack_registry$packs,
+    function(pack) pack$registration$plot_notes[[plot_type]]))
+  if (length(candidates) == 1L) return(candidates[[1L]])
+  notes[[plot_type]] %||% list(title = tools::toTitleCase(gsub("_", " ", plot_type)),
+    description = paste("Display a validated", .wb_plot_contracts()[[plot_type]]$dataset_type, "dataset."),
+    use_when = character(), compatible_refs = character())
 }
 
 #' Export Plot/Wrangler Catalog As Semantic Metadata

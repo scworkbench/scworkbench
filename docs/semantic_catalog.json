@@ -1,11 +1,11 @@
 {
   "schema_version": "scworkbench.semantic_catalog.v1",
   "generated_at": "source-controlled",
-  "record_count": 280,
+  "record_count": 278,
   "record_type_counts": {
-    "artifact_type": 79,
+    "artifact_type": 78,
     "getter": 88,
-    "op": 5,
+    "op": 4,
     "parameter": 59,
     "plot": 12,
     "primitive": 12,
@@ -987,150 +987,6 @@
       }
     },
     {
-      "record_id": "op:slingshot_adopt",
-      "record_type": "op",
-      "name": "slingshot_adopt",
-      "title": "Adopt an existing Slingshot fit",
-      "description": "Adopt a checksummed source-derived Slingshot fit as a complete trajectory family without refitting it.",
-      "search_text": "Adopt an existing Slingshot fit\nAdopt a checksummed source-derived Slingshot fit as a complete trajectory family without refitting it.\ntrajectory\nadoption\nprovenance\nsource_derived\nmodel\nmodel_ref\nTRUE\ncell_set\nselect\nFALSE\npseudotime\ncell_vector_family\nterminal_artifact\ncontinuous\nSource-derived lineage-specific pseudotime values; no refit is performed.\nlineage_weights\nSource-derived Slingshot lineage membership weights; no refit is performed.\ncurves\npath_2d_family\nSource-derived two-dimensional Slingshot lineage curves.\nContained source-derived Slingshot model bound to the adopted trajectory fit family.\nadoption_summary\nobs_table\nslingshot_adoption_summary\nSource checksum, subobject identity, coordinate-alignment result, fit identity, dimensions, and explicit external-execution boundary.\nsource\nentity_ref\nRegistered external_source reference for the object from which the selected Slingshot fit was extracted.",
-      "tags": ["op", "trajectory", "adoption", "provenance", "source_derived"],
-      "payload": {
-        "op_name": "slingshot_adopt",
-        "title": "Adopt an existing Slingshot fit",
-        "description": "Adopt a checksummed source-derived Slingshot fit as a complete trajectory family without refitting it.",
-        "intent": ["trajectory", "adoption", "provenance", "source_derived"],
-        "consumes": [
-          {
-            "name": "model",
-            "kind": "model_ref",
-            "required": true
-          },
-          {
-            "name": "cell_set",
-            "kind": "select",
-            "required": false
-          }
-        ],
-        "produces": [
-          {
-            "name": "pseudotime",
-            "kind": "cell_vector_family",
-            "output_name": "pseudotime",
-            "primitive_kind": "cell_vector_family",
-            "durability_role": "terminal_artifact",
-            "promotable_directly": true,
-            "materialized_by_terminals": "pseudotime",
-            "value_kind": "continuous",
-            "description": "Source-derived lineage-specific pseudotime values; no refit is performed."
-          },
-          {
-            "name": "lineage_weights",
-            "kind": "cell_vector_family",
-            "output_name": "lineage_weights",
-            "primitive_kind": "cell_vector_family",
-            "durability_role": "terminal_artifact",
-            "promotable_directly": true,
-            "materialized_by_terminals": "lineage_weights",
-            "value_kind": "continuous",
-            "description": "Source-derived Slingshot lineage membership weights; no refit is performed."
-          },
-          {
-            "name": "curves",
-            "kind": "path_2d_family",
-            "output_name": "curves",
-            "primitive_kind": "path_2d_family",
-            "durability_role": "terminal_artifact",
-            "promotable_directly": true,
-            "materialized_by_terminals": "curves",
-            "description": "Source-derived two-dimensional Slingshot lineage curves."
-          },
-          {
-            "name": "model",
-            "kind": "model_ref",
-            "output_name": "model",
-            "primitive_kind": "model_ref",
-            "durability_role": "terminal_artifact",
-            "promotable_directly": true,
-            "materialized_by_terminals": "model",
-            "description": "Contained source-derived Slingshot model bound to the adopted trajectory fit family."
-          },
-          {
-            "name": "adoption_summary",
-            "kind": "obs_table",
-            "output_name": "adoption_summary",
-            "primitive_kind": "obs_table",
-            "durability_role": "terminal_artifact",
-            "promotable_directly": true,
-            "materialized_by_terminals": "adoption_summary",
-            "table_type": "slingshot_adoption_summary",
-            "description": "Source checksum, subobject identity, coordinate-alignment result, fit identity, dimensions, and explicit external-execution boundary."
-          }
-        ],
-        "inputs": {
-          "model": {
-            "required": true,
-            "kind": "model_ref",
-            "effective_cell_coverage": "cell_indexed"
-          },
-          "cell_set": {
-            "type": "select",
-            "label": "Cell set",
-            "choices": ["core", "all"],
-            "default": "all",
-            "value_type": "cell_set",
-            "required": false,
-            "non_empty": true
-          }
-        },
-        "controls": {
-          "cell_set": {
-            "name": "cell_set",
-            "type": "cell_set",
-            "default": "all",
-            "required": false,
-            "help": "Named bundle cell set defining the requested cell universe."
-          },
-          "cell_ids": {
-            "name": "cell_ids",
-            "type": "cell_ids",
-            "default": null,
-            "required": false,
-            "help": "Optional explicit non-empty cell-id universe overriding cell_set."
-          },
-          "min_cells": {
-            "name": "min_cells",
-            "type": "int",
-            "default": 10,
-            "min": 1,
-            "required": false,
-            "help": "Minimum effective cell count required before runner execution."
-          }
-        },
-        "params": [
-          {
-            "name": "source",
-            "type": "entity_ref",
-            "required": true,
-            "help": "Registered external_source reference for the object from which the selected Slingshot fit was extracted.",
-            "has_default": false,
-            "nullable": false,
-            "allow_non_finite": false,
-            "strict_integer": false,
-            "non_empty": false
-          }
-        ],
-        "promotable": ["pseudotime", "lineage_weights", "curves", "model", "adoption_summary"],
-        "replay_equivalence": {
-          "pseudotime": "exact_canonical_value",
-          "lineage_weights": "exact_canonical_value",
-          "curves": "exact_canonical_value",
-          "model": "loadable_reference",
-          "adoption_summary": "exact_canonical_value"
-        },
-        "chunking": null
-      }
-    },
-    {
       "record_id": "getter:wb_status",
       "record_type": "getter",
       "name": "wb_status",
@@ -1911,42 +1767,42 @@
       }
     },
     {
-      "record_id": "getter:wb_list_trajectory_models",
+      "record_id": "getter:wb_model_records",
       "record_type": "getter",
-      "name": "wb_list_trajectory_models",
-      "title": "Trajectory Model Inventory",
-      "description": "List promoted model_ref trajectory candidates with engine, provenance, and optional pseudotime coverage.",
-      "search_text": "Trajectory Model Inventory\nList promoted model_ref trajectory candidates with engine, provenance, and optional pseudotime coverage.\nartifacts\ndata.frame\nbundle\ninspect_payload\nchoose trajectory model\nreview trajectory candidates for reports or agents",
+      "name": "wb_model_records",
+      "title": "Model inventory",
+      "description": "List retained model records without reading model bytes.",
+      "search_text": "Model inventory\nList retained model records without reading model bytes.\nartifacts\ndata.frame\nbundle\ninspect model provenance",
       "tags": ["getter", "artifacts"],
       "payload": {
-        "function_name": "wb_list_trajectory_models",
-        "title": "Trajectory Model Inventory",
+        "function_name": "wb_model_records",
+        "title": "Model inventory",
         "category": "artifacts",
-        "description": "List promoted model_ref trajectory candidates with engine, provenance, and optional pseudotime coverage.",
+        "description": "List retained model records without reading model bytes.",
         "returns": "data.frame",
         "payload_level": "metadata",
-        "arguments": ["bundle", "inspect_payload"],
-        "use_when": ["choose trajectory model", "review trajectory candidates for reports or agents"],
+        "arguments": "bundle",
+        "use_when": "inspect model provenance",
         "mutates": false
       }
     },
     {
-      "record_id": "getter:wb_trajectory_lineage_weights",
+      "record_id": "getter:wb_art_sibling",
       "record_type": "getter",
-      "name": "wb_trajectory_lineage_weights",
-      "title": "Trajectory Lineage Weights",
-      "description": "Load Slingshot lineage membership weights as a cell_vector_family from a promoted lineage_weights artifact, promoted sibling trajectory artifact, or in-memory Slingshot model_ref fallback.",
-      "search_text": "Trajectory Lineage Weights\nLoad Slingshot lineage membership weights as a cell_vector_family from a promoted lineage_weights artifact, promoted sibling trajectory artifact, or in-memory Slingshot model_ref fallback.\nartifacts\nwb_primitive cell_vector_family\nbundle\nmodel_ref\npseudotime_artifact\nlineage_weights_artifact\nrestrict trajectory universes by lineage membership\nfilter cells by Slingshot lineage weight\nderive claim-supporting trajectory cell sets",
+      "name": "wb_art_sibling",
+      "title": "Sibling output",
+      "description": "Find another retained output of the same run and snapshot.",
+      "search_text": "Sibling output\nFind another retained output of the same run and snapshot.\nartifacts\nartifact identifier or NULL\nbundle\nartifact_id\noutput_name\nfind companion outputs",
       "tags": ["getter", "artifacts"],
       "payload": {
-        "function_name": "wb_trajectory_lineage_weights",
-        "title": "Trajectory Lineage Weights",
+        "function_name": "wb_art_sibling",
+        "title": "Sibling output",
         "category": "artifacts",
-        "description": "Load Slingshot lineage membership weights as a cell_vector_family from a promoted lineage_weights artifact, promoted sibling trajectory artifact, or in-memory Slingshot model_ref fallback.",
-        "returns": "wb_primitive cell_vector_family",
-        "payload_level": "payload",
-        "arguments": ["bundle", "model_ref", "pseudotime_artifact", "lineage_weights_artifact"],
-        "use_when": ["restrict trajectory universes by lineage membership", "filter cells by Slingshot lineage weight", "derive claim-supporting trajectory cell sets"],
+        "description": "Find another retained output of the same run and snapshot.",
+        "returns": "artifact identifier or NULL",
+        "payload_level": "metadata",
+        "arguments": ["bundle", "artifact_id", "output_name"],
+        "use_when": "find companion outputs",
         "mutates": false
       }
     },
@@ -3495,15 +3351,15 @@
       "record_type": "plot",
       "name": "pseudotime_smooth_panel",
       "title": "Pseudotime Smooth Panel",
-      "description": "Show per-feature smoothed expression curves along trajectory pseudotime.",
-      "search_text": "Pseudotime Smooth Panel\nShow per-feature smoothed expression curves along trajectory pseudotime.\nplot gene dynamics along trajectory\ninspect trajectory_smooth outputs\ntrajectory_smooth obs_table\nfeature_id\ncharacter\npseudotime\nnumeric\nexpr\nlineage_id\nn_cells\ninteger\nlabel",
+      "description": "Display a validated  dataset.",
+      "search_text": "Pseudotime Smooth Panel\nDisplay a validated  dataset.\nfeature_id\ncharacter\npseudotime\nnumeric\nexpr\nlineage_id\nn_cells\ninteger\nlabel",
       "tags": ["plot", "trajectory_smooth"],
       "payload": {
         "plot_type": "pseudotime_smooth_panel",
         "title": "Pseudotime Smooth Panel",
-        "description": "Show per-feature smoothed expression curves along trajectory pseudotime.",
-        "use_when": ["plot gene dynamics along trajectory", "inspect trajectory_smooth outputs"],
-        "compatible_refs": "trajectory_smooth obs_table",
+        "description": "Display a validated  dataset.",
+        "use_when": [],
+        "compatible_refs": [],
         "dataset_type": "trajectory_smooth",
         "version": "v1",
         "required_fields": [
@@ -3547,15 +3403,15 @@
       "record_type": "plot",
       "name": "pseudotime_signature_line",
       "title": "Pseudotime Signature Line",
-      "description": "Show feature-set or signal curves along trajectory pseudotime.",
-      "search_text": "Pseudotime Signature Line\nShow feature-set or signal curves along trajectory pseudotime.\nplot gene-set dynamics\nplot UCell/module score dynamics\nplot driver-gene curves\ntrajectory_signature_smooth\ntrajectory_geneset_dynamics_curve\ntrajectory_signal_dynamics_curve\nfeature_set\ncharacter\npseudotime\nnumeric\nvalue\nlineage_id\nn_cells\ninteger\nlabel\nfeature_id\ndriver_rank\nvalue_raw\nvalue_smooth\nvalue_se\nvalue_ci_low\nvalue_ci_high",
+      "description": "Display a validated  dataset.",
+      "search_text": "Pseudotime Signature Line\nDisplay a validated  dataset.\nfeature_set\ncharacter\npseudotime\nnumeric\nvalue\nlineage_id\nn_cells\ninteger\nlabel\nfeature_id\ndriver_rank\nvalue_raw\nvalue_smooth\nvalue_se\nvalue_ci_low\nvalue_ci_high",
       "tags": ["plot", "trajectory_signature_smooth"],
       "payload": {
         "plot_type": "pseudotime_signature_line",
         "title": "Pseudotime Signature Line",
-        "description": "Show feature-set or signal curves along trajectory pseudotime.",
-        "use_when": ["plot gene-set dynamics", "plot UCell/module score dynamics", "plot driver-gene curves"],
-        "compatible_refs": ["trajectory_signature_smooth", "trajectory_geneset_dynamics_curve", "trajectory_signal_dynamics_curve"],
+        "description": "Display a validated  dataset.",
+        "use_when": [],
+        "compatible_refs": [],
         "dataset_type": "trajectory_signature_smooth",
         "version": "v1",
         "required_fields": [
@@ -4320,96 +4176,6 @@
       }
     },
     {
-      "record_id": "artifact_type:feature_table:de_wilcox",
-      "record_type": "artifact_type",
-      "name": "feature_table:de_wilcox",
-      "title": "Wilcoxon DE Table",
-      "description": "Feature-level differential expression/accessibility statistics.",
-      "search_text": "Wilcoxon DE Table\nFeature-level differential expression/accessibility statistics.\nfeature_table\nde_wilcox\nfeature\nfind marker genes\nplot volcanoes",
-      "tags": ["artifact_type", "feature_table", "de_wilcox"],
-      "payload": {
-        "artifact_type": "feature_table:de_wilcox",
-        "primitive_kind": "feature_table",
-        "title": "Wilcoxon DE Table",
-        "description": "Feature-level differential expression/accessibility statistics.",
-        "table_type": "de_wilcox",
-        "entity_kind": "feature",
-        "use_when": ["find marker genes", "plot volcanoes"]
-      }
-    },
-    {
-      "record_id": "artifact_type:feature_table:markers_topn",
-      "record_type": "artifact_type",
-      "name": "feature_table:markers_topn",
-      "title": "Top Marker Table",
-      "description": "Top-ranked marker features per group.",
-      "search_text": "Top Marker Table\nTop-ranked marker features per group.\nfeature_table\nmarkers_topn\nfeature\nsummarize cluster markers\nbuild dotplots",
-      "tags": ["artifact_type", "feature_table", "markers_topn"],
-      "payload": {
-        "artifact_type": "feature_table:markers_topn",
-        "primitive_kind": "feature_table",
-        "title": "Top Marker Table",
-        "description": "Top-ranked marker features per group.",
-        "table_type": "markers_topn",
-        "entity_kind": "feature",
-        "use_when": ["summarize cluster markers", "build dotplots"]
-      }
-    },
-    {
-      "record_id": "artifact_type:feature_table:feature_trend_spearman",
-      "record_type": "artifact_type",
-      "name": "feature_table:feature_trend_spearman",
-      "title": "Feature Trend Spearman Table",
-      "description": "Feature-level association with a continuous vector such as pseudotime.",
-      "search_text": "Feature Trend Spearman Table\nFeature-level association with a continuous vector such as pseudotime.\nfeature_table\nfeature_trend_spearman\nfeature\nfind genes changing with pseudotime\nplot trend statistics",
-      "tags": ["artifact_type", "feature_table", "feature_trend_spearman"],
-      "payload": {
-        "artifact_type": "feature_table:feature_trend_spearman",
-        "primitive_kind": "feature_table",
-        "title": "Feature Trend Spearman Table",
-        "description": "Feature-level association with a continuous vector such as pseudotime.",
-        "table_type": "feature_trend_spearman",
-        "entity_kind": "feature",
-        "use_when": ["find genes changing with pseudotime", "plot trend statistics"]
-      }
-    },
-    {
-      "record_id": "artifact_type:feature_table:trajectory_de",
-      "record_type": "artifact_type",
-      "name": "feature_table:trajectory_de",
-      "title": "Trajectory DE Table",
-      "description": "Feature-level differential or dynamic statistics along trajectory lineages.",
-      "search_text": "Trajectory DE Table\nFeature-level differential or dynamic statistics along trajectory lineages.\nfeature_table\ntrajectory_de\nfeature\nrank trajectory genes\nfeed trajectory dynamics reports",
-      "tags": ["artifact_type", "feature_table", "trajectory_de"],
-      "payload": {
-        "artifact_type": "feature_table:trajectory_de",
-        "primitive_kind": "feature_table",
-        "title": "Trajectory DE Table",
-        "description": "Feature-level differential or dynamic statistics along trajectory lineages.",
-        "table_type": "trajectory_de",
-        "entity_kind": "feature",
-        "use_when": ["rank trajectory genes", "feed trajectory dynamics reports"]
-      }
-    },
-    {
-      "record_id": "artifact_type:feature_table:trajectory_branch_compare",
-      "record_type": "artifact_type",
-      "name": "feature_table:trajectory_branch_compare",
-      "title": "Trajectory Branch Compare Table",
-      "description": "Feature-level branch comparison statistics.",
-      "search_text": "Trajectory Branch Compare Table\nFeature-level branch comparison statistics.\nfeature_table\ntrajectory_branch_compare\nfeature\ncompare branch programs",
-      "tags": ["artifact_type", "feature_table", "trajectory_branch_compare"],
-      "payload": {
-        "artifact_type": "feature_table:trajectory_branch_compare",
-        "primitive_kind": "feature_table",
-        "title": "Trajectory Branch Compare Table",
-        "description": "Feature-level branch comparison statistics.",
-        "table_type": "trajectory_branch_compare",
-        "entity_kind": "feature",
-        "use_when": "compare branch programs"
-      }
-    },
-    {
       "record_id": "artifact_type:obs_table:derived_cell_set_manifest",
       "record_type": "artifact_type",
       "name": "obs_table:derived_cell_set_manifest",
@@ -4500,42 +4266,6 @@
       }
     },
     {
-      "record_id": "artifact_type:obs_table:feature_set_overlap_qc",
-      "record_type": "artifact_type",
-      "name": "obs_table:feature_set_overlap_qc",
-      "title": "Feature-Set Matrix Overlap QC",
-      "description": "Per-set raw, mapped, detected, duplicate, and include/exclude screening metrics against a matrix.",
-      "search_text": "Feature-Set Matrix Overlap QC\nPer-set raw, mapped, detected, duplicate, and include/exclude screening metrics against a matrix.\nobs_table\nfeature_set_overlap_qc\nfeature_set\nfilter feature sets before trajectory dynamics\nmeasure matrix coverage of gene-set libraries",
-      "tags": ["artifact_type", "obs_table", "feature_set_overlap_qc"],
-      "payload": {
-        "artifact_type": "obs_table:feature_set_overlap_qc",
-        "primitive_kind": "obs_table",
-        "title": "Feature-Set Matrix Overlap QC",
-        "description": "Per-set raw, mapped, detected, duplicate, and include/exclude screening metrics against a matrix.",
-        "table_type": "feature_set_overlap_qc",
-        "entity_kind": "feature_set",
-        "use_when": ["filter feature sets before trajectory dynamics", "measure matrix coverage of gene-set libraries"]
-      }
-    },
-    {
-      "record_id": "artifact_type:obs_table:feature_set_overlap_qc_summary",
-      "record_type": "artifact_type",
-      "name": "obs_table:feature_set_overlap_qc_summary",
-      "title": "Feature-Set Namespace Overlap Summary",
-      "description": "Namespace-level overlap QC summary for imported feature-set libraries.",
-      "search_text": "Feature-Set Namespace Overlap Summary\nNamespace-level overlap QC summary for imported feature-set libraries.\nobs_table\nfeature_set_overlap_qc_summary\nnamespace\ncompare feature-set namespace coverage\nchoose libraries for screening",
-      "tags": ["artifact_type", "obs_table", "feature_set_overlap_qc_summary"],
-      "payload": {
-        "artifact_type": "obs_table:feature_set_overlap_qc_summary",
-        "primitive_kind": "obs_table",
-        "title": "Feature-Set Namespace Overlap Summary",
-        "description": "Namespace-level overlap QC summary for imported feature-set libraries.",
-        "table_type": "feature_set_overlap_qc_summary",
-        "entity_kind": "namespace",
-        "use_when": ["compare feature-set namespace coverage", "choose libraries for screening"]
-      }
-    },
-    {
       "record_id": "artifact_type:obs_table:feature_set_transfer_summary",
       "record_type": "artifact_type",
       "name": "obs_table:feature_set_transfer_summary",
@@ -4590,330 +4320,6 @@
       }
     },
     {
-      "record_id": "artifact_type:obs_table:pathway_enrich",
-      "record_type": "artifact_type",
-      "name": "obs_table:pathway_enrich",
-      "title": "Pathway Enrichment Table",
-      "description": "Pathway or gene-set enrichment summary.",
-      "search_text": "Pathway Enrichment Table\nPathway or gene-set enrichment summary.\nobs_table\npathway_enrich\npathway\nrank enriched pathways\nplot pathway bars",
-      "tags": ["artifact_type", "obs_table", "pathway_enrich"],
-      "payload": {
-        "artifact_type": "obs_table:pathway_enrich",
-        "primitive_kind": "obs_table",
-        "title": "Pathway Enrichment Table",
-        "description": "Pathway or gene-set enrichment summary.",
-        "table_type": "pathway_enrich",
-        "entity_kind": "pathway",
-        "use_when": ["rank enriched pathways", "plot pathway bars"]
-      }
-    },
-    {
-      "record_id": "artifact_type:obs_table:trajectory_smooth",
-      "record_type": "artifact_type",
-      "name": "obs_table:trajectory_smooth",
-      "title": "Trajectory Smooth Curve Table",
-      "description": "Binned/smoothed per-gene expression curves along trajectory pseudotime.",
-      "search_text": "Trajectory Smooth Curve Table\nBinned/smoothed per-gene expression curves along trajectory pseudotime.\nobs_table\ntrajectory_smooth\ntrajectory_bin\nplot gene dynamics\ninspect trajectory expression curves",
-      "tags": ["artifact_type", "obs_table", "trajectory_smooth"],
-      "payload": {
-        "artifact_type": "obs_table:trajectory_smooth",
-        "primitive_kind": "obs_table",
-        "title": "Trajectory Smooth Curve Table",
-        "description": "Binned/smoothed per-gene expression curves along trajectory pseudotime.",
-        "table_type": "trajectory_smooth",
-        "entity_kind": "trajectory_bin",
-        "use_when": ["plot gene dynamics", "inspect trajectory expression curves"]
-      }
-    },
-    {
-      "record_id": "artifact_type:obs_table:trajectory_signature_smooth",
-      "record_type": "artifact_type",
-      "name": "obs_table:trajectory_signature_smooth",
-      "title": "Trajectory Signature Smooth Table",
-      "description": "Smoothed signature/module curves along trajectory pseudotime.",
-      "search_text": "Trajectory Signature Smooth Table\nSmoothed signature/module curves along trajectory pseudotime.\nobs_table\ntrajectory_signature_smooth\ntrajectory_bin\nplot signature dynamics",
-      "tags": ["artifact_type", "obs_table", "trajectory_signature_smooth"],
-      "payload": {
-        "artifact_type": "obs_table:trajectory_signature_smooth",
-        "primitive_kind": "obs_table",
-        "title": "Trajectory Signature Smooth Table",
-        "description": "Smoothed signature/module curves along trajectory pseudotime.",
-        "table_type": "trajectory_signature_smooth",
-        "entity_kind": "trajectory_bin",
-        "use_when": "plot signature dynamics"
-      }
-    },
-    {
-      "record_id": "artifact_type:obs_table:trajectory_geneset_dynamics_curve",
-      "record_type": "artifact_type",
-      "name": "obs_table:trajectory_geneset_dynamics_curve",
-      "title": "Trajectory Gene-Set Curve Table",
-      "description": "Gene-set scores over pseudotime bins.",
-      "search_text": "Trajectory Gene-Set Curve Table\nGene-set scores over pseudotime bins.\nobs_table\ntrajectory_geneset_dynamics_curve\ntrajectory_bin\nplot GSEA-like dynamics\nfind gene sets that turn on or off",
-      "tags": ["artifact_type", "obs_table", "trajectory_geneset_dynamics_curve"],
-      "payload": {
-        "artifact_type": "obs_table:trajectory_geneset_dynamics_curve",
-        "primitive_kind": "obs_table",
-        "title": "Trajectory Gene-Set Curve Table",
-        "description": "Gene-set scores over pseudotime bins.",
-        "table_type": "trajectory_geneset_dynamics_curve",
-        "entity_kind": "trajectory_bin",
-        "use_when": ["plot GSEA-like dynamics", "find gene sets that turn on or off"]
-      }
-    },
-    {
-      "record_id": "artifact_type:obs_table:trajectory_geneset_dynamics",
-      "record_type": "artifact_type",
-      "name": "obs_table:trajectory_geneset_dynamics",
-      "title": "Trajectory Gene-Set Dynamics Table",
-      "description": "One row per gene set with dynamics metrics and curve class.",
-      "search_text": "Trajectory Gene-Set Dynamics Table\nOne row per gene set with dynamics metrics and curve class.\nobs_table\ntrajectory_geneset_dynamics\nfeature_set\nrank dynamic gene sets\nfilter turns_on/turns_off/transient terms",
-      "tags": ["artifact_type", "obs_table", "trajectory_geneset_dynamics"],
-      "payload": {
-        "artifact_type": "obs_table:trajectory_geneset_dynamics",
-        "primitive_kind": "obs_table",
-        "title": "Trajectory Gene-Set Dynamics Table",
-        "description": "One row per gene set with dynamics metrics and curve class.",
-        "table_type": "trajectory_geneset_dynamics",
-        "entity_kind": "feature_set",
-        "use_when": ["rank dynamic gene sets", "filter turns_on/turns_off/transient terms"]
-      }
-    },
-    {
-      "record_id": "artifact_type:obs_table:trajectory_geneset_dynamics_drivers",
-      "record_type": "artifact_type",
-      "name": "obs_table:trajectory_geneset_dynamics_drivers",
-      "title": "Trajectory Gene-Set Driver Table",
-      "description": "Top member genes contributing to dynamic gene-set behavior.",
-      "search_text": "Trajectory Gene-Set Driver Table\nTop member genes contributing to dynamic gene-set behavior.\nobs_table\ntrajectory_geneset_dynamics_drivers\nfeature\nexplain dynamic terms\nplot driver genes",
-      "tags": ["artifact_type", "obs_table", "trajectory_geneset_dynamics_drivers"],
-      "payload": {
-        "artifact_type": "obs_table:trajectory_geneset_dynamics_drivers",
-        "primitive_kind": "obs_table",
-        "title": "Trajectory Gene-Set Driver Table",
-        "description": "Top member genes contributing to dynamic gene-set behavior.",
-        "table_type": "trajectory_geneset_dynamics_drivers",
-        "entity_kind": "feature",
-        "use_when": ["explain dynamic terms", "plot driver genes"]
-      }
-    },
-    {
-      "record_id": "artifact_type:obs_table:trajectory_geneset_dynamics_driver_curve",
-      "record_type": "artifact_type",
-      "name": "obs_table:trajectory_geneset_dynamics_driver_curve",
-      "title": "Trajectory Gene-Set Driver Curves",
-      "description": "Driver-gene curves for selected dynamic gene sets.",
-      "search_text": "Trajectory Gene-Set Driver Curves\nDriver-gene curves for selected dynamic gene sets.\nobs_table\ntrajectory_geneset_dynamics_driver_curve\ntrajectory_bin\nshow which genes drive a dynamic term",
-      "tags": ["artifact_type", "obs_table", "trajectory_geneset_dynamics_driver_curve"],
-      "payload": {
-        "artifact_type": "obs_table:trajectory_geneset_dynamics_driver_curve",
-        "primitive_kind": "obs_table",
-        "title": "Trajectory Gene-Set Driver Curves",
-        "description": "Driver-gene curves for selected dynamic gene sets.",
-        "table_type": "trajectory_geneset_dynamics_driver_curve",
-        "entity_kind": "trajectory_bin",
-        "use_when": "show which genes drive a dynamic term"
-      }
-    },
-    {
-      "record_id": "artifact_type:obs_table:trajectory_signal_dynamics_curve",
-      "record_type": "artifact_type",
-      "name": "obs_table:trajectory_signal_dynamics_curve",
-      "title": "Trajectory Signal Curve Table",
-      "description": "Precomputed signal/vector-family curves over pseudotime.",
-      "search_text": "Trajectory Signal Curve Table\nPrecomputed signal/vector-family curves over pseudotime.\nobs_table\ntrajectory_signal_dynamics_curve\ntrajectory_bin\nplot UCell/chromVAR/signal dynamics",
-      "tags": ["artifact_type", "obs_table", "trajectory_signal_dynamics_curve"],
-      "payload": {
-        "artifact_type": "obs_table:trajectory_signal_dynamics_curve",
-        "primitive_kind": "obs_table",
-        "title": "Trajectory Signal Curve Table",
-        "description": "Precomputed signal/vector-family curves over pseudotime.",
-        "table_type": "trajectory_signal_dynamics_curve",
-        "entity_kind": "trajectory_bin",
-        "use_when": "plot UCell/chromVAR/signal dynamics"
-      }
-    },
-    {
-      "record_id": "artifact_type:obs_table:trajectory_signal_dynamics",
-      "record_type": "artifact_type",
-      "name": "obs_table:trajectory_signal_dynamics",
-      "title": "Trajectory Signal Dynamics Table",
-      "description": "Dynamics metrics and classes for precomputed signals.",
-      "search_text": "Trajectory Signal Dynamics Table\nDynamics metrics and classes for precomputed signals.\nobs_table\ntrajectory_signal_dynamics\nsignal\nrank dynamic UCell or chromVAR signals",
-      "tags": ["artifact_type", "obs_table", "trajectory_signal_dynamics"],
-      "payload": {
-        "artifact_type": "obs_table:trajectory_signal_dynamics",
-        "primitive_kind": "obs_table",
-        "title": "Trajectory Signal Dynamics Table",
-        "description": "Dynamics metrics and classes for precomputed signals.",
-        "table_type": "trajectory_signal_dynamics",
-        "entity_kind": "signal",
-        "use_when": "rank dynamic UCell or chromVAR signals"
-      }
-    },
-    {
-      "record_id": "artifact_type:obs_table:trajectory_segment_manifest",
-      "record_type": "artifact_type",
-      "name": "obs_table:trajectory_segment_manifest",
-      "title": "Trajectory Segment Manifest",
-      "description": "Audit manifest for one formal trajectory segment, including source kind, source engine, membership rule, normalization rule, parent artifacts, and caveats.",
-      "search_text": "Trajectory Segment Manifest\nAudit manifest for one formal trajectory segment, including source kind, source engine, membership rule, normalization rule, parent artifacts, and caveats.\nobs_table\ntrajectory_segment_manifest\ntrajectory_segment\naudit generic trajectory segment adapters\ninspect mixed-source composite inputs\ntrace curated or space-path bridge assumptions",
-      "tags": ["artifact_type", "obs_table", "trajectory_segment_manifest"],
-      "payload": {
-        "artifact_type": "obs_table:trajectory_segment_manifest",
-        "primitive_kind": "obs_table",
-        "title": "Trajectory Segment Manifest",
-        "description": "Audit manifest for one formal trajectory segment, including source kind, source engine, membership rule, normalization rule, parent artifacts, and caveats.",
-        "table_type": "trajectory_segment_manifest",
-        "entity_kind": "trajectory_segment",
-        "use_when": ["audit generic trajectory segment adapters", "inspect mixed-source composite inputs", "trace curated or space-path bridge assumptions"]
-      }
-    },
-    {
-      "record_id": "artifact_type:obs_table:trajectory_segment_local_membership",
-      "record_type": "artifact_type",
-      "name": "obs_table:trajectory_segment_local_membership",
-      "title": "Trajectory Segment-Local Membership Table",
-      "description": "One row per cell per parent segment preserving local pseudotime, scaled local pseudotime, lineage weight, and waypoint role.",
-      "search_text": "Trajectory Segment-Local Membership Table\nOne row per cell per parent segment preserving local pseudotime, scaled local pseudotime, lineage weight, and waypoint role.\nobs_table\ntrajectory_segment_local_membership\ncell_segment\naudit segmented trajectory joins\ninspect waypoint overlap cells\ncompare local and composite pseudotime",
-      "tags": ["artifact_type", "obs_table", "trajectory_segment_local_membership"],
-      "payload": {
-        "artifact_type": "obs_table:trajectory_segment_local_membership",
-        "primitive_kind": "obs_table",
-        "title": "Trajectory Segment-Local Membership Table",
-        "description": "One row per cell per parent segment preserving local pseudotime, scaled local pseudotime, lineage weight, and waypoint role.",
-        "table_type": "trajectory_segment_local_membership",
-        "entity_kind": "cell_segment",
-        "use_when": ["audit segmented trajectory joins", "inspect waypoint overlap cells", "compare local and composite pseudotime"]
-      }
-    },
-    {
-      "record_id": "artifact_type:obs_table:trajectory_segment_join_manifest",
-      "record_type": "artifact_type",
-      "name": "obs_table:trajectory_segment_join_manifest",
-      "title": "Trajectory Segment Join Manifest",
-      "description": "Manifest for a segmented composite trajectory, recording parent trajectory_fit_ids, artifact IDs, biological labels, join policy, and overlap counts.",
-      "search_text": "Trajectory Segment Join Manifest\nManifest for a segmented composite trajectory, recording parent trajectory_fit_ids, artifact IDs, biological labels, join policy, and overlap counts.\nobs_table\ntrajectory_segment_join_manifest\ntrajectory_segment\naudit composite trajectory construction\ntrace parent segment artifacts\nexplain segmented pseudotime assumptions",
-      "tags": ["artifact_type", "obs_table", "trajectory_segment_join_manifest"],
-      "payload": {
-        "artifact_type": "obs_table:trajectory_segment_join_manifest",
-        "primitive_kind": "obs_table",
-        "title": "Trajectory Segment Join Manifest",
-        "description": "Manifest for a segmented composite trajectory, recording parent trajectory_fit_ids, artifact IDs, biological labels, join policy, and overlap counts.",
-        "table_type": "trajectory_segment_join_manifest",
-        "entity_kind": "trajectory_segment",
-        "use_when": ["audit composite trajectory construction", "trace parent segment artifacts", "explain segmented pseudotime assumptions"]
-      }
-    },
-    {
-      "record_id": "artifact_type:obs_table:trajectory_segment_path_join_manifest",
-      "record_type": "artifact_type",
-      "name": "obs_table:trajectory_segment_path_join_manifest",
-      "title": "Trajectory Segment Path Join Manifest",
-      "description": "Manifest for a derived segmented composite display path, recording parent path artifacts, segment order, point ranges, trajectory_fit_ids, and display-geometry caveats.",
-      "search_text": "Trajectory Segment Path Join Manifest\nManifest for a derived segmented composite display path, recording parent path artifacts, segment order, point ranges, trajectory_fit_ids, and display-geometry caveats.\nobs_table\ntrajectory_segment_path_join_manifest\ntrajectory_segment\naudit composite trajectory curve overlays\ntrace parent path artifacts\nexplain that a displayed composite curve is derived geometry, not a merged model",
-      "tags": ["artifact_type", "obs_table", "trajectory_segment_path_join_manifest"],
-      "payload": {
-        "artifact_type": "obs_table:trajectory_segment_path_join_manifest",
-        "primitive_kind": "obs_table",
-        "title": "Trajectory Segment Path Join Manifest",
-        "description": "Manifest for a derived segmented composite display path, recording parent path artifacts, segment order, point ranges, trajectory_fit_ids, and display-geometry caveats.",
-        "table_type": "trajectory_segment_path_join_manifest",
-        "entity_kind": "trajectory_segment",
-        "use_when": ["audit composite trajectory curve overlays", "trace parent path artifacts", "explain that a displayed composite curve is derived geometry, not a merged model"]
-      }
-    },
-    {
-      "record_id": "artifact_type:obs_table:trajectory_segment_display_path_endpoint_qc",
-      "record_type": "artifact_type",
-      "name": "obs_table:trajectory_segment_display_path_endpoint_qc",
-      "title": "Trajectory Display Path Endpoint QC",
-      "description": "Endpoint-distance diagnostics comparing display path start/end points with declared endpoint cell-set or coordinate descriptors.",
-      "search_text": "Trajectory Display Path Endpoint QC\nEndpoint-distance diagnostics comparing display path start/end points with declared endpoint cell-set or coordinate descriptors.\nobs_table\ntrajectory_segment_display_path_endpoint_qc\ntrajectory_segment_endpoint\ndetect stale or mismatched trajectory display paths\naudit display geometry against declared endpoint cell sets\ndecide whether trajectory curve figures can be trusted",
-      "tags": ["artifact_type", "obs_table", "trajectory_segment_display_path_endpoint_qc"],
-      "payload": {
-        "artifact_type": "obs_table:trajectory_segment_display_path_endpoint_qc",
-        "primitive_kind": "obs_table",
-        "title": "Trajectory Display Path Endpoint QC",
-        "description": "Endpoint-distance diagnostics comparing display path start/end points with declared endpoint cell-set or coordinate descriptors.",
-        "table_type": "trajectory_segment_display_path_endpoint_qc",
-        "entity_kind": "trajectory_segment_endpoint",
-        "use_when": ["detect stale or mismatched trajectory display paths", "audit display geometry against declared endpoint cell sets", "decide whether trajectory curve figures can be trusted"]
-      }
-    },
-    {
-      "record_id": "artifact_type:obs_table:ucell_signature_summary",
-      "record_type": "artifact_type",
-      "name": "obs_table:ucell_signature_summary",
-      "title": "UCell Signature Summary",
-      "description": "Summary statistics for UCell signature scores.",
-      "search_text": "UCell Signature Summary\nSummary statistics for UCell signature scores.\nobs_table\nucell_signature_summary\nsignature\ninspect signature score distributions",
-      "tags": ["artifact_type", "obs_table", "ucell_signature_summary"],
-      "payload": {
-        "artifact_type": "obs_table:ucell_signature_summary",
-        "primitive_kind": "obs_table",
-        "title": "UCell Signature Summary",
-        "description": "Summary statistics for UCell signature scores.",
-        "table_type": "ucell_signature_summary",
-        "entity_kind": "signature",
-        "use_when": "inspect signature score distributions"
-      }
-    },
-    {
-      "record_id": "artifact_type:obs_table:cell_vector_winners",
-      "record_type": "artifact_type",
-      "name": "obs_table:cell_vector_winners",
-      "title": "Cell Vector Winner Table",
-      "description": "Per-cell winner, runner-up, confidence, and pruning metrics from a cell_vector_family.",
-      "search_text": "Cell Vector Winner Table\nPer-cell winner, runner-up, confidence, and pruning metrics from a cell_vector_family.\nobs_table\ncell_vector_winners\ncell\ninspect score-family winner labels\nregister winner cell sets",
-      "tags": ["artifact_type", "obs_table", "cell_vector_winners"],
-      "payload": {
-        "artifact_type": "obs_table:cell_vector_winners",
-        "primitive_kind": "obs_table",
-        "title": "Cell Vector Winner Table",
-        "description": "Per-cell winner, runner-up, confidence, and pruning metrics from a cell_vector_family.",
-        "table_type": "cell_vector_winners",
-        "entity_kind": "cell",
-        "use_when": ["inspect score-family winner labels", "register winner cell sets"]
-      }
-    },
-    {
-      "record_id": "artifact_type:obs_table:cell_vector_family_graph_smooth_summary",
-      "record_type": "artifact_type",
-      "name": "obs_table:cell_vector_family_graph_smooth_summary",
-      "title": "Cell Vector Family Graph Smoothing Summary",
-      "description": "Per-key diagnostics for nearest-neighbor smoothing of a cell_vector_family over a bundle space.",
-      "search_text": "Cell Vector Family Graph Smoothing Summary\nPer-key diagnostics for nearest-neighbor smoothing of a cell_vector_family over a bundle space.\nobs_table\ncell_vector_family_graph_smooth_summary\nsignal_key\naudit graph-smoothed signal families\ncheck smoothing parameters and score shifts",
-      "tags": ["artifact_type", "obs_table", "cell_vector_family_graph_smooth_summary"],
-      "payload": {
-        "artifact_type": "obs_table:cell_vector_family_graph_smooth_summary",
-        "primitive_kind": "obs_table",
-        "title": "Cell Vector Family Graph Smoothing Summary",
-        "description": "Per-key diagnostics for nearest-neighbor smoothing of a cell_vector_family over a bundle space.",
-        "table_type": "cell_vector_family_graph_smooth_summary",
-        "entity_kind": "signal_key",
-        "use_when": ["audit graph-smoothed signal families", "check smoothing parameters and score shifts"]
-      }
-    },
-    {
-      "record_id": "artifact_type:obs_table:cell_vector_association_summary",
-      "record_type": "artifact_type",
-      "name": "obs_table:cell_vector_association_summary",
-      "title": "Cell Vector Association Summary",
-      "description": "Typed association result with dispatched method, effect size, and validity diagnostics.",
-      "search_text": "Cell Vector Association Summary\nTyped association result with dispatched method, effect size, and validity diagnostics.\nobs_table\ncell_vector_association_summary\nvector_pair\nassess technical confounding\nsummarize metadata-vector association",
-      "tags": ["artifact_type", "obs_table", "cell_vector_association_summary"],
-      "payload": {
-        "artifact_type": "obs_table:cell_vector_association_summary",
-        "primitive_kind": "obs_table",
-        "title": "Cell Vector Association Summary",
-        "description": "Typed association result with dispatched method, effect size, and validity diagnostics.",
-        "table_type": "cell_vector_association_summary",
-        "entity_kind": "vector_pair",
-        "use_when": ["assess technical confounding", "summarize metadata-vector association"]
-      }
-    },
-    {
       "record_id": "artifact_type:obs_table:cell_vector_association_contingency",
       "record_type": "artifact_type",
       "name": "obs_table:cell_vector_association_contingency",
@@ -4947,24 +4353,6 @@
         "table_type": "cell_vector_association_cells",
         "entity_kind": "cell",
         "use_when": ["inspect correlation inputs", "plot paired continuous metadata"]
-      }
-    },
-    {
-      "record_id": "artifact_type:obs_table:winner_cell_set_manifest",
-      "record_type": "artifact_type",
-      "name": "obs_table:winner_cell_set_manifest",
-      "title": "Winner Cell-Set Manifest",
-      "description": "One row per registered winner-derived bundle cell set.",
-      "search_text": "Winner Cell-Set Manifest\nOne row per registered winner-derived bundle cell set.\nobs_table\nwinner_cell_set_manifest\ncell_set\naudit winner cell sets\nreport derived label sets",
-      "tags": ["artifact_type", "obs_table", "winner_cell_set_manifest"],
-      "payload": {
-        "artifact_type": "obs_table:winner_cell_set_manifest",
-        "primitive_kind": "obs_table",
-        "title": "Winner Cell-Set Manifest",
-        "description": "One row per registered winner-derived bundle cell set.",
-        "table_type": "winner_cell_set_manifest",
-        "entity_kind": "cell_set",
-        "use_when": ["audit winner cell sets", "report derived label sets"]
       }
     },
     {
@@ -5019,78 +4407,6 @@
         "table_type": "knn_pseudobulk",
         "entity_kind": "feature",
         "use_when": "inspect local pseudobulk expression"
-      }
-    },
-    {
-      "record_id": "artifact_type:obs_table:matrix_log_normalize_summary",
-      "record_type": "artifact_type",
-      "name": "obs_table:matrix_log_normalize_summary",
-      "title": "Matrix Log-Normalization Summary",
-      "description": "Summary of a persisted log-normalized matrix transform, including source matrix, output matrix, scale factor, dimensions, and library-size diagnostics.",
-      "search_text": "Matrix Log-Normalization Summary\nSummary of a persisted log-normalized matrix transform, including source matrix, output matrix, scale factor, dimensions, and library-size diagnostics.\nobs_table\nmatrix_log_normalize_summary\nmatrix\ninspect normalized matrix provenance\nchoose a reusable expression matrix for downstream ops",
-      "tags": ["artifact_type", "obs_table", "matrix_log_normalize_summary"],
-      "payload": {
-        "artifact_type": "obs_table:matrix_log_normalize_summary",
-        "primitive_kind": "obs_table",
-        "title": "Matrix Log-Normalization Summary",
-        "description": "Summary of a persisted log-normalized matrix transform, including source matrix, output matrix, scale factor, dimensions, and library-size diagnostics.",
-        "table_type": "matrix_log_normalize_summary",
-        "entity_kind": "matrix",
-        "use_when": ["inspect normalized matrix provenance", "choose a reusable expression matrix for downstream ops"]
-      }
-    },
-    {
-      "record_id": "artifact_type:obs_table:rna_qc_metrics_summary",
-      "record_type": "artifact_type",
-      "name": "obs_table:rna_qc_metrics_summary",
-      "title": "RNA QC Metric Summary",
-      "description": "Per-metric distribution summaries with explicit feature-matching and no-threshold-selection boundaries.",
-      "search_text": "RNA QC Metric Summary\nPer-metric distribution summaries with explicit feature-matching and no-threshold-selection boundaries.\nobs_table\nrna_qc_metrics_summary\nqc_metric\ninspect RNA QC distributions\nchoose explicit downstream cell-selection thresholds",
-      "tags": ["artifact_type", "obs_table", "rna_qc_metrics_summary"],
-      "payload": {
-        "artifact_type": "obs_table:rna_qc_metrics_summary",
-        "primitive_kind": "obs_table",
-        "title": "RNA QC Metric Summary",
-        "description": "Per-metric distribution summaries with explicit feature-matching and no-threshold-selection boundaries.",
-        "table_type": "rna_qc_metrics_summary",
-        "entity_kind": "qc_metric",
-        "use_when": ["inspect RNA QC distributions", "choose explicit downstream cell-selection thresholds"]
-      }
-    },
-    {
-      "record_id": "artifact_type:feature_table:rna_qc_feature_membership",
-      "record_type": "artifact_type",
-      "name": "feature_table:rna_qc_feature_membership",
-      "title": "RNA QC Feature Membership",
-      "description": "Exact mitochondrial or ribosomal feature membership used to calculate per-cell RNA QC metrics.",
-      "search_text": "RNA QC Feature Membership\nExact mitochondrial or ribosomal feature membership used to calculate per-cell RNA QC metrics.\nfeature_table\nrna_qc_feature_membership\nfeature\naudit mitochondrial feature matching\naudit ribosomal feature matching",
-      "tags": ["artifact_type", "feature_table", "rna_qc_feature_membership"],
-      "payload": {
-        "artifact_type": "feature_table:rna_qc_feature_membership",
-        "primitive_kind": "feature_table",
-        "title": "RNA QC Feature Membership",
-        "description": "Exact mitochondrial or ribosomal feature membership used to calculate per-cell RNA QC metrics.",
-        "table_type": "rna_qc_feature_membership",
-        "entity_kind": "feature",
-        "use_when": ["audit mitochondrial feature matching", "audit ribosomal feature matching"]
-      }
-    },
-    {
-      "record_id": "artifact_type:obs_table:slingshot_adoption_summary",
-      "record_type": "artifact_type",
-      "name": "obs_table:slingshot_adoption_summary",
-      "title": "Slingshot Adoption Summary",
-      "description": "Checksummed source identity, fit-subobject identity, coordinate alignment, and external-execution boundary for an adopted Slingshot fit.",
-      "search_text": "Slingshot Adoption Summary\nChecksummed source identity, fit-subobject identity, coordinate alignment, and external-execution boundary for an adopted Slingshot fit.\nobs_table\nslingshot_adoption_summary\ntrajectory_fit\naudit source-derived trajectory adoption\ndistinguish adopted Slingshot state from a scworkbench refit",
-      "tags": ["artifact_type", "obs_table", "slingshot_adoption_summary"],
-      "payload": {
-        "artifact_type": "obs_table:slingshot_adoption_summary",
-        "primitive_kind": "obs_table",
-        "title": "Slingshot Adoption Summary",
-        "description": "Checksummed source identity, fit-subobject identity, coordinate alignment, and external-execution boundary for an adopted Slingshot fit.",
-        "table_type": "slingshot_adoption_summary",
-        "entity_kind": "trajectory_fit",
-        "use_when": ["audit source-derived trajectory adoption", "distinguish adopted Slingshot state from a scworkbench refit"]
       }
     },
     {
@@ -5179,6 +4495,24 @@
         "title": "Table Type: cell_vector_assoc_group_stats",
         "description": "Promoted obs_table artifact with table_type='cell_vector_assoc_group_stats'.",
         "table_type": "cell_vector_assoc_group_stats",
+        "entity_kind": "generic",
+        "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+      }
+    },
+    {
+      "record_id": "artifact_type:obs_table:cell_vector_association_summary",
+      "record_type": "artifact_type",
+      "name": "obs_table:cell_vector_association_summary",
+      "title": "Table Type: cell_vector_association_summary",
+      "description": "Promoted obs_table artifact with table_type='cell_vector_association_summary'.",
+      "search_text": "Table Type: cell_vector_association_summary\nPromoted obs_table artifact with table_type='cell_vector_association_summary'.\nobs_table\ncell_vector_association_summary\ngeneric\ninspect promoted table payload\nroute artifact through semantic planning",
+      "tags": ["artifact_type", "obs_table", "cell_vector_association_summary"],
+      "payload": {
+        "artifact_type": "obs_table:cell_vector_association_summary",
+        "primitive_kind": "obs_table",
+        "title": "Table Type: cell_vector_association_summary",
+        "description": "Promoted obs_table artifact with table_type='cell_vector_association_summary'.",
+        "table_type": "cell_vector_association_summary",
         "entity_kind": "generic",
         "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
       }
@@ -5292,6 +4626,24 @@
       }
     },
     {
+      "record_id": "artifact_type:obs_table:cell_vector_family_graph_smooth_summary",
+      "record_type": "artifact_type",
+      "name": "obs_table:cell_vector_family_graph_smooth_summary",
+      "title": "Table Type: cell_vector_family_graph_smooth_summary",
+      "description": "Promoted obs_table artifact with table_type='cell_vector_family_graph_smooth_summary'.",
+      "search_text": "Table Type: cell_vector_family_graph_smooth_summary\nPromoted obs_table artifact with table_type='cell_vector_family_graph_smooth_summary'.\nobs_table\ncell_vector_family_graph_smooth_summary\ngeneric\ninspect promoted table payload\nroute artifact through semantic planning",
+      "tags": ["artifact_type", "obs_table", "cell_vector_family_graph_smooth_summary"],
+      "payload": {
+        "artifact_type": "obs_table:cell_vector_family_graph_smooth_summary",
+        "primitive_kind": "obs_table",
+        "title": "Table Type: cell_vector_family_graph_smooth_summary",
+        "description": "Promoted obs_table artifact with table_type='cell_vector_family_graph_smooth_summary'.",
+        "table_type": "cell_vector_family_graph_smooth_summary",
+        "entity_kind": "generic",
+        "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+      }
+    },
+    {
       "record_id": "artifact_type:obs_table:cell_vector_family_reduce_decision_table",
       "record_type": "artifact_type",
       "name": "obs_table:cell_vector_family_reduce_decision_table",
@@ -5324,6 +4676,96 @@
         "description": "Promoted obs_table artifact with table_type='cell_vector_family_reduce_summary'.",
         "table_type": "cell_vector_family_reduce_summary",
         "entity_kind": "generic",
+        "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+      }
+    },
+    {
+      "record_id": "artifact_type:obs_table:cell_vector_winners",
+      "record_type": "artifact_type",
+      "name": "obs_table:cell_vector_winners",
+      "title": "Table Type: cell_vector_winners",
+      "description": "Promoted obs_table artifact with table_type='cell_vector_winners'.",
+      "search_text": "Table Type: cell_vector_winners\nPromoted obs_table artifact with table_type='cell_vector_winners'.\nobs_table\ncell_vector_winners\ngeneric\ninspect promoted table payload\nroute artifact through semantic planning",
+      "tags": ["artifact_type", "obs_table", "cell_vector_winners"],
+      "payload": {
+        "artifact_type": "obs_table:cell_vector_winners",
+        "primitive_kind": "obs_table",
+        "title": "Table Type: cell_vector_winners",
+        "description": "Promoted obs_table artifact with table_type='cell_vector_winners'.",
+        "table_type": "cell_vector_winners",
+        "entity_kind": "generic",
+        "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+      }
+    },
+    {
+      "record_id": "artifact_type:feature_table:de_wilcox",
+      "record_type": "artifact_type",
+      "name": "feature_table:de_wilcox",
+      "title": "Table Type: de_wilcox",
+      "description": "Promoted feature_table artifact with table_type='de_wilcox'.",
+      "search_text": "Table Type: de_wilcox\nPromoted feature_table artifact with table_type='de_wilcox'.\nfeature_table\nde_wilcox\nfeature\ninspect promoted table payload\nroute artifact through semantic planning",
+      "tags": ["artifact_type", "feature_table", "de_wilcox"],
+      "payload": {
+        "artifact_type": "feature_table:de_wilcox",
+        "primitive_kind": "feature_table",
+        "title": "Table Type: de_wilcox",
+        "description": "Promoted feature_table artifact with table_type='de_wilcox'.",
+        "table_type": "de_wilcox",
+        "entity_kind": "feature",
+        "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+      }
+    },
+    {
+      "record_id": "artifact_type:obs_table:feature_set_overlap_qc",
+      "record_type": "artifact_type",
+      "name": "obs_table:feature_set_overlap_qc",
+      "title": "Table Type: feature_set_overlap_qc",
+      "description": "Promoted obs_table artifact with table_type='feature_set_overlap_qc'.",
+      "search_text": "Table Type: feature_set_overlap_qc\nPromoted obs_table artifact with table_type='feature_set_overlap_qc'.\nobs_table\nfeature_set_overlap_qc\ngeneric\ninspect promoted table payload\nroute artifact through semantic planning",
+      "tags": ["artifact_type", "obs_table", "feature_set_overlap_qc"],
+      "payload": {
+        "artifact_type": "obs_table:feature_set_overlap_qc",
+        "primitive_kind": "obs_table",
+        "title": "Table Type: feature_set_overlap_qc",
+        "description": "Promoted obs_table artifact with table_type='feature_set_overlap_qc'.",
+        "table_type": "feature_set_overlap_qc",
+        "entity_kind": "generic",
+        "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+      }
+    },
+    {
+      "record_id": "artifact_type:obs_table:feature_set_overlap_qc_summary",
+      "record_type": "artifact_type",
+      "name": "obs_table:feature_set_overlap_qc_summary",
+      "title": "Table Type: feature_set_overlap_qc_summary",
+      "description": "Promoted obs_table artifact with table_type='feature_set_overlap_qc_summary'.",
+      "search_text": "Table Type: feature_set_overlap_qc_summary\nPromoted obs_table artifact with table_type='feature_set_overlap_qc_summary'.\nobs_table\nfeature_set_overlap_qc_summary\ngeneric\ninspect promoted table payload\nroute artifact through semantic planning",
+      "tags": ["artifact_type", "obs_table", "feature_set_overlap_qc_summary"],
+      "payload": {
+        "artifact_type": "obs_table:feature_set_overlap_qc_summary",
+        "primitive_kind": "obs_table",
+        "title": "Table Type: feature_set_overlap_qc_summary",
+        "description": "Promoted obs_table artifact with table_type='feature_set_overlap_qc_summary'.",
+        "table_type": "feature_set_overlap_qc_summary",
+        "entity_kind": "generic",
+        "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+      }
+    },
+    {
+      "record_id": "artifact_type:feature_table:feature_trend_spearman",
+      "record_type": "artifact_type",
+      "name": "feature_table:feature_trend_spearman",
+      "title": "Table Type: feature_trend_spearman",
+      "description": "Promoted feature_table artifact with table_type='feature_trend_spearman'.",
+      "search_text": "Table Type: feature_trend_spearman\nPromoted feature_table artifact with table_type='feature_trend_spearman'.\nfeature_table\nfeature_trend_spearman\nfeature\ninspect promoted table payload\nroute artifact through semantic planning",
+      "tags": ["artifact_type", "feature_table", "feature_trend_spearman"],
+      "payload": {
+        "artifact_type": "feature_table:feature_trend_spearman",
+        "primitive_kind": "feature_table",
+        "title": "Table Type: feature_trend_spearman",
+        "description": "Promoted feature_table artifact with table_type='feature_trend_spearman'.",
+        "table_type": "feature_trend_spearman",
+        "entity_kind": "feature",
         "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
       }
     },
@@ -5364,6 +4806,60 @@
       }
     },
     {
+      "record_id": "artifact_type:obs_table:matrix_log_normalize_summary",
+      "record_type": "artifact_type",
+      "name": "obs_table:matrix_log_normalize_summary",
+      "title": "Table Type: matrix_log_normalize_summary",
+      "description": "Promoted obs_table artifact with table_type='matrix_log_normalize_summary'.",
+      "search_text": "Table Type: matrix_log_normalize_summary\nPromoted obs_table artifact with table_type='matrix_log_normalize_summary'.\nobs_table\nmatrix_log_normalize_summary\ngeneric\ninspect promoted table payload\nroute artifact through semantic planning",
+      "tags": ["artifact_type", "obs_table", "matrix_log_normalize_summary"],
+      "payload": {
+        "artifact_type": "obs_table:matrix_log_normalize_summary",
+        "primitive_kind": "obs_table",
+        "title": "Table Type: matrix_log_normalize_summary",
+        "description": "Promoted obs_table artifact with table_type='matrix_log_normalize_summary'.",
+        "table_type": "matrix_log_normalize_summary",
+        "entity_kind": "generic",
+        "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+      }
+    },
+    {
+      "record_id": "artifact_type:feature_table:markers_topn",
+      "record_type": "artifact_type",
+      "name": "feature_table:markers_topn",
+      "title": "Table Type: markers_topn",
+      "description": "Promoted feature_table artifact with table_type='markers_topn'.",
+      "search_text": "Table Type: markers_topn\nPromoted feature_table artifact with table_type='markers_topn'.\nfeature_table\nmarkers_topn\nfeature\ninspect promoted table payload\nroute artifact through semantic planning",
+      "tags": ["artifact_type", "feature_table", "markers_topn"],
+      "payload": {
+        "artifact_type": "feature_table:markers_topn",
+        "primitive_kind": "feature_table",
+        "title": "Table Type: markers_topn",
+        "description": "Promoted feature_table artifact with table_type='markers_topn'.",
+        "table_type": "markers_topn",
+        "entity_kind": "feature",
+        "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+      }
+    },
+    {
+      "record_id": "artifact_type:obs_table:pathway_enrich",
+      "record_type": "artifact_type",
+      "name": "obs_table:pathway_enrich",
+      "title": "Table Type: pathway_enrich",
+      "description": "Promoted obs_table artifact with table_type='pathway_enrich'.",
+      "search_text": "Table Type: pathway_enrich\nPromoted obs_table artifact with table_type='pathway_enrich'.\nobs_table\npathway_enrich\ngeneric\ninspect promoted table payload\nroute artifact through semantic planning",
+      "tags": ["artifact_type", "obs_table", "pathway_enrich"],
+      "payload": {
+        "artifact_type": "obs_table:pathway_enrich",
+        "primitive_kind": "obs_table",
+        "title": "Table Type: pathway_enrich",
+        "description": "Promoted obs_table artifact with table_type='pathway_enrich'.",
+        "table_type": "pathway_enrich",
+        "entity_kind": "generic",
+        "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+      }
+    },
+    {
       "record_id": "artifact_type:obs_table:space_path_score_summary",
       "record_type": "artifact_type",
       "name": "obs_table:space_path_score_summary",
@@ -5378,6 +4874,24 @@
         "description": "Promoted obs_table artifact with table_type='space_path_score_summary'.",
         "table_type": "space_path_score_summary",
         "entity_kind": "generic",
+        "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+      }
+    },
+    {
+      "record_id": "artifact_type:feature_table:trajectory_branch_compare",
+      "record_type": "artifact_type",
+      "name": "feature_table:trajectory_branch_compare",
+      "title": "Table Type: trajectory_branch_compare",
+      "description": "Promoted feature_table artifact with table_type='trajectory_branch_compare'.",
+      "search_text": "Table Type: trajectory_branch_compare\nPromoted feature_table artifact with table_type='trajectory_branch_compare'.\nfeature_table\ntrajectory_branch_compare\nfeature\ninspect promoted table payload\nroute artifact through semantic planning",
+      "tags": ["artifact_type", "feature_table", "trajectory_branch_compare"],
+      "payload": {
+        "artifact_type": "feature_table:trajectory_branch_compare",
+        "primitive_kind": "feature_table",
+        "title": "Table Type: trajectory_branch_compare",
+        "description": "Promoted feature_table artifact with table_type='trajectory_branch_compare'.",
+        "table_type": "trajectory_branch_compare",
+        "entity_kind": "feature",
         "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
       }
     },
@@ -5400,6 +4914,24 @@
       }
     },
     {
+      "record_id": "artifact_type:feature_table:trajectory_de",
+      "record_type": "artifact_type",
+      "name": "feature_table:trajectory_de",
+      "title": "Table Type: trajectory_de",
+      "description": "Promoted feature_table artifact with table_type='trajectory_de'.",
+      "search_text": "Table Type: trajectory_de\nPromoted feature_table artifact with table_type='trajectory_de'.\nfeature_table\ntrajectory_de\nfeature\ninspect promoted table payload\nroute artifact through semantic planning",
+      "tags": ["artifact_type", "feature_table", "trajectory_de"],
+      "payload": {
+        "artifact_type": "feature_table:trajectory_de",
+        "primitive_kind": "feature_table",
+        "title": "Table Type: trajectory_de",
+        "description": "Promoted feature_table artifact with table_type='trajectory_de'.",
+        "table_type": "trajectory_de",
+        "entity_kind": "feature",
+        "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+      }
+    },
+    {
       "record_id": "artifact_type:obs_table:trajectory_de_summary",
       "record_type": "artifact_type",
       "name": "obs_table:trajectory_de_summary",
@@ -5413,6 +4945,78 @@
         "title": "Table Type: trajectory_de_summary",
         "description": "Promoted obs_table artifact with table_type='trajectory_de_summary'.",
         "table_type": "trajectory_de_summary",
+        "entity_kind": "generic",
+        "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+      }
+    },
+    {
+      "record_id": "artifact_type:obs_table:trajectory_geneset_dynamics",
+      "record_type": "artifact_type",
+      "name": "obs_table:trajectory_geneset_dynamics",
+      "title": "Table Type: trajectory_geneset_dynamics",
+      "description": "Promoted obs_table artifact with table_type='trajectory_geneset_dynamics'.",
+      "search_text": "Table Type: trajectory_geneset_dynamics\nPromoted obs_table artifact with table_type='trajectory_geneset_dynamics'.\nobs_table\ntrajectory_geneset_dynamics\ngeneric\ninspect promoted table payload\nroute artifact through semantic planning",
+      "tags": ["artifact_type", "obs_table", "trajectory_geneset_dynamics"],
+      "payload": {
+        "artifact_type": "obs_table:trajectory_geneset_dynamics",
+        "primitive_kind": "obs_table",
+        "title": "Table Type: trajectory_geneset_dynamics",
+        "description": "Promoted obs_table artifact with table_type='trajectory_geneset_dynamics'.",
+        "table_type": "trajectory_geneset_dynamics",
+        "entity_kind": "generic",
+        "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+      }
+    },
+    {
+      "record_id": "artifact_type:obs_table:trajectory_geneset_dynamics_curve",
+      "record_type": "artifact_type",
+      "name": "obs_table:trajectory_geneset_dynamics_curve",
+      "title": "Table Type: trajectory_geneset_dynamics_curve",
+      "description": "Promoted obs_table artifact with table_type='trajectory_geneset_dynamics_curve'.",
+      "search_text": "Table Type: trajectory_geneset_dynamics_curve\nPromoted obs_table artifact with table_type='trajectory_geneset_dynamics_curve'.\nobs_table\ntrajectory_geneset_dynamics_curve\ngeneric\ninspect promoted table payload\nroute artifact through semantic planning",
+      "tags": ["artifact_type", "obs_table", "trajectory_geneset_dynamics_curve"],
+      "payload": {
+        "artifact_type": "obs_table:trajectory_geneset_dynamics_curve",
+        "primitive_kind": "obs_table",
+        "title": "Table Type: trajectory_geneset_dynamics_curve",
+        "description": "Promoted obs_table artifact with table_type='trajectory_geneset_dynamics_curve'.",
+        "table_type": "trajectory_geneset_dynamics_curve",
+        "entity_kind": "generic",
+        "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+      }
+    },
+    {
+      "record_id": "artifact_type:obs_table:trajectory_geneset_dynamics_driver_curve",
+      "record_type": "artifact_type",
+      "name": "obs_table:trajectory_geneset_dynamics_driver_curve",
+      "title": "Table Type: trajectory_geneset_dynamics_driver_curve",
+      "description": "Promoted obs_table artifact with table_type='trajectory_geneset_dynamics_driver_curve'.",
+      "search_text": "Table Type: trajectory_geneset_dynamics_driver_curve\nPromoted obs_table artifact with table_type='trajectory_geneset_dynamics_driver_curve'.\nobs_table\ntrajectory_geneset_dynamics_driver_curve\ngeneric\ninspect promoted table payload\nroute artifact through semantic planning",
+      "tags": ["artifact_type", "obs_table", "trajectory_geneset_dynamics_driver_curve"],
+      "payload": {
+        "artifact_type": "obs_table:trajectory_geneset_dynamics_driver_curve",
+        "primitive_kind": "obs_table",
+        "title": "Table Type: trajectory_geneset_dynamics_driver_curve",
+        "description": "Promoted obs_table artifact with table_type='trajectory_geneset_dynamics_driver_curve'.",
+        "table_type": "trajectory_geneset_dynamics_driver_curve",
+        "entity_kind": "generic",
+        "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+      }
+    },
+    {
+      "record_id": "artifact_type:obs_table:trajectory_geneset_dynamics_drivers",
+      "record_type": "artifact_type",
+      "name": "obs_table:trajectory_geneset_dynamics_drivers",
+      "title": "Table Type: trajectory_geneset_dynamics_drivers",
+      "description": "Promoted obs_table artifact with table_type='trajectory_geneset_dynamics_drivers'.",
+      "search_text": "Table Type: trajectory_geneset_dynamics_drivers\nPromoted obs_table artifact with table_type='trajectory_geneset_dynamics_drivers'.\nobs_table\ntrajectory_geneset_dynamics_drivers\ngeneric\ninspect promoted table payload\nroute artifact through semantic planning",
+      "tags": ["artifact_type", "obs_table", "trajectory_geneset_dynamics_drivers"],
+      "payload": {
+        "artifact_type": "obs_table:trajectory_geneset_dynamics_drivers",
+        "primitive_kind": "obs_table",
+        "title": "Table Type: trajectory_geneset_dynamics_drivers",
+        "description": "Promoted obs_table artifact with table_type='trajectory_geneset_dynamics_drivers'.",
+        "table_type": "trajectory_geneset_dynamics_drivers",
         "entity_kind": "generic",
         "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
       }
@@ -5490,6 +5094,42 @@
       }
     },
     {
+      "record_id": "artifact_type:obs_table:trajectory_signal_dynamics",
+      "record_type": "artifact_type",
+      "name": "obs_table:trajectory_signal_dynamics",
+      "title": "Table Type: trajectory_signal_dynamics",
+      "description": "Promoted obs_table artifact with table_type='trajectory_signal_dynamics'.",
+      "search_text": "Table Type: trajectory_signal_dynamics\nPromoted obs_table artifact with table_type='trajectory_signal_dynamics'.\nobs_table\ntrajectory_signal_dynamics\ngeneric\ninspect promoted table payload\nroute artifact through semantic planning",
+      "tags": ["artifact_type", "obs_table", "trajectory_signal_dynamics"],
+      "payload": {
+        "artifact_type": "obs_table:trajectory_signal_dynamics",
+        "primitive_kind": "obs_table",
+        "title": "Table Type: trajectory_signal_dynamics",
+        "description": "Promoted obs_table artifact with table_type='trajectory_signal_dynamics'.",
+        "table_type": "trajectory_signal_dynamics",
+        "entity_kind": "generic",
+        "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+      }
+    },
+    {
+      "record_id": "artifact_type:obs_table:trajectory_signal_dynamics_curve",
+      "record_type": "artifact_type",
+      "name": "obs_table:trajectory_signal_dynamics_curve",
+      "title": "Table Type: trajectory_signal_dynamics_curve",
+      "description": "Promoted obs_table artifact with table_type='trajectory_signal_dynamics_curve'.",
+      "search_text": "Table Type: trajectory_signal_dynamics_curve\nPromoted obs_table artifact with table_type='trajectory_signal_dynamics_curve'.\nobs_table\ntrajectory_signal_dynamics_curve\ngeneric\ninspect promoted table payload\nroute artifact through semantic planning",
+      "tags": ["artifact_type", "obs_table", "trajectory_signal_dynamics_curve"],
+      "payload": {
+        "artifact_type": "obs_table:trajectory_signal_dynamics_curve",
+        "primitive_kind": "obs_table",
+        "title": "Table Type: trajectory_signal_dynamics_curve",
+        "description": "Promoted obs_table artifact with table_type='trajectory_signal_dynamics_curve'.",
+        "table_type": "trajectory_signal_dynamics_curve",
+        "entity_kind": "generic",
+        "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+      }
+    },
+    {
       "record_id": "artifact_type:obs_table:trajectory_signal_dynamics_summary",
       "record_type": "artifact_type",
       "name": "obs_table:trajectory_signal_dynamics_summary",
@@ -5526,6 +5166,114 @@
       }
     },
     {
+      "record_id": "artifact_type:obs_table:trajectory_segment_manifest",
+      "record_type": "artifact_type",
+      "name": "obs_table:trajectory_segment_manifest",
+      "title": "Table Type: trajectory_segment_manifest",
+      "description": "Promoted obs_table artifact with table_type='trajectory_segment_manifest'.",
+      "search_text": "Table Type: trajectory_segment_manifest\nPromoted obs_table artifact with table_type='trajectory_segment_manifest'.\nobs_table\ntrajectory_segment_manifest\ngeneric\ninspect promoted table payload\nroute artifact through semantic planning",
+      "tags": ["artifact_type", "obs_table", "trajectory_segment_manifest"],
+      "payload": {
+        "artifact_type": "obs_table:trajectory_segment_manifest",
+        "primitive_kind": "obs_table",
+        "title": "Table Type: trajectory_segment_manifest",
+        "description": "Promoted obs_table artifact with table_type='trajectory_segment_manifest'.",
+        "table_type": "trajectory_segment_manifest",
+        "entity_kind": "generic",
+        "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+      }
+    },
+    {
+      "record_id": "artifact_type:obs_table:trajectory_segment_join_manifest",
+      "record_type": "artifact_type",
+      "name": "obs_table:trajectory_segment_join_manifest",
+      "title": "Table Type: trajectory_segment_join_manifest",
+      "description": "Promoted obs_table artifact with table_type='trajectory_segment_join_manifest'.",
+      "search_text": "Table Type: trajectory_segment_join_manifest\nPromoted obs_table artifact with table_type='trajectory_segment_join_manifest'.\nobs_table\ntrajectory_segment_join_manifest\ngeneric\ninspect promoted table payload\nroute artifact through semantic planning",
+      "tags": ["artifact_type", "obs_table", "trajectory_segment_join_manifest"],
+      "payload": {
+        "artifact_type": "obs_table:trajectory_segment_join_manifest",
+        "primitive_kind": "obs_table",
+        "title": "Table Type: trajectory_segment_join_manifest",
+        "description": "Promoted obs_table artifact with table_type='trajectory_segment_join_manifest'.",
+        "table_type": "trajectory_segment_join_manifest",
+        "entity_kind": "generic",
+        "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+      }
+    },
+    {
+      "record_id": "artifact_type:obs_table:trajectory_segment_path_join_manifest",
+      "record_type": "artifact_type",
+      "name": "obs_table:trajectory_segment_path_join_manifest",
+      "title": "Table Type: trajectory_segment_path_join_manifest",
+      "description": "Promoted obs_table artifact with table_type='trajectory_segment_path_join_manifest'.",
+      "search_text": "Table Type: trajectory_segment_path_join_manifest\nPromoted obs_table artifact with table_type='trajectory_segment_path_join_manifest'.\nobs_table\ntrajectory_segment_path_join_manifest\ngeneric\ninspect promoted table payload\nroute artifact through semantic planning",
+      "tags": ["artifact_type", "obs_table", "trajectory_segment_path_join_manifest"],
+      "payload": {
+        "artifact_type": "obs_table:trajectory_segment_path_join_manifest",
+        "primitive_kind": "obs_table",
+        "title": "Table Type: trajectory_segment_path_join_manifest",
+        "description": "Promoted obs_table artifact with table_type='trajectory_segment_path_join_manifest'.",
+        "table_type": "trajectory_segment_path_join_manifest",
+        "entity_kind": "generic",
+        "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+      }
+    },
+    {
+      "record_id": "artifact_type:obs_table:trajectory_segment_display_path_endpoint_qc",
+      "record_type": "artifact_type",
+      "name": "obs_table:trajectory_segment_display_path_endpoint_qc",
+      "title": "Table Type: trajectory_segment_display_path_endpoint_qc",
+      "description": "Promoted obs_table artifact with table_type='trajectory_segment_display_path_endpoint_qc'.",
+      "search_text": "Table Type: trajectory_segment_display_path_endpoint_qc\nPromoted obs_table artifact with table_type='trajectory_segment_display_path_endpoint_qc'.\nobs_table\ntrajectory_segment_display_path_endpoint_qc\ngeneric\ninspect promoted table payload\nroute artifact through semantic planning",
+      "tags": ["artifact_type", "obs_table", "trajectory_segment_display_path_endpoint_qc"],
+      "payload": {
+        "artifact_type": "obs_table:trajectory_segment_display_path_endpoint_qc",
+        "primitive_kind": "obs_table",
+        "title": "Table Type: trajectory_segment_display_path_endpoint_qc",
+        "description": "Promoted obs_table artifact with table_type='trajectory_segment_display_path_endpoint_qc'.",
+        "table_type": "trajectory_segment_display_path_endpoint_qc",
+        "entity_kind": "generic",
+        "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+      }
+    },
+    {
+      "record_id": "artifact_type:obs_table:trajectory_segment_local_membership",
+      "record_type": "artifact_type",
+      "name": "obs_table:trajectory_segment_local_membership",
+      "title": "Table Type: trajectory_segment_local_membership",
+      "description": "Promoted obs_table artifact with table_type='trajectory_segment_local_membership'.",
+      "search_text": "Table Type: trajectory_segment_local_membership\nPromoted obs_table artifact with table_type='trajectory_segment_local_membership'.\nobs_table\ntrajectory_segment_local_membership\ngeneric\ninspect promoted table payload\nroute artifact through semantic planning",
+      "tags": ["artifact_type", "obs_table", "trajectory_segment_local_membership"],
+      "payload": {
+        "artifact_type": "obs_table:trajectory_segment_local_membership",
+        "primitive_kind": "obs_table",
+        "title": "Table Type: trajectory_segment_local_membership",
+        "description": "Promoted obs_table artifact with table_type='trajectory_segment_local_membership'.",
+        "table_type": "trajectory_segment_local_membership",
+        "entity_kind": "generic",
+        "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+      }
+    },
+    {
+      "record_id": "artifact_type:obs_table:trajectory_signature_smooth",
+      "record_type": "artifact_type",
+      "name": "obs_table:trajectory_signature_smooth",
+      "title": "Table Type: trajectory_signature_smooth",
+      "description": "Promoted obs_table artifact with table_type='trajectory_signature_smooth'.",
+      "search_text": "Table Type: trajectory_signature_smooth\nPromoted obs_table artifact with table_type='trajectory_signature_smooth'.\nobs_table\ntrajectory_signature_smooth\ngeneric\ninspect promoted table payload\nroute artifact through semantic planning",
+      "tags": ["artifact_type", "obs_table", "trajectory_signature_smooth"],
+      "payload": {
+        "artifact_type": "obs_table:trajectory_signature_smooth",
+        "primitive_kind": "obs_table",
+        "title": "Table Type: trajectory_signature_smooth",
+        "description": "Promoted obs_table artifact with table_type='trajectory_signature_smooth'.",
+        "table_type": "trajectory_signature_smooth",
+        "entity_kind": "generic",
+        "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+      }
+    },
+    {
       "record_id": "artifact_type:obs_table:trajectory_signature_smooth_summary",
       "record_type": "artifact_type",
       "name": "obs_table:trajectory_signature_smooth_summary",
@@ -5539,6 +5287,24 @@
         "title": "Table Type: trajectory_signature_smooth_summary",
         "description": "Promoted obs_table artifact with table_type='trajectory_signature_smooth_summary'.",
         "table_type": "trajectory_signature_smooth_summary",
+        "entity_kind": "generic",
+        "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+      }
+    },
+    {
+      "record_id": "artifact_type:obs_table:trajectory_smooth",
+      "record_type": "artifact_type",
+      "name": "obs_table:trajectory_smooth",
+      "title": "Table Type: trajectory_smooth",
+      "description": "Promoted obs_table artifact with table_type='trajectory_smooth'.",
+      "search_text": "Table Type: trajectory_smooth\nPromoted obs_table artifact with table_type='trajectory_smooth'.\nobs_table\ntrajectory_smooth\ngeneric\ninspect promoted table payload\nroute artifact through semantic planning",
+      "tags": ["artifact_type", "obs_table", "trajectory_smooth"],
+      "payload": {
+        "artifact_type": "obs_table:trajectory_smooth",
+        "primitive_kind": "obs_table",
+        "title": "Table Type: trajectory_smooth",
+        "description": "Promoted obs_table artifact with table_type='trajectory_smooth'.",
+        "table_type": "trajectory_smooth",
         "entity_kind": "generic",
         "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
       }
@@ -5593,6 +5359,78 @@
         "title": "Table Type: trajectory_vector_smooth_summary",
         "description": "Promoted obs_table artifact with table_type='trajectory_vector_smooth_summary'.",
         "table_type": "trajectory_vector_smooth_summary",
+        "entity_kind": "generic",
+        "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+      }
+    },
+    {
+      "record_id": "artifact_type:obs_table:ucell_signature_summary",
+      "record_type": "artifact_type",
+      "name": "obs_table:ucell_signature_summary",
+      "title": "Table Type: ucell_signature_summary",
+      "description": "Promoted obs_table artifact with table_type='ucell_signature_summary'.",
+      "search_text": "Table Type: ucell_signature_summary\nPromoted obs_table artifact with table_type='ucell_signature_summary'.\nobs_table\nucell_signature_summary\ngeneric\ninspect promoted table payload\nroute artifact through semantic planning",
+      "tags": ["artifact_type", "obs_table", "ucell_signature_summary"],
+      "payload": {
+        "artifact_type": "obs_table:ucell_signature_summary",
+        "primitive_kind": "obs_table",
+        "title": "Table Type: ucell_signature_summary",
+        "description": "Promoted obs_table artifact with table_type='ucell_signature_summary'.",
+        "table_type": "ucell_signature_summary",
+        "entity_kind": "generic",
+        "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+      }
+    },
+    {
+      "record_id": "artifact_type:feature_table:rna_qc_feature_membership",
+      "record_type": "artifact_type",
+      "name": "feature_table:rna_qc_feature_membership",
+      "title": "Table Type: rna_qc_feature_membership",
+      "description": "Promoted feature_table artifact with table_type='rna_qc_feature_membership'.",
+      "search_text": "Table Type: rna_qc_feature_membership\nPromoted feature_table artifact with table_type='rna_qc_feature_membership'.\nfeature_table\nrna_qc_feature_membership\nfeature\ninspect promoted table payload\nroute artifact through semantic planning",
+      "tags": ["artifact_type", "feature_table", "rna_qc_feature_membership"],
+      "payload": {
+        "artifact_type": "feature_table:rna_qc_feature_membership",
+        "primitive_kind": "feature_table",
+        "title": "Table Type: rna_qc_feature_membership",
+        "description": "Promoted feature_table artifact with table_type='rna_qc_feature_membership'.",
+        "table_type": "rna_qc_feature_membership",
+        "entity_kind": "feature",
+        "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+      }
+    },
+    {
+      "record_id": "artifact_type:obs_table:rna_qc_metrics_summary",
+      "record_type": "artifact_type",
+      "name": "obs_table:rna_qc_metrics_summary",
+      "title": "Table Type: rna_qc_metrics_summary",
+      "description": "Promoted obs_table artifact with table_type='rna_qc_metrics_summary'.",
+      "search_text": "Table Type: rna_qc_metrics_summary\nPromoted obs_table artifact with table_type='rna_qc_metrics_summary'.\nobs_table\nrna_qc_metrics_summary\ngeneric\ninspect promoted table payload\nroute artifact through semantic planning",
+      "tags": ["artifact_type", "obs_table", "rna_qc_metrics_summary"],
+      "payload": {
+        "artifact_type": "obs_table:rna_qc_metrics_summary",
+        "primitive_kind": "obs_table",
+        "title": "Table Type: rna_qc_metrics_summary",
+        "description": "Promoted obs_table artifact with table_type='rna_qc_metrics_summary'.",
+        "table_type": "rna_qc_metrics_summary",
+        "entity_kind": "generic",
+        "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+      }
+    },
+    {
+      "record_id": "artifact_type:obs_table:winner_cell_set_manifest",
+      "record_type": "artifact_type",
+      "name": "obs_table:winner_cell_set_manifest",
+      "title": "Table Type: winner_cell_set_manifest",
+      "description": "Promoted obs_table artifact with table_type='winner_cell_set_manifest'.",
+      "search_text": "Table Type: winner_cell_set_manifest\nPromoted obs_table artifact with table_type='winner_cell_set_manifest'.\nobs_table\nwinner_cell_set_manifest\ngeneric\ninspect promoted table payload\nroute artifact through semantic planning",
+      "tags": ["artifact_type", "obs_table", "winner_cell_set_manifest"],
+      "payload": {
+        "artifact_type": "obs_table:winner_cell_set_manifest",
+        "primitive_kind": "obs_table",
+        "title": "Table Type: winner_cell_set_manifest",
+        "description": "Promoted obs_table artifact with table_type='winner_cell_set_manifest'.",
+        "table_type": "winner_cell_set_manifest",
         "entity_kind": "generic",
         "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
       }
@@ -6953,8 +6791,8 @@
   "graph": {
     "schema_version": "scworkbench.semantic_compatibility_graph.v1",
     "generated_at": "source-controlled",
-    "node_count": 280,
-    "edge_count": 390,
+    "node_count": 278,
+    "edge_count": 377,
     "nodes": [
       {
         "record_id": "op:feature_set_import",
@@ -6979,12 +6817,6 @@
         "record_type": "op",
         "name": "metadata_cell_vector",
         "title": "Metadata Cell Vector"
-      },
-      {
-        "record_id": "op:slingshot_adopt",
-        "record_type": "op",
-        "name": "slingshot_adopt",
-        "title": "Adopt an existing Slingshot fit"
       },
       {
         "record_id": "getter:wb_status",
@@ -7221,16 +7053,16 @@
         "title": "Entity Supersessions"
       },
       {
-        "record_id": "getter:wb_list_trajectory_models",
+        "record_id": "getter:wb_model_records",
         "record_type": "getter",
-        "name": "wb_list_trajectory_models",
-        "title": "Trajectory Model Inventory"
+        "name": "wb_model_records",
+        "title": "Model inventory"
       },
       {
-        "record_id": "getter:wb_trajectory_lineage_weights",
+        "record_id": "getter:wb_art_sibling",
         "record_type": "getter",
-        "name": "wb_trajectory_lineage_weights",
-        "title": "Trajectory Lineage Weights"
+        "name": "wb_art_sibling",
+        "title": "Sibling output"
       },
       {
         "record_id": "getter:wb_trajectory_fit_info",
@@ -7791,36 +7623,6 @@
         "title": "Model Reference Artifact"
       },
       {
-        "record_id": "artifact_type:feature_table:de_wilcox",
-        "record_type": "artifact_type",
-        "name": "feature_table:de_wilcox",
-        "title": "Wilcoxon DE Table"
-      },
-      {
-        "record_id": "artifact_type:feature_table:markers_topn",
-        "record_type": "artifact_type",
-        "name": "feature_table:markers_topn",
-        "title": "Top Marker Table"
-      },
-      {
-        "record_id": "artifact_type:feature_table:feature_trend_spearman",
-        "record_type": "artifact_type",
-        "name": "feature_table:feature_trend_spearman",
-        "title": "Feature Trend Spearman Table"
-      },
-      {
-        "record_id": "artifact_type:feature_table:trajectory_de",
-        "record_type": "artifact_type",
-        "name": "feature_table:trajectory_de",
-        "title": "Trajectory DE Table"
-      },
-      {
-        "record_id": "artifact_type:feature_table:trajectory_branch_compare",
-        "record_type": "artifact_type",
-        "name": "feature_table:trajectory_branch_compare",
-        "title": "Trajectory Branch Compare Table"
-      },
-      {
         "record_id": "artifact_type:obs_table:derived_cell_set_manifest",
         "record_type": "artifact_type",
         "name": "obs_table:derived_cell_set_manifest",
@@ -7851,18 +7653,6 @@
         "title": "Rejected Feature-Set Import Table"
       },
       {
-        "record_id": "artifact_type:obs_table:feature_set_overlap_qc",
-        "record_type": "artifact_type",
-        "name": "obs_table:feature_set_overlap_qc",
-        "title": "Feature-Set Matrix Overlap QC"
-      },
-      {
-        "record_id": "artifact_type:obs_table:feature_set_overlap_qc_summary",
-        "record_type": "artifact_type",
-        "name": "obs_table:feature_set_overlap_qc_summary",
-        "title": "Feature-Set Namespace Overlap Summary"
-      },
-      {
         "record_id": "artifact_type:obs_table:feature_set_transfer_summary",
         "record_type": "artifact_type",
         "name": "obs_table:feature_set_transfer_summary",
@@ -7881,114 +7671,6 @@
         "title": "Rejected Feature-Set Transfer Table"
       },
       {
-        "record_id": "artifact_type:obs_table:pathway_enrich",
-        "record_type": "artifact_type",
-        "name": "obs_table:pathway_enrich",
-        "title": "Pathway Enrichment Table"
-      },
-      {
-        "record_id": "artifact_type:obs_table:trajectory_smooth",
-        "record_type": "artifact_type",
-        "name": "obs_table:trajectory_smooth",
-        "title": "Trajectory Smooth Curve Table"
-      },
-      {
-        "record_id": "artifact_type:obs_table:trajectory_signature_smooth",
-        "record_type": "artifact_type",
-        "name": "obs_table:trajectory_signature_smooth",
-        "title": "Trajectory Signature Smooth Table"
-      },
-      {
-        "record_id": "artifact_type:obs_table:trajectory_geneset_dynamics_curve",
-        "record_type": "artifact_type",
-        "name": "obs_table:trajectory_geneset_dynamics_curve",
-        "title": "Trajectory Gene-Set Curve Table"
-      },
-      {
-        "record_id": "artifact_type:obs_table:trajectory_geneset_dynamics",
-        "record_type": "artifact_type",
-        "name": "obs_table:trajectory_geneset_dynamics",
-        "title": "Trajectory Gene-Set Dynamics Table"
-      },
-      {
-        "record_id": "artifact_type:obs_table:trajectory_geneset_dynamics_drivers",
-        "record_type": "artifact_type",
-        "name": "obs_table:trajectory_geneset_dynamics_drivers",
-        "title": "Trajectory Gene-Set Driver Table"
-      },
-      {
-        "record_id": "artifact_type:obs_table:trajectory_geneset_dynamics_driver_curve",
-        "record_type": "artifact_type",
-        "name": "obs_table:trajectory_geneset_dynamics_driver_curve",
-        "title": "Trajectory Gene-Set Driver Curves"
-      },
-      {
-        "record_id": "artifact_type:obs_table:trajectory_signal_dynamics_curve",
-        "record_type": "artifact_type",
-        "name": "obs_table:trajectory_signal_dynamics_curve",
-        "title": "Trajectory Signal Curve Table"
-      },
-      {
-        "record_id": "artifact_type:obs_table:trajectory_signal_dynamics",
-        "record_type": "artifact_type",
-        "name": "obs_table:trajectory_signal_dynamics",
-        "title": "Trajectory Signal Dynamics Table"
-      },
-      {
-        "record_id": "artifact_type:obs_table:trajectory_segment_manifest",
-        "record_type": "artifact_type",
-        "name": "obs_table:trajectory_segment_manifest",
-        "title": "Trajectory Segment Manifest"
-      },
-      {
-        "record_id": "artifact_type:obs_table:trajectory_segment_local_membership",
-        "record_type": "artifact_type",
-        "name": "obs_table:trajectory_segment_local_membership",
-        "title": "Trajectory Segment-Local Membership Table"
-      },
-      {
-        "record_id": "artifact_type:obs_table:trajectory_segment_join_manifest",
-        "record_type": "artifact_type",
-        "name": "obs_table:trajectory_segment_join_manifest",
-        "title": "Trajectory Segment Join Manifest"
-      },
-      {
-        "record_id": "artifact_type:obs_table:trajectory_segment_path_join_manifest",
-        "record_type": "artifact_type",
-        "name": "obs_table:trajectory_segment_path_join_manifest",
-        "title": "Trajectory Segment Path Join Manifest"
-      },
-      {
-        "record_id": "artifact_type:obs_table:trajectory_segment_display_path_endpoint_qc",
-        "record_type": "artifact_type",
-        "name": "obs_table:trajectory_segment_display_path_endpoint_qc",
-        "title": "Trajectory Display Path Endpoint QC"
-      },
-      {
-        "record_id": "artifact_type:obs_table:ucell_signature_summary",
-        "record_type": "artifact_type",
-        "name": "obs_table:ucell_signature_summary",
-        "title": "UCell Signature Summary"
-      },
-      {
-        "record_id": "artifact_type:obs_table:cell_vector_winners",
-        "record_type": "artifact_type",
-        "name": "obs_table:cell_vector_winners",
-        "title": "Cell Vector Winner Table"
-      },
-      {
-        "record_id": "artifact_type:obs_table:cell_vector_family_graph_smooth_summary",
-        "record_type": "artifact_type",
-        "name": "obs_table:cell_vector_family_graph_smooth_summary",
-        "title": "Cell Vector Family Graph Smoothing Summary"
-      },
-      {
-        "record_id": "artifact_type:obs_table:cell_vector_association_summary",
-        "record_type": "artifact_type",
-        "name": "obs_table:cell_vector_association_summary",
-        "title": "Cell Vector Association Summary"
-      },
-      {
         "record_id": "artifact_type:obs_table:cell_vector_association_contingency",
         "record_type": "artifact_type",
         "name": "obs_table:cell_vector_association_contingency",
@@ -7999,12 +7681,6 @@
         "record_type": "artifact_type",
         "name": "obs_table:cell_vector_association_cells",
         "title": "Cell Vector Association Cells"
-      },
-      {
-        "record_id": "artifact_type:obs_table:winner_cell_set_manifest",
-        "record_type": "artifact_type",
-        "name": "obs_table:winner_cell_set_manifest",
-        "title": "Winner Cell-Set Manifest"
       },
       {
         "record_id": "artifact_type:obs_table:chromvar_summary",
@@ -8023,30 +7699,6 @@
         "record_type": "artifact_type",
         "name": "feature_table:knn_pseudobulk",
         "title": "KNN Pseudobulk Feature Table"
-      },
-      {
-        "record_id": "artifact_type:obs_table:matrix_log_normalize_summary",
-        "record_type": "artifact_type",
-        "name": "obs_table:matrix_log_normalize_summary",
-        "title": "Matrix Log-Normalization Summary"
-      },
-      {
-        "record_id": "artifact_type:obs_table:rna_qc_metrics_summary",
-        "record_type": "artifact_type",
-        "name": "obs_table:rna_qc_metrics_summary",
-        "title": "RNA QC Metric Summary"
-      },
-      {
-        "record_id": "artifact_type:feature_table:rna_qc_feature_membership",
-        "record_type": "artifact_type",
-        "name": "feature_table:rna_qc_feature_membership",
-        "title": "RNA QC Feature Membership"
-      },
-      {
-        "record_id": "artifact_type:obs_table:slingshot_adoption_summary",
-        "record_type": "artifact_type",
-        "name": "obs_table:slingshot_adoption_summary",
-        "title": "Slingshot Adoption Summary"
       },
       {
         "record_id": "artifact_type:obs_table:model_bound_latent_union_summary",
@@ -8077,6 +7729,12 @@
         "record_type": "artifact_type",
         "name": "obs_table:cell_vector_assoc_group_stats",
         "title": "Table Type: cell_vector_assoc_group_stats"
+      },
+      {
+        "record_id": "artifact_type:obs_table:cell_vector_association_summary",
+        "record_type": "artifact_type",
+        "name": "obs_table:cell_vector_association_summary",
+        "title": "Table Type: cell_vector_association_summary"
       },
       {
         "record_id": "artifact_type:obs_table:cell_vector_compare",
@@ -8115,6 +7773,12 @@
         "title": "Table Type: cell_vector_family_qc_pairwise_summary"
       },
       {
+        "record_id": "artifact_type:obs_table:cell_vector_family_graph_smooth_summary",
+        "record_type": "artifact_type",
+        "name": "obs_table:cell_vector_family_graph_smooth_summary",
+        "title": "Table Type: cell_vector_family_graph_smooth_summary"
+      },
+      {
         "record_id": "artifact_type:obs_table:cell_vector_family_reduce_decision_table",
         "record_type": "artifact_type",
         "name": "obs_table:cell_vector_family_reduce_decision_table",
@@ -8125,6 +7789,36 @@
         "record_type": "artifact_type",
         "name": "obs_table:cell_vector_family_reduce_summary",
         "title": "Table Type: cell_vector_family_reduce_summary"
+      },
+      {
+        "record_id": "artifact_type:obs_table:cell_vector_winners",
+        "record_type": "artifact_type",
+        "name": "obs_table:cell_vector_winners",
+        "title": "Table Type: cell_vector_winners"
+      },
+      {
+        "record_id": "artifact_type:feature_table:de_wilcox",
+        "record_type": "artifact_type",
+        "name": "feature_table:de_wilcox",
+        "title": "Table Type: de_wilcox"
+      },
+      {
+        "record_id": "artifact_type:obs_table:feature_set_overlap_qc",
+        "record_type": "artifact_type",
+        "name": "obs_table:feature_set_overlap_qc",
+        "title": "Table Type: feature_set_overlap_qc"
+      },
+      {
+        "record_id": "artifact_type:obs_table:feature_set_overlap_qc_summary",
+        "record_type": "artifact_type",
+        "name": "obs_table:feature_set_overlap_qc_summary",
+        "title": "Table Type: feature_set_overlap_qc_summary"
+      },
+      {
+        "record_id": "artifact_type:feature_table:feature_trend_spearman",
+        "record_type": "artifact_type",
+        "name": "feature_table:feature_trend_spearman",
+        "title": "Table Type: feature_trend_spearman"
       },
       {
         "record_id": "artifact_type:obs_table:generic",
@@ -8139,10 +7833,34 @@
         "title": "Table Type: ingest_report"
       },
       {
+        "record_id": "artifact_type:obs_table:matrix_log_normalize_summary",
+        "record_type": "artifact_type",
+        "name": "obs_table:matrix_log_normalize_summary",
+        "title": "Table Type: matrix_log_normalize_summary"
+      },
+      {
+        "record_id": "artifact_type:feature_table:markers_topn",
+        "record_type": "artifact_type",
+        "name": "feature_table:markers_topn",
+        "title": "Table Type: markers_topn"
+      },
+      {
+        "record_id": "artifact_type:obs_table:pathway_enrich",
+        "record_type": "artifact_type",
+        "name": "obs_table:pathway_enrich",
+        "title": "Table Type: pathway_enrich"
+      },
+      {
         "record_id": "artifact_type:obs_table:space_path_score_summary",
         "record_type": "artifact_type",
         "name": "obs_table:space_path_score_summary",
         "title": "Table Type: space_path_score_summary"
+      },
+      {
+        "record_id": "artifact_type:feature_table:trajectory_branch_compare",
+        "record_type": "artifact_type",
+        "name": "feature_table:trajectory_branch_compare",
+        "title": "Table Type: trajectory_branch_compare"
       },
       {
         "record_id": "artifact_type:obs_table:trajectory_branch_compare_summary",
@@ -8151,10 +7869,40 @@
         "title": "Table Type: trajectory_branch_compare_summary"
       },
       {
+        "record_id": "artifact_type:feature_table:trajectory_de",
+        "record_type": "artifact_type",
+        "name": "feature_table:trajectory_de",
+        "title": "Table Type: trajectory_de"
+      },
+      {
         "record_id": "artifact_type:obs_table:trajectory_de_summary",
         "record_type": "artifact_type",
         "name": "obs_table:trajectory_de_summary",
         "title": "Table Type: trajectory_de_summary"
+      },
+      {
+        "record_id": "artifact_type:obs_table:trajectory_geneset_dynamics",
+        "record_type": "artifact_type",
+        "name": "obs_table:trajectory_geneset_dynamics",
+        "title": "Table Type: trajectory_geneset_dynamics"
+      },
+      {
+        "record_id": "artifact_type:obs_table:trajectory_geneset_dynamics_curve",
+        "record_type": "artifact_type",
+        "name": "obs_table:trajectory_geneset_dynamics_curve",
+        "title": "Table Type: trajectory_geneset_dynamics_curve"
+      },
+      {
+        "record_id": "artifact_type:obs_table:trajectory_geneset_dynamics_driver_curve",
+        "record_type": "artifact_type",
+        "name": "obs_table:trajectory_geneset_dynamics_driver_curve",
+        "title": "Table Type: trajectory_geneset_dynamics_driver_curve"
+      },
+      {
+        "record_id": "artifact_type:obs_table:trajectory_geneset_dynamics_drivers",
+        "record_type": "artifact_type",
+        "name": "obs_table:trajectory_geneset_dynamics_drivers",
+        "title": "Table Type: trajectory_geneset_dynamics_drivers"
       },
       {
         "record_id": "artifact_type:obs_table:trajectory_geneset_dynamics_summary",
@@ -8181,6 +7929,18 @@
         "title": "Table Type: trajectory_route_smooth_summary"
       },
       {
+        "record_id": "artifact_type:obs_table:trajectory_signal_dynamics",
+        "record_type": "artifact_type",
+        "name": "obs_table:trajectory_signal_dynamics",
+        "title": "Table Type: trajectory_signal_dynamics"
+      },
+      {
+        "record_id": "artifact_type:obs_table:trajectory_signal_dynamics_curve",
+        "record_type": "artifact_type",
+        "name": "obs_table:trajectory_signal_dynamics_curve",
+        "title": "Table Type: trajectory_signal_dynamics_curve"
+      },
+      {
         "record_id": "artifact_type:obs_table:trajectory_signal_dynamics_summary",
         "record_type": "artifact_type",
         "name": "obs_table:trajectory_signal_dynamics_summary",
@@ -8193,10 +7953,52 @@
         "title": "Table Type: trajectory_signal_dynamics_top"
       },
       {
+        "record_id": "artifact_type:obs_table:trajectory_segment_manifest",
+        "record_type": "artifact_type",
+        "name": "obs_table:trajectory_segment_manifest",
+        "title": "Table Type: trajectory_segment_manifest"
+      },
+      {
+        "record_id": "artifact_type:obs_table:trajectory_segment_join_manifest",
+        "record_type": "artifact_type",
+        "name": "obs_table:trajectory_segment_join_manifest",
+        "title": "Table Type: trajectory_segment_join_manifest"
+      },
+      {
+        "record_id": "artifact_type:obs_table:trajectory_segment_path_join_manifest",
+        "record_type": "artifact_type",
+        "name": "obs_table:trajectory_segment_path_join_manifest",
+        "title": "Table Type: trajectory_segment_path_join_manifest"
+      },
+      {
+        "record_id": "artifact_type:obs_table:trajectory_segment_display_path_endpoint_qc",
+        "record_type": "artifact_type",
+        "name": "obs_table:trajectory_segment_display_path_endpoint_qc",
+        "title": "Table Type: trajectory_segment_display_path_endpoint_qc"
+      },
+      {
+        "record_id": "artifact_type:obs_table:trajectory_segment_local_membership",
+        "record_type": "artifact_type",
+        "name": "obs_table:trajectory_segment_local_membership",
+        "title": "Table Type: trajectory_segment_local_membership"
+      },
+      {
+        "record_id": "artifact_type:obs_table:trajectory_signature_smooth",
+        "record_type": "artifact_type",
+        "name": "obs_table:trajectory_signature_smooth",
+        "title": "Table Type: trajectory_signature_smooth"
+      },
+      {
         "record_id": "artifact_type:obs_table:trajectory_signature_smooth_summary",
         "record_type": "artifact_type",
         "name": "obs_table:trajectory_signature_smooth_summary",
         "title": "Table Type: trajectory_signature_smooth_summary"
+      },
+      {
+        "record_id": "artifact_type:obs_table:trajectory_smooth",
+        "record_type": "artifact_type",
+        "name": "obs_table:trajectory_smooth",
+        "title": "Table Type: trajectory_smooth"
       },
       {
         "record_id": "artifact_type:obs_table:trajectory_smooth_summary",
@@ -8215,6 +8017,30 @@
         "record_type": "artifact_type",
         "name": "obs_table:trajectory_vector_smooth_summary",
         "title": "Table Type: trajectory_vector_smooth_summary"
+      },
+      {
+        "record_id": "artifact_type:obs_table:ucell_signature_summary",
+        "record_type": "artifact_type",
+        "name": "obs_table:ucell_signature_summary",
+        "title": "Table Type: ucell_signature_summary"
+      },
+      {
+        "record_id": "artifact_type:feature_table:rna_qc_feature_membership",
+        "record_type": "artifact_type",
+        "name": "feature_table:rna_qc_feature_membership",
+        "title": "Table Type: rna_qc_feature_membership"
+      },
+      {
+        "record_id": "artifact_type:obs_table:rna_qc_metrics_summary",
+        "record_type": "artifact_type",
+        "name": "obs_table:rna_qc_metrics_summary",
+        "title": "Table Type: rna_qc_metrics_summary"
+      },
+      {
+        "record_id": "artifact_type:obs_table:winner_cell_set_manifest",
+        "record_type": "artifact_type",
+        "name": "obs_table:winner_cell_set_manifest",
+        "title": "Table Type: winner_cell_set_manifest"
       },
       {
         "record_id": "parameter:cell_set",
@@ -8873,78 +8699,6 @@
         "label": "promotable:vector"
       },
       {
-        "from": "primitive:model_ref",
-        "to": "op:slingshot_adopt",
-        "edge_type": "consumed_by",
-        "label": "input:model"
-      },
-      {
-        "from": "op:slingshot_adopt",
-        "to": "parameter:model",
-        "edge_type": "has_parameter_semantics",
-        "label": "input:model"
-      },
-      {
-        "from": "op:slingshot_adopt",
-        "to": "parameter:cell_set",
-        "edge_type": "has_parameter_semantics",
-        "label": "input:cell_set"
-      },
-      {
-        "from": "op:slingshot_adopt",
-        "to": "primitive:cell_vector_family",
-        "edge_type": "produces",
-        "label": "output:pseudotime"
-      },
-      {
-        "from": "op:slingshot_adopt",
-        "to": "primitive:cell_vector_family",
-        "edge_type": "produces",
-        "label": "output:lineage_weights"
-      },
-      {
-        "from": "op:slingshot_adopt",
-        "to": "primitive:path_2d_family",
-        "edge_type": "produces",
-        "label": "output:curves"
-      },
-      {
-        "from": "op:slingshot_adopt",
-        "to": "primitive:model_ref",
-        "edge_type": "produces",
-        "label": "output:model"
-      },
-      {
-        "from": "op:slingshot_adopt",
-        "to": "primitive:obs_table",
-        "edge_type": "produces",
-        "label": "output:adoption_summary"
-      },
-      {
-        "from": "op:slingshot_adopt",
-        "to": "artifact_type:cell_vector_family",
-        "edge_type": "promotes_as",
-        "label": "promotable:pseudotime"
-      },
-      {
-        "from": "op:slingshot_adopt",
-        "to": "artifact_type:cell_vector_family",
-        "edge_type": "promotes_as",
-        "label": "promotable:lineage_weights"
-      },
-      {
-        "from": "op:slingshot_adopt",
-        "to": "artifact_type:path_2d_family",
-        "edge_type": "promotes_as",
-        "label": "promotable:curves"
-      },
-      {
-        "from": "op:slingshot_adopt",
-        "to": "artifact_type:model_ref",
-        "edge_type": "promotes_as",
-        "label": "promotable:model"
-      },
-      {
         "from": "artifact_type:graph",
         "to": "primitive:graph",
         "edge_type": "loads_as",
@@ -8993,36 +8747,6 @@
         "label": "wb_art_load"
       },
       {
-        "from": "artifact_type:feature_table:de_wilcox",
-        "to": "primitive:feature_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
-        "from": "artifact_type:feature_table:markers_topn",
-        "to": "primitive:feature_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
-        "from": "artifact_type:feature_table:feature_trend_spearman",
-        "to": "primitive:feature_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
-        "from": "artifact_type:feature_table:trajectory_de",
-        "to": "primitive:feature_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
-        "from": "artifact_type:feature_table:trajectory_branch_compare",
-        "to": "primitive:feature_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
         "from": "artifact_type:obs_table:derived_cell_set_manifest",
         "to": "primitive:obs_table",
         "edge_type": "loads_as",
@@ -9053,18 +8777,6 @@
         "label": "wb_art_load"
       },
       {
-        "from": "artifact_type:obs_table:feature_set_overlap_qc",
-        "to": "primitive:obs_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
-        "from": "artifact_type:obs_table:feature_set_overlap_qc_summary",
-        "to": "primitive:obs_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
         "from": "artifact_type:obs_table:feature_set_transfer_summary",
         "to": "primitive:obs_table",
         "edge_type": "loads_as",
@@ -9083,114 +8795,6 @@
         "label": "wb_art_load"
       },
       {
-        "from": "artifact_type:obs_table:pathway_enrich",
-        "to": "primitive:obs_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
-        "from": "artifact_type:obs_table:trajectory_smooth",
-        "to": "primitive:obs_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
-        "from": "artifact_type:obs_table:trajectory_signature_smooth",
-        "to": "primitive:obs_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
-        "from": "artifact_type:obs_table:trajectory_geneset_dynamics_curve",
-        "to": "primitive:obs_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
-        "from": "artifact_type:obs_table:trajectory_geneset_dynamics",
-        "to": "primitive:obs_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
-        "from": "artifact_type:obs_table:trajectory_geneset_dynamics_drivers",
-        "to": "primitive:obs_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
-        "from": "artifact_type:obs_table:trajectory_geneset_dynamics_driver_curve",
-        "to": "primitive:obs_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
-        "from": "artifact_type:obs_table:trajectory_signal_dynamics_curve",
-        "to": "primitive:obs_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
-        "from": "artifact_type:obs_table:trajectory_signal_dynamics",
-        "to": "primitive:obs_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
-        "from": "artifact_type:obs_table:trajectory_segment_manifest",
-        "to": "primitive:obs_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
-        "from": "artifact_type:obs_table:trajectory_segment_local_membership",
-        "to": "primitive:obs_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
-        "from": "artifact_type:obs_table:trajectory_segment_join_manifest",
-        "to": "primitive:obs_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
-        "from": "artifact_type:obs_table:trajectory_segment_path_join_manifest",
-        "to": "primitive:obs_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
-        "from": "artifact_type:obs_table:trajectory_segment_display_path_endpoint_qc",
-        "to": "primitive:obs_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
-        "from": "artifact_type:obs_table:ucell_signature_summary",
-        "to": "primitive:obs_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
-        "from": "artifact_type:obs_table:cell_vector_winners",
-        "to": "primitive:obs_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
-        "from": "artifact_type:obs_table:cell_vector_family_graph_smooth_summary",
-        "to": "primitive:obs_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
-        "from": "artifact_type:obs_table:cell_vector_association_summary",
-        "to": "primitive:obs_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
         "from": "artifact_type:obs_table:cell_vector_association_contingency",
         "to": "primitive:obs_table",
         "edge_type": "loads_as",
@@ -9198,12 +8802,6 @@
       },
       {
         "from": "artifact_type:obs_table:cell_vector_association_cells",
-        "to": "primitive:obs_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
-        "from": "artifact_type:obs_table:winner_cell_set_manifest",
         "to": "primitive:obs_table",
         "edge_type": "loads_as",
         "label": "wb_art_load"
@@ -9223,30 +8821,6 @@
       {
         "from": "artifact_type:feature_table:knn_pseudobulk",
         "to": "primitive:feature_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
-        "from": "artifact_type:obs_table:matrix_log_normalize_summary",
-        "to": "primitive:obs_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
-        "from": "artifact_type:obs_table:rna_qc_metrics_summary",
-        "to": "primitive:obs_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
-        "from": "artifact_type:feature_table:rna_qc_feature_membership",
-        "to": "primitive:feature_table",
-        "edge_type": "loads_as",
-        "label": "wb_art_load"
-      },
-      {
-        "from": "artifact_type:obs_table:slingshot_adoption_summary",
-        "to": "primitive:obs_table",
         "edge_type": "loads_as",
         "label": "wb_art_load"
       },
@@ -9276,6 +8850,12 @@
       },
       {
         "from": "artifact_type:obs_table:cell_vector_assoc_group_stats",
+        "to": "primitive:obs_table",
+        "edge_type": "loads_as",
+        "label": "wb_art_load"
+      },
+      {
+        "from": "artifact_type:obs_table:cell_vector_association_summary",
         "to": "primitive:obs_table",
         "edge_type": "loads_as",
         "label": "wb_art_load"
@@ -9317,6 +8897,12 @@
         "label": "wb_art_load"
       },
       {
+        "from": "artifact_type:obs_table:cell_vector_family_graph_smooth_summary",
+        "to": "primitive:obs_table",
+        "edge_type": "loads_as",
+        "label": "wb_art_load"
+      },
+      {
         "from": "artifact_type:obs_table:cell_vector_family_reduce_decision_table",
         "to": "primitive:obs_table",
         "edge_type": "loads_as",
@@ -9325,6 +8911,36 @@
       {
         "from": "artifact_type:obs_table:cell_vector_family_reduce_summary",
         "to": "primitive:obs_table",
+        "edge_type": "loads_as",
+        "label": "wb_art_load"
+      },
+      {
+        "from": "artifact_type:obs_table:cell_vector_winners",
+        "to": "primitive:obs_table",
+        "edge_type": "loads_as",
+        "label": "wb_art_load"
+      },
+      {
+        "from": "artifact_type:feature_table:de_wilcox",
+        "to": "primitive:feature_table",
+        "edge_type": "loads_as",
+        "label": "wb_art_load"
+      },
+      {
+        "from": "artifact_type:obs_table:feature_set_overlap_qc",
+        "to": "primitive:obs_table",
+        "edge_type": "loads_as",
+        "label": "wb_art_load"
+      },
+      {
+        "from": "artifact_type:obs_table:feature_set_overlap_qc_summary",
+        "to": "primitive:obs_table",
+        "edge_type": "loads_as",
+        "label": "wb_art_load"
+      },
+      {
+        "from": "artifact_type:feature_table:feature_trend_spearman",
+        "to": "primitive:feature_table",
         "edge_type": "loads_as",
         "label": "wb_art_load"
       },
@@ -9341,8 +8957,32 @@
         "label": "wb_art_load"
       },
       {
+        "from": "artifact_type:obs_table:matrix_log_normalize_summary",
+        "to": "primitive:obs_table",
+        "edge_type": "loads_as",
+        "label": "wb_art_load"
+      },
+      {
+        "from": "artifact_type:feature_table:markers_topn",
+        "to": "primitive:feature_table",
+        "edge_type": "loads_as",
+        "label": "wb_art_load"
+      },
+      {
+        "from": "artifact_type:obs_table:pathway_enrich",
+        "to": "primitive:obs_table",
+        "edge_type": "loads_as",
+        "label": "wb_art_load"
+      },
+      {
         "from": "artifact_type:obs_table:space_path_score_summary",
         "to": "primitive:obs_table",
+        "edge_type": "loads_as",
+        "label": "wb_art_load"
+      },
+      {
+        "from": "artifact_type:feature_table:trajectory_branch_compare",
+        "to": "primitive:feature_table",
         "edge_type": "loads_as",
         "label": "wb_art_load"
       },
@@ -9353,7 +8993,37 @@
         "label": "wb_art_load"
       },
       {
+        "from": "artifact_type:feature_table:trajectory_de",
+        "to": "primitive:feature_table",
+        "edge_type": "loads_as",
+        "label": "wb_art_load"
+      },
+      {
         "from": "artifact_type:obs_table:trajectory_de_summary",
+        "to": "primitive:obs_table",
+        "edge_type": "loads_as",
+        "label": "wb_art_load"
+      },
+      {
+        "from": "artifact_type:obs_table:trajectory_geneset_dynamics",
+        "to": "primitive:obs_table",
+        "edge_type": "loads_as",
+        "label": "wb_art_load"
+      },
+      {
+        "from": "artifact_type:obs_table:trajectory_geneset_dynamics_curve",
+        "to": "primitive:obs_table",
+        "edge_type": "loads_as",
+        "label": "wb_art_load"
+      },
+      {
+        "from": "artifact_type:obs_table:trajectory_geneset_dynamics_driver_curve",
+        "to": "primitive:obs_table",
+        "edge_type": "loads_as",
+        "label": "wb_art_load"
+      },
+      {
+        "from": "artifact_type:obs_table:trajectory_geneset_dynamics_drivers",
         "to": "primitive:obs_table",
         "edge_type": "loads_as",
         "label": "wb_art_load"
@@ -9383,6 +9053,18 @@
         "label": "wb_art_load"
       },
       {
+        "from": "artifact_type:obs_table:trajectory_signal_dynamics",
+        "to": "primitive:obs_table",
+        "edge_type": "loads_as",
+        "label": "wb_art_load"
+      },
+      {
+        "from": "artifact_type:obs_table:trajectory_signal_dynamics_curve",
+        "to": "primitive:obs_table",
+        "edge_type": "loads_as",
+        "label": "wb_art_load"
+      },
+      {
         "from": "artifact_type:obs_table:trajectory_signal_dynamics_summary",
         "to": "primitive:obs_table",
         "edge_type": "loads_as",
@@ -9395,7 +9077,49 @@
         "label": "wb_art_load"
       },
       {
+        "from": "artifact_type:obs_table:trajectory_segment_manifest",
+        "to": "primitive:obs_table",
+        "edge_type": "loads_as",
+        "label": "wb_art_load"
+      },
+      {
+        "from": "artifact_type:obs_table:trajectory_segment_join_manifest",
+        "to": "primitive:obs_table",
+        "edge_type": "loads_as",
+        "label": "wb_art_load"
+      },
+      {
+        "from": "artifact_type:obs_table:trajectory_segment_path_join_manifest",
+        "to": "primitive:obs_table",
+        "edge_type": "loads_as",
+        "label": "wb_art_load"
+      },
+      {
+        "from": "artifact_type:obs_table:trajectory_segment_display_path_endpoint_qc",
+        "to": "primitive:obs_table",
+        "edge_type": "loads_as",
+        "label": "wb_art_load"
+      },
+      {
+        "from": "artifact_type:obs_table:trajectory_segment_local_membership",
+        "to": "primitive:obs_table",
+        "edge_type": "loads_as",
+        "label": "wb_art_load"
+      },
+      {
+        "from": "artifact_type:obs_table:trajectory_signature_smooth",
+        "to": "primitive:obs_table",
+        "edge_type": "loads_as",
+        "label": "wb_art_load"
+      },
+      {
         "from": "artifact_type:obs_table:trajectory_signature_smooth_summary",
+        "to": "primitive:obs_table",
+        "edge_type": "loads_as",
+        "label": "wb_art_load"
+      },
+      {
+        "from": "artifact_type:obs_table:trajectory_smooth",
         "to": "primitive:obs_table",
         "edge_type": "loads_as",
         "label": "wb_art_load"
@@ -9414,6 +9138,30 @@
       },
       {
         "from": "artifact_type:obs_table:trajectory_vector_smooth_summary",
+        "to": "primitive:obs_table",
+        "edge_type": "loads_as",
+        "label": "wb_art_load"
+      },
+      {
+        "from": "artifact_type:obs_table:ucell_signature_summary",
+        "to": "primitive:obs_table",
+        "edge_type": "loads_as",
+        "label": "wb_art_load"
+      },
+      {
+        "from": "artifact_type:feature_table:rna_qc_feature_membership",
+        "to": "primitive:feature_table",
+        "edge_type": "loads_as",
+        "label": "wb_art_load"
+      },
+      {
+        "from": "artifact_type:obs_table:rna_qc_metrics_summary",
+        "to": "primitive:obs_table",
+        "edge_type": "loads_as",
+        "label": "wb_art_load"
+      },
+      {
+        "from": "artifact_type:obs_table:winner_cell_set_manifest",
         "to": "primitive:obs_table",
         "edge_type": "loads_as",
         "label": "wb_art_load"

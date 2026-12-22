@@ -4,10 +4,9 @@
     "feature_set_import",
     "feature_set_namespace_transfer",
     "cell_set_derive",
-    "metadata_cell_vector",
-    "slingshot_adopt"
+    "metadata_cell_vector"
   ],
-  "packed_operation_count": 103,
+  "packed_operation_count": 104,
   "pybench_source_commit": "663e08f160647af7bd34a9b5bfb3c692745aeae8",
   "core_start_commit": "e5622ddb4983e61ca0c9470dd1ea352a67f77cd3",
   "packs": [
@@ -33,9 +32,9 @@
       "package": "scwbRNA",
       "namespace": "scwbrna",
       "version": "0.2.0",
-      "source_commit": "3da787727f661634eaaf7f0b011b6ca36806e8f4",
-      "manifest_source_sha256": "48b74983c915e103a0a645222560e458637488079dc508d3e50197c51812ec00",
-      "manifest_sha256": "7b704f96784767c91139eb7261bff0ce811130214faec21bf10b4dcb6e45a902",
+      "source_commit": "59179014aa9a7795d6c4c3ad58afc03818102b05",
+      "manifest_source_sha256": "209e1b18defd9b2f63fe50b822ee226468edf7e1cacc81c8c922aab4efa0f585",
+      "manifest_sha256": "8cb440b268c66f65596302f0ef26a363fbbc62a775f116bb0b7c2befab2c69e3",
       "operation_count": 5
     },
     {
@@ -51,10 +50,10 @@
       "package": "scwbTrajectory",
       "namespace": "scwbtrajectory",
       "version": "0.1.12",
-      "source_commit": "df22dfd6d9c0682cdcf1bb0cdf901647271399bf",
-      "manifest_source_sha256": "3c73a792d52324fffadb3ce547f2521ab0fb03a48acebdbbe4a4233b074c34c9",
-      "operation_count": 38,
-      "manifest_sha256": "0a9b02f7db6298580e0dd8b5116dbde8333963e004ea192686b731c3a2d5ef29"
+      "source_commit": "ec6e78200849cfdb8de330e9174781b5c0364e2d",
+      "manifest_source_sha256": "9d8f08c2aeca9e5acab57c6c78b9632891ef26e0ea1913fe0a4fb270546abc82",
+      "operation_count": 39,
+      "manifest_sha256": "d8667d53edd390b6f8912f059f4825b51eb3bc88308ce5ab8eba48f5ab229ca7"
     },
     {
       "package": "scwbLatent",

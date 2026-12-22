@@ -22,14 +22,14 @@ expect_error_code <- function(expr, code) {
 }
 
 core <- c("feature_set_import", "feature_set_namespace_transfer",
-          "cell_set_derive", "metadata_cell_vector", "slingshot_adopt")
+          "cell_set_derive", "metadata_cell_vector")
 stopifnot(setequal(wb_list_ops(), core), nrow(wb_operation_packs()) == 0L)
 
 receipt_path <- args[[5L]]
 
 if (identical(mode, "core_only")) {
   stopifnot(setequal(wb_list_ops(), core), nrow(wb_operation_packs()) == 0L)
-  cat("PASS core_only: clean five-operation catalog and no ambient activation\n")
+  cat("PASS core_only: clean four-operation catalog and no ambient activation\n")
 } else if (startsWith(mode, "pack:")) {
   package <- sub("^pack:", "", mode)
   pinned <- Filter(function(x) identical(x$package, package), .scwb_profile_read_lock()$packs)
@@ -42,7 +42,7 @@ if (identical(mode, "core_only")) {
   activated <- wb_operation_pack_activate(manifest, lib.loc = library)
   .scwb_profile_check_identity(activated$identity, pinned[[1L]])
   stopifnot(nrow(wb_operation_packs()) == 1L,
-    length(wb_list_ops()) == 5L + as.integer(pinned[[1L]]$operation_count))
+    length(wb_list_ops()) == 4L + as.integer(pinned[[1L]]$operation_count))
   operation <- names(record$identity$operation_definition_sha256)[[1L]]
   interface <- wb_op_interface(operation)
   stopifnot(identical(interface$source_pack$pack_sha256, activated$identity$pack_sha256))

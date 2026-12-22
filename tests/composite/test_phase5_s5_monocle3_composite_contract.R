@@ -76,7 +76,7 @@ test_phase5_s5_monocle3_exact_pair_composite_contract <- function() {
   retained_model <- wb_art_load(recipient, model_id,
     expected_kind = "model_ref")
   report_rows <- getFromNamespace(".wb_reporting_trajectory_lineages",
-    "scworkbench")(retained_model)
+    "scwbTrajectory")(retained_model)
   stopifnot(length(report_rows) == 2L,
     sum(vapply(report_rows, nrow, integer(1))) == 25L)
   TRUE

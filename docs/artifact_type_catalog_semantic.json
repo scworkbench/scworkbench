@@ -1,7 +1,7 @@
 {
   "schema_version": "scworkbench.artifact_type_catalog.semantic.v1",
   "generated_at": "source-controlled",
-  "artifact_type_count": 79,
+  "artifact_type_count": 78,
   "artifact_types": [
     {
       "artifact_type": "graph",
@@ -76,51 +76,6 @@
       "use_when": "reuse fitted UMAP or trajectory models"
     },
     {
-      "artifact_type": "feature_table:de_wilcox",
-      "primitive_kind": "feature_table",
-      "title": "Wilcoxon DE Table",
-      "description": "Feature-level differential expression/accessibility statistics.",
-      "table_type": "de_wilcox",
-      "entity_kind": "feature",
-      "use_when": ["find marker genes", "plot volcanoes"]
-    },
-    {
-      "artifact_type": "feature_table:markers_topn",
-      "primitive_kind": "feature_table",
-      "title": "Top Marker Table",
-      "description": "Top-ranked marker features per group.",
-      "table_type": "markers_topn",
-      "entity_kind": "feature",
-      "use_when": ["summarize cluster markers", "build dotplots"]
-    },
-    {
-      "artifact_type": "feature_table:feature_trend_spearman",
-      "primitive_kind": "feature_table",
-      "title": "Feature Trend Spearman Table",
-      "description": "Feature-level association with a continuous vector such as pseudotime.",
-      "table_type": "feature_trend_spearman",
-      "entity_kind": "feature",
-      "use_when": ["find genes changing with pseudotime", "plot trend statistics"]
-    },
-    {
-      "artifact_type": "feature_table:trajectory_de",
-      "primitive_kind": "feature_table",
-      "title": "Trajectory DE Table",
-      "description": "Feature-level differential or dynamic statistics along trajectory lineages.",
-      "table_type": "trajectory_de",
-      "entity_kind": "feature",
-      "use_when": ["rank trajectory genes", "feed trajectory dynamics reports"]
-    },
-    {
-      "artifact_type": "feature_table:trajectory_branch_compare",
-      "primitive_kind": "feature_table",
-      "title": "Trajectory Branch Compare Table",
-      "description": "Feature-level branch comparison statistics.",
-      "table_type": "trajectory_branch_compare",
-      "entity_kind": "feature",
-      "use_when": "compare branch programs"
-    },
-    {
       "artifact_type": "obs_table:derived_cell_set_manifest",
       "primitive_kind": "obs_table",
       "title": "Derived Cell-Set Manifest",
@@ -166,24 +121,6 @@
       "use_when": ["inspect missing gene sets", "debug feature-set import failures"]
     },
     {
-      "artifact_type": "obs_table:feature_set_overlap_qc",
-      "primitive_kind": "obs_table",
-      "title": "Feature-Set Matrix Overlap QC",
-      "description": "Per-set raw, mapped, detected, duplicate, and include/exclude screening metrics against a matrix.",
-      "table_type": "feature_set_overlap_qc",
-      "entity_kind": "feature_set",
-      "use_when": ["filter feature sets before trajectory dynamics", "measure matrix coverage of gene-set libraries"]
-    },
-    {
-      "artifact_type": "obs_table:feature_set_overlap_qc_summary",
-      "primitive_kind": "obs_table",
-      "title": "Feature-Set Namespace Overlap Summary",
-      "description": "Namespace-level overlap QC summary for imported feature-set libraries.",
-      "table_type": "feature_set_overlap_qc_summary",
-      "entity_kind": "namespace",
-      "use_when": ["compare feature-set namespace coverage", "choose libraries for screening"]
-    },
-    {
       "artifact_type": "obs_table:feature_set_transfer_summary",
       "primitive_kind": "obs_table",
       "title": "Feature-Set Transfer Summary",
@@ -211,168 +148,6 @@
       "use_when": ["inspect lossy transfer failures", "debug feature-set transfer thresholds"]
     },
     {
-      "artifact_type": "obs_table:pathway_enrich",
-      "primitive_kind": "obs_table",
-      "title": "Pathway Enrichment Table",
-      "description": "Pathway or gene-set enrichment summary.",
-      "table_type": "pathway_enrich",
-      "entity_kind": "pathway",
-      "use_when": ["rank enriched pathways", "plot pathway bars"]
-    },
-    {
-      "artifact_type": "obs_table:trajectory_smooth",
-      "primitive_kind": "obs_table",
-      "title": "Trajectory Smooth Curve Table",
-      "description": "Binned/smoothed per-gene expression curves along trajectory pseudotime.",
-      "table_type": "trajectory_smooth",
-      "entity_kind": "trajectory_bin",
-      "use_when": ["plot gene dynamics", "inspect trajectory expression curves"]
-    },
-    {
-      "artifact_type": "obs_table:trajectory_signature_smooth",
-      "primitive_kind": "obs_table",
-      "title": "Trajectory Signature Smooth Table",
-      "description": "Smoothed signature/module curves along trajectory pseudotime.",
-      "table_type": "trajectory_signature_smooth",
-      "entity_kind": "trajectory_bin",
-      "use_when": "plot signature dynamics"
-    },
-    {
-      "artifact_type": "obs_table:trajectory_geneset_dynamics_curve",
-      "primitive_kind": "obs_table",
-      "title": "Trajectory Gene-Set Curve Table",
-      "description": "Gene-set scores over pseudotime bins.",
-      "table_type": "trajectory_geneset_dynamics_curve",
-      "entity_kind": "trajectory_bin",
-      "use_when": ["plot GSEA-like dynamics", "find gene sets that turn on or off"]
-    },
-    {
-      "artifact_type": "obs_table:trajectory_geneset_dynamics",
-      "primitive_kind": "obs_table",
-      "title": "Trajectory Gene-Set Dynamics Table",
-      "description": "One row per gene set with dynamics metrics and curve class.",
-      "table_type": "trajectory_geneset_dynamics",
-      "entity_kind": "feature_set",
-      "use_when": ["rank dynamic gene sets", "filter turns_on/turns_off/transient terms"]
-    },
-    {
-      "artifact_type": "obs_table:trajectory_geneset_dynamics_drivers",
-      "primitive_kind": "obs_table",
-      "title": "Trajectory Gene-Set Driver Table",
-      "description": "Top member genes contributing to dynamic gene-set behavior.",
-      "table_type": "trajectory_geneset_dynamics_drivers",
-      "entity_kind": "feature",
-      "use_when": ["explain dynamic terms", "plot driver genes"]
-    },
-    {
-      "artifact_type": "obs_table:trajectory_geneset_dynamics_driver_curve",
-      "primitive_kind": "obs_table",
-      "title": "Trajectory Gene-Set Driver Curves",
-      "description": "Driver-gene curves for selected dynamic gene sets.",
-      "table_type": "trajectory_geneset_dynamics_driver_curve",
-      "entity_kind": "trajectory_bin",
-      "use_when": "show which genes drive a dynamic term"
-    },
-    {
-      "artifact_type": "obs_table:trajectory_signal_dynamics_curve",
-      "primitive_kind": "obs_table",
-      "title": "Trajectory Signal Curve Table",
-      "description": "Precomputed signal/vector-family curves over pseudotime.",
-      "table_type": "trajectory_signal_dynamics_curve",
-      "entity_kind": "trajectory_bin",
-      "use_when": "plot UCell/chromVAR/signal dynamics"
-    },
-    {
-      "artifact_type": "obs_table:trajectory_signal_dynamics",
-      "primitive_kind": "obs_table",
-      "title": "Trajectory Signal Dynamics Table",
-      "description": "Dynamics metrics and classes for precomputed signals.",
-      "table_type": "trajectory_signal_dynamics",
-      "entity_kind": "signal",
-      "use_when": "rank dynamic UCell or chromVAR signals"
-    },
-    {
-      "artifact_type": "obs_table:trajectory_segment_manifest",
-      "primitive_kind": "obs_table",
-      "title": "Trajectory Segment Manifest",
-      "description": "Audit manifest for one formal trajectory segment, including source kind, source engine, membership rule, normalization rule, parent artifacts, and caveats.",
-      "table_type": "trajectory_segment_manifest",
-      "entity_kind": "trajectory_segment",
-      "use_when": ["audit generic trajectory segment adapters", "inspect mixed-source composite inputs", "trace curated or space-path bridge assumptions"]
-    },
-    {
-      "artifact_type": "obs_table:trajectory_segment_local_membership",
-      "primitive_kind": "obs_table",
-      "title": "Trajectory Segment-Local Membership Table",
-      "description": "One row per cell per parent segment preserving local pseudotime, scaled local pseudotime, lineage weight, and waypoint role.",
-      "table_type": "trajectory_segment_local_membership",
-      "entity_kind": "cell_segment",
-      "use_when": ["audit segmented trajectory joins", "inspect waypoint overlap cells", "compare local and composite pseudotime"]
-    },
-    {
-      "artifact_type": "obs_table:trajectory_segment_join_manifest",
-      "primitive_kind": "obs_table",
-      "title": "Trajectory Segment Join Manifest",
-      "description": "Manifest for a segmented composite trajectory, recording parent trajectory_fit_ids, artifact IDs, biological labels, join policy, and overlap counts.",
-      "table_type": "trajectory_segment_join_manifest",
-      "entity_kind": "trajectory_segment",
-      "use_when": ["audit composite trajectory construction", "trace parent segment artifacts", "explain segmented pseudotime assumptions"]
-    },
-    {
-      "artifact_type": "obs_table:trajectory_segment_path_join_manifest",
-      "primitive_kind": "obs_table",
-      "title": "Trajectory Segment Path Join Manifest",
-      "description": "Manifest for a derived segmented composite display path, recording parent path artifacts, segment order, point ranges, trajectory_fit_ids, and display-geometry caveats.",
-      "table_type": "trajectory_segment_path_join_manifest",
-      "entity_kind": "trajectory_segment",
-      "use_when": ["audit composite trajectory curve overlays", "trace parent path artifacts", "explain that a displayed composite curve is derived geometry, not a merged model"]
-    },
-    {
-      "artifact_type": "obs_table:trajectory_segment_display_path_endpoint_qc",
-      "primitive_kind": "obs_table",
-      "title": "Trajectory Display Path Endpoint QC",
-      "description": "Endpoint-distance diagnostics comparing display path start/end points with declared endpoint cell-set or coordinate descriptors.",
-      "table_type": "trajectory_segment_display_path_endpoint_qc",
-      "entity_kind": "trajectory_segment_endpoint",
-      "use_when": ["detect stale or mismatched trajectory display paths", "audit display geometry against declared endpoint cell sets", "decide whether trajectory curve figures can be trusted"]
-    },
-    {
-      "artifact_type": "obs_table:ucell_signature_summary",
-      "primitive_kind": "obs_table",
-      "title": "UCell Signature Summary",
-      "description": "Summary statistics for UCell signature scores.",
-      "table_type": "ucell_signature_summary",
-      "entity_kind": "signature",
-      "use_when": "inspect signature score distributions"
-    },
-    {
-      "artifact_type": "obs_table:cell_vector_winners",
-      "primitive_kind": "obs_table",
-      "title": "Cell Vector Winner Table",
-      "description": "Per-cell winner, runner-up, confidence, and pruning metrics from a cell_vector_family.",
-      "table_type": "cell_vector_winners",
-      "entity_kind": "cell",
-      "use_when": ["inspect score-family winner labels", "register winner cell sets"]
-    },
-    {
-      "artifact_type": "obs_table:cell_vector_family_graph_smooth_summary",
-      "primitive_kind": "obs_table",
-      "title": "Cell Vector Family Graph Smoothing Summary",
-      "description": "Per-key diagnostics for nearest-neighbor smoothing of a cell_vector_family over a bundle space.",
-      "table_type": "cell_vector_family_graph_smooth_summary",
-      "entity_kind": "signal_key",
-      "use_when": ["audit graph-smoothed signal families", "check smoothing parameters and score shifts"]
-    },
-    {
-      "artifact_type": "obs_table:cell_vector_association_summary",
-      "primitive_kind": "obs_table",
-      "title": "Cell Vector Association Summary",
-      "description": "Typed association result with dispatched method, effect size, and validity diagnostics.",
-      "table_type": "cell_vector_association_summary",
-      "entity_kind": "vector_pair",
-      "use_when": ["assess technical confounding", "summarize metadata-vector association"]
-    },
-    {
       "artifact_type": "obs_table:cell_vector_association_contingency",
       "primitive_kind": "obs_table",
       "title": "Cell Vector Association Contingency",
@@ -389,15 +164,6 @@
       "table_type": "cell_vector_association_cells",
       "entity_kind": "cell",
       "use_when": ["inspect correlation inputs", "plot paired continuous metadata"]
-    },
-    {
-      "artifact_type": "obs_table:winner_cell_set_manifest",
-      "primitive_kind": "obs_table",
-      "title": "Winner Cell-Set Manifest",
-      "description": "One row per registered winner-derived bundle cell set.",
-      "table_type": "winner_cell_set_manifest",
-      "entity_kind": "cell_set",
-      "use_when": ["audit winner cell sets", "report derived label sets"]
     },
     {
       "artifact_type": "obs_table:chromvar_summary",
@@ -425,42 +191,6 @@
       "table_type": "knn_pseudobulk",
       "entity_kind": "feature",
       "use_when": "inspect local pseudobulk expression"
-    },
-    {
-      "artifact_type": "obs_table:matrix_log_normalize_summary",
-      "primitive_kind": "obs_table",
-      "title": "Matrix Log-Normalization Summary",
-      "description": "Summary of a persisted log-normalized matrix transform, including source matrix, output matrix, scale factor, dimensions, and library-size diagnostics.",
-      "table_type": "matrix_log_normalize_summary",
-      "entity_kind": "matrix",
-      "use_when": ["inspect normalized matrix provenance", "choose a reusable expression matrix for downstream ops"]
-    },
-    {
-      "artifact_type": "obs_table:rna_qc_metrics_summary",
-      "primitive_kind": "obs_table",
-      "title": "RNA QC Metric Summary",
-      "description": "Per-metric distribution summaries with explicit feature-matching and no-threshold-selection boundaries.",
-      "table_type": "rna_qc_metrics_summary",
-      "entity_kind": "qc_metric",
-      "use_when": ["inspect RNA QC distributions", "choose explicit downstream cell-selection thresholds"]
-    },
-    {
-      "artifact_type": "feature_table:rna_qc_feature_membership",
-      "primitive_kind": "feature_table",
-      "title": "RNA QC Feature Membership",
-      "description": "Exact mitochondrial or ribosomal feature membership used to calculate per-cell RNA QC metrics.",
-      "table_type": "rna_qc_feature_membership",
-      "entity_kind": "feature",
-      "use_when": ["audit mitochondrial feature matching", "audit ribosomal feature matching"]
-    },
-    {
-      "artifact_type": "obs_table:slingshot_adoption_summary",
-      "primitive_kind": "obs_table",
-      "title": "Slingshot Adoption Summary",
-      "description": "Checksummed source identity, fit-subobject identity, coordinate alignment, and external-execution boundary for an adopted Slingshot fit.",
-      "table_type": "slingshot_adoption_summary",
-      "entity_kind": "trajectory_fit",
-      "use_when": ["audit source-derived trajectory adoption", "distinguish adopted Slingshot state from a scworkbench refit"]
     },
     {
       "artifact_type": "obs_table:model_bound_latent_union_summary",
@@ -504,6 +234,15 @@
       "title": "Table Type: cell_vector_assoc_group_stats",
       "description": "Promoted obs_table artifact with table_type='cell_vector_assoc_group_stats'.",
       "table_type": "cell_vector_assoc_group_stats",
+      "entity_kind": "generic",
+      "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+    },
+    {
+      "artifact_type": "obs_table:cell_vector_association_summary",
+      "primitive_kind": "obs_table",
+      "title": "Table Type: cell_vector_association_summary",
+      "description": "Promoted obs_table artifact with table_type='cell_vector_association_summary'.",
+      "table_type": "cell_vector_association_summary",
       "entity_kind": "generic",
       "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
     },
@@ -562,6 +301,15 @@
       "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
     },
     {
+      "artifact_type": "obs_table:cell_vector_family_graph_smooth_summary",
+      "primitive_kind": "obs_table",
+      "title": "Table Type: cell_vector_family_graph_smooth_summary",
+      "description": "Promoted obs_table artifact with table_type='cell_vector_family_graph_smooth_summary'.",
+      "table_type": "cell_vector_family_graph_smooth_summary",
+      "entity_kind": "generic",
+      "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+    },
+    {
       "artifact_type": "obs_table:cell_vector_family_reduce_decision_table",
       "primitive_kind": "obs_table",
       "title": "Table Type: cell_vector_family_reduce_decision_table",
@@ -577,6 +325,51 @@
       "description": "Promoted obs_table artifact with table_type='cell_vector_family_reduce_summary'.",
       "table_type": "cell_vector_family_reduce_summary",
       "entity_kind": "generic",
+      "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+    },
+    {
+      "artifact_type": "obs_table:cell_vector_winners",
+      "primitive_kind": "obs_table",
+      "title": "Table Type: cell_vector_winners",
+      "description": "Promoted obs_table artifact with table_type='cell_vector_winners'.",
+      "table_type": "cell_vector_winners",
+      "entity_kind": "generic",
+      "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+    },
+    {
+      "artifact_type": "feature_table:de_wilcox",
+      "primitive_kind": "feature_table",
+      "title": "Table Type: de_wilcox",
+      "description": "Promoted feature_table artifact with table_type='de_wilcox'.",
+      "table_type": "de_wilcox",
+      "entity_kind": "feature",
+      "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+    },
+    {
+      "artifact_type": "obs_table:feature_set_overlap_qc",
+      "primitive_kind": "obs_table",
+      "title": "Table Type: feature_set_overlap_qc",
+      "description": "Promoted obs_table artifact with table_type='feature_set_overlap_qc'.",
+      "table_type": "feature_set_overlap_qc",
+      "entity_kind": "generic",
+      "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+    },
+    {
+      "artifact_type": "obs_table:feature_set_overlap_qc_summary",
+      "primitive_kind": "obs_table",
+      "title": "Table Type: feature_set_overlap_qc_summary",
+      "description": "Promoted obs_table artifact with table_type='feature_set_overlap_qc_summary'.",
+      "table_type": "feature_set_overlap_qc_summary",
+      "entity_kind": "generic",
+      "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+    },
+    {
+      "artifact_type": "feature_table:feature_trend_spearman",
+      "primitive_kind": "feature_table",
+      "title": "Table Type: feature_trend_spearman",
+      "description": "Promoted feature_table artifact with table_type='feature_trend_spearman'.",
+      "table_type": "feature_trend_spearman",
+      "entity_kind": "feature",
       "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
     },
     {
@@ -598,12 +391,48 @@
       "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
     },
     {
+      "artifact_type": "obs_table:matrix_log_normalize_summary",
+      "primitive_kind": "obs_table",
+      "title": "Table Type: matrix_log_normalize_summary",
+      "description": "Promoted obs_table artifact with table_type='matrix_log_normalize_summary'.",
+      "table_type": "matrix_log_normalize_summary",
+      "entity_kind": "generic",
+      "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+    },
+    {
+      "artifact_type": "feature_table:markers_topn",
+      "primitive_kind": "feature_table",
+      "title": "Table Type: markers_topn",
+      "description": "Promoted feature_table artifact with table_type='markers_topn'.",
+      "table_type": "markers_topn",
+      "entity_kind": "feature",
+      "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+    },
+    {
+      "artifact_type": "obs_table:pathway_enrich",
+      "primitive_kind": "obs_table",
+      "title": "Table Type: pathway_enrich",
+      "description": "Promoted obs_table artifact with table_type='pathway_enrich'.",
+      "table_type": "pathway_enrich",
+      "entity_kind": "generic",
+      "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+    },
+    {
       "artifact_type": "obs_table:space_path_score_summary",
       "primitive_kind": "obs_table",
       "title": "Table Type: space_path_score_summary",
       "description": "Promoted obs_table artifact with table_type='space_path_score_summary'.",
       "table_type": "space_path_score_summary",
       "entity_kind": "generic",
+      "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+    },
+    {
+      "artifact_type": "feature_table:trajectory_branch_compare",
+      "primitive_kind": "feature_table",
+      "title": "Table Type: trajectory_branch_compare",
+      "description": "Promoted feature_table artifact with table_type='trajectory_branch_compare'.",
+      "table_type": "trajectory_branch_compare",
+      "entity_kind": "feature",
       "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
     },
     {
@@ -616,11 +445,56 @@
       "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
     },
     {
+      "artifact_type": "feature_table:trajectory_de",
+      "primitive_kind": "feature_table",
+      "title": "Table Type: trajectory_de",
+      "description": "Promoted feature_table artifact with table_type='trajectory_de'.",
+      "table_type": "trajectory_de",
+      "entity_kind": "feature",
+      "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+    },
+    {
       "artifact_type": "obs_table:trajectory_de_summary",
       "primitive_kind": "obs_table",
       "title": "Table Type: trajectory_de_summary",
       "description": "Promoted obs_table artifact with table_type='trajectory_de_summary'.",
       "table_type": "trajectory_de_summary",
+      "entity_kind": "generic",
+      "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+    },
+    {
+      "artifact_type": "obs_table:trajectory_geneset_dynamics",
+      "primitive_kind": "obs_table",
+      "title": "Table Type: trajectory_geneset_dynamics",
+      "description": "Promoted obs_table artifact with table_type='trajectory_geneset_dynamics'.",
+      "table_type": "trajectory_geneset_dynamics",
+      "entity_kind": "generic",
+      "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+    },
+    {
+      "artifact_type": "obs_table:trajectory_geneset_dynamics_curve",
+      "primitive_kind": "obs_table",
+      "title": "Table Type: trajectory_geneset_dynamics_curve",
+      "description": "Promoted obs_table artifact with table_type='trajectory_geneset_dynamics_curve'.",
+      "table_type": "trajectory_geneset_dynamics_curve",
+      "entity_kind": "generic",
+      "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+    },
+    {
+      "artifact_type": "obs_table:trajectory_geneset_dynamics_driver_curve",
+      "primitive_kind": "obs_table",
+      "title": "Table Type: trajectory_geneset_dynamics_driver_curve",
+      "description": "Promoted obs_table artifact with table_type='trajectory_geneset_dynamics_driver_curve'.",
+      "table_type": "trajectory_geneset_dynamics_driver_curve",
+      "entity_kind": "generic",
+      "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+    },
+    {
+      "artifact_type": "obs_table:trajectory_geneset_dynamics_drivers",
+      "primitive_kind": "obs_table",
+      "title": "Table Type: trajectory_geneset_dynamics_drivers",
+      "description": "Promoted obs_table artifact with table_type='trajectory_geneset_dynamics_drivers'.",
+      "table_type": "trajectory_geneset_dynamics_drivers",
       "entity_kind": "generic",
       "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
     },
@@ -661,6 +535,24 @@
       "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
     },
     {
+      "artifact_type": "obs_table:trajectory_signal_dynamics",
+      "primitive_kind": "obs_table",
+      "title": "Table Type: trajectory_signal_dynamics",
+      "description": "Promoted obs_table artifact with table_type='trajectory_signal_dynamics'.",
+      "table_type": "trajectory_signal_dynamics",
+      "entity_kind": "generic",
+      "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+    },
+    {
+      "artifact_type": "obs_table:trajectory_signal_dynamics_curve",
+      "primitive_kind": "obs_table",
+      "title": "Table Type: trajectory_signal_dynamics_curve",
+      "description": "Promoted obs_table artifact with table_type='trajectory_signal_dynamics_curve'.",
+      "table_type": "trajectory_signal_dynamics_curve",
+      "entity_kind": "generic",
+      "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+    },
+    {
       "artifact_type": "obs_table:trajectory_signal_dynamics_summary",
       "primitive_kind": "obs_table",
       "title": "Table Type: trajectory_signal_dynamics_summary",
@@ -679,11 +571,74 @@
       "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
     },
     {
+      "artifact_type": "obs_table:trajectory_segment_manifest",
+      "primitive_kind": "obs_table",
+      "title": "Table Type: trajectory_segment_manifest",
+      "description": "Promoted obs_table artifact with table_type='trajectory_segment_manifest'.",
+      "table_type": "trajectory_segment_manifest",
+      "entity_kind": "generic",
+      "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+    },
+    {
+      "artifact_type": "obs_table:trajectory_segment_join_manifest",
+      "primitive_kind": "obs_table",
+      "title": "Table Type: trajectory_segment_join_manifest",
+      "description": "Promoted obs_table artifact with table_type='trajectory_segment_join_manifest'.",
+      "table_type": "trajectory_segment_join_manifest",
+      "entity_kind": "generic",
+      "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+    },
+    {
+      "artifact_type": "obs_table:trajectory_segment_path_join_manifest",
+      "primitive_kind": "obs_table",
+      "title": "Table Type: trajectory_segment_path_join_manifest",
+      "description": "Promoted obs_table artifact with table_type='trajectory_segment_path_join_manifest'.",
+      "table_type": "trajectory_segment_path_join_manifest",
+      "entity_kind": "generic",
+      "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+    },
+    {
+      "artifact_type": "obs_table:trajectory_segment_display_path_endpoint_qc",
+      "primitive_kind": "obs_table",
+      "title": "Table Type: trajectory_segment_display_path_endpoint_qc",
+      "description": "Promoted obs_table artifact with table_type='trajectory_segment_display_path_endpoint_qc'.",
+      "table_type": "trajectory_segment_display_path_endpoint_qc",
+      "entity_kind": "generic",
+      "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+    },
+    {
+      "artifact_type": "obs_table:trajectory_segment_local_membership",
+      "primitive_kind": "obs_table",
+      "title": "Table Type: trajectory_segment_local_membership",
+      "description": "Promoted obs_table artifact with table_type='trajectory_segment_local_membership'.",
+      "table_type": "trajectory_segment_local_membership",
+      "entity_kind": "generic",
+      "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+    },
+    {
+      "artifact_type": "obs_table:trajectory_signature_smooth",
+      "primitive_kind": "obs_table",
+      "title": "Table Type: trajectory_signature_smooth",
+      "description": "Promoted obs_table artifact with table_type='trajectory_signature_smooth'.",
+      "table_type": "trajectory_signature_smooth",
+      "entity_kind": "generic",
+      "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+    },
+    {
       "artifact_type": "obs_table:trajectory_signature_smooth_summary",
       "primitive_kind": "obs_table",
       "title": "Table Type: trajectory_signature_smooth_summary",
       "description": "Promoted obs_table artifact with table_type='trajectory_signature_smooth_summary'.",
       "table_type": "trajectory_signature_smooth_summary",
+      "entity_kind": "generic",
+      "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+    },
+    {
+      "artifact_type": "obs_table:trajectory_smooth",
+      "primitive_kind": "obs_table",
+      "title": "Table Type: trajectory_smooth",
+      "description": "Promoted obs_table artifact with table_type='trajectory_smooth'.",
+      "table_type": "trajectory_smooth",
       "entity_kind": "generic",
       "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
     },
@@ -711,6 +666,42 @@
       "title": "Table Type: trajectory_vector_smooth_summary",
       "description": "Promoted obs_table artifact with table_type='trajectory_vector_smooth_summary'.",
       "table_type": "trajectory_vector_smooth_summary",
+      "entity_kind": "generic",
+      "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+    },
+    {
+      "artifact_type": "obs_table:ucell_signature_summary",
+      "primitive_kind": "obs_table",
+      "title": "Table Type: ucell_signature_summary",
+      "description": "Promoted obs_table artifact with table_type='ucell_signature_summary'.",
+      "table_type": "ucell_signature_summary",
+      "entity_kind": "generic",
+      "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+    },
+    {
+      "artifact_type": "feature_table:rna_qc_feature_membership",
+      "primitive_kind": "feature_table",
+      "title": "Table Type: rna_qc_feature_membership",
+      "description": "Promoted feature_table artifact with table_type='rna_qc_feature_membership'.",
+      "table_type": "rna_qc_feature_membership",
+      "entity_kind": "feature",
+      "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+    },
+    {
+      "artifact_type": "obs_table:rna_qc_metrics_summary",
+      "primitive_kind": "obs_table",
+      "title": "Table Type: rna_qc_metrics_summary",
+      "description": "Promoted obs_table artifact with table_type='rna_qc_metrics_summary'.",
+      "table_type": "rna_qc_metrics_summary",
+      "entity_kind": "generic",
+      "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
+    },
+    {
+      "artifact_type": "obs_table:winner_cell_set_manifest",
+      "primitive_kind": "obs_table",
+      "title": "Table Type: winner_cell_set_manifest",
+      "description": "Promoted obs_table artifact with table_type='winner_cell_set_manifest'.",
+      "table_type": "winner_cell_set_manifest",
       "entity_kind": "generic",
       "use_when": ["inspect promoted table payload", "route artifact through semantic planning"]
     }

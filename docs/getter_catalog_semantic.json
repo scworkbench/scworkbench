@@ -433,25 +433,25 @@
       "mutates": false
     },
     {
-      "function_name": "wb_list_trajectory_models",
-      "title": "Trajectory Model Inventory",
+      "function_name": "wb_model_records",
+      "title": "Model inventory",
       "category": "artifacts",
-      "description": "List promoted model_ref trajectory candidates with engine, provenance, and optional pseudotime coverage.",
+      "description": "List retained model records without reading model bytes.",
       "returns": "data.frame",
       "payload_level": "metadata",
-      "arguments": ["bundle", "inspect_payload"],
-      "use_when": ["choose trajectory model", "review trajectory candidates for reports or agents"],
+      "arguments": "bundle",
+      "use_when": "inspect model provenance",
       "mutates": false
     },
     {
-      "function_name": "wb_trajectory_lineage_weights",
-      "title": "Trajectory Lineage Weights",
+      "function_name": "wb_art_sibling",
+      "title": "Sibling output",
       "category": "artifacts",
-      "description": "Load Slingshot lineage membership weights as a cell_vector_family from a promoted lineage_weights artifact, promoted sibling trajectory artifact, or in-memory Slingshot model_ref fallback.",
-      "returns": "wb_primitive cell_vector_family",
-      "payload_level": "payload",
-      "arguments": ["bundle", "model_ref", "pseudotime_artifact", "lineage_weights_artifact"],
-      "use_when": ["restrict trajectory universes by lineage membership", "filter cells by Slingshot lineage weight", "derive claim-supporting trajectory cell sets"],
+      "description": "Find another retained output of the same run and snapshot.",
+      "returns": "artifact identifier or NULL",
+      "payload_level": "metadata",
+      "arguments": ["bundle", "artifact_id", "output_name"],
+      "use_when": "find companion outputs",
       "mutates": false
     },
     {

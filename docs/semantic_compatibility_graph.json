@@ -1,8 +1,8 @@
 {
   "schema_version": "scworkbench.semantic_compatibility_graph.v1",
   "generated_at": "source-controlled",
-  "node_count": 280,
-  "edge_count": 390,
+  "node_count": 278,
+  "edge_count": 377,
   "nodes": [
     {
       "record_id": "op:feature_set_import",
@@ -27,12 +27,6 @@
       "record_type": "op",
       "name": "metadata_cell_vector",
       "title": "Metadata Cell Vector"
-    },
-    {
-      "record_id": "op:slingshot_adopt",
-      "record_type": "op",
-      "name": "slingshot_adopt",
-      "title": "Adopt an existing Slingshot fit"
     },
     {
       "record_id": "getter:wb_status",
@@ -269,16 +263,16 @@
       "title": "Entity Supersessions"
     },
     {
-      "record_id": "getter:wb_list_trajectory_models",
+      "record_id": "getter:wb_model_records",
       "record_type": "getter",
-      "name": "wb_list_trajectory_models",
-      "title": "Trajectory Model Inventory"
+      "name": "wb_model_records",
+      "title": "Model inventory"
     },
     {
-      "record_id": "getter:wb_trajectory_lineage_weights",
+      "record_id": "getter:wb_art_sibling",
       "record_type": "getter",
-      "name": "wb_trajectory_lineage_weights",
-      "title": "Trajectory Lineage Weights"
+      "name": "wb_art_sibling",
+      "title": "Sibling output"
     },
     {
       "record_id": "getter:wb_trajectory_fit_info",
@@ -839,36 +833,6 @@
       "title": "Model Reference Artifact"
     },
     {
-      "record_id": "artifact_type:feature_table:de_wilcox",
-      "record_type": "artifact_type",
-      "name": "feature_table:de_wilcox",
-      "title": "Wilcoxon DE Table"
-    },
-    {
-      "record_id": "artifact_type:feature_table:markers_topn",
-      "record_type": "artifact_type",
-      "name": "feature_table:markers_topn",
-      "title": "Top Marker Table"
-    },
-    {
-      "record_id": "artifact_type:feature_table:feature_trend_spearman",
-      "record_type": "artifact_type",
-      "name": "feature_table:feature_trend_spearman",
-      "title": "Feature Trend Spearman Table"
-    },
-    {
-      "record_id": "artifact_type:feature_table:trajectory_de",
-      "record_type": "artifact_type",
-      "name": "feature_table:trajectory_de",
-      "title": "Trajectory DE Table"
-    },
-    {
-      "record_id": "artifact_type:feature_table:trajectory_branch_compare",
-      "record_type": "artifact_type",
-      "name": "feature_table:trajectory_branch_compare",
-      "title": "Trajectory Branch Compare Table"
-    },
-    {
       "record_id": "artifact_type:obs_table:derived_cell_set_manifest",
       "record_type": "artifact_type",
       "name": "obs_table:derived_cell_set_manifest",
@@ -899,18 +863,6 @@
       "title": "Rejected Feature-Set Import Table"
     },
     {
-      "record_id": "artifact_type:obs_table:feature_set_overlap_qc",
-      "record_type": "artifact_type",
-      "name": "obs_table:feature_set_overlap_qc",
-      "title": "Feature-Set Matrix Overlap QC"
-    },
-    {
-      "record_id": "artifact_type:obs_table:feature_set_overlap_qc_summary",
-      "record_type": "artifact_type",
-      "name": "obs_table:feature_set_overlap_qc_summary",
-      "title": "Feature-Set Namespace Overlap Summary"
-    },
-    {
       "record_id": "artifact_type:obs_table:feature_set_transfer_summary",
       "record_type": "artifact_type",
       "name": "obs_table:feature_set_transfer_summary",
@@ -929,114 +881,6 @@
       "title": "Rejected Feature-Set Transfer Table"
     },
     {
-      "record_id": "artifact_type:obs_table:pathway_enrich",
-      "record_type": "artifact_type",
-      "name": "obs_table:pathway_enrich",
-      "title": "Pathway Enrichment Table"
-    },
-    {
-      "record_id": "artifact_type:obs_table:trajectory_smooth",
-      "record_type": "artifact_type",
-      "name": "obs_table:trajectory_smooth",
-      "title": "Trajectory Smooth Curve Table"
-    },
-    {
-      "record_id": "artifact_type:obs_table:trajectory_signature_smooth",
-      "record_type": "artifact_type",
-      "name": "obs_table:trajectory_signature_smooth",
-      "title": "Trajectory Signature Smooth Table"
-    },
-    {
-      "record_id": "artifact_type:obs_table:trajectory_geneset_dynamics_curve",
-      "record_type": "artifact_type",
-      "name": "obs_table:trajectory_geneset_dynamics_curve",
-      "title": "Trajectory Gene-Set Curve Table"
-    },
-    {
-      "record_id": "artifact_type:obs_table:trajectory_geneset_dynamics",
-      "record_type": "artifact_type",
-      "name": "obs_table:trajectory_geneset_dynamics",
-      "title": "Trajectory Gene-Set Dynamics Table"
-    },
-    {
-      "record_id": "artifact_type:obs_table:trajectory_geneset_dynamics_drivers",
-      "record_type": "artifact_type",
-      "name": "obs_table:trajectory_geneset_dynamics_drivers",
-      "title": "Trajectory Gene-Set Driver Table"
-    },
-    {
-      "record_id": "artifact_type:obs_table:trajectory_geneset_dynamics_driver_curve",
-      "record_type": "artifact_type",
-      "name": "obs_table:trajectory_geneset_dynamics_driver_curve",
-      "title": "Trajectory Gene-Set Driver Curves"
-    },
-    {
-      "record_id": "artifact_type:obs_table:trajectory_signal_dynamics_curve",
-      "record_type": "artifact_type",
-      "name": "obs_table:trajectory_signal_dynamics_curve",
-      "title": "Trajectory Signal Curve Table"
-    },
-    {
-      "record_id": "artifact_type:obs_table:trajectory_signal_dynamics",
-      "record_type": "artifact_type",
-      "name": "obs_table:trajectory_signal_dynamics",
-      "title": "Trajectory Signal Dynamics Table"
-    },
-    {
-      "record_id": "artifact_type:obs_table:trajectory_segment_manifest",
-      "record_type": "artifact_type",
-      "name": "obs_table:trajectory_segment_manifest",
-      "title": "Trajectory Segment Manifest"
-    },
-    {
-      "record_id": "artifact_type:obs_table:trajectory_segment_local_membership",
-      "record_type": "artifact_type",
-      "name": "obs_table:trajectory_segment_local_membership",
-      "title": "Trajectory Segment-Local Membership Table"
-    },
-    {
-      "record_id": "artifact_type:obs_table:trajectory_segment_join_manifest",
-      "record_type": "artifact_type",
-      "name": "obs_table:trajectory_segment_join_manifest",
-      "title": "Trajectory Segment Join Manifest"
-    },
-    {
-      "record_id": "artifact_type:obs_table:trajectory_segment_path_join_manifest",
-      "record_type": "artifact_type",
-      "name": "obs_table:trajectory_segment_path_join_manifest",
-      "title": "Trajectory Segment Path Join Manifest"
-    },
-    {
-      "record_id": "artifact_type:obs_table:trajectory_segment_display_path_endpoint_qc",
-      "record_type": "artifact_type",
-      "name": "obs_table:trajectory_segment_display_path_endpoint_qc",
-      "title": "Trajectory Display Path Endpoint QC"
-    },
-    {
-      "record_id": "artifact_type:obs_table:ucell_signature_summary",
-      "record_type": "artifact_type",
-      "name": "obs_table:ucell_signature_summary",
-      "title": "UCell Signature Summary"
-    },
-    {
-      "record_id": "artifact_type:obs_table:cell_vector_winners",
-      "record_type": "artifact_type",
-      "name": "obs_table:cell_vector_winners",
-      "title": "Cell Vector Winner Table"
-    },
-    {
-      "record_id": "artifact_type:obs_table:cell_vector_family_graph_smooth_summary",
-      "record_type": "artifact_type",
-      "name": "obs_table:cell_vector_family_graph_smooth_summary",
-      "title": "Cell Vector Family Graph Smoothing Summary"
-    },
-    {
-      "record_id": "artifact_type:obs_table:cell_vector_association_summary",
-      "record_type": "artifact_type",
-      "name": "obs_table:cell_vector_association_summary",
-      "title": "Cell Vector Association Summary"
-    },
-    {
       "record_id": "artifact_type:obs_table:cell_vector_association_contingency",
       "record_type": "artifact_type",
       "name": "obs_table:cell_vector_association_contingency",
@@ -1047,12 +891,6 @@
       "record_type": "artifact_type",
       "name": "obs_table:cell_vector_association_cells",
       "title": "Cell Vector Association Cells"
-    },
-    {
-      "record_id": "artifact_type:obs_table:winner_cell_set_manifest",
-      "record_type": "artifact_type",
-      "name": "obs_table:winner_cell_set_manifest",
-      "title": "Winner Cell-Set Manifest"
     },
     {
       "record_id": "artifact_type:obs_table:chromvar_summary",
@@ -1071,30 +909,6 @@
       "record_type": "artifact_type",
       "name": "feature_table:knn_pseudobulk",
       "title": "KNN Pseudobulk Feature Table"
-    },
-    {
-      "record_id": "artifact_type:obs_table:matrix_log_normalize_summary",
-      "record_type": "artifact_type",
-      "name": "obs_table:matrix_log_normalize_summary",
-      "title": "Matrix Log-Normalization Summary"
-    },
-    {
-      "record_id": "artifact_type:obs_table:rna_qc_metrics_summary",
-      "record_type": "artifact_type",
-      "name": "obs_table:rna_qc_metrics_summary",
-      "title": "RNA QC Metric Summary"
-    },
-    {
-      "record_id": "artifact_type:feature_table:rna_qc_feature_membership",
-      "record_type": "artifact_type",
-      "name": "feature_table:rna_qc_feature_membership",
-      "title": "RNA QC Feature Membership"
-    },
-    {
-      "record_id": "artifact_type:obs_table:slingshot_adoption_summary",
-      "record_type": "artifact_type",
-      "name": "obs_table:slingshot_adoption_summary",
-      "title": "Slingshot Adoption Summary"
     },
     {
       "record_id": "artifact_type:obs_table:model_bound_latent_union_summary",
@@ -1125,6 +939,12 @@
       "record_type": "artifact_type",
       "name": "obs_table:cell_vector_assoc_group_stats",
       "title": "Table Type: cell_vector_assoc_group_stats"
+    },
+    {
+      "record_id": "artifact_type:obs_table:cell_vector_association_summary",
+      "record_type": "artifact_type",
+      "name": "obs_table:cell_vector_association_summary",
+      "title": "Table Type: cell_vector_association_summary"
     },
     {
       "record_id": "artifact_type:obs_table:cell_vector_compare",
@@ -1163,6 +983,12 @@
       "title": "Table Type: cell_vector_family_qc_pairwise_summary"
     },
     {
+      "record_id": "artifact_type:obs_table:cell_vector_family_graph_smooth_summary",
+      "record_type": "artifact_type",
+      "name": "obs_table:cell_vector_family_graph_smooth_summary",
+      "title": "Table Type: cell_vector_family_graph_smooth_summary"
+    },
+    {
       "record_id": "artifact_type:obs_table:cell_vector_family_reduce_decision_table",
       "record_type": "artifact_type",
       "name": "obs_table:cell_vector_family_reduce_decision_table",
@@ -1173,6 +999,36 @@
       "record_type": "artifact_type",
       "name": "obs_table:cell_vector_family_reduce_summary",
       "title": "Table Type: cell_vector_family_reduce_summary"
+    },
+    {
+      "record_id": "artifact_type:obs_table:cell_vector_winners",
+      "record_type": "artifact_type",
+      "name": "obs_table:cell_vector_winners",
+      "title": "Table Type: cell_vector_winners"
+    },
+    {
+      "record_id": "artifact_type:feature_table:de_wilcox",
+      "record_type": "artifact_type",
+      "name": "feature_table:de_wilcox",
+      "title": "Table Type: de_wilcox"
+    },
+    {
+      "record_id": "artifact_type:obs_table:feature_set_overlap_qc",
+      "record_type": "artifact_type",
+      "name": "obs_table:feature_set_overlap_qc",
+      "title": "Table Type: feature_set_overlap_qc"
+    },
+    {
+      "record_id": "artifact_type:obs_table:feature_set_overlap_qc_summary",
+      "record_type": "artifact_type",
+      "name": "obs_table:feature_set_overlap_qc_summary",
+      "title": "Table Type: feature_set_overlap_qc_summary"
+    },
+    {
+      "record_id": "artifact_type:feature_table:feature_trend_spearman",
+      "record_type": "artifact_type",
+      "name": "feature_table:feature_trend_spearman",
+      "title": "Table Type: feature_trend_spearman"
     },
     {
       "record_id": "artifact_type:obs_table:generic",
@@ -1187,10 +1043,34 @@
       "title": "Table Type: ingest_report"
     },
     {
+      "record_id": "artifact_type:obs_table:matrix_log_normalize_summary",
+      "record_type": "artifact_type",
+      "name": "obs_table:matrix_log_normalize_summary",
+      "title": "Table Type: matrix_log_normalize_summary"
+    },
+    {
+      "record_id": "artifact_type:feature_table:markers_topn",
+      "record_type": "artifact_type",
+      "name": "feature_table:markers_topn",
+      "title": "Table Type: markers_topn"
+    },
+    {
+      "record_id": "artifact_type:obs_table:pathway_enrich",
+      "record_type": "artifact_type",
+      "name": "obs_table:pathway_enrich",
+      "title": "Table Type: pathway_enrich"
+    },
+    {
       "record_id": "artifact_type:obs_table:space_path_score_summary",
       "record_type": "artifact_type",
       "name": "obs_table:space_path_score_summary",
       "title": "Table Type: space_path_score_summary"
+    },
+    {
+      "record_id": "artifact_type:feature_table:trajectory_branch_compare",
+      "record_type": "artifact_type",
+      "name": "feature_table:trajectory_branch_compare",
+      "title": "Table Type: trajectory_branch_compare"
     },
     {
       "record_id": "artifact_type:obs_table:trajectory_branch_compare_summary",
@@ -1199,10 +1079,40 @@
       "title": "Table Type: trajectory_branch_compare_summary"
     },
     {
+      "record_id": "artifact_type:feature_table:trajectory_de",
+      "record_type": "artifact_type",
+      "name": "feature_table:trajectory_de",
+      "title": "Table Type: trajectory_de"
+    },
+    {
       "record_id": "artifact_type:obs_table:trajectory_de_summary",
       "record_type": "artifact_type",
       "name": "obs_table:trajectory_de_summary",
       "title": "Table Type: trajectory_de_summary"
+    },
+    {
+      "record_id": "artifact_type:obs_table:trajectory_geneset_dynamics",
+      "record_type": "artifact_type",
+      "name": "obs_table:trajectory_geneset_dynamics",
+      "title": "Table Type: trajectory_geneset_dynamics"
+    },
+    {
+      "record_id": "artifact_type:obs_table:trajectory_geneset_dynamics_curve",
+      "record_type": "artifact_type",
+      "name": "obs_table:trajectory_geneset_dynamics_curve",
+      "title": "Table Type: trajectory_geneset_dynamics_curve"
+    },
+    {
+      "record_id": "artifact_type:obs_table:trajectory_geneset_dynamics_driver_curve",
+      "record_type": "artifact_type",
+      "name": "obs_table:trajectory_geneset_dynamics_driver_curve",
+      "title": "Table Type: trajectory_geneset_dynamics_driver_curve"
+    },
+    {
+      "record_id": "artifact_type:obs_table:trajectory_geneset_dynamics_drivers",
+      "record_type": "artifact_type",
+      "name": "obs_table:trajectory_geneset_dynamics_drivers",
+      "title": "Table Type: trajectory_geneset_dynamics_drivers"
     },
     {
       "record_id": "artifact_type:obs_table:trajectory_geneset_dynamics_summary",
@@ -1229,6 +1139,18 @@
       "title": "Table Type: trajectory_route_smooth_summary"
     },
     {
+      "record_id": "artifact_type:obs_table:trajectory_signal_dynamics",
+      "record_type": "artifact_type",
+      "name": "obs_table:trajectory_signal_dynamics",
+      "title": "Table Type: trajectory_signal_dynamics"
+    },
+    {
+      "record_id": "artifact_type:obs_table:trajectory_signal_dynamics_curve",
+      "record_type": "artifact_type",
+      "name": "obs_table:trajectory_signal_dynamics_curve",
+      "title": "Table Type: trajectory_signal_dynamics_curve"
+    },
+    {
       "record_id": "artifact_type:obs_table:trajectory_signal_dynamics_summary",
       "record_type": "artifact_type",
       "name": "obs_table:trajectory_signal_dynamics_summary",
@@ -1241,10 +1163,52 @@
       "title": "Table Type: trajectory_signal_dynamics_top"
     },
     {
+      "record_id": "artifact_type:obs_table:trajectory_segment_manifest",
+      "record_type": "artifact_type",
+      "name": "obs_table:trajectory_segment_manifest",
+      "title": "Table Type: trajectory_segment_manifest"
+    },
+    {
+      "record_id": "artifact_type:obs_table:trajectory_segment_join_manifest",
+      "record_type": "artifact_type",
+      "name": "obs_table:trajectory_segment_join_manifest",
+      "title": "Table Type: trajectory_segment_join_manifest"
+    },
+    {
+      "record_id": "artifact_type:obs_table:trajectory_segment_path_join_manifest",
+      "record_type": "artifact_type",
+      "name": "obs_table:trajectory_segment_path_join_manifest",
+      "title": "Table Type: trajectory_segment_path_join_manifest"
+    },
+    {
+      "record_id": "artifact_type:obs_table:trajectory_segment_display_path_endpoint_qc",
+      "record_type": "artifact_type",
+      "name": "obs_table:trajectory_segment_display_path_endpoint_qc",
+      "title": "Table Type: trajectory_segment_display_path_endpoint_qc"
+    },
+    {
+      "record_id": "artifact_type:obs_table:trajectory_segment_local_membership",
+      "record_type": "artifact_type",
+      "name": "obs_table:trajectory_segment_local_membership",
+      "title": "Table Type: trajectory_segment_local_membership"
+    },
+    {
+      "record_id": "artifact_type:obs_table:trajectory_signature_smooth",
+      "record_type": "artifact_type",
+      "name": "obs_table:trajectory_signature_smooth",
+      "title": "Table Type: trajectory_signature_smooth"
+    },
+    {
       "record_id": "artifact_type:obs_table:trajectory_signature_smooth_summary",
       "record_type": "artifact_type",
       "name": "obs_table:trajectory_signature_smooth_summary",
       "title": "Table Type: trajectory_signature_smooth_summary"
+    },
+    {
+      "record_id": "artifact_type:obs_table:trajectory_smooth",
+      "record_type": "artifact_type",
+      "name": "obs_table:trajectory_smooth",
+      "title": "Table Type: trajectory_smooth"
     },
     {
       "record_id": "artifact_type:obs_table:trajectory_smooth_summary",
@@ -1263,6 +1227,30 @@
       "record_type": "artifact_type",
       "name": "obs_table:trajectory_vector_smooth_summary",
       "title": "Table Type: trajectory_vector_smooth_summary"
+    },
+    {
+      "record_id": "artifact_type:obs_table:ucell_signature_summary",
+      "record_type": "artifact_type",
+      "name": "obs_table:ucell_signature_summary",
+      "title": "Table Type: ucell_signature_summary"
+    },
+    {
+      "record_id": "artifact_type:feature_table:rna_qc_feature_membership",
+      "record_type": "artifact_type",
+      "name": "feature_table:rna_qc_feature_membership",
+      "title": "Table Type: rna_qc_feature_membership"
+    },
+    {
+      "record_id": "artifact_type:obs_table:rna_qc_metrics_summary",
+      "record_type": "artifact_type",
+      "name": "obs_table:rna_qc_metrics_summary",
+      "title": "Table Type: rna_qc_metrics_summary"
+    },
+    {
+      "record_id": "artifact_type:obs_table:winner_cell_set_manifest",
+      "record_type": "artifact_type",
+      "name": "obs_table:winner_cell_set_manifest",
+      "title": "Table Type: winner_cell_set_manifest"
     },
     {
       "record_id": "parameter:cell_set",
@@ -1921,78 +1909,6 @@
       "label": "promotable:vector"
     },
     {
-      "from": "primitive:model_ref",
-      "to": "op:slingshot_adopt",
-      "edge_type": "consumed_by",
-      "label": "input:model"
-    },
-    {
-      "from": "op:slingshot_adopt",
-      "to": "parameter:model",
-      "edge_type": "has_parameter_semantics",
-      "label": "input:model"
-    },
-    {
-      "from": "op:slingshot_adopt",
-      "to": "parameter:cell_set",
-      "edge_type": "has_parameter_semantics",
-      "label": "input:cell_set"
-    },
-    {
-      "from": "op:slingshot_adopt",
-      "to": "primitive:cell_vector_family",
-      "edge_type": "produces",
-      "label": "output:pseudotime"
-    },
-    {
-      "from": "op:slingshot_adopt",
-      "to": "primitive:cell_vector_family",
-      "edge_type": "produces",
-      "label": "output:lineage_weights"
-    },
-    {
-      "from": "op:slingshot_adopt",
-      "to": "primitive:path_2d_family",
-      "edge_type": "produces",
-      "label": "output:curves"
-    },
-    {
-      "from": "op:slingshot_adopt",
-      "to": "primitive:model_ref",
-      "edge_type": "produces",
-      "label": "output:model"
-    },
-    {
-      "from": "op:slingshot_adopt",
-      "to": "primitive:obs_table",
-      "edge_type": "produces",
-      "label": "output:adoption_summary"
-    },
-    {
-      "from": "op:slingshot_adopt",
-      "to": "artifact_type:cell_vector_family",
-      "edge_type": "promotes_as",
-      "label": "promotable:pseudotime"
-    },
-    {
-      "from": "op:slingshot_adopt",
-      "to": "artifact_type:cell_vector_family",
-      "edge_type": "promotes_as",
-      "label": "promotable:lineage_weights"
-    },
-    {
-      "from": "op:slingshot_adopt",
-      "to": "artifact_type:path_2d_family",
-      "edge_type": "promotes_as",
-      "label": "promotable:curves"
-    },
-    {
-      "from": "op:slingshot_adopt",
-      "to": "artifact_type:model_ref",
-      "edge_type": "promotes_as",
-      "label": "promotable:model"
-    },
-    {
       "from": "artifact_type:graph",
       "to": "primitive:graph",
       "edge_type": "loads_as",
@@ -2041,36 +1957,6 @@
       "label": "wb_art_load"
     },
     {
-      "from": "artifact_type:feature_table:de_wilcox",
-      "to": "primitive:feature_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
-      "from": "artifact_type:feature_table:markers_topn",
-      "to": "primitive:feature_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
-      "from": "artifact_type:feature_table:feature_trend_spearman",
-      "to": "primitive:feature_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
-      "from": "artifact_type:feature_table:trajectory_de",
-      "to": "primitive:feature_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
-      "from": "artifact_type:feature_table:trajectory_branch_compare",
-      "to": "primitive:feature_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
       "from": "artifact_type:obs_table:derived_cell_set_manifest",
       "to": "primitive:obs_table",
       "edge_type": "loads_as",
@@ -2101,18 +1987,6 @@
       "label": "wb_art_load"
     },
     {
-      "from": "artifact_type:obs_table:feature_set_overlap_qc",
-      "to": "primitive:obs_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
-      "from": "artifact_type:obs_table:feature_set_overlap_qc_summary",
-      "to": "primitive:obs_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
       "from": "artifact_type:obs_table:feature_set_transfer_summary",
       "to": "primitive:obs_table",
       "edge_type": "loads_as",
@@ -2131,114 +2005,6 @@
       "label": "wb_art_load"
     },
     {
-      "from": "artifact_type:obs_table:pathway_enrich",
-      "to": "primitive:obs_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
-      "from": "artifact_type:obs_table:trajectory_smooth",
-      "to": "primitive:obs_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
-      "from": "artifact_type:obs_table:trajectory_signature_smooth",
-      "to": "primitive:obs_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
-      "from": "artifact_type:obs_table:trajectory_geneset_dynamics_curve",
-      "to": "primitive:obs_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
-      "from": "artifact_type:obs_table:trajectory_geneset_dynamics",
-      "to": "primitive:obs_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
-      "from": "artifact_type:obs_table:trajectory_geneset_dynamics_drivers",
-      "to": "primitive:obs_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
-      "from": "artifact_type:obs_table:trajectory_geneset_dynamics_driver_curve",
-      "to": "primitive:obs_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
-      "from": "artifact_type:obs_table:trajectory_signal_dynamics_curve",
-      "to": "primitive:obs_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
-      "from": "artifact_type:obs_table:trajectory_signal_dynamics",
-      "to": "primitive:obs_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
-      "from": "artifact_type:obs_table:trajectory_segment_manifest",
-      "to": "primitive:obs_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
-      "from": "artifact_type:obs_table:trajectory_segment_local_membership",
-      "to": "primitive:obs_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
-      "from": "artifact_type:obs_table:trajectory_segment_join_manifest",
-      "to": "primitive:obs_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
-      "from": "artifact_type:obs_table:trajectory_segment_path_join_manifest",
-      "to": "primitive:obs_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
-      "from": "artifact_type:obs_table:trajectory_segment_display_path_endpoint_qc",
-      "to": "primitive:obs_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
-      "from": "artifact_type:obs_table:ucell_signature_summary",
-      "to": "primitive:obs_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
-      "from": "artifact_type:obs_table:cell_vector_winners",
-      "to": "primitive:obs_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
-      "from": "artifact_type:obs_table:cell_vector_family_graph_smooth_summary",
-      "to": "primitive:obs_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
-      "from": "artifact_type:obs_table:cell_vector_association_summary",
-      "to": "primitive:obs_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
       "from": "artifact_type:obs_table:cell_vector_association_contingency",
       "to": "primitive:obs_table",
       "edge_type": "loads_as",
@@ -2246,12 +2012,6 @@
     },
     {
       "from": "artifact_type:obs_table:cell_vector_association_cells",
-      "to": "primitive:obs_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
-      "from": "artifact_type:obs_table:winner_cell_set_manifest",
       "to": "primitive:obs_table",
       "edge_type": "loads_as",
       "label": "wb_art_load"
@@ -2271,30 +2031,6 @@
     {
       "from": "artifact_type:feature_table:knn_pseudobulk",
       "to": "primitive:feature_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
-      "from": "artifact_type:obs_table:matrix_log_normalize_summary",
-      "to": "primitive:obs_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
-      "from": "artifact_type:obs_table:rna_qc_metrics_summary",
-      "to": "primitive:obs_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
-      "from": "artifact_type:feature_table:rna_qc_feature_membership",
-      "to": "primitive:feature_table",
-      "edge_type": "loads_as",
-      "label": "wb_art_load"
-    },
-    {
-      "from": "artifact_type:obs_table:slingshot_adoption_summary",
-      "to": "primitive:obs_table",
       "edge_type": "loads_as",
       "label": "wb_art_load"
     },
@@ -2324,6 +2060,12 @@
     },
     {
       "from": "artifact_type:obs_table:cell_vector_assoc_group_stats",
+      "to": "primitive:obs_table",
+      "edge_type": "loads_as",
+      "label": "wb_art_load"
+    },
+    {
+      "from": "artifact_type:obs_table:cell_vector_association_summary",
       "to": "primitive:obs_table",
       "edge_type": "loads_as",
       "label": "wb_art_load"
@@ -2365,6 +2107,12 @@
       "label": "wb_art_load"
     },
     {
+      "from": "artifact_type:obs_table:cell_vector_family_graph_smooth_summary",
+      "to": "primitive:obs_table",
+      "edge_type": "loads_as",
+      "label": "wb_art_load"
+    },
+    {
       "from": "artifact_type:obs_table:cell_vector_family_reduce_decision_table",
       "to": "primitive:obs_table",
       "edge_type": "loads_as",
@@ -2373,6 +2121,36 @@
     {
       "from": "artifact_type:obs_table:cell_vector_family_reduce_summary",
       "to": "primitive:obs_table",
+      "edge_type": "loads_as",
+      "label": "wb_art_load"
+    },
+    {
+      "from": "artifact_type:obs_table:cell_vector_winners",
+      "to": "primitive:obs_table",
+      "edge_type": "loads_as",
+      "label": "wb_art_load"
+    },
+    {
+      "from": "artifact_type:feature_table:de_wilcox",
+      "to": "primitive:feature_table",
+      "edge_type": "loads_as",
+      "label": "wb_art_load"
+    },
+    {
+      "from": "artifact_type:obs_table:feature_set_overlap_qc",
+      "to": "primitive:obs_table",
+      "edge_type": "loads_as",
+      "label": "wb_art_load"
+    },
+    {
+      "from": "artifact_type:obs_table:feature_set_overlap_qc_summary",
+      "to": "primitive:obs_table",
+      "edge_type": "loads_as",
+      "label": "wb_art_load"
+    },
+    {
+      "from": "artifact_type:feature_table:feature_trend_spearman",
+      "to": "primitive:feature_table",
       "edge_type": "loads_as",
       "label": "wb_art_load"
     },
@@ -2389,8 +2167,32 @@
       "label": "wb_art_load"
     },
     {
+      "from": "artifact_type:obs_table:matrix_log_normalize_summary",
+      "to": "primitive:obs_table",
+      "edge_type": "loads_as",
+      "label": "wb_art_load"
+    },
+    {
+      "from": "artifact_type:feature_table:markers_topn",
+      "to": "primitive:feature_table",
+      "edge_type": "loads_as",
+      "label": "wb_art_load"
+    },
+    {
+      "from": "artifact_type:obs_table:pathway_enrich",
+      "to": "primitive:obs_table",
+      "edge_type": "loads_as",
+      "label": "wb_art_load"
+    },
+    {
       "from": "artifact_type:obs_table:space_path_score_summary",
       "to": "primitive:obs_table",
+      "edge_type": "loads_as",
+      "label": "wb_art_load"
+    },
+    {
+      "from": "artifact_type:feature_table:trajectory_branch_compare",
+      "to": "primitive:feature_table",
       "edge_type": "loads_as",
       "label": "wb_art_load"
     },
@@ -2401,7 +2203,37 @@
       "label": "wb_art_load"
     },
     {
+      "from": "artifact_type:feature_table:trajectory_de",
+      "to": "primitive:feature_table",
+      "edge_type": "loads_as",
+      "label": "wb_art_load"
+    },
+    {
       "from": "artifact_type:obs_table:trajectory_de_summary",
+      "to": "primitive:obs_table",
+      "edge_type": "loads_as",
+      "label": "wb_art_load"
+    },
+    {
+      "from": "artifact_type:obs_table:trajectory_geneset_dynamics",
+      "to": "primitive:obs_table",
+      "edge_type": "loads_as",
+      "label": "wb_art_load"
+    },
+    {
+      "from": "artifact_type:obs_table:trajectory_geneset_dynamics_curve",
+      "to": "primitive:obs_table",
+      "edge_type": "loads_as",
+      "label": "wb_art_load"
+    },
+    {
+      "from": "artifact_type:obs_table:trajectory_geneset_dynamics_driver_curve",
+      "to": "primitive:obs_table",
+      "edge_type": "loads_as",
+      "label": "wb_art_load"
+    },
+    {
+      "from": "artifact_type:obs_table:trajectory_geneset_dynamics_drivers",
       "to": "primitive:obs_table",
       "edge_type": "loads_as",
       "label": "wb_art_load"
@@ -2431,6 +2263,18 @@
       "label": "wb_art_load"
     },
     {
+      "from": "artifact_type:obs_table:trajectory_signal_dynamics",
+      "to": "primitive:obs_table",
+      "edge_type": "loads_as",
+      "label": "wb_art_load"
+    },
+    {
+      "from": "artifact_type:obs_table:trajectory_signal_dynamics_curve",
+      "to": "primitive:obs_table",
+      "edge_type": "loads_as",
+      "label": "wb_art_load"
+    },
+    {
       "from": "artifact_type:obs_table:trajectory_signal_dynamics_summary",
       "to": "primitive:obs_table",
       "edge_type": "loads_as",
@@ -2443,7 +2287,49 @@
       "label": "wb_art_load"
     },
     {
+      "from": "artifact_type:obs_table:trajectory_segment_manifest",
+      "to": "primitive:obs_table",
+      "edge_type": "loads_as",
+      "label": "wb_art_load"
+    },
+    {
+      "from": "artifact_type:obs_table:trajectory_segment_join_manifest",
+      "to": "primitive:obs_table",
+      "edge_type": "loads_as",
+      "label": "wb_art_load"
+    },
+    {
+      "from": "artifact_type:obs_table:trajectory_segment_path_join_manifest",
+      "to": "primitive:obs_table",
+      "edge_type": "loads_as",
+      "label": "wb_art_load"
+    },
+    {
+      "from": "artifact_type:obs_table:trajectory_segment_display_path_endpoint_qc",
+      "to": "primitive:obs_table",
+      "edge_type": "loads_as",
+      "label": "wb_art_load"
+    },
+    {
+      "from": "artifact_type:obs_table:trajectory_segment_local_membership",
+      "to": "primitive:obs_table",
+      "edge_type": "loads_as",
+      "label": "wb_art_load"
+    },
+    {
+      "from": "artifact_type:obs_table:trajectory_signature_smooth",
+      "to": "primitive:obs_table",
+      "edge_type": "loads_as",
+      "label": "wb_art_load"
+    },
+    {
       "from": "artifact_type:obs_table:trajectory_signature_smooth_summary",
+      "to": "primitive:obs_table",
+      "edge_type": "loads_as",
+      "label": "wb_art_load"
+    },
+    {
+      "from": "artifact_type:obs_table:trajectory_smooth",
       "to": "primitive:obs_table",
       "edge_type": "loads_as",
       "label": "wb_art_load"
@@ -2462,6 +2348,30 @@
     },
     {
       "from": "artifact_type:obs_table:trajectory_vector_smooth_summary",
+      "to": "primitive:obs_table",
+      "edge_type": "loads_as",
+      "label": "wb_art_load"
+    },
+    {
+      "from": "artifact_type:obs_table:ucell_signature_summary",
+      "to": "primitive:obs_table",
+      "edge_type": "loads_as",
+      "label": "wb_art_load"
+    },
+    {
+      "from": "artifact_type:feature_table:rna_qc_feature_membership",
+      "to": "primitive:feature_table",
+      "edge_type": "loads_as",
+      "label": "wb_art_load"
+    },
+    {
+      "from": "artifact_type:obs_table:rna_qc_metrics_summary",
+      "to": "primitive:obs_table",
+      "edge_type": "loads_as",
+      "label": "wb_art_load"
+    },
+    {
+      "from": "artifact_type:obs_table:winner_cell_set_manifest",
       "to": "primitive:obs_table",
       "edge_type": "loads_as",
       "label": "wb_art_load"

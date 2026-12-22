@@ -278,9 +278,8 @@ Python distribution activation and numbered operation-pack ABIs are not the
 current native authoring route. R packs may use their declared Python
 scientific dependencies; the independent PyBench bridge is a separate contract.
 
-The no-pack core exposes exactly five operations: `feature_set_import`,
-`feature_set_namespace_transfer`, `cell_set_derive`, `metadata_cell_vector`,
-and `slingshot_adopt`. The [distribution manifest](inst/distribution/manifest.json)
+The no-pack core exposes exactly four operations, namely `feature_set_import`,
+`feature_set_namespace_transfer`, `cell_set_derive` and `metadata_cell_vector`. Activate `scwbTrajectory` for `scwbtrajectory::slingshot_adopt`. The [distribution manifest](inst/distribution/manifest.json)
 records which pack versions ship together. Load any installed pack with
 `wb_operation_pack_load()` and inspect the process catalog with `wb_list_ops()`.
 

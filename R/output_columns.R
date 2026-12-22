@@ -131,16 +131,7 @@
     rule_description = text("Readable selection criterion."),
     field = text("Column, vector, feature or space evaluated."),
     operator = text("Comparison or selection operator."),
-    value = text("Selected values or range limits, comma separated."),
-    source_sha256 = text("SHA-256 of the external source."),
-    source_object_sha256 = text("SHA-256 of the adopted object."),
-    trajectory_fit_id = text("Identifier shared by the adopted trajectory results."),
-    fit_space_id = text("Space in which the external model was fitted."),
-    n_lineages = count("Lineages recorded in the external fit."),
-    coordinate_match_required = flag("Whether matching source coordinates was required."),
-    coordinate_match_max_abs_difference = number("Maximum absolute coordinate discrepancy."),
-    upstream_execution = text("Execution origin of the fit."),
-    scworkbench_refit_performed = flag("Whether adoption refitted the model."))
+    value = text("Selected values or range limits, comma separated."))
   select <- function(...) fields[unlist(strsplit(c(...), " ", fixed = TRUE))]
   matrices <- "source_matrix_id target_matrix_id"
   transfer <- paste(matrices, "source_namespace target_namespace feature_set mode")
@@ -161,9 +152,6 @@
     transfer_rejected = select(transfer, "reason", retention),
     manifest = select("cell_set role status n_cells base_n created_by created_at description origin verified",
       "revision parent recipe_available recipe_json source_kind source_id source_run_id source_snapshot_id derivation_type"),
-    rule_table = select("rule_index rule_type input_n output_n n_removed rule_description source_kind source_id field operator value"),
-    adoption_summary = select("source_id source_sha256 source_object_sha256 trajectory_fit_id fit_space_id n_cells",
-      "n_lineages coordinate_match_required coordinate_match_max_abs_difference upstream_execution scworkbench_refit_performed"))
-  schemas$adoption_summary$n_cells$description <- "Cells in the adopted trajectory fit."
+    rule_table = select("rule_index rule_type input_n output_n n_removed rule_description source_kind source_id field operator value"))
   function(output) schemas[[output]]
 })

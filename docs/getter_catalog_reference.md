@@ -27,38 +27,35 @@ Use when:
 - find promoted outputs
 - choose artifact for plotting or loading
 
-### `wb_list_trajectory_models`
+### `wb_model_records`
 
-Title: Trajectory Model Inventory
+Title: Model inventory
 
-Description: List promoted model_ref trajectory candidates with engine, provenance, and optional pseudotime coverage.
+Description: List retained model records without reading model bytes.
 
 Returns: data.frame
 
 Payload level: metadata
 
-Arguments: bundle, inspect_payload
+Arguments: bundle
 
 Use when:
-- choose trajectory model
-- review trajectory candidates for reports or agents
+- inspect model provenance
 
-### `wb_trajectory_lineage_weights`
+### `wb_art_sibling`
 
-Title: Trajectory Lineage Weights
+Title: Sibling output
 
-Description: Load Slingshot lineage membership weights as a cell_vector_family from a promoted lineage_weights artifact, promoted sibling trajectory artifact, or in-memory Slingshot model_ref fallback.
+Description: Find another retained output of the same run and snapshot.
 
-Returns: wb_primitive cell_vector_family
+Returns: artifact identifier or NULL
 
-Payload level: payload
+Payload level: metadata
 
-Arguments: bundle, model_ref, pseudotime_artifact, lineage_weights_artifact
+Arguments: bundle, artifact_id, output_name
 
 Use when:
-- restrict trajectory universes by lineage membership
-- filter cells by Slingshot lineage weight
-- derive claim-supporting trajectory cell sets
+- find companion outputs
 
 ### `wb_trajectory_fit_info`
 

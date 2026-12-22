@@ -1,4 +1,7 @@
 test_reporting_contracts <- function() {
+  fixture_scope <- new.env()
+  sys.source("tests/fixtures/terminal.R", envir = fixture_scope)
+  on.exit(fixture_scope$registry$operations$fixture_terminal <- NULL, add = TRUE)
   tmp <- tempfile("scwb_reporting_contracts_")
   b <- wb_init_bundle(tmp, overwrite = TRUE)
   on.exit({
@@ -31,7 +34,7 @@ test_reporting_contracts <- function() {
   model$model_type <- "monocle3"
   model$model_obj <- list(contract = "reporting_contracts")
   run <- wb_new_run(
-    op_name = "slingshot_adopt",
+    op_name = "fixture_terminal",
     inputs = list(
       cell_set = "core",
       user_inputs = list(fit_space = wb_prim_space("umap_test")),
@@ -71,28 +74,9 @@ test_reporting_contracts <- function() {
   stopifnot(is.data.frame(overview$artifact_counts_by_type))
   stopifnot(any(as.character(overview$artifact_counts_by_type$type) == "model_ref"))
 
-  traj <- wb_list_trajectory_models(b, inspect_payload = FALSE)
-  stopifnot(is.data.frame(traj), nrow(traj) >= 1L)
-  stopifnot(all(c("artifact_id", "engine", "model_space_id", "fitted_cell_count", "n_lineages", "warnings") %in% names(traj)))
-  stopifnot(any(as.character(traj$engine) == "monocle3"))
-  hit <- traj[as.character(traj$engine) == "monocle3", , drop = FALSE][1, , drop = FALSE]
-  stopifnot(identical(as.integer(hit$fitted_cell_count), length(cells)))
-  stopifnot(identical(as.integer(hit$n_lineages), 1L))
-
-  # Core reporting still inspects an authenticated model payload independently
-  # of the retired trajectory method implementations.
-  report_model <- wb_prim_model_ref("umap_test", "umap_test", engine = "synthetic")
-  report_model$pseudotime_table <- data.frame(
-    lineage_id = "L1", cell_id = cells,
-    pseudotime = seq(0, 1, length.out = length(cells)),
-    stringsAsFactors = FALSE
-  )
-  inspected <- scworkbench:::.wb_reporting_trajectory_lineages(report_model)
-  stopifnot(identical(names(inspected), "L1"),
-            identical(as.character(inspected$L1$cell_id), cells),
-            identical(as.numeric(inspected$L1$pseudotime),
-                      seq(0, 1, length.out = length(cells))))
-
+  records <- wb_model_records(b)
+  stopifnot(nrow(records) >= 1L, any(records$engine == "monocle3"),
+    all(c("artifact_id", "model_space_id", "provenance_json") %in% names(records)))
   hist <- wb_run_history(b)
   stopifnot(is.data.frame(hist), nrow(hist) >= 1L)
   stopifnot(all(c("snapshot_id", "run_id", "op_name", "promoted_artifact_ids", "parent_count", "child_count") %in% names(hist)))

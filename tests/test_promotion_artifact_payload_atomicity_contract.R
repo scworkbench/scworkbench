@@ -1,4 +1,7 @@
 test_promotion_artifact_payload_atomicity_contract <- function() {
+  fixture_scope <- new.env()
+  sys.source("tests/fixtures/terminal.R", envir = fixture_scope)
+  on.exit(fixture_scope$registry$operations$fixture_terminal <- NULL, add = TRUE)
   root <- tempfile("scwb_promotion_artifact_payload_")
   b <- wb_init_bundle(root, overwrite = TRUE)
   on.exit({
@@ -17,7 +20,7 @@ test_promotion_artifact_payload_atomicity_contract <- function() {
     model <- wb_prim_model_ref(model_space_id = paste0("synthetic_", tag), in_space_id = "synthetic", engine = "monocle3")
     model$model_obj <- list(tag = tag, payload = seq_len(3L))
     wb_new_run(
-      op_name = "slingshot_adopt",
+      op_name = "fixture_terminal",
       inputs = list(cell_set = "all", parents = character(0), user_inputs = list()),
       params = list(fit_space_id = "synthetic"), outputs = list(model = model)
     )
@@ -75,6 +78,9 @@ test_promotion_artifact_payload_atomicity_contract <- function() {
 }
 
 test_promotion_staged_model_payload_contract <- function() {
+  fixture_scope <- new.env()
+  sys.source("tests/fixtures/terminal.R", envir = fixture_scope)
+  on.exit(fixture_scope$registry$operations$fixture_terminal <- NULL, add = TRUE)
   root <- tempfile("scwb_promotion_staged_model_")
   b <- wb_init_bundle(root, overwrite = TRUE)
   stage_session <- NULL
@@ -102,7 +108,7 @@ test_promotion_staged_model_payload_contract <- function() {
     model$model_type <- "scvi_train"
     model$model_path <- normalizePath(model_dir, winslash = "/", mustWork = TRUE)
     run <- wb_new_run(
-      op_name = "slingshot_adopt",
+      op_name = "fixture_terminal",
       inputs = list(cell_set = "all", parents = character(0), user_inputs = list()),
       params = list(output_space_id = paste0("synthetic_", tag)),
       outputs = list(model = model)
@@ -153,7 +159,7 @@ test_promotion_staged_model_payload_contract <- function() {
   # Continuing the same session after promoting the model must use the prior
   # durable materialization, not the primitive's now-stale staging path.
   continuation <- wb_new_run(
-    op_name = "slingshot_adopt",
+    op_name = "fixture_terminal",
     inputs = list(
       cell_set = "all",
       parents = success_case$run$run_id,
@@ -162,7 +168,7 @@ test_promotion_staged_model_payload_contract <- function() {
     params = list(output_space_id = "synthetic_success"),
     outputs = list(adoption_summary = wb_prim_obs_table(
       data.frame(status = "continued", stringsAsFactors = FALSE),
-      table_type = "slingshot_adoption_summary"
+      table_type = "fixture_summary"
     ))
   )
   continued <- wb_promote_analysis(

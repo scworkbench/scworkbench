@@ -587,9 +587,12 @@ wb_operation_pack_activate <- function(manifest, lib.loc = NULL) {
 #'   the fully qualified operation names declared by the manifest. Every runner
 #'   has formals `readers, writers, params, context`, consumes issued readers,
 #'   and publishes every declared output through issued writers.
+#' @param plot_notes Optional display guidance keyed by existing plot type.
+#'   Each record supplies title, description, use_when and compatible_refs as
+#'   character vectors. Only a unique active provider supplies guidance.
 #' @return A validated `wb_operation_pack_registration` object.
 #' @export
-wb_operation_pack_register <- function(manifest, operations) {
+wb_operation_pack_register <- function(manifest, operations, plot_notes = NULL) {
   context <- .wb_operation_pack_registry$registration_context
   .wb_operation_pack_assert(is.environment(context) && isTRUE(context$current),
     "OPERATION_PACK_REGISTRATION_CONTEXT_REQUIRED",
@@ -601,6 +604,16 @@ wb_operation_pack_register <- function(manifest, operations) {
   registration <- .wb_pack_registration(validated, operations, context)
   .wb_operation_pack_assert(is.null(context$result), "OPERATION_PACK_ENTRY_POINT_INVALID",
     "Operation-pack entry point called wb_operation_pack_register() more than once.")
+  if (!is.null(plot_notes)) {
+    fields <- c("title", "description", "use_when", "compatible_refs")
+    .wb_operation_pack_assert(is.list(plot_notes) && !is.null(names(plot_notes)) &&
+      !anyDuplicated(names(plot_notes)) && all(names(plot_notes) %in% names(.wb_plot_contracts())) &&
+      all(vapply(plot_notes, function(x) is.list(x) && identical(sort(names(x)), sort(fields)) &&
+        length(x$title) == 1L && length(x$description) == 1L &&
+        all(vapply(x, function(y) is.character(y) && !anyNA(y) && all(nzchar(y)), logical(1))),
+        logical(1))), "OPERATION_PACK_PLOT_NOTES_INVALID", "Invalid plot guidance.")
+    registration$plot_notes <- plot_notes
+  }
   context$result <- registration
   registration
 }

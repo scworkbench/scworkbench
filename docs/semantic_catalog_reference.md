@@ -4,9 +4,9 @@
 
 Generated at: source-controlled
 
-Record count: 280
+Record count: 278
 
-Graph edges: 390
+Graph edges: 377
 
 ## artifact_type
 
@@ -58,36 +58,6 @@ Title: Model Reference Artifact
 
 Description: Promoted model reference for projection or method-specific reuse.
 
-### `artifact_type:feature_table:de_wilcox`
-
-Title: Wilcoxon DE Table
-
-Description: Feature-level differential expression/accessibility statistics.
-
-### `artifact_type:feature_table:markers_topn`
-
-Title: Top Marker Table
-
-Description: Top-ranked marker features per group.
-
-### `artifact_type:feature_table:feature_trend_spearman`
-
-Title: Feature Trend Spearman Table
-
-Description: Feature-level association with a continuous vector such as pseudotime.
-
-### `artifact_type:feature_table:trajectory_de`
-
-Title: Trajectory DE Table
-
-Description: Feature-level differential or dynamic statistics along trajectory lineages.
-
-### `artifact_type:feature_table:trajectory_branch_compare`
-
-Title: Trajectory Branch Compare Table
-
-Description: Feature-level branch comparison statistics.
-
 ### `artifact_type:obs_table:derived_cell_set_manifest`
 
 Title: Derived Cell-Set Manifest
@@ -118,18 +88,6 @@ Title: Rejected Feature-Set Import Table
 
 Description: Feature sets rejected during import, typically because no source genes mapped to the target matrix.
 
-### `artifact_type:obs_table:feature_set_overlap_qc`
-
-Title: Feature-Set Matrix Overlap QC
-
-Description: Per-set raw, mapped, detected, duplicate, and include/exclude screening metrics against a matrix.
-
-### `artifact_type:obs_table:feature_set_overlap_qc_summary`
-
-Title: Feature-Set Namespace Overlap Summary
-
-Description: Namespace-level overlap QC summary for imported feature-set libraries.
-
 ### `artifact_type:obs_table:feature_set_transfer_summary`
 
 Title: Feature-Set Transfer Summary
@@ -148,114 +106,6 @@ Title: Rejected Feature-Set Transfer Table
 
 Description: Feature sets rejected during matrix namespace transfer because retained target members failed thresholds.
 
-### `artifact_type:obs_table:pathway_enrich`
-
-Title: Pathway Enrichment Table
-
-Description: Pathway or gene-set enrichment summary.
-
-### `artifact_type:obs_table:trajectory_smooth`
-
-Title: Trajectory Smooth Curve Table
-
-Description: Binned/smoothed per-gene expression curves along trajectory pseudotime.
-
-### `artifact_type:obs_table:trajectory_signature_smooth`
-
-Title: Trajectory Signature Smooth Table
-
-Description: Smoothed signature/module curves along trajectory pseudotime.
-
-### `artifact_type:obs_table:trajectory_geneset_dynamics_curve`
-
-Title: Trajectory Gene-Set Curve Table
-
-Description: Gene-set scores over pseudotime bins.
-
-### `artifact_type:obs_table:trajectory_geneset_dynamics`
-
-Title: Trajectory Gene-Set Dynamics Table
-
-Description: One row per gene set with dynamics metrics and curve class.
-
-### `artifact_type:obs_table:trajectory_geneset_dynamics_drivers`
-
-Title: Trajectory Gene-Set Driver Table
-
-Description: Top member genes contributing to dynamic gene-set behavior.
-
-### `artifact_type:obs_table:trajectory_geneset_dynamics_driver_curve`
-
-Title: Trajectory Gene-Set Driver Curves
-
-Description: Driver-gene curves for selected dynamic gene sets.
-
-### `artifact_type:obs_table:trajectory_signal_dynamics_curve`
-
-Title: Trajectory Signal Curve Table
-
-Description: Precomputed signal/vector-family curves over pseudotime.
-
-### `artifact_type:obs_table:trajectory_signal_dynamics`
-
-Title: Trajectory Signal Dynamics Table
-
-Description: Dynamics metrics and classes for precomputed signals.
-
-### `artifact_type:obs_table:trajectory_segment_manifest`
-
-Title: Trajectory Segment Manifest
-
-Description: Audit manifest for one formal trajectory segment, including source kind, source engine, membership rule, normalization rule, parent artifacts, and caveats.
-
-### `artifact_type:obs_table:trajectory_segment_local_membership`
-
-Title: Trajectory Segment-Local Membership Table
-
-Description: One row per cell per parent segment preserving local pseudotime, scaled local pseudotime, lineage weight, and waypoint role.
-
-### `artifact_type:obs_table:trajectory_segment_join_manifest`
-
-Title: Trajectory Segment Join Manifest
-
-Description: Manifest for a segmented composite trajectory, recording parent trajectory_fit_ids, artifact IDs, biological labels, join policy, and overlap counts.
-
-### `artifact_type:obs_table:trajectory_segment_path_join_manifest`
-
-Title: Trajectory Segment Path Join Manifest
-
-Description: Manifest for a derived segmented composite display path, recording parent path artifacts, segment order, point ranges, trajectory_fit_ids, and display-geometry caveats.
-
-### `artifact_type:obs_table:trajectory_segment_display_path_endpoint_qc`
-
-Title: Trajectory Display Path Endpoint QC
-
-Description: Endpoint-distance diagnostics comparing display path start/end points with declared endpoint cell-set or coordinate descriptors.
-
-### `artifact_type:obs_table:ucell_signature_summary`
-
-Title: UCell Signature Summary
-
-Description: Summary statistics for UCell signature scores.
-
-### `artifact_type:obs_table:cell_vector_winners`
-
-Title: Cell Vector Winner Table
-
-Description: Per-cell winner, runner-up, confidence, and pruning metrics from a cell_vector_family.
-
-### `artifact_type:obs_table:cell_vector_family_graph_smooth_summary`
-
-Title: Cell Vector Family Graph Smoothing Summary
-
-Description: Per-key diagnostics for nearest-neighbor smoothing of a cell_vector_family over a bundle space.
-
-### `artifact_type:obs_table:cell_vector_association_summary`
-
-Title: Cell Vector Association Summary
-
-Description: Typed association result with dispatched method, effect size, and validity diagnostics.
-
 ### `artifact_type:obs_table:cell_vector_association_contingency`
 
 Title: Cell Vector Association Contingency
@@ -267,12 +117,6 @@ Description: Observed and expected counts for categorical-by-categorical cell-ve
 Title: Cell Vector Association Cells
 
 Description: Per-cell values used in a continuous-by-continuous association.
-
-### `artifact_type:obs_table:winner_cell_set_manifest`
-
-Title: Winner Cell-Set Manifest
-
-Description: One row per registered winner-derived bundle cell set.
 
 ### `artifact_type:obs_table:chromvar_summary`
 
@@ -291,30 +135,6 @@ Description: Cell-neighbor relationships from a KNN graph/query.
 Title: KNN Pseudobulk Feature Table
 
 Description: Feature summaries over KNN neighborhoods.
-
-### `artifact_type:obs_table:matrix_log_normalize_summary`
-
-Title: Matrix Log-Normalization Summary
-
-Description: Summary of a persisted log-normalized matrix transform, including source matrix, output matrix, scale factor, dimensions, and library-size diagnostics.
-
-### `artifact_type:obs_table:rna_qc_metrics_summary`
-
-Title: RNA QC Metric Summary
-
-Description: Per-metric distribution summaries with explicit feature-matching and no-threshold-selection boundaries.
-
-### `artifact_type:feature_table:rna_qc_feature_membership`
-
-Title: RNA QC Feature Membership
-
-Description: Exact mitochondrial or ribosomal feature membership used to calculate per-cell RNA QC metrics.
-
-### `artifact_type:obs_table:slingshot_adoption_summary`
-
-Title: Slingshot Adoption Summary
-
-Description: Checksummed source identity, fit-subobject identity, coordinate alignment, and external-execution boundary for an adopted Slingshot fit.
 
 ### `artifact_type:obs_table:model_bound_latent_union_summary`
 
@@ -345,6 +165,12 @@ Description: Promoted feature_table artifact with table_type='cell_vector_assoc'
 Title: Table Type: cell_vector_assoc_group_stats
 
 Description: Promoted obs_table artifact with table_type='cell_vector_assoc_group_stats'.
+
+### `artifact_type:obs_table:cell_vector_association_summary`
+
+Title: Table Type: cell_vector_association_summary
+
+Description: Promoted obs_table artifact with table_type='cell_vector_association_summary'.
 
 ### `artifact_type:obs_table:cell_vector_compare`
 
@@ -382,6 +208,12 @@ Title: Table Type: cell_vector_family_qc_pairwise_summary
 
 Description: Promoted obs_table artifact with table_type='cell_vector_family_qc_pairwise_summary'.
 
+### `artifact_type:obs_table:cell_vector_family_graph_smooth_summary`
+
+Title: Table Type: cell_vector_family_graph_smooth_summary
+
+Description: Promoted obs_table artifact with table_type='cell_vector_family_graph_smooth_summary'.
+
 ### `artifact_type:obs_table:cell_vector_family_reduce_decision_table`
 
 Title: Table Type: cell_vector_family_reduce_decision_table
@@ -393,6 +225,36 @@ Description: Promoted obs_table artifact with table_type='cell_vector_family_red
 Title: Table Type: cell_vector_family_reduce_summary
 
 Description: Promoted obs_table artifact with table_type='cell_vector_family_reduce_summary'.
+
+### `artifact_type:obs_table:cell_vector_winners`
+
+Title: Table Type: cell_vector_winners
+
+Description: Promoted obs_table artifact with table_type='cell_vector_winners'.
+
+### `artifact_type:feature_table:de_wilcox`
+
+Title: Table Type: de_wilcox
+
+Description: Promoted feature_table artifact with table_type='de_wilcox'.
+
+### `artifact_type:obs_table:feature_set_overlap_qc`
+
+Title: Table Type: feature_set_overlap_qc
+
+Description: Promoted obs_table artifact with table_type='feature_set_overlap_qc'.
+
+### `artifact_type:obs_table:feature_set_overlap_qc_summary`
+
+Title: Table Type: feature_set_overlap_qc_summary
+
+Description: Promoted obs_table artifact with table_type='feature_set_overlap_qc_summary'.
+
+### `artifact_type:feature_table:feature_trend_spearman`
+
+Title: Table Type: feature_trend_spearman
+
+Description: Promoted feature_table artifact with table_type='feature_trend_spearman'.
 
 ### `artifact_type:obs_table:generic`
 
@@ -406,11 +268,35 @@ Title: Table Type: ingest_report
 
 Description: Promoted obs_table artifact with table_type='ingest_report'.
 
+### `artifact_type:obs_table:matrix_log_normalize_summary`
+
+Title: Table Type: matrix_log_normalize_summary
+
+Description: Promoted obs_table artifact with table_type='matrix_log_normalize_summary'.
+
+### `artifact_type:feature_table:markers_topn`
+
+Title: Table Type: markers_topn
+
+Description: Promoted feature_table artifact with table_type='markers_topn'.
+
+### `artifact_type:obs_table:pathway_enrich`
+
+Title: Table Type: pathway_enrich
+
+Description: Promoted obs_table artifact with table_type='pathway_enrich'.
+
 ### `artifact_type:obs_table:space_path_score_summary`
 
 Title: Table Type: space_path_score_summary
 
 Description: Promoted obs_table artifact with table_type='space_path_score_summary'.
+
+### `artifact_type:feature_table:trajectory_branch_compare`
+
+Title: Table Type: trajectory_branch_compare
+
+Description: Promoted feature_table artifact with table_type='trajectory_branch_compare'.
 
 ### `artifact_type:obs_table:trajectory_branch_compare_summary`
 
@@ -418,11 +304,41 @@ Title: Table Type: trajectory_branch_compare_summary
 
 Description: Promoted obs_table artifact with table_type='trajectory_branch_compare_summary'.
 
+### `artifact_type:feature_table:trajectory_de`
+
+Title: Table Type: trajectory_de
+
+Description: Promoted feature_table artifact with table_type='trajectory_de'.
+
 ### `artifact_type:obs_table:trajectory_de_summary`
 
 Title: Table Type: trajectory_de_summary
 
 Description: Promoted obs_table artifact with table_type='trajectory_de_summary'.
+
+### `artifact_type:obs_table:trajectory_geneset_dynamics`
+
+Title: Table Type: trajectory_geneset_dynamics
+
+Description: Promoted obs_table artifact with table_type='trajectory_geneset_dynamics'.
+
+### `artifact_type:obs_table:trajectory_geneset_dynamics_curve`
+
+Title: Table Type: trajectory_geneset_dynamics_curve
+
+Description: Promoted obs_table artifact with table_type='trajectory_geneset_dynamics_curve'.
+
+### `artifact_type:obs_table:trajectory_geneset_dynamics_driver_curve`
+
+Title: Table Type: trajectory_geneset_dynamics_driver_curve
+
+Description: Promoted obs_table artifact with table_type='trajectory_geneset_dynamics_driver_curve'.
+
+### `artifact_type:obs_table:trajectory_geneset_dynamics_drivers`
+
+Title: Table Type: trajectory_geneset_dynamics_drivers
+
+Description: Promoted obs_table artifact with table_type='trajectory_geneset_dynamics_drivers'.
 
 ### `artifact_type:obs_table:trajectory_geneset_dynamics_summary`
 
@@ -448,6 +364,18 @@ Title: Table Type: trajectory_route_smooth_summary
 
 Description: Promoted obs_table artifact with table_type='trajectory_route_smooth_summary'.
 
+### `artifact_type:obs_table:trajectory_signal_dynamics`
+
+Title: Table Type: trajectory_signal_dynamics
+
+Description: Promoted obs_table artifact with table_type='trajectory_signal_dynamics'.
+
+### `artifact_type:obs_table:trajectory_signal_dynamics_curve`
+
+Title: Table Type: trajectory_signal_dynamics_curve
+
+Description: Promoted obs_table artifact with table_type='trajectory_signal_dynamics_curve'.
+
 ### `artifact_type:obs_table:trajectory_signal_dynamics_summary`
 
 Title: Table Type: trajectory_signal_dynamics_summary
@@ -460,11 +388,53 @@ Title: Table Type: trajectory_signal_dynamics_top
 
 Description: Promoted obs_table artifact with table_type='trajectory_signal_dynamics_top'.
 
+### `artifact_type:obs_table:trajectory_segment_manifest`
+
+Title: Table Type: trajectory_segment_manifest
+
+Description: Promoted obs_table artifact with table_type='trajectory_segment_manifest'.
+
+### `artifact_type:obs_table:trajectory_segment_join_manifest`
+
+Title: Table Type: trajectory_segment_join_manifest
+
+Description: Promoted obs_table artifact with table_type='trajectory_segment_join_manifest'.
+
+### `artifact_type:obs_table:trajectory_segment_path_join_manifest`
+
+Title: Table Type: trajectory_segment_path_join_manifest
+
+Description: Promoted obs_table artifact with table_type='trajectory_segment_path_join_manifest'.
+
+### `artifact_type:obs_table:trajectory_segment_display_path_endpoint_qc`
+
+Title: Table Type: trajectory_segment_display_path_endpoint_qc
+
+Description: Promoted obs_table artifact with table_type='trajectory_segment_display_path_endpoint_qc'.
+
+### `artifact_type:obs_table:trajectory_segment_local_membership`
+
+Title: Table Type: trajectory_segment_local_membership
+
+Description: Promoted obs_table artifact with table_type='trajectory_segment_local_membership'.
+
+### `artifact_type:obs_table:trajectory_signature_smooth`
+
+Title: Table Type: trajectory_signature_smooth
+
+Description: Promoted obs_table artifact with table_type='trajectory_signature_smooth'.
+
 ### `artifact_type:obs_table:trajectory_signature_smooth_summary`
 
 Title: Table Type: trajectory_signature_smooth_summary
 
 Description: Promoted obs_table artifact with table_type='trajectory_signature_smooth_summary'.
+
+### `artifact_type:obs_table:trajectory_smooth`
+
+Title: Table Type: trajectory_smooth
+
+Description: Promoted obs_table artifact with table_type='trajectory_smooth'.
 
 ### `artifact_type:obs_table:trajectory_smooth_summary`
 
@@ -483,6 +453,30 @@ Description: Promoted obs_table artifact with table_type='trajectory_vector_smoo
 Title: Table Type: trajectory_vector_smooth_summary
 
 Description: Promoted obs_table artifact with table_type='trajectory_vector_smooth_summary'.
+
+### `artifact_type:obs_table:ucell_signature_summary`
+
+Title: Table Type: ucell_signature_summary
+
+Description: Promoted obs_table artifact with table_type='ucell_signature_summary'.
+
+### `artifact_type:feature_table:rna_qc_feature_membership`
+
+Title: Table Type: rna_qc_feature_membership
+
+Description: Promoted feature_table artifact with table_type='rna_qc_feature_membership'.
+
+### `artifact_type:obs_table:rna_qc_metrics_summary`
+
+Title: Table Type: rna_qc_metrics_summary
+
+Description: Promoted obs_table artifact with table_type='rna_qc_metrics_summary'.
+
+### `artifact_type:obs_table:winner_cell_set_manifest`
+
+Title: Table Type: winner_cell_set_manifest
+
+Description: Promoted obs_table artifact with table_type='winner_cell_set_manifest'.
 
 ## getter
 
@@ -720,17 +714,17 @@ Title: Entity Supersessions
 
 Description: List explicit SUPERSEDES relationships between immutable durable identities.
 
-### `getter:wb_list_trajectory_models`
+### `getter:wb_model_records`
 
-Title: Trajectory Model Inventory
+Title: Model inventory
 
-Description: List promoted model_ref trajectory candidates with engine, provenance, and optional pseudotime coverage.
+Description: List retained model records without reading model bytes.
 
-### `getter:wb_trajectory_lineage_weights`
+### `getter:wb_art_sibling`
 
-Title: Trajectory Lineage Weights
+Title: Sibling output
 
-Description: Load Slingshot lineage membership weights as a cell_vector_family from a promoted lineage_weights artifact, promoted sibling trajectory artifact, or in-memory Slingshot model_ref fallback.
+Description: Find another retained output of the same run and snapshot.
 
 ### `getter:wb_trajectory_fit_info`
 
@@ -1039,12 +1033,6 @@ Description: Materialize a selector-derived or explicitly declared cell universe
 Title: Metadata Cell Vector
 
 Description: Materialize an imported cell metadata column as a typed, provenance-backed cell vector.
-
-### `op:slingshot_adopt`
-
-Title: Adopt an existing Slingshot fit
-
-Description: Adopt a checksummed source-derived Slingshot fit as a complete trajectory family without refitting it.
 
 ## parameter
 
@@ -1468,13 +1456,13 @@ Description: Show ranked feature values as bars.
 
 Title: Pseudotime Smooth Panel
 
-Description: Show per-feature smoothed expression curves along trajectory pseudotime.
+Description: Display a validated  dataset.
 
 ### `plot:pseudotime_signature_line`
 
 Title: Pseudotime Signature Line
 
-Description: Show feature-set or signal curves along trajectory pseudotime.
+Description: Display a validated  dataset.
 
 ## primitive
 

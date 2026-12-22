@@ -4,7 +4,7 @@
 
 Generated at: source-controlled
 
-Operation count: 5
+Operation count: 4
 
 This document summarizes registered scworkbench ops for humans, agents, and semantic indexing.
 The machine-readable companion is `docs/op_catalog_semantic.json`.
@@ -153,34 +153,3 @@ Key parameters:
 - `missing_label` (string, default=__MISSING__): Replacement label when missing_policy='as_category'.
 - `vector_name` (string, default=NULL): Stable promoted vector name; collision protection is controlled by overwrite.
 - `overwrite` (bool, default=FALSE): Allow a new immutable artifact to supersede an existing vector with the same name.
-
-## `slingshot_adopt`
-
-Title: Adopt an existing Slingshot fit
-
-Intent: trajectory, adoption, provenance, source_derived
-
-Description: Adopt a checksummed source-derived Slingshot fit as a complete trajectory family without refitting it.
-
-Consumes:
-- `model`: model_ref
-- `cell_set`: select
-
-Produces:
-- `pseudotime`: cell_vector_family [terminal artifact] - Source-derived lineage-specific pseudotime values; no refit is performed.
-- `lineage_weights`: cell_vector_family [terminal artifact] - Source-derived Slingshot lineage membership weights; no refit is performed.
-- `curves`: path_2d_family [terminal artifact] - Source-derived two-dimensional Slingshot lineage curves.
-- `model`: model_ref [terminal artifact] - Contained source-derived Slingshot model bound to the adopted trajectory fit family.
-- `adoption_summary`: obs_table [terminal artifact] - Source checksum, subobject identity, coordinate-alignment result, fit identity, dimensions, and explicit external-execution boundary.
-
-Promotable outputs: pseudotime, lineage_weights, curves, model, adoption_summary
-
-Replay equivalence:
-- `pseudotime`: `exact_canonical_value`
-- `lineage_weights`: `exact_canonical_value`
-- `curves`: `exact_canonical_value`
-- `model`: `loadable_reference`
-- `adoption_summary`: `exact_canonical_value`
-
-Key parameters:
-- `source` (entity_ref, default=NULL): Registered external_source reference for the object from which the selected Slingshot fit was extracted.

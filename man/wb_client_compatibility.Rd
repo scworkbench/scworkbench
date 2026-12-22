@@ -4,7 +4,14 @@
 \alias{wb_client_compatibility}
 \title{Check direct output candidates against a declared input slot}
 \usage{
-wb_client_compatibility(bundle, operation, input, candidates, session = NULL, preview = NULL)
+wb_client_compatibility(
+  bundle,
+  operation,
+  input,
+  candidates,
+  session = NULL,
+  preview = NULL
+)
 }
 \arguments{
 \item{bundle}{Open bundle owning these references.}

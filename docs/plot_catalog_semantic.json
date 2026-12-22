@@ -516,9 +516,9 @@
     {
       "plot_type": "pseudotime_smooth_panel",
       "title": "Pseudotime Smooth Panel",
-      "description": "Show per-feature smoothed expression curves along trajectory pseudotime.",
-      "use_when": ["plot gene dynamics along trajectory", "inspect trajectory_smooth outputs"],
-      "compatible_refs": "trajectory_smooth obs_table",
+      "description": "Display a validated  dataset.",
+      "use_when": [],
+      "compatible_refs": [],
       "dataset_type": "trajectory_smooth",
       "version": "v1",
       "required_fields": [
@@ -559,9 +559,9 @@
     {
       "plot_type": "pseudotime_signature_line",
       "title": "Pseudotime Signature Line",
-      "description": "Show feature-set or signal curves along trajectory pseudotime.",
-      "use_when": ["plot gene-set dynamics", "plot UCell/module score dynamics", "plot driver-gene curves"],
-      "compatible_refs": ["trajectory_signature_smooth", "trajectory_geneset_dynamics_curve", "trajectory_signal_dynamics_curve"],
+      "description": "Display a validated  dataset.",
+      "use_when": [],
+      "compatible_refs": [],
       "dataset_type": "trajectory_signature_smooth",
       "version": "v1",
       "required_fields": [

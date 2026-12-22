@@ -1,5 +1,8 @@
 # Storage-independent scientific identity and explicit, bounded projections.
 test_rectangular_family_identity_and_selection_contract <- function() {
+  fixture_scope <- new.env()
+  sys.source("tests/fixtures/terminal.R", envir = fixture_scope)
+  on.exit(fixture_scope$registry$operations$fixture_terminal <- NULL, add = TRUE)
   keys <- c("zeta", "αλφα", "missing")
   cells <- paste0("cell_", seq_len(17L))
   values <- matrix(seq_len(length(keys) * length(cells)) / 128, length(keys))
@@ -17,7 +20,7 @@ test_rectangular_family_identity_and_selection_contract <- function() {
     plain <- scworkbench:::.wb_family_materialize(NULL, primitive)
     identity <- scworkbench:::.wb_prov_payload_identity(NULL, plain)
     stopifnot(identical(identity, scworkbench:::.wb_prov_payload_identity(NULL, primitive)))
-    run <- scworkbench::wb_new_run("slingshot_adopt",
+    run <- scworkbench::wb_new_run("fixture_terminal",
       inputs = list(parents = character(), cell_set = "all"),
       outputs = list(pseudotime = primitive))
     session <- scworkbench::wb_session_add_run(scworkbench::wb_session_new(), run)
@@ -27,7 +30,7 @@ test_rectangular_family_identity_and_selection_contract <- function() {
       DBI::dbGetQuery(bundle$con, "SELECT COUNT(*) n FROM artifact_pseudotime;")$n == 0L)
     retained <- scworkbench:::.wb_family_artifact_reference(bundle, id)
     source_path <- attr(retained, "family_payload_file", exact = TRUE)
-    clone_run <- scworkbench::wb_new_run("slingshot_adopt",
+    clone_run <- scworkbench::wb_new_run("fixture_terminal",
       inputs = list(parents = character(), cell_set = "all"),
       outputs = list(pseudotime = retained))
     clone_session <- scworkbench::wb_session_add_run(scworkbench::wb_session_new(), clone_run)
@@ -97,6 +100,9 @@ test_rectangular_family_identity_and_selection_contract <- function() {
 # Intrinsic rectangular axes must prove the same explicit selection order as
 # long tuples, including when key and cell counts differ.
 test_rectangular_family_explicit_selection_retention <- function() {
+  fixture_scope <- new.env()
+  sys.source("tests/fixtures/terminal.R", envir = fixture_scope)
+  on.exit(fixture_scope$registry$operations$fixture_terminal <- NULL, add = TRUE)
   operation <- "proof::shape"
   source <- list(distribution_identity = list(id = "source"),
     operation_definition_identities = setNames(list(list(id = "definition")), operation))

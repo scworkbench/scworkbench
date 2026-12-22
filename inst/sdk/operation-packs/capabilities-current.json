@@ -183,6 +183,7 @@
     }
   ],
   "declaration_fields": [
+    "supported_external_state_adoptions",
     "name",
     "qualified_name",
     "runner",
@@ -210,5 +211,5 @@
     "producer_lineage_reads",
     "retained_parameters"
   ],
-  "registry_admission": "cell_set_family_admission is an authenticated capability, not a scientific primitive kind."
+  "registry_admission": "cell_set_family_admission and external_state_candidate denote authenticated capabilities outside the scientific primitive vocabulary."
 }

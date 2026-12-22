@@ -24,12 +24,18 @@ test_trajectory_catalog_activation_identity_contract <- function() {
     "space_path_score", "space_path_project_2d", "space_path_define",
     "trajectory_segment_from_artifacts", "trajectory_space_path_segment",
     "trajectory_segment_join", "trajectory_segment_path_join",
-    "slingshot", "slingshot_fit", "slingshot_lineage_weights",
+    "slingshot_adopt", "slingshot", "slingshot_fit", "slingshot_lineage_weights",
     "slingshot_project", "monocle3_fit", "monocle3_project")
   qualified <- paste0("scwbtrajectory::", unqualified)
   stopifnot(!any(unqualified %in% before_ops),
     !any(qualified %in% before_ops))
+  note <- function() Filter(function(p) p$plot_type == "pseudotime_signature_line",
+    wb_plot_catalog_semantic()$plots)[[1]]
+  stopifnot(!length(note()$use_when))
   contract_test_activate_trajectory_pack()
+  adopted <- wb_op_interface("scwbtrajectory::slingshot_adopt")$produces
+  stopifnot(length(note()$use_when) > 0L, length(adopted) == 5L,
+    length(adopted$adoption_summary$columns) == 11L)
   after_ops <- wb_list_ops()
   after_identity <- wb_operation_catalog_identity()
   pack <- wb_operation_pack_inspect("scwbtrajectory")
@@ -40,7 +46,7 @@ test_trajectory_catalog_activation_identity_contract <- function() {
     identical(wb_op_interface("space_path_score")$op_name,
       "scwbtrajectory::space_path_score"),
     !identical(before_identity$sha256, after_identity$sha256))
-  stopifnot(identical(pack$manifest$pack_abi_version, "3"),
+  stopifnot(identical(pack$manifest$schema_version, "scworkbench.operation_pack.current"),
     identical(pack$manifest$namespace, "scwbtrajectory"),
     setequal(manifest_names, sub("^scwbtrajectory::", "",
       setdiff(after_ops, before_ops))))

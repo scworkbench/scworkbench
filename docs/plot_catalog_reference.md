@@ -322,14 +322,13 @@ Title: Pseudotime Smooth Panel
 
 Dataset type: trajectory_smooth
 
-Description: Show per-feature smoothed expression curves along trajectory pseudotime.
+Description: Display a validated  dataset.
 
 Use when:
-- plot gene dynamics along trajectory
-- inspect trajectory_smooth outputs
+- (unspecified)
 
 Compatible refs / data:
-- trajectory_smooth obs_table
+- (unspecified)
 
 Required fields:
 - `feature_id`: character
@@ -350,17 +349,13 @@ Title: Pseudotime Signature Line
 
 Dataset type: trajectory_signature_smooth
 
-Description: Show feature-set or signal curves along trajectory pseudotime.
+Description: Display a validated  dataset.
 
 Use when:
-- plot gene-set dynamics
-- plot UCell/module score dynamics
-- plot driver-gene curves
+- (unspecified)
 
 Compatible refs / data:
-- trajectory_signature_smooth
-- trajectory_geneset_dynamics_curve
-- trajectory_signal_dynamics_curve
+- (unspecified)
 
 Required fields:
 - `feature_set`: character

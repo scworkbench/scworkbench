@@ -17,10 +17,10 @@ JASPAR2020,Suggests,yes,yes,yes,retained,Core optional motif-registry import and
 TFBSTools,Suggests,yes,yes,yes,retained,Core motif-registry import and retrieval need it.
 uwot,Suggests,yes,yes,yes,retained,Core model getter and replay-equivalence validation need it.
 irlba,Suggests,runtime_attestation,no,pack_and_composite,retained,Core provenance records optional runtime version and composites use it.
-slingshot,Suggests,yes,yes,yes,retained,Core retains source-state adoption and read-only model inspection.
+slingshot,Suggests,no,no,pack_only,removed,Trajectory adoption and inspection belong to scwbTrajectory.
 ggplot2,Suggests,yes,yes,yes,retained,Core wrangler plotting uses ggplot2 geometry and scales.
 methods,Suggests,yes,yes,yes,retained,Core S4 ingestion and typed matrix conversion use methods.
-monocle3,Suggests,yes,yes,yes,retained,Core read-only trajectory-model inspection uses monocle3 accessors.
+monocle3,Suggests,no,no,pack_only,removed,Trajectory adoption and inspection belong to scwbTrajectory.
 SeuratObject,Suggests,yes,yes,yes,retained,Core Seurat publication adapter reads assay layers.
 SingleCellExperiment,Suggests,yes,yes,yes,retained,Core SCE ingestion reads reduced dimensions and alternative experiments.
 SummarizedExperiment,Suggests,yes,yes,yes,retained,Core SCE ingestion reads assay and row or column metadata.

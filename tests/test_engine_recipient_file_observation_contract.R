@@ -15,8 +15,8 @@
   # Controlled advanced run construction exercises storage, not scientific
   # execution. Use an actual declared model terminal rather than inventing a
   # model output on metadata_cell_vector (whose terminal is vector).
-  stopifnot("model" %in% names(wb_op_interface("slingshot_adopt")$produces))
-  run <- wb_new_run("slingshot_adopt", outputs = list(model = prim),
+  stopifnot(identical(prim$kind, "model_ref"))
+  run <- wb_new_run("fixture_terminal", outputs = list(model = prim),
     inputs = list(user_inputs = list(fit_space = wb_prim_space("fixture.source"))),
     notes = paste("Synthetic model-file storage fixture using the declared model terminal;",
       "no Slingshot adoption, fitting or method execution."))
@@ -62,6 +62,9 @@
 }
 
 test_engine_recipient_file_initial_and_final_full_hash_contract <- function() {
+  fixture_scope <- new.env()
+  sys.source("tests/fixtures/terminal.R", envir = fixture_scope)
+  on.exit(fixture_scope$registry$operations$fixture_terminal <- NULL, add = TRUE)
   f <- .engine_recipient_file_fixture()
   expected <- .engine_recipient_file_fingerprint(f$root)
   spy <- .engine_recipient_file_spy(); on.exit(spy$close(), add = TRUE, after = FALSE)
@@ -93,6 +96,9 @@ test_engine_recipient_file_initial_and_final_full_hash_contract <- function() {
 }
 
 test_engine_recipient_file_independent_claim_and_mutation_contract <- function() {
+  fixture_scope <- new.env()
+  sys.source("tests/fixtures/terminal.R", envir = fixture_scope)
+  on.exit(fixture_scope$registry$operations$fixture_terminal <- NULL, add = TRUE)
   f <- .engine_recipient_file_fixture()
   con <- DBI::dbConnect(RSQLite::SQLite(), f$db)
   on.exit(if (DBI::dbIsValid(con)) DBI::dbDisconnect(con), add = TRUE)
@@ -127,6 +133,9 @@ test_engine_recipient_file_independent_claim_and_mutation_contract <- function()
 }
 
 test_engine_recipient_file_tree_inventory_remains_fresh_contract <- function() {
+  fixture_scope <- new.env()
+  sys.source("tests/fixtures/terminal.R", envir = fixture_scope)
+  on.exit(fixture_scope$registry$operations$fixture_terminal <- NULL, add = TRUE)
   for (mode in c("add", "remove")) {
     f <- .engine_recipient_file_fixture(); changed <- FALSE
     extra <- file.path(f$tree, "new_file.bin")
@@ -146,6 +155,9 @@ test_engine_recipient_file_tree_inventory_remains_fresh_contract <- function() {
 }
 
 test_engine_recipient_file_ledger_cap_and_miss_fallback_contract <- function() {
+  fixture_scope <- new.env()
+  sys.source("tests/fixtures/terminal.R", envir = fixture_scope)
+  on.exit(fixture_scope$registry$operations$fixture_terminal <- NULL, add = TRUE)
   f <- .engine_recipient_file_fixture(220L)
   spy <- .engine_recipient_file_spy(); on.exit(spy$close(), add = TRUE, after = FALSE)
   saw <- FALSE
@@ -163,6 +175,9 @@ test_engine_recipient_file_ledger_cap_and_miss_fallback_contract <- function() {
 }
 
 test_engine_recipient_file_private_plumbing_and_escape_contract <- function() {
+  fixture_scope <- new.env()
+  sys.source("tests/fixtures/terminal.R", envir = fixture_scope)
+  on.exit(fixture_scope$registry$operations$fixture_terminal <- NULL, add = TRUE)
   f <- .engine_recipient_file_fixture()
   calls <- character()
   observe <- function(path) {

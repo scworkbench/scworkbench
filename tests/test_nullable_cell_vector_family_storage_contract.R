@@ -4,7 +4,7 @@
 }
 
 .nullable_family_run <- function(bundle, family) {
-  run <- wb_new_run("slingshot_adopt",
+  run <- wb_new_run("fixture_terminal",
     inputs = list(parents = character(), cell_set = "all"),
     outputs = list(pseudotime = family))
   session <- wb_session_add_run(wb_session_new(), run)
@@ -58,6 +58,9 @@
 }
 
 test_nullable_cell_vector_family_storage_contract <- function() {
+  fixture_scope <- new.env()
+  sys.source("tests/fixtures/terminal.R", envir = fixture_scope)
+  on.exit(fixture_scope$registry$operations$fixture_terminal <- NULL, add = TRUE)
   root <- tempfile("scwb-nullable-family-")
   dir.create(root)
   on.exit(unlink(root, recursive = TRUE, force = TRUE), add = TRUE)
@@ -168,7 +171,7 @@ test_nullable_cell_vector_family_storage_contract <- function() {
   }
   fault <- wb_init_bundle(file.path(root, "publication-fault.bundle"))
   wb_define_cells(fault, cells)
-  fault_run <- wb_new_run("slingshot_adopt",
+  fault_run <- wb_new_run("fixture_terminal",
     inputs = list(parents = character(), cell_set = "all"),
     outputs = list(pseudotime = family, lineage_weights = family))
   fault_session <- wb_session_add_run(wb_session_new(), fault_run)

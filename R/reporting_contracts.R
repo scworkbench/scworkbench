@@ -239,120 +239,69 @@ wb_bundle_overview <- function(bundle, validate = FALSE) {
   )
 }
 
-#' List trajectory model artifacts
-#'
-#' Returns promoted `model_ref` artifacts with trajectory-relevant metadata and,
-#' when requested, lineage/pseudotime coverage derived by loading the model.
+#' List retained model records without deserializing their payloads
 #'
 #' @param bundle Open scworkbench bundle.
-#' @param inspect_payload If `TRUE`, load each model and summarize lineage
-#'   pseudotime coverage. Failures are recorded in `warnings`.
-#' @return Data frame, one row per model_ref artifact.
+#' @return A data frame of model identifiers, engine, spaces and provenance.
 #' @export
-wb_list_trajectory_models <- function(bundle, inspect_payload = TRUE) {
+wb_model_records <- function(bundle) {
   .wb_assert(inherits(bundle, "scworkbench_bundle"), "bundle must be scworkbench_bundle")
   con <- bundle$con
   .wb_assert_observational_schema(
     bundle, c("artifacts", "artifact_model_ref"),
-    action = "trajectory model inspection"
+    action = "model inventory"
   )
 
-  if (!.wb_db_has_table(con, "artifact_model_ref")) {
-    return(.wb_empty_df(c(
-      "artifact_id", "name", "model_type", "engine", "source_op", "cell_set", "input_matrix_id",
-      "source_space_id", "output_space_id", "model_space_id", "in_space_id", "fitted_cell_count", "n_lineages",
-      "lineage_ids", "finite_pseudotime_cells", "pseudotime_min", "pseudotime_max",
-      "root_label", "end_label", "run_id", "snapshot_id", "lineage_status", "warnings"
-    )))
-  }
-
-  rows <- DBI::dbGetQuery(con, "
+  DBI::dbGetQuery(con, "
     SELECT a.artifact_id, a.name, a.type, a.source_op, a.input_space_id, a.input_matrix_id,
            a.cell_set, a.provenance_snapshot_id, a.lineage_status, a.provenance_json,
-           m.engine, m.model_space_id, m.in_space_id, m.model_type, m.model_path
+           m.engine, m.model_space_id, m.in_space_id, m.model_type
     FROM artifacts a
     JOIN artifact_model_ref m ON m.artifact_id = a.artifact_id
     WHERE a.type = 'model_ref'
     ORDER BY a.created_at DESC, a.artifact_id;
   ")
-  if (!nrow(rows)) {
-    return(.wb_empty_df(c(
-      "artifact_id", "name", "model_type", "engine", "source_op", "cell_set", "input_matrix_id",
-      "source_space_id", "output_space_id", "model_space_id", "in_space_id", "fitted_cell_count", "n_lineages",
-      "lineage_ids", "finite_pseudotime_cells", "pseudotime_min", "pseudotime_max",
-      "root_label", "end_label", "run_id", "snapshot_id", "lineage_status", "warnings"
-    )))
-  }
+}
 
-  out <- lapply(seq_len(nrow(rows)), function(i) {
-    r <- rows[i, , drop = FALSE]
-    prov <- .wb_art_parse_provenance_json(r$provenance_json[[1]] %||% "")
-    params <- prov$params %||% list()
-    exec <- prov$inputs$execution_inputs %||% list()
-    fitted_cell_count <- suppressWarnings(as.integer(
-      params$cells_fit %||% params$n_cells_fit %||% exec$effective_n %||% NA_integer_
-    ))
-    n_lineages <- suppressWarnings(as.integer(params$n_lineages %||% NA_integer_))
-    lineage_ids <- NA_character_
-    finite_cells <- NA_integer_
-    pt_min <- NA_real_
-    pt_max <- NA_real_
-    warnings <- character(0)
+#' Resolve a retained sibling output of a producing run
+#'
+#' @param bundle Open scworkbench bundle.
+#' @param artifact_id Retained artifact identifier.
+#' @param output_name Exact output slot on the same run and snapshot.
+#' @return An artifact identifier, or NULL if the output was not retained.
+#' @export
+wb_art_sibling <- function(bundle, artifact_id, output_name) {
+  .wb_assert(is.character(output_name) && length(output_name) == 1L &&
+    !is.na(output_name) && nzchar(output_name), "Supply one output name.")
+  aid <- as.character(artifact_id %||% "")[1]
+  if (!nzchar(aid) || !.wb_table_exists(bundle$con, "prov_run_outputs")) return(NULL)
 
-    if (isTRUE(inspect_payload)) {
-      loaded <- tryCatch(wb_art_load(bundle, as.character(r$artifact_id[[1]]), expected_kind = "model_ref"), error = function(e) e)
-      if (inherits(loaded, "error")) {
-        warnings <- c(warnings, conditionMessage(loaded))
-      } else {
-        lin <- tryCatch(.wb_reporting_trajectory_lineages(model = loaded, lineage = NULL, cells = NULL), error = function(e) e)
-        if (inherits(lin, "error")) {
-          warnings <- c(warnings, conditionMessage(lin))
-        } else {
-          lineage_ids <- .wb_collapse_chr(names(lin))
-          n_lineages <- length(lin)
-          finite_by_lin <- vapply(lin, function(d) sum(is.finite(suppressWarnings(as.numeric(d$pseudotime)))), integer(1))
-          finite_cells <- as.integer(sum(finite_by_lin))
-          pts <- unlist(lapply(lin, function(d) suppressWarnings(as.numeric(d$pseudotime))), use.names = FALSE)
-          pts <- pts[is.finite(pts)]
-          if (length(pts)) {
-            pt_min <- min(pts)
-            pt_max <- max(pts)
-          }
-        }
-      }
-    }
+  rows <- DBI::dbGetQuery(
+    bundle$con,
+    "SELECT snapshot_id, run_id
+     FROM prov_run_outputs
+     WHERE artifact_id = ?
+     ORDER BY snapshot_id DESC, run_id DESC
+     LIMIT 1;",
+    params = list(aid)
+  )
+  if (!nrow(rows)) return(NULL)
 
-    data.frame(
-      artifact_id = as.character(r$artifact_id[[1]]),
-      name = as.character(r$name[[1]] %||% NA_character_),
-      model_type = as.character(r$model_type[[1]] %||% NA_character_),
-      engine = as.character(r$engine[[1]] %||% NA_character_),
-      source_op = as.character(r$source_op[[1]] %||% NA_character_),
-      cell_set = as.character(r$cell_set[[1]] %||% NA_character_),
-      input_matrix_id = as.character(r$input_matrix_id[[1]] %||% NA_character_),
-      source_space_id = as.character(r$in_space_id[[1]] %||% NA_character_),
-      output_space_id = as.character(r$model_space_id[[1]] %||% NA_character_),
-      model_space_id = as.character(r$model_space_id[[1]] %||% NA_character_),
-      in_space_id = as.character(r$in_space_id[[1]] %||% NA_character_),
-      fitted_cell_count = fitted_cell_count,
-      n_lineages = n_lineages,
-      lineage_ids = lineage_ids,
-      finite_pseudotime_cells = finite_cells,
-      pseudotime_min = pt_min,
-      pseudotime_max = pt_max,
-      root_label = as.character(params$start_label %||% params$root_label %||% NA_character_)[1],
-      end_label = as.character(params$end_label %||% NA_character_)[1],
-      run_id = as.character(prov$run_id %||% NA_character_)[1],
-      snapshot_id = as.character(r$provenance_snapshot_id[[1]] %||% NA_character_),
-      lineage_status = as.character(r$lineage_status[[1]] %||% NA_character_),
-      warnings = .wb_collapse_chr(warnings),
-      stringsAsFactors = FALSE
-    )
-  })
-
-  out <- do.call(rbind, out)
-  rownames(out) <- NULL
-  out
+  sib <- DBI::dbGetQuery(
+    bundle$con,
+    "SELECT artifact_id
+     FROM prov_run_outputs
+     WHERE snapshot_id = ?
+       AND run_id = ?
+       AND output_name = ?
+       AND artifact_id IS NOT NULL
+       AND artifact_id <> ''
+     LIMIT 1;",
+    params = list(as.character(rows$snapshot_id[1]), as.character(rows$run_id[1]), output_name)
+  )
+  if (!nrow(sib)) return(NULL)
+  out <- as.character(sib$artifact_id[1])
+  if (nzchar(out)) out else NULL
 }
 
 #' Flatten persisted provenance run history

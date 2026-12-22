@@ -1,5 +1,8 @@
 # New snapshot rows must not be mistaken for prior published occurrences.
 test_atomic_attach_spill_rollback_retry_contract <- function() {
+  fixture_scope <- new.env()
+  sys.source("tests/fixtures/terminal.R", envir = fixture_scope)
+  on.exit(fixture_scope$registry$operations$fixture_terminal <- NULL, add = TRUE)
   ns <- asNamespace("scworkbench")
   for (spill in c(FALSE, TRUE)) {
     root <- tempfile("atomic-attach-spill-")
@@ -56,11 +59,14 @@ test_atomic_attach_spill_rollback_retry_contract <- function() {
 # A new snapshot of an actually published run still uses its authenticated
 # prior outputs, including multiple output slots, rather than in-memory claims.
 test_snapshot_preexisting_published_outputs_contract <- function() {
+  fixture_scope <- new.env()
+  sys.source("tests/fixtures/terminal.R", envir = fixture_scope)
+  on.exit(fixture_scope$registry$operations$fixture_terminal <- NULL, add = TRUE)
   b <- wb_init_bundle(tempfile("snapshot-prior-"))
   on.exit({ try(wb_close_bundle(b), silent = TRUE); unlink(b$dir, recursive = TRUE) }, add = TRUE)
   cells <- paste0("cell", 1:12); wb_define_cells(b, cells)
   prim <- wb_prim_cell_vector_family(rep("lineage", 12), cells, as.double(1:12))
-  run <- wb_new_run("slingshot_adopt", inputs = list(parents = character(), cell_set = "all"),
+  run <- wb_new_run("fixture_terminal", inputs = list(parents = character(), cell_set = "all"),
     outputs = list(pseudotime = prim, lineage_weights = prim))
   session <- wb_session_add_run(wb_session_new(), run)
   promoted <- wb_session_promote_current(b, session, outputs = names(run$outputs))

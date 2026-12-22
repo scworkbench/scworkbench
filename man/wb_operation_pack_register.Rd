@@ -4,7 +4,7 @@
 \alias{wb_operation_pack_register}
 \title{Register an R Operation-Pack Definition}
 \usage{
-wb_operation_pack_register(manifest, operations)
+wb_operation_pack_register(manifest, operations, plot_notes = NULL)
 }
 \arguments{
 \item{manifest}{Path to the installed canonical \code{operation-pack.json}.}
@@ -13,6 +13,10 @@ wb_operation_pack_register(manifest, operations)
 the fully qualified operation names declared by the manifest. Every runner
 has formals \verb{readers, writers, params, context}, consumes issued readers,
 and publishes every declared output through issued writers.}
+
+\item{plot_notes}{Optional display guidance keyed by existing plot type.
+Each record supplies title, description, use_when and compatible_refs as
+character vectors. Only a unique active provider supplies guidance.}
 }
 \value{
 A validated \code{wb_operation_pack_registration} object.

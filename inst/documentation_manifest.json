@@ -1003,6 +1003,17 @@
       "installed_relative_path": null
     },
     {
+      "path": "man/wb_external_import.Rd",
+      "class": "public_canonical",
+      "audience": "public",
+      "status": "current",
+      "canonical_source": "man/wb_external_import.Rd",
+      "generator": null,
+      "source_tarball": true,
+      "installed_package": false,
+      "installed_relative_path": null
+    },
+    {
       "path": "man/wb_feature_set_register.Rd",
       "class": "public_canonical",
       "audience": "public",
@@ -2093,6 +2104,17 @@
     },
     {
       "path": "man/wb_art_load.Rd",
+      "class": "generated_public_reference",
+      "audience": "public",
+      "status": "generated",
+      "canonical_source": "R/ roxygen comments",
+      "generator": "devtools::document()",
+      "source_tarball": true,
+      "installed_package": false,
+      "installed_relative_path": null
+    },
+    {
+      "path": "man/wb_art_sibling.Rd",
       "class": "generated_public_reference",
       "audience": "public",
       "status": "generated",
@@ -3412,17 +3434,6 @@
       "installed_relative_path": null
     },
     {
-      "path": "man/wb_list_trajectory_models.Rd",
-      "class": "generated_public_reference",
-      "audience": "public",
-      "status": "generated",
-      "canonical_source": "R/ roxygen comments",
-      "generator": "devtools::document()",
-      "source_tarball": true,
-      "installed_package": false,
-      "installed_relative_path": null
-    },
-    {
       "path": "man/wb_list_vector_sources.Rd",
       "class": "generated_public_reference",
       "audience": "public",
@@ -3622,6 +3633,17 @@
     },
     {
       "path": "man/wb_migrate_bundle.Rd",
+      "class": "generated_public_reference",
+      "audience": "public",
+      "status": "generated",
+      "canonical_source": "R/ roxygen comments",
+      "generator": "devtools::document()",
+      "source_tarball": true,
+      "installed_package": false,
+      "installed_relative_path": null
+    },
+    {
+      "path": "man/wb_model_records.Rd",
       "class": "generated_public_reference",
       "audience": "public",
       "status": "generated",
@@ -3908,17 +3930,6 @@
     },
     {
       "path": "man/wb_op_metadata_cell_vector.Rd",
-      "class": "generated_public_reference",
-      "audience": "public",
-      "status": "generated",
-      "canonical_source": "R/ roxygen comments",
-      "generator": "devtools::document()",
-      "source_tarball": true,
-      "installed_package": false,
-      "installed_relative_path": null
-    },
-    {
-      "path": "man/wb_op_slingshot_adopt.Rd",
       "class": "generated_public_reference",
       "audience": "public",
       "status": "generated",
@@ -5359,17 +5370,6 @@
       "installed_relative_path": null
     },
     {
-      "path": "man/wb_slingshot_adoption_model.Rd",
-      "class": "generated_public_reference",
-      "audience": "public",
-      "status": "generated",
-      "canonical_source": "R/ roxygen comments",
-      "generator": "devtools::document()",
-      "source_tarball": true,
-      "installed_package": false,
-      "installed_relative_path": null
-    },
-    {
       "path": "man/wb_source_input.Rd",
       "class": "generated_public_reference",
       "audience": "public",
@@ -5558,17 +5558,6 @@
     },
     {
       "path": "man/wb_trajectory_keys.Rd",
-      "class": "generated_public_reference",
-      "audience": "public",
-      "status": "generated",
-      "canonical_source": "R/ roxygen comments",
-      "generator": "devtools::document()",
-      "source_tarball": true,
-      "installed_package": false,
-      "installed_relative_path": null
-    },
-    {
-      "path": "man/wb_trajectory_lineage_weights.Rd",
       "class": "generated_public_reference",
       "audience": "public",
       "status": "generated",

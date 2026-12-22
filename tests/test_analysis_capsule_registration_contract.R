@@ -12,7 +12,7 @@
   source_identity <- list(schema="scworkbench.source_identity.v2",inputs=list(list(scope="public_file",source_id="fixture_counts",path="fixture_counts.mtx.gz",uri="https://example.invalid/fixture",accession="fixture",role="counts",format="mtx",sha256=paste(rep("a",64),collapse=""),bundled=FALSE)))
   scworkbench:::.wb_ingest_report_artifact(b,"core","atomic",list(n_cells=length(cells)),list(),list(),created_by="capsule-test",source="capsule-test",matrix_ids="counts",source_identity=source_identity)
   model <- wb_prim_model_ref("pca","pca",engine="test"); model$model_type <- "test"; model$model_obj <- list(version=1L)
-  run <- wb_new_run("slingshot_adopt",inputs=list(cell_set="all"),outputs=list(model=model))
+  run <- wb_new_run("fixture_terminal",inputs=list(cell_set="all"),outputs=list(model=model))
   promoted <- wb_promote_analysis(b,setNames(list(run),run$run_id),run$run_id,name_prefix="capsule fixture",fail_fast=TRUE)
   artifact_id <- promoted$promoted$artifact_id[[1L]]
   vector_run <- wb_session_run_op(wb_session_new(),b,"metadata_cell_vector",inputs=list(source_column="capsule_group",vector_name="capsule_group",value_type="categorical",missing_policy="error",cell_set="all",min_cells=1L))
@@ -38,6 +38,9 @@
 }
 
 test_analysis_capsule_registration_contract <- function() {
+  fixture_scope <- new.env()
+  sys.source("tests/fixtures/terminal.R", envir = fixture_scope)
+  on.exit(fixture_scope$registry$operations$fixture_terminal <- NULL, add = TRUE)
   required<-c("BPCells","Matrix","rhdf5");missing<-required[!vapply(required,requireNamespace,logical(1),quietly=TRUE)];if(length(missing))return(contract_test_skip(paste("Missing runtime dependencies:",paste(missing,collapse=", "))))
   f<-.capsule_fixture();on.exit({try(wb_close_bundle(f$bundle),silent=TRUE);unlink(f$root,recursive=TRUE,force=TRUE)},add=TRUE)
   before_seed<-if(exists(".Random.seed",.GlobalEnv,inherits=FALSE))get(".Random.seed",.GlobalEnv) else NULL

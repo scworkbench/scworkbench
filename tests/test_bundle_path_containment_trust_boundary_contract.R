@@ -1,4 +1,7 @@
 test_bundle_path_containment_trust_boundary_contract <- function() {
+  fixture_scope <- new.env()
+  sys.source("tests/fixtures/terminal.R", envir = fixture_scope)
+  on.exit(fixture_scope$registry$operations$fixture_terminal <- NULL, add = TRUE)
   root <- tempfile("scwb_path_boundary_")
   dir.create(root, recursive=TRUE)
   on.exit(unlink(root, recursive=TRUE, force=TRUE), add=TRUE)
@@ -11,7 +14,7 @@ test_bundle_path_containment_trust_boundary_contract <- function() {
   prim$model_type <- "monocle3"
   prim$model_obj <- list(contract="contained-model", cells=cells)
   run <- wb_new_run(
-    op_name="slingshot_adopt",
+    op_name="fixture_terminal",
     inputs=list(cell_set="core", user_inputs=list(fit_space=wb_prim_space("fit_space")),
                 execution_inputs=list(resolved=list(fit_space=wb_prim_space("fit_space")))),
     params=list(), outputs=list(model=prim)

@@ -25,6 +25,7 @@
   f
 }
 
+#' @export
 wb_external_adapters <- function(packages) {
   result <- list()
   for (pack in .wb_operation_pack_registry$packs) {
@@ -178,11 +179,13 @@ wb_external_adapters <- function(packages) {
   cap
 }
 
+#' @export
 wb_external_plan <- function(bundle, source_ref, capture = NULL, adapters = list()) {
   cap <- .wb_external_resolve(bundle, source_ref, capture)
   .wb_external_plan(cap$view, .wb_external_spaces(bundle, source_ref), adapters, source_ref$source_type, source_ref$source_id)
 }
 
+#' @export
 wb_external_import <- function(bundle, capture, source_type, base, adapters = list(), auto = TRUE) {
   .wb_assert(is.character(source_type) && length(source_type) == 1L &&
     grepl("^[A-Za-z][A-Za-z0-9_.-]*$", source_type), "Invalid capture source type.")
@@ -248,6 +251,7 @@ wb_external_import <- function(bundle, capture, source_type, base, adapters = li
   request
 }
 
+#' @export
 wb_external_receipts <- function(bundle) {
   if (!.wb_table_exists(bundle$con, "prov_external_adoptions")) return(list())
   lapply(DBI::dbGetQuery(bundle$con, "SELECT receipt FROM prov_external_adoptions ORDER BY rowid")$receipt,
@@ -345,10 +349,12 @@ wb_external_receipts <- function(bundle) {
   list(status = "adopted", adopted = 1L, receipt = prior()[[1L]])
 }
 
+#' @export
 wb_external_adopt <- function(bundle, source_ref, selection, capture = NULL, adapters = list()) {
   .wb_external_run(bundle, source_ref, selection, capture, adapters)
 }
 
+#' @export
 wb_external_replay <- function(bundle, receipt, capture = NULL, adapters = list()) {
   if (is.null(adapters[[receipt$op]])) return(list(status = "unavailable", message = "Adapter unavailable."))
   tryCatch(.wb_external_run(bundle, receipt$source_ref, receipt$selection, capture, adapters, receipt),
