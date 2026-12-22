@@ -510,6 +510,8 @@ wb_target_execute_plan <- function(plan, execution_bundle_dir) {
   }
   output_heads <- names(selected_by_run)
   selected_outputs <- unique(unlist(selected_by_run, use.names = FALSE))
+  # Replay publishes from its own private stage, just like ordinary promotion.
+  attr(bundle, "session_writer") <- .wb_reservation_stage(session$staging_bundle, bundle)
   promotion <- .wb_with_bundle_writer_lock(
     bundle, operation = "atomic target reproduction promotion", code = {
       .wb_promote_analysis_locked(

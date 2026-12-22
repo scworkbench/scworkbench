@@ -220,6 +220,7 @@
   session$staging_bundle <- stage_bundle
   session$staging_source_dir <- stage_bundle$staging_source_dir
   stage_bundle$con@ref$wb_stage_reservation <- owner
+  stage_bundle$con@ref$wb_stage_ephemeral <- is.null(session$durable)
   bound <- TRUE
   stage_ready <- TRUE
   list(session = session, bundle = stage_bundle)

@@ -289,7 +289,15 @@ wb_promote_analysis <- function(bundle,
                                 selected_by_run = NULL,
                                 staging_bundle = NULL) {
   .wb_assert_bundle_writable(bundle, "promotion")
-  .wb_with_bundle_writer_lock(bundle, operation = "analysis promotion", code = {
+  owner <- NULL
+  # Direct DAG publication can consume an explicitly supplied, live private
+  # stage. Durable sessions must pass through checkpoint validation first.
+  if (is.null(attr(bundle, "session_writer")) && !is.null(staging_bundle) &&
+      isTRUE(staging_bundle$con@ref$wb_stage_ephemeral)) {
+    owner <- .wb_reservation_stage(staging_bundle, bundle)
+    attr(bundle, "session_writer") <- owner
+  }
+  promoted <- .wb_with_bundle_writer_lock(bundle, operation = "analysis promotion", code = {
     .wb_promote_analysis_locked(
       bundle = bundle, runs = runs, head_run_id = head_run_id,
       name_prefix = name_prefix, description = description, created_by = created_by,
@@ -297,6 +305,8 @@ wb_promote_analysis <- function(bundle,
       selected_by_run = selected_by_run, staging_bundle = staging_bundle
     )
   })
+  if (!is.null(owner)) .wb_reservation_release(owner)
+  promoted
 }
 
 .wb_promote_analysis_locked <- function(bundle,
