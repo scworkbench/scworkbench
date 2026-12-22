@@ -189,6 +189,13 @@
     .wb_session_validate_ownership(session)
   }
   .wb_session_assert_current_generation(session, allow_unbound = allow_unbound)
+  # An inspection handle may share the same generation as a live writer.
+  # Check under the workspace lock before allowing cleanup or finalization.
+  if (identical(session$durable$state, "active") && !is.null(session$staging_bundle)) {
+    path <- session$durable$source_identity$bundle_dir
+    if (!.wb_reservation_valid(session$staging_bundle$con@ref$wb_stage_reservation, path))
+      .wb_reservation_available(path)
+  }
   invisible(TRUE)
 }
 
@@ -403,27 +410,6 @@
   .wb_session_validate_payloads(session, run_ids = selected, .outputs = outputs)
 }
 
-# Advisory only. Inspect live markers in this workspace root without reading
-# staged databases or loading another session's serialized R objects.
-.wb_session_warn_overlap <- function(root, source, current = NULL) {
-  dirs <- list.dirs(root, full.names = TRUE, recursive = FALSE)
-  dirs <- setdiff(dirs, current)
-  dirs <- dirs[file.exists(file.path(dirs, "OPERATION.json"))]
-  for (dir in dirs) {
-    peer <- .wb_session_inspect(dir, source = source)
-    if (!identical(peer$state, "running")) next
-    warning(warningCondition(paste0(
-      peer$op_name, " is running in session ", peer$session_id, " on this bundle. ",
-      if (is.null(current)) "Retain the running session before starting another analysis. " else
-        "Publishing now can prevent the running session from retaining its results. ",
-      "Only the first session to publish against this snapshot can succeed. ",
-      "Run independent steps in one session or start the second after the first publishes."),
-      class = "scwb_concurrent_publication", session_id = peer$session_id,
-      operation = peer$op_name, workspace = dir, call = NULL))
-  }
-  invisible(NULL)
-}
-
 #' Create A Durable, Resumable Analysis Session
 #' @param bundle Writable source bundle.
 #' @param workspace_root Durable workspace parent. Defaults to option
@@ -452,8 +438,10 @@ wb_session_create <- function(bundle, workspace_root = .wb_session_workspace_roo
       )
     }
   }
+  owner <- .wb_reservation_claim(bundle)
+  ready <- FALSE
+  on.exit(if (!ready) .wb_reservation_release(owner), add = TRUE)
   source <- .wb_session_source_identity(bundle)
-  .wb_session_warn_overlap(root, source)
   workspace <- .wb_session_contained_path(root, file.path(root, s$session_id), "workspace")
   dir.create(workspace, recursive = TRUE, showWarnings = FALSE)
   s$staging_dir <- .wb_session_contained_path(root, file.path(workspace, "stage"), "stage")
@@ -463,13 +451,16 @@ wb_session_create <- function(bundle, workspace_root = .wb_session_workspace_roo
                     payload_identities = list(), runtime_attestations = list(session = .wb_prov_runtime_fingerprint("session")),
                     checkpoint_generation = NULL, checkpoint_metadata_sha256 = NULL,
                     created_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%OS6%z"))
-  staged <- try(.wb_session_stage_bundle(bundle, s), silent = TRUE)
+  staged <- try(.wb_session_stage_bundle(bundle, s, owner), silent = TRUE)
   if (inherits(staged, "try-error")) { unlink(workspace, recursive = TRUE, force = TRUE); stop(staged) }
   s <- staged$session
+  on.exit(if (!ready) wb_close_bundle(s$staging_bundle), add = TRUE)
   # Snapshot acquisition and identity observation use the same writer lock;
   # bind to coherent committed state without republishing the source manifest.
   .wb_session_validate_source(s, bundle)
-  .wb_session_checkpoint(s, "active")
+  s <- .wb_session_checkpoint(s, "active")
+  ready <- TRUE
+  s
 }
 
 #' List Durable Session Workspaces
@@ -799,7 +790,14 @@ wb_session_resume <- function(bundle, workspace) {
 #' @return Checkpointed finalized session. An already finalized or promoted
 #'   handle is returned unchanged (an idempotent no-op).
 #' @export
-wb_session_finalize <- function(session) { .wb_assert(wb_is_session(session), "session must be wb_session"); if (as.character(session$durable$state %||% "") %in% c("finalized", "promoted")) return(session); .wb_session_checkpoint(session, "finalized") }
+wb_session_finalize <- function(session) {
+  .wb_assert(wb_is_session(session), "session must be wb_session")
+  if (as.character(session$durable$state %||% "") %in% c("finalized", "promoted")) return(session)
+  session <- .wb_session_checkpoint(session, "finalized")
+  if (!is.null(session$staging_bundle))
+    .wb_reservation_release(session$staging_bundle$con@ref$wb_stage_reservation)
+  session
+}
 
 #' Clean Durable Session Checkpoint Retention
 #'

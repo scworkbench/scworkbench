@@ -176,6 +176,8 @@
   }
   if ("assembly" %in% allowed && .wb_is_assembly_connection(con)) {
     assembly_dir <- .wb_assembly_connection_dir(con)
+    if (!is.null(assembly_dir) && identical(Sys.info()[["sysname"]], "Linux"))
+      .wb_reservation_available(assembly_dir)
     .wb_assert(!is.null(assembly_dir) && .wb_writer_lock_held(assembly_dir),
                paste0(action, " requires the active assembly writer lock."))
     return(invisible("assembly"))

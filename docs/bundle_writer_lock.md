@@ -63,6 +63,32 @@ the bundle connection is already inside a SQLite transaction is rejected. This
 means no writer waits for a filesystem lock while holding SQLite transactional
 resources.
 
+## Session writer reservation
+
+The active computational session reserves the source separately. Creating
+or resuming a durable session and staging an in-memory operation require
+Linux open-file-description (OFD) locking on the source directory. Verify
+cross-node visibility on a shared filesystem before deploying multi-host
+workers. This is coordination among cooperating core writers. Direct SQL,
+file changes and older binaries bypass this protocol.
+
+The existing writer lock serializes the reservation check and claim. A
+kernel read lock on byte 1 then marks the source as reserved. A conflicting
+lock probe on an independently opened descriptor detects it even in the same
+R process. The reader guard uses byte 0. Unrelated mutations report
+`SESSION_WRITER_RESERVED`. The owning session publishes under the ordinary
+exclusive lock with its live capability, while local readers remain supported
+during private analysis. A clean writable open can inspect the committed
+state while reserved but cannot repair residue or perform migrations.
+
+Close the staging view to pause a durable session. Closing the source,
+finalization, discard and successful promotion also release the reservation.
+A failed durable calculation or publication can leave a recoverable paused
+workspace. Resume checks the saved source identity and checkpoint generation
+before continuing. Shutdown releases kernel reservations when the last
+descriptor closes. An interrupted short writer lock still needs the ordinary
+explicit stale-lock recovery procedure.
+
 ## Readers
 
 An existing reader connection may continue reading committed SQLite state

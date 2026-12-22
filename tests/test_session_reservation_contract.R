@@ -1,0 +1,55 @@
+test_session_reservation_contract <- function() {
+  root <- tempfile("reserve-")
+  dir.create(root)
+  on.exit(unlink(root, recursive = TRUE))
+  source <- file.path(root, "b")
+  stages <- file.path(root, "work")
+  b <- wb_init_bundle(source)
+  cells <- paste0("c", 1:4)
+  wb_define_cells(b, cells, metadata = data.frame(cell_id = cells, tag = rep(c("x","y"), 2)))
+  busy <- function(expr) {
+    err <- tryCatch(force(expr), error = identity)
+    stopifnot(inherits(err, "error"), grepl("SESSION_WRITER_RESERVED", conditionMessage(err)))
+  }
+  s <- wb_session_create(b, stages)
+  busy(wb_session_create(b, stages))
+  busy(wb_refresh_manifest(b))
+  wb_session_discard(s)
+  wb_close_bundle(b)
+  b <- wb_open_bundle(source)
+  peer <- wb_open_bundle(source)
+  s <- wb_session_create(b, stages)
+  busy(wb_session_create(peer, stages))
+  busy(wb_refresh_manifest(peer))
+  busy(wb_session_resume(peer, s$durable$workspace))
+  inspection <- wb_session_open(s$durable$workspace)
+  busy(wb_session_finalize(inspection))
+  busy(wb_session_discard(inspection))
+  wb_close_bundle(wb_session_view(inspection))
+  reader <- wb_open_bundle(source, read_only = TRUE, immutable = FALSE)
+  wb_close_bundle(reader)
+  child <- file.path(root, "probe.R")
+  writeLines(c("library(scworkbench)", "args <- commandArgs(TRUE)",
+               "b <- wb_open_bundle(args[1])",
+               "s <- wb_session_create(b,args[2])",
+               "cat(s$durable$workspace, file=args[3])",
+               "tools::pskill(Sys.getpid(),9L)"), child)
+  mark <- file.path(root,"marker")
+  probe <- function() suppressWarnings(system2(file.path(R.home("bin"), "Rscript"),
+    shQuote(c(child, source, stages, mark)), stdout = TRUE, stderr = TRUE))
+  stopifnot(any(grepl("SESSION_WRITER_RESERVED", probe())), !file.exists(mark))
+  wb_close_bundle(wb_session_view(s))
+  probe()
+  stopifnot(file.exists(mark))
+  recovered <- wb_session_resume(peer, readLines(mark, warn = FALSE))
+  wb_session_discard(recovered)
+  again <- wb_session_resume(b, s$durable$workspace)
+  sealed <- wb_session_finalize(again)
+  fresh <- wb_session_create(peer, stages)
+  wb_close_bundle(wb_session_view(sealed))
+  busy(wb_session_create(b, stages))
+  wb_session_discard(fresh)
+  wb_close_bundle(peer)
+  wb_close_bundle(b)
+  TRUE
+}

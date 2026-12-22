@@ -21,17 +21,21 @@ test_durable_session_generation_recovery_contract <- function() {
     stopifnot(inherits(failed, "try-error"), identical(readLines(file.path(s$durable$workspace, "CURRENT.json"), warn = FALSE), old_pointer))
     recovered <- wb_session_resume(b, s$durable$workspace)
     stopifnot(identical(names(recovered$runs), old_run))
+    wb_close_bundle(wb_session_view(recovered))
   }
   options(scworkbench.durable_session_fault_hook = old_hook)
   two <- run_vector(wb_session_resume(b, s$durable$workspace), "two", "score")
+  wb_close_bundle(wb_session_view(two$session))
   resumed <- wb_session_resume(b, s$durable$workspace)
   stopifnot(identical(names(resumed$runs), c(old_run, two$run$run_id)))
   # A pointer publication is the commit point.  The injected error is returned
   # to the caller, but a stale pre-publication handle can never retry over it.
+  wb_close_bundle(wb_session_view(resumed))
   pre_publication <- wb_session_resume(b, s$durable$workspace)
   options(scworkbench.durable_session_fault_hook = function(where) if (identical(where, "after_generation_publication")) stop("injected post-publication error"))
   post <- try(.wb_session_checkpoint(pre_publication, "active"), silent = TRUE)
   stopifnot(inherits(post, "try-error"), grepl("post-publication", as.character(post), fixed = TRUE))
+  wb_close_bundle(wb_session_view(pre_publication))
   committed_after_error <- wb_session_resume(b, s$durable$workspace)
   stopifnot(identical(names(committed_after_error$runs), names(pre_publication$runs)))
   stale <- try(run_vector(pre_publication, "must_not_overwrite", "score"), silent = TRUE)
@@ -53,6 +57,7 @@ test_durable_session_generation_recovery_contract <- function() {
   stopifnot(unknown$state == "unknown", unknown$owner_status == "unknown",
             unknown$timed_out, dir.exists(lock_path), nrow(wb_session_status(root)) == 1L)
   unlink(lock_path, recursive = TRUE)
+  wb_close_bundle(wb_session_view(committed_after_error))
   recovered_marker <- wb_session_resume(b, s$durable$workspace)
   stopifnot(identical(names(recovered_marker$runs), names(committed_after_error$runs)))
   cleared <- run_vector(recovered_marker, "marker_cleared", "score")
@@ -70,6 +75,7 @@ test_durable_session_generation_recovery_contract <- function() {
   stopifnot(inherits(bad_meta, "try-error"), grepl("DURABLE_SESSION_CORRUPT", as.character(bad_meta), fixed = TRUE))
   writeBin(original_meta, meta_path)
   # Re-publish a good generation instead of mutating the current one.
+  wb_close_bundle(wb_session_view(cleared$session))
   resumed <- wb_session_resume(b, s$durable$workspace)
   resumed <- .wb_session_checkpoint(resumed, "active")
   ptr <- .wb_session_pointer(s$durable$workspace)
@@ -87,6 +93,7 @@ test_durable_session_generation_recovery_contract <- function() {
   writeBin(original_rds, rds_path)
   listed <- wb_session_list(root)
   stopifnot(identical(as.character(listed$state[listed$session_id == "generation_case"]), "active"))
+  wb_close_bundle(wb_session_view(resumed))
   recovered <- wb_session_resume(b, s$durable$workspace)
   wb_session_cleanup(recovered)
   stopifnot(!dir.exists(partial), dir.exists(file.path(recovered$durable$workspace, "stage")))

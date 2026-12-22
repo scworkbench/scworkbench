@@ -152,13 +152,18 @@
   opened
 }
 
-.wb_session_stage_bundle <- function(bundle, session) {
+.wb_session_stage_bundle <- function(bundle, session, owner = NULL) {
   .wb_assert(wb_is_session(session), "session must be wb_session")
 
   if (!is.null(session$staging_bundle) && inherits(session$staging_bundle, "scworkbench_bundle")) {
     if(!is.null(bundle$con) && !is.null(bundle$con@ref$wb_graph_policy)) session$staging_bundle$con@ref$wb_graph_session_copy_bytes <-
       .wb_session_graph_copy_bytes(session$staging_bundle,bundle$con@ref$wb_graph_policy)
     return(list(session = session, bundle = session$staging_bundle))
+  }
+  bound <- FALSE
+  if (!is.null(bundle) && is.null(owner)) {
+    owner <- .wb_reservation_claim(bundle)
+    on.exit(if (!bound) .wb_reservation_release(owner), add = TRUE)
   }
   persisted_stage <- as.character(session$staging_dir %||% "")[1]
   if (nzchar(persisted_stage) && file.exists(file.path(persisted_stage, "manifest.json"))) {
@@ -167,6 +172,8 @@
       .wb_session_graph_copy_bytes(stage_bundle,bundle$con@ref$wb_graph_policy)
     stage_bundle$staging_source_dir <- as.character(session$staging_source_dir %||% "")[1]
     stage_bundle$staging_source_bundle <- bundle
+    stage_bundle$con@ref$wb_stage_reservation <- owner
+    bound <- TRUE
     session$staging_bundle <- stage_bundle
     return(list(session = session, bundle = stage_bundle))
   }
@@ -188,7 +195,7 @@
 
   # Capture a coherent source snapshot under the committed bundle's lock. The
   # lock is released before the operation runs; later computation touches only
-  # this private overlay and remains concurrent with committed writers.
+  # this private overlay while the separate reservation excludes writers.
   # Snapshotting is not a committed mutation. Own the same exclusive lock,
   # but do not use the mutation publisher: otherwise even a failed private
   # invocation durably rewrites the source manifest's publication timestamp.
@@ -248,6 +255,8 @@
   session$staging_dir <- stage_dir
   session$staging_bundle <- stage_bundle
   session$staging_source_dir <- stage_bundle$staging_source_dir
+  stage_bundle$con@ref$wb_stage_reservation <- owner
+  bound <- TRUE
   stage_ready <- TRUE
   list(session = session, bundle = stage_bundle)
 }

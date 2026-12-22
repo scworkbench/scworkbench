@@ -21,7 +21,7 @@ static void release_owner(SEXP ptr) {
 }
 #endif
 
-SEXP scwb_operation_owner(SEXP path, SEXP hold) {
+static SEXP directory_guard(SEXP path, SEXP hold, int offset) {
 #if defined(F_OFD_SETLK) && defined(F_OFD_GETLK)
     if (TYPEOF(path) == EXTPTRSXP) {
         release_owner(path);
@@ -33,6 +33,7 @@ SEXP scwb_operation_owner(SEXP path, SEXP hold) {
     struct flock lock = {0};
     lock.l_whence = SEEK_SET;
     lock.l_len = 1;
+    lock.l_start = offset;
     if (!asLogical(hold)) {
         lock.l_type = F_WRLCK;
         int ok = fcntl(fd, F_OFD_GETLK, &lock);
@@ -55,4 +56,14 @@ SEXP scwb_operation_owner(SEXP path, SEXP hold) {
 #else
     return R_NilValue;
 #endif
+}
+
+SEXP scwb_operation_owner(SEXP path, SEXP hold) {
+    return directory_guard(path, hold, 0);
+}
+
+/* Byte 1 is independent of the local reader guard. The existing bundle
+ * writer protocol serializes probe and acquisition of a reservation. */
+SEXP scwb_session_guard(SEXP path, SEXP hold) {
+    return directory_guard(path, hold, 1);
 }

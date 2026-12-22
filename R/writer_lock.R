@@ -421,6 +421,9 @@ wb_bundle_writer_lock_info <- function(bundle_or_dir, stale_after_seconds = 3600
       # admitted themselves against its immutable access declaration.
       .wb_assert(!isTRUE(entry$observe_source) || isTRUE(observe_source),
                  "Cannot publish during a session source observation.")
+      if (!observe_source && identical(Sys.info()[["sysname"]], "Linux") &&
+          dir.exists(key) && identical(entry$operations, "bundle initialization"))
+        .wb_reservation_check_writer(bundle_handle, key)
       entry$depth <- as.integer(entry$depth) + 1L
       entry$operations <- c(entry$operations, as.character(operation)[1])
       assign(key, entry, envir = .wb_writer_lock_state$held)
@@ -484,6 +487,7 @@ wb_bundle_writer_lock_info <- function(bundle_or_dir, stale_after_seconds = 3600
       if (!isTRUE(observe_source) && dir.exists(target) && identical(Sys.info()[["sysname"]], "Linux")) {
         admitted <- FALSE
         tryCatch({
+          .wb_reservation_check_writer(bundle_handle, key)
           repeat {
             reading <- .Call(C_scwb_operation_owner, target, FALSE)
             if (is.null(reading))

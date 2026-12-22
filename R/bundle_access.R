@@ -148,8 +148,15 @@ wb_open_bundle <- function(bundle_dir, validate = FALSE, read_only = FALSE, immu
     # Opening a verified-current bundle is observation, not a forced migration
     # publication. Actual upgrades and real residue recovery retain their owners.
     if (!identical(schema_status$status, "current")) wb_migrate_bundle(bundle)
-    .wb_capsule_recover_residue(bundle)
-    .wb_operation_pack_v2_recover(bundle)
+    if (identical(Sys.info()[["sysname"]], "Linux") &&
+        isTRUE(.Call(C_scwb_session_guard, .wb_writer_lock_target(bundle), FALSE))) {
+      # A clean handle may open while reserved, but must never perform repairs.
+      .wb_capsule_assert_no_residue(bundle, "reserved bundle open")
+      .wb_operation_pack_v2_assert_openable(bundle)
+    } else {
+      .wb_capsule_recover_residue(bundle)
+      .wb_operation_pack_v2_recover(bundle)
+    }
   } else {
     .wb_capsule_assert_no_residue(bundle, "recipient read-only open")
     .wb_operation_pack_v2_assert_openable(bundle)
@@ -179,6 +186,8 @@ wb_open_bundle <- function(bundle_dir, validate = FALSE, read_only = FALSE, immu
 wb_close_bundle <- function(bundle) {
   if (inherits(bundle, "scworkbench_bundle") && !is.null(bundle$con)) {
     con <- bundle$con
+    .wb_reservation_release(con@ref$wb_stage_reservation)
+    .wb_reservation_release(con@ref$wb_source_reservation)
     on.exit(.wb_unregister_assembly_connection(con), add = TRUE)
     publication <- if (.wb_is_assembly_connection(con) && DBI::dbIsValid(con)) {
       try(.wb_refresh_manifest_committed(bundle, reuse_publication = TRUE), silent = TRUE)

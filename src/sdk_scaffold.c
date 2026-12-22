@@ -80,8 +80,10 @@ extern SEXP scwb_graph_json_position(SEXP);
 extern SEXP scwb_graph_json_close(SEXP);
 
 
+extern SEXP scwb_session_guard(SEXP, SEXP);
 extern SEXP scwb_operation_owner(SEXP, SEXP);
 static const R_CallMethodDef sdk_calls[] = {
+    {"scwb_session_guard", (DL_FUNC) &scwb_session_guard, 2},
     {"scwb_operation_owner", (DL_FUNC) &scwb_operation_owner, 2},
     {"scwb_matrix_counts_valid", (DL_FUNC) &scwb_matrix_counts_valid, 1},
     {"scwb_matrix_digest_open", (DL_FUNC) &scwb_matrix_digest_open, 1},

@@ -80,11 +80,8 @@ test_durable_session_subprocess_recovery_contract <- function() {
             identical(wb_session_list(root)$state, "running"),
             wb_session_wait(root, "child_kill", timeout = 0.1, poll = 0.05)$timed_out)
   # The child owns a real operation marker and lock in a different process.
-  peer_warning <- tryCatch(wb_session_create(b, root),
-    scwb_concurrent_publication = identity)
-  stopifnot(inherits(peer_warning, "scwb_concurrent_publication"),
-    identical(peer_warning$session_id, "child_kill"),
-    identical(peer_warning$operation, "metadata_cell_vector"))
+  peer_error <- tryCatch(wb_session_create(b, root), error = identity)
+  stopifnot(inherits(peer_error, "scwb_session_reserved"))
   tools::pskill(as.integer(pid), signal = 9L)
   Sys.sleep(0.5)
   stopped <- wb_session_wait(root, "child_kill", timeout = 3, poll = 0.1)
@@ -108,7 +105,8 @@ test_durable_session_subprocess_recovery_contract <- function() {
   # G; the child publishes G+1; the parent cannot run, checkpoint, cleanup, or
   # discard its stale G handle over the winning branch.
   race <- wb_session_create(b, root, "generation_race")
-  stale_parent <- wb_session_resume(b, race$durable$workspace)
+  wb_close_bundle(wb_session_view(race))
+  stale_parent <- wb_session_open(race$durable$workspace)
   race_flag <- tempfile("scwb_durable_race_ready_")
   race_identity <- tempfile("scwb_durable_race_identity_")
   race_code <- paste0(
@@ -116,6 +114,7 @@ test_durable_session_subprocess_recovery_contract <- function() {
     "b<-wb_open_bundle('", gsub("'", "\\\\'", tmp), "');",
     "s<-wb_session_resume(b,'", gsub("'", "\\\\'", race$durable$workspace), "');",
     "rr<-wb_session_run_op(s,b,'metadata_cell_vector',inputs=list(source_column='group',vector_name='race_winner',value_type='categorical',missing_policy='error',overwrite=TRUE,cell_set='all',min_cells=1L));",
+    "wb_close_bundle(wb_session_view(rr$session));wb_close_bundle(b);",
     "writeLines(rr$run$run_id,'", gsub("'", "\\\\'", race_flag), "')"
   )
   race_pid <- suppressWarnings(as.integer(system(paste(shQuote(file.path(R.home("bin"), "Rscript")), "-e", shQuote(race_code), ">", shQuote(log), "2>&1 & echo $!"), intern = TRUE)))
@@ -131,7 +130,7 @@ test_durable_session_subprocess_recovery_contract <- function() {
   stopifnot(inherits(stale_run, "try-error"), inherits(stale_discard, "try-error"),
             grepl("DURABLE_SESSION_STALE_GENERATION", as.character(stale_run), fixed=TRUE),
             grepl("DURABLE_SESSION_STALE_GENERATION", as.character(stale_discard), fixed=TRUE),
-            identical(wb_session_resume(b, race$durable$workspace)$runs[[1]]$params$vector_name, "race_winner"))
+            identical(wb_session_open(race$durable$workspace)$runs[[1]]$params$vector_name, "race_winner"))
   wb_session_discard(winner)
   TRUE
 }

@@ -4,16 +4,17 @@
 
 ## 1. Is another process working?
 
-Keep independent computations in one session when possible. Otherwise
-finish and retain the first session before starting the next. Two sessions
-can compute against the same snapshot, but publishing one changes the
-snapshot and can make the other impossible to retain. Waiting until both
-computations finish does not fix that conflict.
+One session at a time may write to a bundle. Keep independent calculations
+in the same session. If you see `SESSION_WRITER_RESERVED`, inspect committed
+results with a local read-only client or wait for the other analyst to finish.
+A separate workspace directory does not grant another writer.
 
-Session creation and promotion warn about verified running operations on
-the same snapshot in the same workspace root. The warning is advisory.
-Idle sessions, operations in other workspace roots and unverified owners
-can still conflict. Check the source before planning parallel work.
+Retain completed work before switching analyses. To pause a durable session,
+record its workspace path and call `wb$close()`. Core callers can close
+`wb_session_view(s)` with `wb_close_bundle()`. Resume only if the committed
+source is unchanged. Several checkpoints can be saved, but after one publishes,
+earlier checkpoints can become stale. An active checkpoint on disk does not
+by itself prove that its writer is still running.
 
 For long operations scwbClient 0.2.4 prints the operation, phase and elapsed
 time to standard error every 30 seconds. Graph steps report measured rows or bytes. Retention also

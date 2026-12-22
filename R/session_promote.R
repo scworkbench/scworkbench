@@ -64,10 +64,14 @@ wb_session_promote_current <- function(bundle,
     on.exit(.wb_bundle_writer_lock_release(session_lock), add = TRUE)
     .wb_session_assert_mutation_owner(session)
     .wb_session_validate_checkpoint_state(session)
-    .wb_session_validate_source(session, bundle)
-    .wb_session_warn_overlap(dirname(session$durable$workspace),
-      session$durable$source_identity, session$durable$workspace)
   }
+  owner <- NULL
+  if (!is.null(session$staging_bundle)) {
+    owner <- .wb_reservation_stage(session$staging_bundle, bundle)
+    attr(bundle, "session_writer") <- owner
+    if (!is.null(session$durable)) on.exit(.wb_reservation_release(owner), add = TRUE)
+  }
+  if (!is.null(session$durable)) .wb_session_validate_source(session, bundle)
   .wb_assert(!is.null(session$head_run_id) && nzchar(session$head_run_id),
              "session$head_run_id is NULL/empty. Run at least one op before promoting.")
   .wb_assert(is.list(session$runs) && length(session$runs) > 0,
@@ -175,5 +179,6 @@ wb_session_promote_current <- function(bundle,
     session <- .wb_session_checkpoint(session, "promoted", allow_uncheckpointed_state = TRUE)
     promoted$session <- session
   }
+  if (is.null(session$durable)) .wb_reservation_release(owner)
   promoted
 }

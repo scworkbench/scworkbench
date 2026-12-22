@@ -406,6 +406,13 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
     # before another process published a later checkpoint.
     .wb_session_assert_mutation_owner(session)
     .wb_session_validate_checkpoint_state(session)
+  }
+  if (!is.null(session$staging_bundle))
+    .wb_reservation_stage(session$staging_bundle, bundle)
+  invocation_completed <- FALSE
+  on.exit(if (!invocation_completed && !is.null(session$durable) && !is.null(session$staging_bundle))
+    .wb_reservation_release(session$staging_bundle$con@ref$wb_stage_reservation), add = TRUE)
+  if (!is.null(session$durable)) {
     .wb_session_validate_source(session, bundle)
     # A read-only wb_session_open() handle, like wb_session_resume(), has no
     # serialized source connection. Bind the verified source before dispatch.
@@ -457,7 +464,6 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
   owns_failed_workspace <- is.null(session$staging_bundle) && is.null(session$durable) &&
     !nzchar(as.character(session$staging_dir %||% "")[1L])
   previous_run_ids <- names(session$runs %||% list())
-  invocation_completed <- FALSE
   on.exit(if (owns_failed_workspace && !invocation_completed) {
     owned <- session
     # A caller may attach retained runs before any execution has allocated a

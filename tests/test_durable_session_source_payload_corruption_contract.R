@@ -50,8 +50,8 @@ test_durable_session_source_payload_corruption_contract <- function() {
   stopifnot(file.exists(model_path) || dir.exists(model_path))
   victim <- if (dir.exists(model_path)) list.files(model_path, recursive = TRUE, full.names = TRUE)[1] else model_path
   writeBin(as.raw(c(0xde, 0xad, 0xbe, 0xef)), victim)
-  bad_resume <- try(wb_session_resume(b, file_case$session$durable$workspace), silent = TRUE)
   bad_promote <- try(wb_session_promote_current(b, file_case$session, outputs = "model"), silent = TRUE)
+  bad_resume <- try(wb_session_resume(b, file_case$session$durable$workspace), silent = TRUE)
   if (!inherits(bad_resume, "try-error")) stop("File-backed staged model corruption resumed successfully.", call. = FALSE)
   stopifnot(inherits(bad_resume, "try-error"), inherits(bad_promote, "try-error"),
             grepl("DURABLE_SESSION_PAYLOAD_CORRUPT", as.character(bad_resume), fixed = TRUE),
