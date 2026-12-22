@@ -25,3 +25,8 @@ storage descriptors are outside the callback API. For retained access use
 `wb_art_graph_columns`, `wb_art_graph_edges`, `wb_art_graph_info` or
 `wb_art_graph_slice`. The latter bounds returned records and still validates
 the whole graph in memory. See docs/graph_primitive.md for the identity contract.
+
+When a downstream operation accepts a graph, use the named graph output.
+For a staged run called `subgraph`, pass `wb_ref_run(subgraph$run$run_id, "result")`
+in the same session. For an already retained graph, pass
+`wb_ref_artifact(graph_id, "result")` with its artifact ID.

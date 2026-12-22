@@ -4,8 +4,8 @@ mode<-args[[1L]];root<-args[[2L]];lib<-args[[3L]];dll<-args[[4L]]
 stopifnot(identical(normalizePath(find.package('scworkbench')),normalizePath(file.path(lib,'scworkbench'))),
  identical(digest::digest(file=getLoadedDLLs()[['scworkbench']][['path']],algo='sha256'),dll))
 if(mode!='loader')wb_operation_pack_load('scwbOrdinaryOpenGraphFixture') else stopifnot(nrow(wb_operation_packs())==0L)
-expected <- wb_graph_identity(wb_prim_graph(list(list(node_id='c2'),list(node_id='c1')),list(),list(),
- node_attributes=list(list(name='rank',type='utf8',nullable=FALSE,values=list('rank1','rank2'))),direction_mode='undirected'))$content_identity
+expected <- wb_graph_identity(wb_prim_graph(c('c2','c1'),character(),integer(),integer(),
+ node_attributes=list(list(name='rank',type='utf8',nullable=FALSE,values=c('rank1','rank2'))),direction_mode='undirected'))$content_identity
 if(mode=='writer') {
  b<-wb_init_bundle(file.path(root,'source.bundle'));wb_define_cells(b,c('c2','c1'))
  wb_attach_matrix(b,'RNA',Matrix::Matrix(matrix(as.double(1:4),2L,dimnames=list(c('g2','g1'),c('c2','c1'))),sparse=TRUE))

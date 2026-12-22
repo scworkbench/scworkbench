@@ -61,10 +61,6 @@ test_graph_native_matrix_public_promotion_first_lifecycle_contract <- function()
   stopifnot(sum(reused_promotion$promoted$output == "result",na.rm=TRUE) == 1L)
   reused_id <- reused_promotion$promoted$artifact_id[reused_promotion$promoted$output == "result"][[1L]]
   stopifnot(wb_art_graph_info(bundle,reused_id)$source_authority$status == "verified")
-  bound <- wb_session_run_op(wb_session_new(), bundle,
-    "ordinaryopenfixture::matrix_to_bound_graph", inputs = list(
-      matrix = "RNA_log", cell_set = "set:selected", min_cells = 1L))
-  sessions[[length(sessions) + 1L]] <- bound$session
   sample_dir <- Sys.getenv("SCWB_NATIVE_GRAPH_SAMPLE_DIR", "")
   save_sample <- function(result, prefix) {
     if (!nzchar(sample_dir)) return(invisible(NULL))
@@ -75,24 +71,11 @@ test_graph_native_matrix_public_promotion_first_lifecycle_contract <- function()
       stopifnot(!file.exists(destination), file.copy(file.path(transition, file), destination))
     }
   }
-  save_sample(bound, "direct_matrix")
   counts <- function() vapply(c("artifacts","artifact_graph_meta",
     "prov_commits","prov_runs","prov_run_outputs","prov_run_entity_bindings","matrix_fragments"),
     function(table)as.numeric(DBI::dbGetQuery(bundle$con,paste0("SELECT COUNT(*) n FROM ",table))$n[[1L]]),numeric(1))
   before <- counts()
-  before_payloads <- list.files(root,recursive=TRUE,all.files=TRUE,no..=TRUE)
-  for(boundary in c("after_first_private_terminal_write",
-      "after_payload_move_before_database_commit")) {
-    promotion_hook <- options(scworkbench.promotion_transaction_test_hook=local({
-      selected <- boundary
-      function(event,...)if(event==selected)stop(paste0("native-graph-promotion-fault-",selected))
-    }))
-    on.exit(options(promotion_hook),add=TRUE)
-    failed <- tryCatch(wb_session_promote_current(bundle,bound$session,outputs="result"),error=identity)
-    options(promotion_hook)
-    graph_expect_fault(failed, paste0("native-graph-promotion-fault-", boundary))
-    stopifnot(identical(before,counts()),identical(before_payloads,list.files(root,recursive=TRUE,all.files=TRUE,no..=TRUE)))
-  }
+  # Exercise independent writer failures before reserving the bound session.
   # Change the actual durable source after issuance; an unchanged cloned input
   # and correctly hashed request cannot bypass independent source revalidation.
   fragment <- DBI::dbGetQuery(bundle$con,
@@ -128,6 +111,24 @@ test_graph_native_matrix_public_promotion_first_lifecycle_contract <- function()
     options(execution_hook)
     graph_expect_fault(failed, paste0("native-graph-execution-fault-", boundary))
     stopifnot(identical(before,counts()),identical(private_before,sort(list.dirs(scworkbench:::.wb_session_stage_root(),recursive=FALSE))))
+  }
+  bound <- wb_session_run_op(wb_session_new(), bundle,
+    "ordinaryopenfixture::matrix_to_bound_graph", inputs = list(
+      matrix = "RNA_log", cell_set = "set:selected", min_cells = 1L))
+  sessions[[length(sessions) + 1L]] <- bound$session
+  save_sample(bound, "direct_matrix")
+  before_payloads <- list.files(root,recursive=TRUE,all.files=TRUE,no..=TRUE)
+  for(boundary in c("after_first_private_terminal_write",
+      "after_payload_move_before_database_commit")) {
+    promotion_hook <- options(scworkbench.promotion_transaction_test_hook=local({
+      selected <- boundary
+      function(event,...)if(event==selected)stop(paste0("native-graph-promotion-fault-",selected))
+    }))
+    on.exit(options(promotion_hook),add=TRUE)
+    failed <- tryCatch(wb_session_promote_current(bundle,bound$session,outputs="result"),error=identity)
+    options(promotion_hook)
+    graph_expect_fault(failed, paste0("native-graph-promotion-fault-", boundary))
+    stopifnot(identical(before,counts()),identical(before_payloads,list.files(root,recursive=TRUE,all.files=TRUE,no..=TRUE)))
   }
   promoted <- wb_session_promote_current(bundle, bound$session, outputs = "result")
   id <- promoted$promoted$artifact_id[promoted$promoted$output == "result"][[1L]]

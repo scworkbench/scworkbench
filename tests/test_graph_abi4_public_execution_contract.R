@@ -95,6 +95,9 @@ test_graph_abi4_public_r_execution_contract <- function() {
   stopifnot(inherits(failed, "error"), length(stage_paths) > 0L, !any(file.exists(stage_paths)),
     identical(list.files(file.path(staging_root, "operation_calls")), transitions_before),
     identical(counts(), baseline))
+  # The failed follow-up leaves its session open for retry. Finish it before transfer.
+  invisible(wb_session_discard(bound$session))
+  bound <- NULL
   stopifnot(isTRUE(wb_finalize_recipient_bundle(bundle)$ready))
   descriptor <- info$descriptor_identity$sha256
   wb_close_bundle(bundle); bundle <- NULL

@@ -34,7 +34,7 @@ tree <- function(path) {
         digest::digest(charToRaw(links[[i]]), algo = "sha256", serialize = FALSE) else NA_character_, ""))
 }
 literal_graph_identity <- wb_graph_identity(wb_prim_graph(
-  list(list(node_id = "c2"), list(node_id = "c1")), list(), list(),
+  c("c2","c1"), character(), integer(), integer(),
   direction_mode = "undirected"))
 stopifnot(identical(literal_graph_identity$content_identity, expected))
 assert_unpromoted_read_rejected <- function(session, bundle, run_id) {
@@ -97,9 +97,8 @@ if (mode %in% c("writer", "writer_two")) {
   } else if (mode == "resume") {
     b <- wb_open_bundle(p$source)
     checkpoint_before <- checkpoint_hashes(p$workspace)
-    scans <- hits <- builds <- 0L
+    scans <- builds <- 0L
     options(scworkbench.graph_storage_test_hook = function(event, state) {
-      if (event == "snapshot_restored") hits <<- hits + 1L
       if (event == "connected") builds <<- builds + 1L
       if (event == "identity_budget" && identical(state$artifact_id, "staged"))
         scans <<- scans + 1L
@@ -109,21 +108,16 @@ if (mode %in% c("writer", "writer_two")) {
     second <- wb_session_resume(b, p$workspace)
     first_stage <- attr(first$runs[[p$run_id]]$outputs$result, "graph_stage")
     second_stage <- attr(second$runs[[p$run_id]]$outputs$result, "graph_stage")
-    stopifnot(scans == 2L, hits == 2L, builds == 0L,
-      !identical(first_stage$path, second_stage$path),
+    # Every resume imports its own private graph from the retained HDF5 columns.
+    first_file <- paste0(first_stage$path, ".h5")
+    second_file <- paste0(second_stage$path, ".h5")
+    stopifnot(scans == 2L, builds == 2L, !identical(first_file, second_file),
+      identical(checkpoint_hashes(p$workspace), checkpoint_before),
+      identical(scworkbench:::.wb_prov_sha256_file(first_file),
+                scworkbench:::.wb_prov_sha256_file(second_file)),
       identical(first_stage$seal, second_stage$seal))
-    # Missing acceleration file must leave the portable checkpoint usable.
-    snapshot <- scworkbench:::.wb_graph_snapshot_path(p$workspace, first_stage$snapshot)
-    stopifnot(file.rename(snapshot, paste0(snapshot, ".saved")))
-    fallback <- wb_session_resume(b, p$workspace)
-    stopifnot(hits == 2L, builds == 1L, scans == 3L,
-      identical(fallback$runs[[p$run_id]]$outputs$result$content_identity, expected),
-      file.rename(paste0(snapshot, ".saved"), snapshot))
-    scworkbench:::.wb_graph_stage_discard(attr(fallback$runs[[p$run_id]]$outputs$result, "graph_stage"))
-    wb_close_bundle(fallback$staging_bundle)
-    # A later payload check must still compute a fresh graph identity.
     scworkbench:::.wb_session_validate_payloads(second)
-    stopifnot(scans == 4L)
+    stopifnot(scans == 3L)
     options(scworkbench.graph_storage_test_hook = NULL)
     stopifnot(identical(first$durable$checkpoint_generation, second$durable$checkpoint_generation),
       identical(first$runs[[p$run_id]]$outputs$result$content_identity, expected),
@@ -250,8 +244,9 @@ if (mode %in% c("writer", "writer_two")) {
     stopifnot(inherits(failure, "try-error"), grepl("PAYLOAD_CORRUPT", as.character(failure), fixed = TRUE), identical(before, scratch()))
     restore()
     stopifnot(identical(checkpoint_before, checkpoint_hashes(p$workspace)))
-    snapshot <- list.files(p$workspace, "^graph-.*[.]sqlite$", full.names = TRUE)
-    stopifnot(length(snapshot) == 1L)
+    transition <- file.path(p$stage, "operation_calls", p$transition_id)
+    snapshot <- file.path(transition, "outputs", "result", "graph.h5")
+    stopifnot(file.exists(snapshot))
     raw <- readBin(snapshot, "raw", n = file.info(snapshot)$size)
     changed <- raw
     changed[[length(raw)]] <- as.raw(bitwXor(as.integer(tail(raw, 1)), 1L))
@@ -266,25 +261,18 @@ if (mode %in% c("writer", "writer_two")) {
       stopifnot(inherits(failure, "try-error"), identical(before, scratch()),
         unlink(snapshot) == 0L, file.rename(saved_copy, snapshot))
     }
-    # Even a valid cache cannot consume unreserved spill or exceed the
-    # producer's staged-byte allowance.
-    probe <- readRDS(files[[3L]])
-    probe_stage <- attr(probe$runs[[p$run_id]]$outputs$result, "graph_stage")
-    recovery <- new.env(parent = emptyenv())
-    recovery$workspace <- p$workspace
-    recovery$snapshot <- probe_stage$snapshot
-    budgets <- probe_stage$budgets
-    budgets$token_bytes <- as.character(recovery$snapshot$size - 1)
-    failure <- try(scworkbench:::.wb_graph_snapshot_restore(recovery, budgets,
-      1L, recovery$snapshot$binding), silent = TRUE)
-    stopifnot(inherits(failure, "try-error"), grepl("GRAPH_RESOURCE_EXCEEDED", failure),
-      identical(before, scratch()))
-    recovery$snapshot$binding$available <- recovery$snapshot$size - 1
-    failure <- try(scworkbench:::.wb_graph_snapshot_restore(recovery, probe_stage$budgets,
-      1L, recovery$snapshot$binding), silent = TRUE)
-    stopifnot(inherits(failure, "try-error"), grepl("GRAPH_RESOURCE_EXCEEDED", failure),
-      identical(before, scratch()))
-    parts <- file.path(p$stage, "operation_calls", p$transition_id, "outputs", "result", "graph.h5")
+    # The current storage admission covers the descriptor and HDF5 together.
+    descriptor <- file.path(dirname(snapshot), "payload.json")
+    observation <- jsonlite::read_json(descriptor, simplifyVector = FALSE)$observation
+    size <- sum(file.info(c(descriptor, snapshot))$size)
+    for (limit in c(file.info(snapshot)$size - 1, size - 1)) {
+      grant <- list(resource_budgets = list(max_staged_bytes = as.character(limit)))
+      failure <- try(scworkbench:::.wb_operation_pack_v4_graph_payload(
+        transition, "result", observation, grant), silent = TRUE)
+      stopifnot(inherits(failure, "try-error"), grepl("GRAPH_RESOURCE_EXCEEDED", failure),
+        identical(before, scratch()))
+    }
+    parts <- snapshot
     original <- readBin(parts, "raw", n = file.info(parts)$size)
     writeBin(c(original, charToRaw("malformed")), parts)
     failed_load <- scworkbench:::.wb_operation_pack_record_validate(

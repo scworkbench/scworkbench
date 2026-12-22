@@ -39,7 +39,7 @@ cases$topology_staged_transform <- function() {
  edges <- wb_art_graph_slice(b,id,'edges')
  attrs <- wb_art_graph_slice(b,id,'attribute_values')
  stopifnot(length(edges)==1L,identical(edges[[1L]]$edge_id,'edge1'),
-   identical(edges[[1L]]$kind,'ordinary'),identical(edges[[1L]]$direction,'undirected'),
+   identical(names(edges[[1L]]),c('edge_id','source','target','direction')),identical(edges[[1L]]$direction,'undirected'),
    identical(c(edges[[1]]$source,edges[[1]]$target),f$selected[1:2]),
    identical(vapply(attrs,`[[`,character(1),'value'),paste0('rank',seq_along(f$selected))))
  wb_session_discard(q$session)
@@ -97,7 +97,7 @@ for(point in c('before_publication','published')) cases[[paste0('staged_rollback
  wb_session_discard(retry$session)
 }})
 cases$manual_graph_not_a_staged_occurrence <- function() {
- graph <- wb_prim_graph(lapply(f$selected,function(id)list(node_id=id)),list(),list(),direction_mode='undirected')
+ graph <- wb_prim_graph(f$selected,character(),integer(),integer(),direction_mode='undirected')
  result <- wb_operation_pack_sdk_run(b,'nativemixed::transform_graph',list(source=graph))
  stopifnot(!result$ok,result$unchanged,grepl('GRAPH_SOURCE_AUTHORITY_REQUIRED',conditionMessage(result$error),fixed=TRUE))
 }

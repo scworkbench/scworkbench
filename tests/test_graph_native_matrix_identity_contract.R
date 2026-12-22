@@ -146,8 +146,6 @@ test_graph_native_matrix_tree_identity_contract <- function() {
   names <- c("z", "A", "a", "é", "e\u0301", 'quote"name', "line\nbreak")
   for (i in seq_along(names)) writeBin(charToRaw(paste0("value", i)), file.path(payload, names[[i]]))
   writeBin(as.raw(1:20), file.path(payload, "sub", "x"))
-  stopifnot(file.symlink(file.path(payload, "sub"), file.path(payload, "loop")),
-    file.symlink(file.path(payload, "A"), file.path(payload, "internal_leaf")))
   budgets <- scworkbench:::.wb_graph_budgets(list(memory_bytes = "8388608",
     partition_bytes = 262144L, partition_rows = 256L, collect_bytes = 4194304L,
     sqlite_cache_kib = 2048L))
@@ -184,6 +182,15 @@ test_graph_native_matrix_tree_identity_contract <- function() {
   writeBin(as.raw(21), file.path(payload, "sub", "x"))
   mutated <- scworkbench:::.wb_graph_native_tree_hash(bundle, "payload", budgets)
   stopifnot(identical(mutated, scworkbench:::.wb_prov_file_tree_sha256(payload)))
+  # Source trees require canonical paths, including for links inside the tree.
+  for (target in c("sub", "A")) {
+    link <- file.path(payload, "internal_link")
+    stopifnot(file.symlink(file.path(payload, target), link))
+    rejected <- tryCatch(scworkbench:::.wb_graph_native_tree_hash(bundle, "payload", budgets), error = identity)
+    stopifnot(inherits(rejected, "wb_graph_error"),
+      grepl("unauthorized escaped entry", conditionMessage(rejected), fixed = TRUE),
+      unlink(link) == 0L)
+  }
   outside <- file.path(root, "outside")
   writeBin(as.raw(1), outside)
   stopifnot(file.symlink(outside, file.path(payload, "escape")))

@@ -78,7 +78,12 @@ test_sdk_existing_workspace_and_borrowed_graph_custody_contract <- function() {
  borrowed <- wb_session_new();borrowed$runs <- p$session$runs
  borrowed$head_run_id <- p$session$head_run_id;borrowed$active <- p$session$active
  before <- inventory();source_before <- guard(p)
- failed <- wb_operation_pack_sdk_run(b,'missingpack::missing_operation',list(),session=borrowed)
+ # Keep the producer live. A second writer needs its own source bundle.
+ competing <- tryCatch(wb_operation_pack_sdk_run(b,'missingpack::missing_operation',list(),session=borrowed),error=identity)
+ stopifnot(inherits(competing,'scwb_session_reserved'),identical(source_before,guard(p)))
+ peer <- wb_operation_pack_sdk_fixture(file.path(root,'peer'))$bundle
+ failed <- tryCatch(wb_operation_pack_sdk_run(peer,'missingpack::missing_operation',list(),session=borrowed),
+   finally=wb_close_bundle(peer))
  stopifnot(!failed$ok,failed$unchanged,failed$staging_unchanged,identical(before,inventory()),
    is.null(borrowed$staging_bundle),is.null(borrowed$staging_dir),identical(source_before,guard(p)))
  retry <- wb_session_run_op(p$session,b,'nativemixed::staged_graph_to_table',
