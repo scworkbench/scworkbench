@@ -705,6 +705,8 @@ wb_promote_analysis <- function(bundle,
     .table_observations = table_observations
   )
   DBI::dbExecute(bundle$con, "UPDATE prov_commits SET state = ? WHERE commit_id = ?;", params = list("complete", commit_id))
+  if (any(vapply(topo, function(id) !is.null(.wb_external_pending[[id]]), logical(1))))
+    .wb_promotion_seal_private(workspace)
   .wb_external_commit(bundle, snapshot_id, topo)
   promoted_df$snapshot_id <- snapshot_id
 

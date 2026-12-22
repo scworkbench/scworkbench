@@ -240,7 +240,45 @@
   pending_abs
 }
 
+# SQLite rolls back the commit row on process exit. Seal the exact private
+# generation while all external outputs are staged. Invalidate this evidence
+# before the first move, so a partially published tree cannot qualify.
+.wb_promotion_private_digest <- function(root) {
+  paths <- as.character(fs::dir_ls(root, all = TRUE, recurse = TRUE, follow = FALSE))
+  types <- as.character(fs::file_info(paths, follow = FALSE)$type)
+  .wb_assert(all(types %in% c("file", "directory")), "Unsafe private promotion entry preserved.")
+  relative <- substring(paths, nchar(root) + 2L)
+  indices <- order(relative, method = "radix")
+  inventory <- lapply(indices[relative[indices] != ".unpublished"], function(i)
+    list(path = relative[i], type = types[i],
+      sha256 = if (types[i] == "file") .wb_prov_sha256_file(paths[i])))
+  .wb_prov_sha256_object(list(version = 1L, commit = basename(root), inventory = inventory))
+}
+
+.wb_promotion_seal_private <- function(workspace) {
+  root <- workspace$pending_root
+  marker <- file.path(root, ".unpublished")
+  .wb_assert(!file.exists(marker) && is.na(Sys.readlink(marker)),
+    "Unexpected private promotion marker.")
+  writeLines(.wb_promotion_private_digest(root), marker)
+  workspace$seal <- marker
+}
+
+.wb_promotion_private_rollback <- function(bundle, entry) {
+  id <- basename(entry)
+  marker <- file.path(entry, ".unpublished")
+  if (!grepl("^commit_[0-9]{8}_[0-9]{6}_[a-zA-Z0-9]{8}$", id) ||
+      !identical(as.character(fs::file_info(marker, follow = FALSE, fail = FALSE)$type), "file") ||
+      !isTRUE(file.size(marker) == 65L)) return(FALSE)
+  heads <- DBI::dbGetQuery(bundle$con, "SELECT 1 FROM prov_heads WHERE commit_id=? LIMIT 1",
+    params = list(id))
+  !nrow(heads) && identical(readBin(marker, "raw", 65L),
+    charToRaw(paste0(.wb_promotion_private_digest(entry), "\n")))
+}
+
 .wb_promotion_workspace_publish <- function(workspace) {
+  if (!is.null(workspace$seal))
+    .wb_assert(file.remove(workspace$seal), "Could not invalidate private promotion marker.")
   final_paths <- names(workspace$mappings)
   for (i in seq_along(final_paths)) {
     final_rel <- final_paths[i]

@@ -1118,15 +1118,20 @@
     info <- fs::file_info(retained,follow=FALSE,fail=FALSE)
     assert_record(all(!is.na(info$type) & as.character(info$type)=="file"),"missing or unsafe retained primary payload")
   }
+  rollback <- character()
   if (length(private)) for (entry in private) {
     state <- DBI::dbGetQuery(bundle$con,"SELECT state FROM prov_commits WHERE commit_id=?;",params=list(basename(entry)))
-    assert_record(nrow(state)==1L && identical(state$state[[1L]],"complete") && !nzchar(Sys.readlink(entry)),"unknown/incomplete private promotion workspace")
-    contained <- .wb_path_status(bundle$dir,file.path("provenance",".pending",basename(entry)),expected_type="directory",must_exist=TRUE,purpose="completed private promotion workspace")
-    assert_record(isTRUE(contained$ok),"unsafe private promotion workspace")
+    contained <- .wb_path_status(bundle$dir,file.path("provenance",".pending",basename(entry)),expected_type="directory",must_exist=TRUE,purpose="private promotion workspace")
+    assert_record(isTRUE(contained$ok) && !nzchar(Sys.readlink(entry)), "unsafe private promotion workspace")
+    if (!nrow(state) && .wb_promotion_private_rollback(bundle, entry)) {
+      rollback <- c(rollback, entry)
+      next
+    }
+    assert_record(nrow(state)==1L && identical(state$state[[1L]],"complete"),"unknown/incomplete private promotion workspace")
     contents <- as.character(fs::dir_ls(entry,recurse=TRUE,all=TRUE,follow=FALSE))
     assert_record(all(dir.exists(contents)) && !any(nzchar(Sys.readlink(contents))),"private promotion workspace contains unresolved payloads")
   }
-  list(records=records,recover=unique(recover),pending=pending,private=private)
+  list(records=records,recover=unique(recover),pending=pending,private=private,rollback=rollback)
 }
 
 .wb_operation_pack_v2_assert_openable <- function(bundle) {
@@ -1187,6 +1192,11 @@
     } else .wb_operation_pack_assert(isTRUE(result$ok) && identical(state,"reopened"),
       "PRIMITIVE_OUTPUT_INVALID","Unfinished invocation cannot be recovered; state preserved.")
   }
+  # Only the sealed, fully private generation can be discarded. Inventory
+  # validation and cleanup run under the same exclusive writer lock.
+  for (entry in inventory$rollback)
+    .wb_assert(unlink(entry, recursive = TRUE, expand = FALSE) == 0L,
+      "Could not remove interrupted private promotion.")
   # A crash after COMMIT can leave only directory scaffolding from the generic
   # promotion workspace. Keep unknown/incomplete commits and every remaining
   # file or link; primary payload recovery is not inferred from an empty seal.
