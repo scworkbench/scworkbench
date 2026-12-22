@@ -66,6 +66,7 @@ test_engine_native_input_executor_two_hash_boundaries_contract <- function() {
       identical(result$run$outputs$sums$cell_id, f$cells),
       identical(as.numeric(result$run$outputs$sums$value), as.numeric(rowSums(f$values))))
     outputs[[length(outputs) + 1L]] <- result$run$outputs$sums
+    wb_close_bundle(wb_session_view(result$session))
   }
   stopifnot(identical(outputs[[1L]], outputs[[2L]]))
   TRUE

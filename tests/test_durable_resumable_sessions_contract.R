@@ -13,6 +13,10 @@ test_durable_resumable_sessions_contract <- function() {
     source_column = "group", vector_name = "durable_group", value_type = "categorical",
     missing_policy = "error", overwrite = TRUE, cell_set = "all", min_cells = 1L
   ))
+  # Direct publication cannot borrow a durable reservation.
+  direct <- tryCatch(wb_promote_analysis(b, rr$session$runs, rr$run$run_id,
+    outputs = "vector", staging_bundle = wb_session_view(rr$session)), error = identity)
+  stopifnot(inherits(direct, "scwb_session_reserved"))
   # A process replacement has no in-memory connection or run graph; resume
   # reconstructs both from the atomic checkpoint and private stage.
   wb_close_bundle(b); b <- wb_open_bundle(tmp)
@@ -24,6 +28,7 @@ test_durable_resumable_sessions_contract <- function() {
   # A source mutation after a checkpoint is an incompatibility, not a new
   # completed provenance branch.
   changed <- wb_session_create(b, root, session_id = "changed_source")
+  wb_close_bundle(wb_session_view(changed))
   other <- wb_session_run_op(wb_session_new(), b, "metadata_cell_vector", inputs = list(
     source_column = "group", vector_name = "source_changed_group", value_type = "categorical",
     missing_policy = "error", overwrite = TRUE, cell_set = "all", min_cells = 1L

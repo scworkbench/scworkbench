@@ -29,7 +29,7 @@ test_registry_replay_closure_contract <- function() {
   rr <- wb_session_run_op(wb_session_new(), b2, "feature_set_import", inputs = list(matrix = "RNA", source_path = src, source_format = "rds", namespace = "fail_ns", strict = TRUE, overwrite = TRUE, min_cells = 1L))
   options(scworkbench.registry_replay_hook = function(event) stop("forced registry replay failure", call. = FALSE))
   bad <- try(wb_promote_analysis(b2, rr$session$runs, rr$run$run_id, outputs = "import_summary", staging_bundle = wb_session_view(rr$session)), silent = TRUE)
-  stopifnot(inherits(bad, "try-error"), !nrow(wb_feature_set_info(b2, "FAIL", "RNA")))
+  stopifnot(inherits(bad, "try-error"), grepl("forced registry replay failure", bad), !nrow(wb_feature_set_info(b2, "FAIL", "RNA")))
   stopifnot(DBI::dbGetQuery(b2$con, "SELECT COUNT(*) AS n FROM prov_commits;")$n[1] == 0L)
   stopifnot(!.wb_table_exists(b2$con, "prov_registry_mutations") || DBI::dbGetQuery(b2$con, "SELECT COUNT(*) AS n FROM prov_registry_mutations;")$n[1] == 0L)
   TRUE

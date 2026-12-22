@@ -206,6 +206,7 @@ test_mixed_legacy_new_provenance_identity_contract <- function() {
   schemes <- scworkbench:::.wb_identity_schemes()
   stopifnot(any(all_runs$run_hash_scheme==legacy),any(all_runs$run_hash_scheme==schemes[["run"]]),all(nchar(all_runs$run_hash[all_runs$run_hash_scheme==schemes[["run"]]])==64L))
   replay <- wb_prov_validate_replay(b,snapshot_id=sid,profile="strict",strict=TRUE)
+  wb_session_discard(replay$replay_session)
   stopifnot(isTRUE(replay$summary$valid))
   cert <- wb_entity_certificate(b,"artifact",artifact_id)
   stopifnot(identical(as.character(cert$subject$id),artifact_id))

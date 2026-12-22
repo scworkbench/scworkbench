@@ -41,6 +41,7 @@ test_durable_session_dependent_branch_contract <- function() {
     "b<-wb_open_bundle('", esc(bundle_dir), "');s<-wb_session_resume(b,'", esc(workspace), "');",
     "a<-wb_session_run_op(s,b,'scwbv2reference::two_table_terminal',inputs=list(a=wb_ref_run('", treatment$run$run_id,
     "','vector'),b=wb_ref_run('", lane$run$run_id, "','vector'),cell_set='all',min_cells=1L));",
+    "wb_close_bundle(wb_session_view(a$session));",
     "terminal<-wb_session_resume(b,'", esc(workspace), "');",
     "da<-try(wb_session_set_active(terminal,'forged',wb_ref_run(a$run$run_id,'summary')),silent=TRUE);",
     "dr<-try(wb_session_add_run(terminal,terminal$runs[[1]]),silent=TRUE);",

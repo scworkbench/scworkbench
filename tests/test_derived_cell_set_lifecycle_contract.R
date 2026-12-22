@@ -125,6 +125,7 @@ test_derived_cell_set_lifecycle_contract <- function() {
   stopifnot(length(labels$cell_id) == 3L)
   stopifnot(setequal(as.character(labels$cell_id), c("c3", "c5", "c8")))
 
+  wb_session_discard(r_label$session)
   r_derive <- wb_session_run_op(
     session = wb_session_new(),
     bundle = b,

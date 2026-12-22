@@ -71,6 +71,7 @@ test_session_inspection_and_ingest_integrity_contract <- function() {
     identical(files_before, .session_inspection_regular_file_inventory(bundle_dir))
   )
 
+  wb_close_bundle(wb_session_view(session))
   wb_finalize_recipient_bundle(b)
   wb_close_bundle(b)
   b <- wb_open_bundle(bundle_dir, read_only = TRUE, validate = TRUE)
@@ -96,6 +97,7 @@ test_session_inspection_and_ingest_integrity_contract <- function() {
   wb_close_bundle(b)
   b <- wb_open_bundle(bundle_dir, validate = TRUE)
 
+  session <- wb_session_resume(b, session$durable$workspace)
   promoted <- wb_session_promote_current(
     b, session, outputs = list(wb_ref_run(rr$run$run_id, "vector")),
     created_by = "session-inspection-contract"
@@ -107,6 +109,7 @@ test_session_inspection_and_ingest_integrity_contract <- function() {
 
   # A real committed source mutation remains a typed incompatibility.
   changed <- wb_session_create(b, workspace_root, session_id = "genuine-source-change")
+  wb_close_bundle(wb_session_view(changed))
   DBI::dbExecute(
     b$con,
     "UPDATE cell_set_membership SET description = ? WHERE cell_set = ?;",

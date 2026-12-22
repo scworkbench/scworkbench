@@ -137,9 +137,14 @@ test_staged_missing_artifact_fallback_authority_contract <- function() {
     try(wb_close_bundle(b), silent = TRUE); unlink(b$dir, recursive = TRUE)}, add = TRUE)
   wb_import_table(b, wb_prim_obs_table(data.frame(id = "early", value = 1)),
     "early", .rr_source(), "id")
-  staged <- .wb_session_stage_bundle(b, wb_session_new()); s <- staged$session
+  # A paused checkpoint remains inspectable after the committed source advances.
+  checkpoint <- wb_session_create(b, tempfile("fallback-workspace-"))
+  wb_close_bundle(wb_session_view(checkpoint))
   ref <- wb_import_table(b, wb_prim_obs_table(data.frame(id = "late", value = pi)),
     "late", .rr_source(), "id")
+  s <- wb_session_open(checkpoint$durable$workspace)
+  staged <- list(bundle = wb_session_view(s))
+  staged$bundle$staging_source_bundle <- b
   stopifnot(identical(wb_art_load(staged$bundle, "late")$table$value, pi))
   # No serialized source handle: observe committed WAL without opening a writer.
   no_handle <- staged$bundle; no_handle$staging_source_bundle <- NULL

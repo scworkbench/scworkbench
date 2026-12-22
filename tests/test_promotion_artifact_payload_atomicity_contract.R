@@ -117,6 +117,12 @@ test_promotion_staged_model_payload_contract <- function() {
     outputs = "model",
     staging_bundle = success_case$bundle
   )
+  # Publication releases the source even with the private stage still open.
+  peer <- wb_session_create(b, tempfile("post-model-promotion-"))
+  blocked <- tryCatch(wb_promote_analysis(b, list(success_case$run),
+    success_case$run$run_id, staging_bundle = success_case$bundle), error = identity)
+  stopifnot(inherits(blocked, "scwb_session_reserved"))
+  wb_session_discard(peer)
   model_artifact <- as.character(promoted$promoted$artifact_id[
     as.character(promoted$promoted$output) == "model" &
       as.character(promoted$promoted$status) == "ok"

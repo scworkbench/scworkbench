@@ -233,6 +233,7 @@ test_engine_typed_space_native_lifecycle_contract <- function() {
     isTRUE(all.equal(as.numeric(output$value),as.numeric(rowSums(values)),tolerance=0)))
   # The exact same source is independently authenticated at request/audit;
   # increasing callback partitions does not change terminal values/identity.
+  wb_close_bundle(wb_session_view(result$session))
   second_initial <- wb_session_create(b,workspace_root=workspace,session_id="space_native_other")
   sessions[[length(sessions)+1L]] <- second_initial
   observations$count <- 0L

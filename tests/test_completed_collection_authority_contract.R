@@ -54,9 +54,11 @@ test_completed_collection_authority_contract <- function(root = NULL) {
     if(mode=='raw_value')bad[[1L]]$signal<-x$run$outputs$signal
     reject(run(bad),'run|producer|output|kind|order|reference|unique|allowlist')
   }
-  foreign<-wb_session_run_op(wb_session_new(),b,'provenancefixture::emit',inputs=list(matrix='counts',cell_set='set:left',min_cells=1L))
+  foreign_bundle<-wb_open_bundle(file.path(root,"blank.bundle"))
+  foreign<-wb_session_run_op(wb_session_new(),foreign_bundle,'provenancefixture::emit',inputs=list(matrix='counts',cell_set='set:left',min_cells=1L))
   bad<-members;bad[[1L]]$signal<-wb_ref_run(foreign$run$run_id,'signal')
   reject(run(bad),'run|session');wb_session_discard(foreign$session)
+  wb_close_bundle(foreign_bundle)
   for(fault in c('reordered','repeated','skipped')) {
     options(scworkbench.output_provenance_fixture_collection_read_fault=fault)
     reject(run(),'order|schedule|exactly once|read')
