@@ -660,7 +660,7 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
 
   if (length(op$scientific_arguments)) {
     scientific <- .wb_scientific_records(op$scientific_arguments, work_bundle,
-      inputs, callback_inputs, resolved, effective_cells, res)
+      inputs, callback_inputs, resolved, res)
     if (length(scientific)) run_inputs$scientific_arguments <- scientific
   }
   if (!is.null(res$primitive_input_references))

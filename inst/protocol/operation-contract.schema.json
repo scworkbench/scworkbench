@@ -3871,7 +3871,6 @@
                     "enum": [
                       "feature_groups",
                       "feature_selection",
-                      "label_mapping",
                       "feature_pairs",
                       "rank_windows"
                     ]

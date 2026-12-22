@@ -8,7 +8,6 @@
   named <- function(x) stats::setNames(x, vapply(x, `[[`, character(1), "name"))
   ports <- named(op$inputs)
   outputs <- named(op$outputs)
-  readers <- named(op$registry_reads %||% list())
   fail <- function(msg) .wb_operation_pack_assert(FALSE,
     "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", paste(op$qualified_name, msg))
   put <- function(key, spec, forms, origin = "manual") {
@@ -33,19 +32,17 @@
       if (!is.null(d$weights_input) && !identical(ports[[d$weights_input]]$kind, "obs_table"))
         fail("Weights must refer to an observation table input.")
     }
-    if (d$role == "label_mapping" && !identical(readers[[d$scope]]$kind, "session_cell_axis"))
-      fail("A label mapping requires the declared session cell reader.")
     if (d$role == "rank_windows") {
       if (!identical(port$kind, "cell_vector")) fail("Rank windows need an ordered cell vector.")
       d$interval <- "zero-based [rank_start, rank_end)"
       d$directions <- c("up", "down")
       d$omitted <- "whole axis in both directions"
     }
-    if (d$role %in% c("rank_windows", "label_mapping") &&
+    if (d$role == "rank_windows" &&
         (is.null(d$result) || !identical(outputs[[d$result]]$kind, "obs_table")))
       fail("Resolution requires a declared observation table output.")
     forms <- switch(d$role, feature_groups = c("character vector", "named list of feature ID vectors"),
-      feature_selection = "ordered feature IDs", label_mapping = "named suffix-to-label list",
+      feature_selection = "ordered feature IDs",
       feature_pairs = "list of key, feature_a and feature_b records",
       rank_windows = "list of region_id, direction, rank_start and rank_end records")
     put(p$name, d, forms)
@@ -90,16 +87,6 @@
     paste0(label, " requires IDs or a named list of signatures."))
   .wb_scientific_ids(names(value), paste(label, "group names"))
   lapply(value, .wb_scientific_ids, label = label)
-}
-
-.wb_scientific_mapping <- function(value, label) {
-  .wb_assert(is.list(value) && !is.data.frame(value),
-    paste0(label, " requires a named codebook."))
-  .wb_scientific_ids(names(value), paste(label, "keys"))
-  .wb_assert(all(vapply(value, function(x) is.character(x) && length(x) == 1L &&
-    !is.na(x) && nzchar(trimws(x)) && is.null(names(x)), logical(1))),
-    paste0(label, " labels must be nonempty strings."))
-  value
 }
 
 .wb_check_endpoint <- function(endpoint, top, label) {
@@ -154,13 +141,13 @@
     missing = as.list(ids[!present]))
 }
 
-.wb_scientific_records <- function(specs, bundle, inputs, callback, resolved, cells, res) {
+.wb_scientific_records <- function(specs, bundle, inputs, callback, resolved, res) {
   records <- list()
   for (key in names(specs)) {
     d <- specs[[key]]
     x <- inputs[[key]]
     if (d$role == "endpoint" && is.null(x)) x <- inputs[[d$alternative]]
-    if (is.null(x) && !d$role %in% c("label_mapping", "rank_windows")) next
+    if (is.null(x) && d$role != "rank_windows") next
     origin <- if (is.null(x)) "default" else d$origin
     r <- list(role = d$role, scope = d$scope, origin = origin)
     if (d$role %in% c("feature_selection", "feature_groups", "feature_pairs")) {
@@ -196,11 +183,6 @@
           r$selection$matched <- as.list(intersect(effective, x))
         }
       }
-    } else if (d$role == "label_mapping") {
-      r$codebook <- x
-      r$universe <- .wb_scientific_axis(cells)
-      r$observed <- as.list(unique(as.character(res$outputs[[d$result]]$table$suffix)))
-      r$unmapped <- if (is.null(x)) list() else as.list(setdiff(unlist(r$observed), names(x)))
     } else if (d$role == "rank_windows") {
       tab <- res$outputs[[d$result]]$table
       keys <- c("region_id", "direction", "rank_start", "rank_end")

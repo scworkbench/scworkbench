@@ -174,6 +174,9 @@
     if (is.character(value)) value <- .wb_assert_nonempty_character(value, label)
     else .wb_assert(is.list(value) && length(value) > 0L, paste0(label, " must be a non-empty list or cell-set string."))
   } else if (identical(type, "list")) {
+    # Reject tabular values before transport can flatten a single row into an object.
+    if ("object" %in% unlist(param$schema$type, use.names = FALSE))
+      .wb_assert(!is.data.frame(value), paste0(label, " must be a list, not a data frame."))
     .wb_assert(is.list(value) && length(value) > 0L, paste0(label, " must be a non-empty list."))
   } else if (identical(type, "entity_ref")) {
     value <- .wb_capsule_normalize_ref(value, label)
@@ -241,8 +244,6 @@
       value <- canonical[[nm]]
       canonical[[nm]] <- if (identical(spec$role, "feature_groups")) {
         .wb_scientific_groups(value, nm)
-      } else if (identical(spec$role, "label_mapping")) {
-        .wb_scientific_mapping(value, nm)
       } else if (identical(spec$role, "endpoint")) {
         .wb_check_endpoint(value, canonical[[spec$alternative]], nm)
         value
