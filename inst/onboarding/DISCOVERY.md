@@ -18,18 +18,18 @@ Search the installed catalog for each transformation, including intermediate sum
 ```r
 print(wb$search("metadata"))
 op <- "metadata_cell_vector"
-guide <- wb$guide(op, format = "list")
-print(guide$call_text)
-print(names(guide$outputs))
+g <- wb$guide(op, format = "compact")
 print(wb$inputs(op))
 wb$close()
 ```
 
-For a pack operation use its qualified name from the search results. On an open client, `g <- wb$guide(op, format = "list")` provides structured information without printing or running the operation.
+The compact guide prints a call template, inputs, defaults and outputs. It also returns the guide invisibly. Inspect individual fields such as `g$required` or `names(g$outputs)` when you need more detail. Use `format = "list"` for silent programmatic access.
+
+For a pack operation, use its qualified name from the search results. On an open client, call `wb$method(op)` directly to read the scientific conventions. Wrapping it in `print()` also dumps the returned list. To inspect just one section, try `wb$method(op, section = "definition")` where declared.
 
 | Question | Where to look |
 |---|---|
-| What is the input contract? | `g$interface`, `g$required`, `g$parameters` and `g$outputs` |
+| What is the input contract? | `g$required`, `names(g$interface$inputs)`, `names(g$parameters)` and `names(g$outputs)` |
 | Which package owns this? | `g$package`, `g$active` and `g$activate` |
 | Is there a worked guide? | If `g$walkthrough` is present, read it with `cat(readLines(g$walkthrough), sep = "\n")`. |
 | What conventions and limits apply? | `wb$method(op)` and `wb$validation(op)` where declared |

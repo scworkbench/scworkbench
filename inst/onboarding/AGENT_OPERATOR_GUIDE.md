@@ -47,10 +47,9 @@ print(wb$decisions())
 print(wb$history())
 print(wb$sessions())
 print(wb$search("metadata"))
-print(wb$inputs("metadata_cell_vector"))
-wb$help("metadata_cell_vector")
-guide <- wb$guide("metadata_cell_vector")
-print(guide$call)
+op <- "metadata_cell_vector"
+guide <- wb$guide(op, format = "compact")
+print(wb$inputs(op))
 if (!is.null(guide$example)) cat(readLines(guide$example$path), sep = "\n")
 wb$close()
 ```
@@ -90,7 +89,7 @@ the same sequence.
 
 ## Check the method and retrieve results
 
-Read the [discovery guide](DISCOVERY.md). Inspect `wb$method(operation)` and any pack walkthrough before deciding whether a method matches your scientific question.
+Read the [discovery guide](DISCOVERY.md). Call `wb$method(op)` directly for scientific details. It prints its own summary. Check the pack walkthrough before deciding whether the method matches your scientific question.
 
 Use `wb$describe(ref)` for metadata and `wb$preview(ref)` for a sample.
 Pass references to the next operation. Use `wb$data(ref)` when an R value
