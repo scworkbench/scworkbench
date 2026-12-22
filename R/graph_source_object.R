@@ -226,14 +226,14 @@
 .wb_graph_object_retain <- function(bundle, artifact_id, prim) {
   con <- bundle$con
   identity <- list(scheme = "scworkbench.content.object.canonical-json.v1",
-    sha256 = .wb_prov_sha256_object(unclass(prim)))
+    sha256 = .wb_prov_sha256_object(.wb_object_identity_value(prim)))
   present <- "meta" %in% names(unclass(prim))
   DBI::dbExecute(con, paste0("INSERT INTO artifact_object_payload_meta ",
     "(artifact_id,kind,value_type,meta_present,content_identity_json) VALUES(?,?,?,?,?);"),
     params = list(artifact_id, prim$kind, prim$value_type, as.integer(present),
       .wb_operation_pack_canonical_json(identity)))
   if (present) {
-    bytes <- charToRaw(enc2utf8(jsonlite::serializeJSON(prim$meta, digits = NA)))
+    bytes <- charToRaw(enc2utf8(jsonlite::serializeJSON(.wb_object_meta_wire(prim$meta), digits = NA)))
     ordinal <- "0"
     for (start in seq.int(1L, length(bytes), by = 65536L)) {
       chunk <- bytes[seq.int(start, min(length(bytes), start + 65535L))]
@@ -319,7 +319,7 @@
 }
 
 .wb_graph_legacy_object_identity_assert <- function(con, artifact_id, prim) {
-  observed <- .wb_prov_sha256_object(unclass(prim))
+  observed <- .wb_prov_sha256_object(.wb_object_identity_value(prim))
   scheme <- unname(.wb_content_identity_schemes()[["object"]])
   .wb_graph_certificate_scan(con, artifact_id, function(certificate) {
     if (is.na(certificate$content_identity_scheme[[1L]]) &&
@@ -363,5 +363,5 @@
   .wb_graph_require(identical(text, if (isTRUE(descriptor$meta_present))
     descriptor$meta_r_json else ""), "GRAPH_SOURCE_PAYLOAD_INVALID",
     "Actual metadata bytes disagree with the legacy durable descriptor.")
-  if (isTRUE(descriptor$meta_present)) jsonlite::unserializeJSON(text) else NULL
+  .wb_object_primitive_meta_from_descriptor(descriptor)
 }

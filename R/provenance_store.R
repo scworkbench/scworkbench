@@ -702,7 +702,7 @@
       verification_level = "content", verification_status = "content_verified"))
   }
   if (kind %in% c("cell_vector", "cell_vector_family", "relation_family", "path_2d_family", "space_path_family")) {
-    return(list(structural_fingerprint = structural, content_sha256 = .wb_prov_sha256_object(unclass(prim)), content_identity_scheme = unname(.wb_content_identity_schemes()[["object"]]), verification_level = "content", verification_status = "content_verified"))
+    return(list(structural_fingerprint = structural, content_sha256 = .wb_prov_sha256_object(.wb_object_identity_value(prim)), content_identity_scheme = unname(.wb_content_identity_schemes()[["object"]]), verification_level = "content", verification_status = "content_verified"))
   }
   if (kind == "matrix" && !is.null(bundle)) {
     frags <- tryCatch(wb_matrix_fragments(bundle, prim$matrix_id), error = function(e) data.frame())

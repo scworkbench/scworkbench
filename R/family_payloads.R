@@ -163,7 +163,7 @@
         push(as.double(.wb_family_read_block(bundle, x, key, part)))
     }); emit(",")
     .wb_graph_native_scalar(emit, x$value_type); emit(",")
-    .wb_graph_native_scalar(emit, x$meta); emit("]}")
+    .wb_graph_native_scalar(emit, .wb_object_meta_wire(x$meta)); emit("]}")
   }, budgets)
 }
 

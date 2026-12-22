@@ -16,6 +16,8 @@ test_object_primitive_family_durable_roundtrip_contract <- function() {
   metadata <- list(
     label = "durable presentation",
     numeric_double = c(1, 2.5),
+    exact = c(pi, 1, 1 + .Machine$double.eps, -0, NA_real_),
+    nested = list(tag = "SCM1:literal", x = c(key = 2L)),
     integer_order = c(2L, 1L),
     named = c(left = "L", right = "R")
   )
@@ -81,9 +83,20 @@ test_object_primitive_family_durable_roundtrip_contract <- function() {
     )$content_sha256
   }
 
+  wb_close_bundle(b)
+  b <- wb_open_bundle(root)
   loaded <- lapply(artifact_ids, function(id) wb_art_load(b, id))
   for (kind in names(primitives)) {
+    if (kind %in% c("cell_vector", "cell_vector_family")) {
+      verified <- scworkbench:::.wb_getter_legacy_object_identity(b, artifact_ids[[kind]])
+      stopifnot(identical(verified$content_sha256, identities_before[[kind]]))
+    }
+    changed <- loaded[[kind]]
+    changed$meta$exact[3] <- 1
     stopifnot(
+      !identical(scworkbench:::.wb_prov_payload_identity(b, changed)$content_sha256,
+        identities_before[[kind]]),
+      identical(loaded[[kind]]$meta, metadata, num.eq = FALSE),
       identical(unclass(loaded[[kind]]), unclass(primitives[[kind]])),
       identical(loaded[[kind]]$meta, metadata),
       identical(

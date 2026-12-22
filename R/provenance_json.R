@@ -316,6 +316,26 @@
 
 .wb_ordinal_object_schema <- "scworkbench.artifact.ordinal-object-payload.v1"
 
+# Preserve established certificates when the old wire form is already
+# exact. Otherwise give the existing bounded identity stream one opaque SCM1
+# scalar. A legacy metadata list (including any user-supplied names or
+# literal tag strings inside it) cannot be confused with that scalar.
+.wb_object_meta_wire <- function(meta) {
+  if (is.list(meta)) {
+    old <- tryCatch(jsonlite::unserializeJSON(jsonlite::serializeJSON(meta, digits = NA)),
+      error = function(e) NULL)
+    if (identical(old, meta, num.eq = FALSE, single.NA = FALSE, attrib.as.set = FALSE))
+      return(meta)
+  }
+  paste0("SCM1:", .scwb_metadata_encode(meta))
+}
+
+.wb_object_identity_value <- function(prim) {
+  value <- unclass(prim)
+  if ("meta" %in% names(value)) value$meta <- .wb_object_meta_wire(value$meta)
+  value
+}
+
 .wb_object_primitive_payload_descriptor <- function(prim,
     sealed_content_identity = FALSE) {
   kind <- as.character(prim$kind)[1L]
@@ -332,7 +352,7 @@
     descriptor$row_order <- as.list(.wb_object_row_key_tokens(.wb_object_primitive_row_keys(prim)))
   descriptor$meta_present <- "meta" %in% names(unclass(prim))
   if (isTRUE(descriptor$meta_present)) {
-    descriptor$meta_r_json <- jsonlite::serializeJSON(prim$meta, digits = NA)
+    descriptor$meta_r_json <- jsonlite::serializeJSON(.wb_object_meta_wire(prim$meta), digits = NA)
   }
   if (kind %in% c("cell_vector", "cell_vector_family")) {
     descriptor$value_type <- as.character(prim$value_type %||% "categorical")
@@ -344,7 +364,7 @@
     )
     if (isTRUE(sealed_content_identity))
       descriptor$content_identity <- .wb_operation_pack_v2_identity_plain(
-        "scworkbench.relation_family.content.v1", unclass(prim))
+        "scworkbench.relation_family.content.v1", .wb_object_identity_value(prim))
   }
   descriptor
 }
@@ -353,7 +373,10 @@
   if (is.null(descriptor) || !isTRUE(descriptor$meta_present)) return(NULL)
   text <- as.character(descriptor$meta_r_json %||% "")[1L]
   .wb_assert(nzchar(text), "Durable object primitive metadata descriptor is empty.")
-  jsonlite::unserializeJSON(text)
+  wire <- jsonlite::unserializeJSON(text)
+  if (is.character(wire) && length(wire) == 1L && isTRUE(startsWith(wire, "SCM1:")))
+    return(.scwb_metadata_decode(substring(wire, 6L)))
+  wire
 }
 
 .wb_artifact_object_descriptor <- function(provenance_json, expected_kind, artifact_id) {

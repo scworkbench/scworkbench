@@ -5,7 +5,7 @@ test_rectangular_family_identity_and_selection_contract <- function() {
   values <- matrix(seq_len(length(keys) * length(cells)) / 128, length(keys))
   values[1] <- -0; values[7] <- NA_real_; values[3, ] <- NA_real_
   values[2, 2] <- 1e-300; values[2, 3] <- 1e300
-  meta <- list(nested = list(empty = list(), label = "λ", values = c(-0, NA_real_)))
+  meta <- list(nested = list(empty = list(), label = "λ", values = c(-0, NA_real_, pi, 1, 1 + .Machine$double.eps)))
   old_options <- options(); on.exit(options(old_options), add = TRUE)
   root <- tempfile("rectangular-family-contract-")
   bundle <- scworkbench::wb_init_bundle(root)

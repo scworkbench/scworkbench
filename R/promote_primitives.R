@@ -1154,7 +1154,7 @@ wb_promote_analysis <- function(bundle,
     parent_artifacts, output_name = out_name,
     primitive_payload = .wb_object_primitive_payload_descriptor(prim)
   )
-  meta_json <- jsonlite::toJSON(.wb_json_sanitize(prim$meta %||% list()), auto_unbox = TRUE, null = "null")
+  meta_json <- jsonlite::toJSON(.wb_json_sanitize(.wb_object_meta_wire(prim$meta %||% list())), auto_unbox = TRUE, null = "null")
 
   DBI::dbExecute(con, "
     INSERT INTO artifacts(

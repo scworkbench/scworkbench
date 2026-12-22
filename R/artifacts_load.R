@@ -321,7 +321,7 @@ wb_art_load <- function(bundle, artifact_id, expected_kind = NULL,
       }
       if (!is.null(payload_descriptor) && isTRUE(payload_descriptor$meta_present)) {
         durable_meta <- .wb_object_primitive_meta_from_descriptor(payload_descriptor)
-        durable_json <- jsonlite::toJSON(.wb_json_sanitize(durable_meta), auto_unbox = TRUE, null = "null")
+        durable_json <- jsonlite::toJSON(.wb_json_sanitize(.wb_object_meta_wire(durable_meta)), auto_unbox = TRUE, null = "null")
         stored_json <- jsonlite::toJSON(.wb_json_sanitize(meta), auto_unbox = TRUE, null = "null")
         .wb_assert(
           identical(as.character(durable_json), as.character(stored_json)),
@@ -601,7 +601,7 @@ wb_art_load <- function(bundle, artifact_id, expected_kind = NULL,
   if (identical(type, "relation_family") &&
       !is.null(payload_descriptor$content_identity)) {
     observed <- .wb_operation_pack_v2_identity_plain(
-      "scworkbench.relation_family.content.v1", unclass(prim))
+      "scworkbench.relation_family.content.v1", .wb_object_identity_value(prim))
     .wb_assert(identical(observed, payload_descriptor$content_identity),
       paste0("wb_art_load(): durable relation content differs from its ",
         "payload descriptor for ", artifact_id))
