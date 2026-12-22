@@ -103,9 +103,10 @@ if (mode %in% c("writer", "writer_two")) {
       if (event == "identity_budget" && identical(state$artifact_id, "staged"))
         scans <<- scans + 1L
     })
-    first <- wb_session_resume(b, p$workspace)
-    stopifnot(scans == 1L)
     second <- wb_session_resume(b, p$workspace)
+    stopifnot(scans == 1L)
+    wb_close_bundle(wb_session_view(second))
+    first <- wb_session_resume(b, p$workspace)
     first_stage <- attr(first$runs[[p$run_id]]$outputs$result, "graph_stage")
     second_stage <- attr(second$runs[[p$run_id]]$outputs$result, "graph_stage")
     # Every resume imports its own private graph from the retained HDF5 columns.
@@ -116,7 +117,7 @@ if (mode %in% c("writer", "writer_two")) {
       identical(scworkbench:::.wb_prov_sha256_file(first_file),
                 scworkbench:::.wb_prov_sha256_file(second_file)),
       identical(first_stage$seal, second_stage$seal))
-    scworkbench:::.wb_session_validate_payloads(second)
+    scworkbench:::.wb_session_validate_payloads(first)
     stopifnot(scans == 3L)
     options(scworkbench.graph_storage_test_hook = NULL)
     stopifnot(identical(first$durable$checkpoint_generation, second$durable$checkpoint_generation),
