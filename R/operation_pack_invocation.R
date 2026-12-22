@@ -467,7 +467,13 @@
 
 
 .wb_operation_pack_v3_matrix_identity_bundle <- function(bundle, matrix_id) {
-  if (!is.null(.wb_stage_index(bundle))) return(bundle)
+  # A directly attached matrix has an exact-source legacy leaf overlay.
+  # Its original tree is the durable identity. Invocation results always
+  # use the stage snapshot so their sealed owner is checked on each read.
+  if (!is.null(.wb_stage_index(bundle))) {
+    fragments <- wb_matrix_fragments(bundle, matrix_id)
+    if (!nrow(fragments) || !all(startsWith(fragments$path, "mat/"))) return(bundle)
+  }
   source <- bundle$staging_source_bundle %||% NULL
   if (inherits(source, "scworkbench_bundle") &&
       nrow(DBI::dbGetQuery(source$con,
