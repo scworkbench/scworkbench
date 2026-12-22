@@ -85,7 +85,7 @@
     after <- bit64::as.integer64(row$rowid[[1L]])
     .wb_graph_require(identical(row$storage[[1L]], "bpcells"),
       "GRAPH_SOURCE_PAYLOAD_INVALID", "Native matrix storage is unsupported.")
-    root <- .wb_bundle_path_require(bundle, row$path[[1L]], expected_type = "directory",
+    root <- .wb_read_path(bundle, row$path[[1L]], expected_type = "directory",
       purpose = "native matrix fragment")
     header <- .wb_matrix_bounded_storage_header(root, budgets)
     declared <- suppressWarnings(as.numeric(c(row$n_features[[1L]], row$n_cells[[1L]])))

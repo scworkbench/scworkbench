@@ -462,7 +462,7 @@
       list(scheme=as.character(rows$content_identity_scheme[[i]]),sha256=as.character(rows$content_hash[[i]])) else NULL
     current <- tryCatch({
       payload <- .wb_space_payload_registry_row(bundle,id)
-      .wb_bundle_path_require(bundle,as.character(payload$path[[1]]),expected_type="file",purpose="current source association")
+      .wb_read_path(bundle,as.character(payload$path[[1]]),expected_type="file",purpose="current source association")
       identity <- .wb_prov_payload_identity(bundle,wb_prim_space(id))
       list(scheme=identity$content_identity_scheme,sha256=identity$content_sha256)
     },error=function(error) NULL)

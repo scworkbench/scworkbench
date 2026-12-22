@@ -148,6 +148,7 @@ wb_session_promote_current <- function(bundle,
 
   promotion_stage <- session$staging_bundle %||% NULL
   if (!is.null(session$durable)) {
+    attr(promotion_stage, "durable_index_binding") <- session$durable[c("workspace", "source_index", "source_identity")]
     attr(promotion_stage, "durable_source_identity") <- session$durable$source_identity
     attr(promotion_stage, "durable_payload_identities") <- session$durable$payload_identities
     .wb_session_fault("before_promotion_source_lock")

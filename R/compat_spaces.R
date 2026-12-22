@@ -24,8 +24,7 @@
       !identical(attr(value, "native_space_content_identity", exact = TRUE),
                  plan$source$content_identity)) return(NULL)
   path <- .wb_pack_call_path(stage, run$run_id)
-  path <- .wb_bundle_path_require(stage, substring(path, nchar(stage$dir) + 2L),
-    expected_type = "directory", purpose = "completed space producer")
+
   ledger <- jsonlite::read_json(file.path(path, "invocation.json"), simplifyVector = FALSE)
   out <- Filter(function(x) identical(x$name, ref$output), ledger$outputs)
   if (!identical(ledger$completion, "complete") || length(out) != 1L ||

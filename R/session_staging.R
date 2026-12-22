@@ -109,14 +109,15 @@
   invisible(TRUE)
 }
 
-.wb_session_graph_copy_bytes <- function(bundle,policy) {
+.wb_session_graph_copy_bytes <- function(bundle,policy,index = .wb_stage_index(bundle),initial = FALSE) {
   db_file_bytes <- file.info(file.path(bundle$dir,bundle$manifest$storage$sqlite$path))$size
   .wb_graph_require(length(db_file_bytes)==1L && is.finite(db_file_bytes),
     "GRAPH_RESOURCE_ACCOUNTING_UNAVAILABLE","Cannot measure session database copy.")
   bytes <- max(db_file_bytes,.wb_graph_disk_usage(bundle$con)$database_bytes) +
     4096*ceiling(file.info(file.path(bundle$dir,"manifest.json"))$size/4096)
   tree <- file.path(bundle$dir,"operation_calls")
-  if(dir.exists(tree)) {
+  if (!is.null(index)) bytes <- bytes + 4096 * ceiling(length(serialize(index, NULL)) / 4096)
+  if(!initial && dir.exists(tree)) {
     status <- .wb_path_tree_status(bundle$dir,"operation_calls",purpose="owned session transition copy")
     .wb_graph_require(isTRUE(status$ok),"GRAPH_SOURCE_PAYLOAD_INVALID","Unsafe owned transition copy.")
     entries <- c(tree,unlist(.wb_graph_native_tree_entries(tree,policy),use.names=FALSE))
@@ -141,7 +142,7 @@
   if(is.null(copy_bytes)) {
     observed <- bundle
     observed$dir <- stage_dir
-    copy_bytes <- .wb_session_graph_copy_bytes(observed,policy)
+    copy_bytes <- .wb_session_graph_copy_bytes(observed,policy,stage_index)
   }
   attr(policy,"wb_graph_session_copy_bytes") <- copy_bytes
   restore <- .wb_graph_aggregate_connection_budget(list(bundle$con),policy,extra=1L)
@@ -206,41 +207,35 @@
     if (!is.null(session$durable)) .wb_session_validate_source(session, bundle)
     index <- .wb_stage_index_capture(bundle, session$durable$source_identity)
     copy_policy <- bundle$con@ref$wb_graph_policy
-    copy_bytes <- if(is.null(copy_policy)) NULL else .wb_session_graph_copy_bytes(bundle,copy_policy)
+    copy_bytes <- if(is.null(copy_policy)) NULL else .wb_session_graph_copy_bytes(bundle,copy_policy,index,initial=TRUE)
     db_rel <- as.character(bundle$manifest$storage$sqlite$path)[1]
     .wb_session_sqlite_backup(bundle$con, file.path(stage_dir, db_rel))
     ok_manifest <- file.copy(file.path(bundle$dir, "manifest.json"), file.path(stage_dir, "manifest.json"), overwrite = FALSE)
     .wb_assert(isTRUE(ok_manifest), "Failed to copy bundle manifest into session staging.")
 
+    .wb_assert(file.create(file.path(stage_dir, ".scwb-session-stage")),
+               "Unable to identify private session stage.")
     roots <- list.files(bundle$dir, all.files = TRUE, no.. = TRUE)
-    roots <- setdiff(roots, c("manifest.json", dirname(db_rel), ".git"))
-    mutable <- c("mat", "models", "artifact_models", "artifact_payloads", "space_payloads",
-      "operation_calls")
+    roots <- setdiff(roots, c("manifest.json", dirname(db_rel), ".git", "operation_calls", ".scwb-session-stage"))
+    mutable <- c("mat", "models", "artifact_models", "artifact_payloads", "space_payloads", "provenance")
+    # All source directories, including provenance and capsule roots, need
+    # private parents. Only legacy immutable leaves use the exact-source overlay.
     for (nm in roots) {
-      status <- if (nm %in% mutable && dir.exists(file.path(bundle$dir,nm))) {
+      status <- if (dir.exists(file.path(bundle$dir,nm))) {
         .wb_path_tree_status(bundle$dir,nm,purpose="session staging payload tree")
       } else .wb_path_status(bundle$dir,nm,expected_type="either",must_exist=TRUE,purpose="session staging payload root")
       .wb_assert(isTRUE(status$ok),paste0(status$code,": unsafe session staging payload root ",nm))
       src <- status$absolute
       dst <- file.path(stage_dir, nm)
-      if (identical(nm, "operation_calls") && dir.exists(src)) {
-        # Retained transition manifests authenticate owned payload trees. Leaf
-        # links outside the private record fail their containment checks and
-        # recovery would remove matrix/model payloads referenced by the clone.
-        # Copy the authenticated record tree without weakening its validator.
-        fs::dir_copy(src, dst)
-      } else if (nm %in% mutable && dir.exists(src)) {
+      if (dir.exists(src)) {
         .wb_session_stage_link_children(src, dst)
       } else {
         ok <- file.symlink(src, dst)
         .wb_assert(isTRUE(ok), paste0("Failed to link bundle payload root into session staging: ", src))
       }
     }
-    # ABI v2 creates its private transition root lazily. An eager empty root is
-    # observable to the legacy PyBench payload-diff publisher and can change
-    # which nested model tree it publishes. Existing transition roots still
-    # enter the copy-on-write branch above.
-    for (nm in setdiff(mutable, "operation_calls")) {
+    # The operation root is private and created lazily by the first producer.
+    for (nm in mutable) {
       dir.create(file.path(stage_dir, nm), recursive = TRUE,
         showWarnings = FALSE)
     }
@@ -280,12 +275,14 @@
 #' @export
 wb_session_discard <- function(session) {
   .wb_assert(wb_is_session(session), "session must be wb_session")
-  # Graph staging databases are core-owned, bounded scratch outside the bundle.
-  # Discard them explicitly; waiting for GC is not a lifecycle cleanup boundary.
-  for (run in session$runs %||% list()) for (value in run$outputs %||% list()) {
-    if (is.list(value) && identical(value$kind, "graph")) {
-      graph_stage <- attr(value, "graph_stage", exact = TRUE)
-      if (is.environment(graph_stage)) .wb_graph_stage_discard(graph_stage)
+  discard_graphs <- function() {
+    # Graph staging databases are core-owned, bounded scratch outside the bundle.
+    # Discard them explicitly; waiting for GC is not a lifecycle cleanup boundary.
+    for (run in session$runs %||% list()) for (value in run$outputs %||% list()) {
+      if (is.list(value) && identical(value$kind, "graph")) {
+        graph_stage <- attr(value, "graph_stage", exact = TRUE)
+        if (is.environment(graph_stage)) .wb_graph_stage_discard(graph_stage)
+      }
     }
   }
   stage_dir <- as.character(session$staging_dir %||% "")[1]
@@ -295,6 +292,7 @@ wb_session_discard <- function(session) {
     .wb_session_contained_path(root, workspace, "discard workspace")
     .wb_session_workspace_lock(session, "discard", {
       .wb_session_assert_mutation_owner(session)
+      discard_graphs()
       if (!is.null(session$staging_bundle) && inherits(session$staging_bundle, "scworkbench_bundle")) {
         try(wb_close_bundle(session$staging_bundle), silent = TRUE)
       }
@@ -303,6 +301,7 @@ wb_session_discard <- function(session) {
       unlink(workspace, recursive = TRUE, force = TRUE)
     })
   } else {
+    discard_graphs()
     if (!is.null(session$staging_bundle) && inherits(session$staging_bundle, "scworkbench_bundle")) {
       try(wb_close_bundle(session$staging_bundle), silent = TRUE)
     }

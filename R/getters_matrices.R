@@ -154,7 +154,7 @@ wb_matrix_read_features <- function(bundle,
     cix <- match(cells_keep, cell_ids_frag)
 
     # Open BPCells
-    abs_path <- .wb_bundle_path_require(bundle, row$path[1], expected_type = "directory",
+    abs_path <- .wb_read_path(bundle, row$path[1], expected_type = "directory",
                                         purpose = paste0("matrix fragment ", row$fragment_id[1]))
     mat <- .wb_bp_open_matrix_dir(abs_path)
 
@@ -250,7 +250,7 @@ wb_matrix_read_features <- function(bundle,
   root <- tempfile("scwb_matrix_reader_")
   dir.create(root)
   matrices <- lapply(seq_len(nrow(fragments)), function(i) {
-    matrix <- .wb_bp_open_matrix_dir(.wb_bundle_path_require(bundle,
+    matrix <- .wb_bp_open_matrix_dir(.wb_read_path(bundle,
       fragments$path[[i]], expected_type = "directory", purpose = "matrix reader"))
     features <- fragment_features[[i]]
     cells <- fragment_cells[[i]]

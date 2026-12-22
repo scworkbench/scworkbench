@@ -77,11 +77,10 @@
 }
 
 .wb_graph_native_tree_hash <- function(bundle, relative, budgets) {
-  status <- .wb_path_status(bundle$dir, relative, expected_type = "either",
-    must_exist = TRUE, purpose = "native matrix graph source")
-  .wb_graph_require(isTRUE(status$ok), "GRAPH_SOURCE_PAYLOAD_INVALID",
+  root <- tryCatch(.wb_read_path(bundle, relative, "either", "native matrix graph source"),
+    error = function(e) NULL)
+  .wb_graph_require(!is.null(root), "GRAPH_SOURCE_PAYLOAD_INVALID",
     "Native matrix source payload is missing or outside its contained root.")
-  root <- normalizePath(status$absolute, winslash = "/", mustWork = TRUE)
   if (!dir.exists(root)) return(.wb_prov_sha256_file(root))
   entries <- .wb_graph_native_tree_entries(root, budgets)
   # The issuing stage may contain exact committed leaf links. Reuse the accepted

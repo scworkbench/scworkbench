@@ -106,7 +106,10 @@ test_graph_resource_owned_session_copy_admission_contract <- function() {
   policy <- scworkbench:::.wb_graph_budgets(list(memory_bytes="8388608",
     partition_bytes=262144L,partition_rows=256L,collect_bytes=4194304L,sqlite_cache_kib=2048L))
   baseline <- scworkbench:::.wb_graph_disk_usage(bundle$con)$database_bytes
-  bytes <- scworkbench:::.wb_session_graph_copy_bytes(bundle,policy)
+  lock <- .wb_bundle_writer_lock_acquire(bundle, observe_source = TRUE)
+  index <- tryCatch(.wb_stage_index_capture(bundle), finally = .wb_bundle_writer_lock_release(lock))
+  bytes <- .wb_session_graph_copy_bytes(bundle,policy,index,initial=TRUE)
+  stopifnot(bytes < .wb_session_graph_copy_bytes(bundle,policy,index))
   stopifnot(bytes>=baseline+8192)
   too_small <- policy
   too_small$token_bytes <- as.character(bytes-1)
@@ -131,19 +134,16 @@ test_graph_resource_owned_session_copy_admission_contract <- function() {
   staged <- scworkbench:::.wb_session_stage_bundle(bundle,session)
   restore()
   session <- staged$session
-  copied <- file.path(.wb_pack_call_path(staged$bundle,fixture$run_id),"invocation.json")
-  stopifnot(!nzchar(Sys.readlink(copied)),
-    identical(readBin(copied,"raw",file.size(copied)),original),
-    identical(file.info(copied)$mode,file.info(payload)$mode),
+  inherited <- .wb_pack_call_location(staged$bundle,fixture$run_id)
+  stopifnot(identical(inherited$scope, "committed"),
+    identical(file.path(inherited$absolute, "invocation.json"), payload),
+    !file.exists(file.path(staged$bundle$dir, inherited$relative)),
+    identical(readBin(payload,"raw",file.size(payload)),original),
     staged$bundle$con@ref$wb_graph_session_copy_bytes>=bytes)
-  writeBin(as.raw(255L),copied)
-  stopifnot(identical(readBin(payload,"raw",file.size(payload)),original))
-  writeBin(original,copied)
-  for(source in list(NULL,structure(list(dir=bundle$dir),class="scworkbench_bundle"))) {
-    reopened <- scworkbench:::.wb_session_stage_open(source,staged$bundle$dir)
-    stopifnot(inherits(reopened,"scworkbench_bundle"),DBI::dbIsValid(reopened$con))
-    wb_close_bundle(reopened)
-  }
+  reopened <- .wb_session_stage_open(NULL,staged$bundle$dir,
+    source_dir=bundle$dir,stage_index=session$source_index)
+  stopifnot(identical(.wb_pack_call_location(reopened,fixture$run_id),inherited))
+  wb_close_bundle(reopened)
   TRUE
 }
 

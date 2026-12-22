@@ -467,6 +467,7 @@
 
 
 .wb_operation_pack_v3_matrix_identity_bundle <- function(bundle, matrix_id) {
+  if (!is.null(.wb_stage_index(bundle))) return(bundle)
   source <- bundle$staging_source_bundle %||% NULL
   if (inherits(source, "scworkbench_bundle") &&
       nrow(DBI::dbGetQuery(source$con,
@@ -475,13 +476,7 @@
 }
 
 .wb_operation_pack_v3_matrix_stage_tree_sha256 <- function(bundle, relative) {
-  stage_root <- normalizePath(bundle$dir, winslash = "/", mustWork = TRUE)
-  status <- .wb_path_status(stage_root, relative, expected_type = "directory",
-    must_exist = TRUE, purpose = "typed-slice matrix fragment")
-  .wb_assert(isTRUE(status$ok) &&
-    .wb_path_inside(status$absolute, stage_root),
-    "Typed-slice matrix fragment is outside its authenticated stage.")
-  root <- status$absolute
+  root <- .wb_read_path(bundle, relative, "directory", "typed-slice matrix fragment")
   entries <- sort(as.character(fs::dir_ls(root, recurse = TRUE,
     type = "any", all = TRUE, follow = FALSE)), method = "radix")
   source <- bundle$staging_source_bundle %||% NULL

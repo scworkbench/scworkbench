@@ -1,6 +1,20 @@
-# The first migration phase deliberately resolves inherited records in the
-# existing private copy. Logical ownership, not directory existence, decides
-# whether a session can write. No reads fall back to a live source bundle.
+# Visible records are the union of a sealed snapshot and the private workspace.
+# The SQL snapshot stays local even when a file belongs to the source.
+.wb_stage_index <- function(bundle) {
+  if (!is.null(bundle$stage_index)) return(bundle$stage_index)
+  if (!is.null(bundle$con)) bundle$con@ref$wb_stage_index
+}
+
+.wb_inherited_paths <- function(bundle, private) {
+  ids <- names(.wb_stage_records(bundle))
+  .wb_assert(!length(intersect(ids, basename(private))), "Private invocation shadows inherited record.")
+  unname(vapply(ids, function(id) .wb_transition_owner(bundle,
+    file.path("operation_calls", id), expected_type = "directory")$absolute, ""))
+}
+
+.wb_read_path <- function(bundle, rel, expected_type = "either", purpose = "scientific result")
+  .wb_read_owner(bundle, rel, expected_type, purpose)$absolute
+
 .wb_stage_index_capture <- function(bundle, source = NULL) {
   .wb_assert(.wb_writer_lock_held(bundle$dir), "Snapshot capture requires the source lock.")
   if (is.null(source)) source <- .wb_session_source_identity(bundle)
@@ -52,9 +66,7 @@
 }
 
 .wb_stage_records <- function(bundle) {
-  index <- bundle$stage_index
-  if (is.null(index) && !is.null(bundle$con)) index <- bundle$con@ref$wb_stage_index
-  index$records
+  .wb_stage_index(bundle)$records
 }
 
 # A symlink to a different invocation *inside* the same bundle is also
@@ -72,22 +84,67 @@
              "A private transition cannot shadow an inherited invocation.")
 }
 
+# The ledger authenticates the small payload descriptor. Its fragment seal
+# covers the actual BPCells bytes. Verify on first read per live connection,
+# and again after any file evidence changes. No cache crosses a checkpoint.
+.wb_check_shared_fragment <- function(bundle, root, rel, entry, absolute) {
+  parts <- strsplit(rel, "/", fixed = TRUE)[[1L]]
+  .wb_assert(length(parts) == 6L && parts[[3]] == "outputs" && parts[[5]] == "fragments" &&
+               grepl("^part_[0-9]{6,}$", parts[[6]]), "Unbound inherited fragment path.")
+  output <- Filter(function(o) identical(o$name, parts[[4]]) && identical(o$kind, "matrix"),
+                   entry$outputs)
+  .wb_assert(length(output) == 1L, "Inherited fragment lacks a matrix output.")
+  output <- output[[1L]]
+  .wb_assert(nrow(DBI::dbGetQuery(bundle$con,
+    "SELECT 1 FROM matrix_fragments WHERE matrix_id=? AND path=? LIMIT 1;",
+    params = list(output$matrix_id, rel))) == 1L, "Inherited matrix registry binding changed.")
+  metadata <- .wb_transition_exact_path(root, file.path(parts[[1]], parts[[2]], output$path), "file")
+  evidence <- function() {
+    paths <- c(metadata, absolute, as.character(fs::dir_ls(absolute, recurse=TRUE, all=TRUE, follow=FALSE)))
+    info <- fs::file_info(paths, follow=FALSE, fail=FALSE)
+    .wb_assert(all(as.character(info$type) %in% c("file","directory")),
+               "Invalid inherited matrix fragment tree.")
+    info[c("path","type","size","inode","modification_time","change_time")]
+  }
+  before <- evidence()
+  cache <- bundle$con@ref$wb_verified_fragments
+  if (is.null(cache)) bundle$con@ref$wb_verified_fragments <- cache <- new.env(parent=emptyenv())
+  if (identical(cache[[rel]], before)) return(invisible(TRUE))
+  .wb_assert(identical(.wb_prov_sha256_file(metadata), output$payload_sha256),
+             "Inherited matrix metadata differs from its seal.")
+  part <- readRDS(metadata)$fragment_manifest$fragments[[as.integer(sub("part_", "", parts[[6]]))]]
+  actual <- .wb_operation_pack_v2_identity_scoped("scworkbench.operation_pack.payload_manifest.v2",
+    "matrix fragment payload tree", list(path = paste(parts[3:6], collapse="/"),
+      sha256 = .wb_prov_file_tree_sha256(absolute)))
+  .wb_assert(identical(actual, part$payload_manifest_identity) && identical(before, evidence()),
+             "Inherited matrix fragment differs from its seal.")
+  cache[[rel]] <- before
+  invisible(TRUE)
+}
+
 .wb_transition_owner <- function(bundle, rel, access = c("read", "write"), expected_type = "either") {
   access <- match.arg(access)
   .wb_assert(is.character(rel) && length(rel)==1L && !is.na(rel) &&
                grepl("^operation_calls/transition_[A-Za-z0-9]+(/|$)", rel),
              "Invalid transition path.")
   id <- strsplit(rel, "/", fixed = TRUE)[[1L]][2L]
+  root <- bundle$dir
   entry <- .wb_stage_records(bundle)[[id]]
   if (!is.null(entry)) {
     .wb_assert(access == "read", "Inherited transition is read-only.")
-    ledger <- .wb_transition_exact_path(bundle$dir, file.path("operation_calls",id,"invocation.json"), "file")
+    shadow <- file.path(bundle$dir, "operation_calls", id)
+    .wb_assert(!file.exists(shadow) && is.na(Sys.readlink(shadow)), "Private invocation shadows inherited record.")
+    root <- .wb_stage_index(bundle)$source
+    .wb_assert(identical(root, normalizePath(root, mustWork = TRUE)), "Invalid snapshot source.")
+    ledger <- .wb_transition_exact_path(root, file.path("operation_calls",id,"invocation.json"), "file")
     .wb_assert(identical(.wb_prov_sha256_file(ledger), entry$seal),
                "STAGE_SOURCE_CHANGED: inherited invocation differs from its snapshot.")
   }
-  absolute <- .wb_transition_exact_path(bundle$dir, rel, expected_type)
+  absolute <- .wb_transition_exact_path(root, rel, expected_type)
+  if (!is.null(entry) && !identical(rel, file.path("operation_calls", id)))
+    .wb_check_shared_fragment(bundle, root, rel, entry, absolute)
   list(scope = if (is.null(entry)) "private" else "committed",
-       root = bundle$dir, relative = rel, absolute = absolute, transition_id = id, seal = entry$seal)
+       root = root, relative = rel, absolute = absolute, transition_id = id, seal = entry$seal)
 }
 
 .wb_read_owner <- function(bundle, rel, expected_type = "either", purpose = "scientific result") {
@@ -103,16 +160,18 @@
   root <- .wb_operation_pack_v2_store(bundle)
   ids <- list.dirs(root, full.names = FALSE, recursive = FALSE)
   inherited <- .wb_stage_records(bundle)
-  .wb_assert(all(names(inherited) %in% ids), "Inherited invocation missing from stage.")
+  .wb_assert(!length(intersect(names(inherited), ids)), "Private invocation shadows inherited record.")
+  if (scope == "visible") ids <- c(ids, names(inherited))
   records <- list()
   for (id in ids) {
     if (id == ".pending") next
     entry <- .wb_transition_owner(bundle, file.path("operation_calls", id), expected_type = "directory")
-    ledger <- .wb_transition_exact_path(bundle$dir, file.path(entry$relative, "invocation.json"), "file")
+    ledger <- .wb_transition_exact_path(entry$root, file.path(entry$relative, "invocation.json"), "file")
     info <- jsonlite::read_json(ledger, simplifyVector = FALSE)
     .wb_assert(is.character(info$run_id) && length(info$run_id)==1L &&
                !is.na(info$run_id) && nzchar(info$run_id) && is.null(records[[info$run_id]]),
                "Invalid or ambiguous invocation.")
+    if (entry$scope == "private") .wb_stage_require_new_transition(bundle, id, info$run_id)
     records[[info$run_id]] <- entry
   }
   if (scope == "owned") Filter(function(x) x$scope == "private", records) else records

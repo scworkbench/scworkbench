@@ -1189,7 +1189,7 @@
       .wb_pack_call_matches(checked$ledger, run$op_name, run$params, run$operation_pack, run$inputs, primitive$cell_id) &&
       identical(value$space_id, primitive$space_id) && identical(value$cell_id, primitive$cell_id),
       "PRIMITIVE_OUTPUT_INVALID", "Retained space differs from its exact invocation output.")
-    return(invisible(substring(path, nchar(bundle$dir) + 2L)))
+    return(invisible(file.path("operation_calls", basename(path))))
   }
   if (primitive$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph")) {
     path <- .wb_pack_call_path(bundle, run$run_id)
@@ -1213,7 +1213,7 @@
         function(field) identical(checked$retained_payloads[[output]][[field]], primitive[[field]]), logical(1))) else
         identical(checked$retained_payloads[[output]], primitive)),
       "PRIMITIVE_OUTPUT_INVALID", "Retained table differs from its actual completed invocation output.")
-    return(invisible(substring(path, nchar(bundle$dir) + 2L)))
+    return(invisible(file.path("operation_calls", basename(path))))
   }
   info <- wb_matrix_info(bundle, primitive$matrix_id)
   .wb_operation_pack_assert(nrow(info) == 1L, "PRIMITIVE_SOURCE_UNAVAILABLE", "Staged output is unavailable.")
@@ -1223,7 +1223,7 @@
     identical(parts[[at + 2L]], "outputs") && identical(parts[[at + 3L]], output),
     "PRIMITIVE_OUTPUT_INVALID", "Staged matrix does not resolve its named invocation output.")
   relative <- paste(parts[seq_len(at + 1L)], collapse = "/")
-  path <- .wb_bundle_path_require(bundle, relative, expected_type = "directory", purpose = "current output retention")
+  path <- .wb_read_path(bundle, relative, expected_type = "directory", purpose = "current output retention")
   checked <- .wb_operation_pack_record_validate(path, load_payloads = TRUE)
   value <- checked$retained_payloads[[output]]
   .wb_operation_pack_assert(isTRUE(checked$ok) && identical(checked$ledger$completion, "complete") &&
@@ -1466,8 +1466,7 @@
     if (value$kind %in% c("relation_family", "path_2d_family", "space_path_family", "model_ref", "graph") && claims_current) {
       if (identical(value$kind, "model_ref")) .wb_completed_invocation_source(bundle, name, value) else {
         path <- .wb_pack_call_path(bundle, binding$run_id)
-        path <- .wb_bundle_path_require(bundle, substring(path, nchar(bundle$dir) + 2L),
-          expected_type = "directory", purpose = "completed primitive source invocation")
+
         call <- jsonlite::read_json(file.path(path, "invocation.json"), simplifyVector = FALSE)
         output <- Filter(function(x) identical(x$name, binding$output), call$outputs)
         .wb_operation_pack_assert(identical(call$schema, "scworkbench.operation.invocation") &&

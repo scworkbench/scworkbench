@@ -100,7 +100,7 @@
     registry <- DBI::dbGetQuery(bundle$con,
       "SELECT * FROM matrices WHERE matrix_id=?;", params = list(matrix_id))
     roots <- vapply(as.character(fragments$path), function(path)
-      .wb_bundle_path_require(bundle, path, expected_type = "directory",
+      .wb_read_path(bundle, path, expected_type = "directory",
         purpose = "trusted R matrix reader"), character(1))
     paths <- sort(unique(c(roots, unlist(lapply(roots, function(root)
       as.character(fs::dir_ls(root, recurse = TRUE, type = "any",

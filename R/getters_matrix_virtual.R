@@ -84,7 +84,7 @@ wb_matrix_read_feature <- function(bundle, matrix_id, feature_id, cell_ids) {
     rix <- match(feature_id, feat_ids)
     if (is.na(rix)) next
 
-    abs_path <- .wb_bundle_path_require(bundle,row$path[1],expected_type="directory",
+    abs_path <- .wb_read_path(bundle,row$path[1],expected_type="directory",
                                         purpose="virtual matrix fragment")
 
     mat <- .wb_bp_open_matrix_dir(abs_path)

@@ -320,6 +320,13 @@ wb_promote_analysis <- function(bundle,
       operation = "promotion staged snapshot")
     on.exit(.wb_bundle_writer_lock_release(stage_lock), add = TRUE)
   }
+  binding <- attr(staging_bundle, "durable_index_binding", exact = TRUE)
+  if (!is.null(binding)) {
+    pinned <- .wb_stage_index_load(list(durable = binding))
+    .wb_assert(identical(pinned, .wb_stage_index(staging_bundle)) &&
+                 identical(pinned, staging_bundle$con@ref$wb_stage_index),
+               "Snapshot binding changed before publication.")
+  }
   expected_source <- attr(staging_bundle, "durable_source_identity", exact = TRUE)
   if (!is.null(expected_source)) .wb_session_validate_source(list(
     durable = list(source_identity = expected_source)), bundle)

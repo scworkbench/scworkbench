@@ -891,7 +891,13 @@
             # A replaced output no longer owns the current registry row.
             row <- DBI::dbGetQuery(bundle$con, "SELECT layer, path FROM matrices WHERE matrix_id=?;",
                 params = list(value$matrix_id))
-            owner <- file.path(.wb_path_relative_to_root(path, bundle$dir), "outputs", output$name, "fragments", "")
+            relative <- .wb_path_relative_to_root(path, bundle$dir)
+            if (!is.null(.wb_stage_records(bundle)[[basename(path)]])) {
+                relative <- file.path("operation_calls", basename(path))
+                if (!identical(path, .wb_read_path(bundle, relative, "directory")))
+                  return(fail("matrix_source_owner_mismatch"))
+            }
+            owner <- file.path(relative, "outputs", output$name, "fragments", "")
             if (nrow(row) && startsWith(row$path[[1L]], owner) && !identical(row$layer[[1L]], layer$layer))
                 return(fail("matrix_layer_mismatch"))
         }
@@ -939,9 +945,7 @@
     assert_record(all(!is.na(info$type) & as.character(info$type)=="directory"),"unknown or unsafe invocation entry")
   }
   inherited <- .wb_stage_records(bundle)
-  if (length(inherited)) {
-    assert_record(all(names(inherited) %in% basename(records)), "missing inherited invocation")
-  }
+  records <- c(records, .wb_inherited_paths(bundle, records))
   pending <- if (dir.exists(pending_root)) list.files(pending_root,full.names=TRUE,all.files=TRUE,no..=TRUE) else character()
   if (length(pending)) {
     assert_record(!length(intersect(names(inherited), basename(pending))),
@@ -1209,8 +1213,8 @@
   .wb_operation_pack_assert(!length(residue), "PYBENCH_REOPEN_VALIDATION_FAILED",
     "Recipient bundle contains an interrupted current invocation generation.", class = "wb_operation_pack_v2_error")
   root <- .wb_operation_pack_v2_store(bundle)
-  if (!dir.exists(root)) return(invisible(TRUE))
   records <- setdiff(list.dirs(root, recursive = FALSE, full.names = TRUE), pending)
+  records <- c(records, .wb_inherited_paths(bundle, records))
   if (length(records)) {
     # Preserve recipient-wide consistency at its explicit validation boundary,
     # without rebuilding the same graph for each individual output producer.

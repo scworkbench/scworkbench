@@ -10,8 +10,7 @@
       !identical(binding$session_id, bundle$pybench_session_binding$session_id))
     fail("Selected staged producer is outside the current native invocation scope.")
   path <- .wb_pack_call_path(bundle, binding$run_id)
-  path <- .wb_bundle_path_require(bundle, substring(path, nchar(bundle$dir) + 2L),
-    expected_type = "directory", purpose = "completed selected producer")
+
   # Only an observation-table preflight may share the completed record across
   # siblings. Execution validates afresh. Each candidate still needs its own
   # ledger binding, kind and exact payload identity checks below.

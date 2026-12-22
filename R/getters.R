@@ -607,7 +607,7 @@ wb_matrix <- function(bundle, matrix_id) {
     )
   }
 
-  abs_path <- .wb_bundle_path_require(bundle, row$path, expected_type = "directory",
+  abs_path <- .wb_read_path(bundle, row$path, expected_type = "directory",
                                       purpose = paste0("matrix ", matrix_id))
 
   .wb_bp_open_matrix_dir(abs_path)

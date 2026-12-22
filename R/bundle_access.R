@@ -37,6 +37,9 @@ wb_open_bundle <- function(bundle_dir, validate = FALSE, read_only = FALSE, immu
     immutable=read_only,stage_index=NULL) {
   if (!dir.exists(bundle_dir)) stop("Bundle directory does not exist: ", bundle_dir)
 
+  if (is.null(stage_index) && file.exists(file.path(bundle_dir, ".scwb-session-stage")))
+    stop("Use wb_session_open() or wb_session_resume() to authenticate the session snapshot.", call. = FALSE)
+
   # Acquire the reader guard *before* checking for a writer. Writers do the
   # converse. This covers external payloads and the manifest as well as SQL.
   local_reader <- isTRUE(read_only) && !immutable

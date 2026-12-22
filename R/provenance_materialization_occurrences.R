@@ -28,13 +28,13 @@
   producers <- list(); replacement_targets <- character()
   root <- .wb_operation_pack_v2_store(bundle)
   paths <- if(dir.exists(root))list.dirs(root,recursive=FALSE,full.names=TRUE)else character()
+  paths <- c(paths, .wb_inherited_paths(bundle, paths))
   for(path in paths){
     if (file.exists(file.path(path, 'invocation.json'))) {
       # Current records contain actual invocation/output references. Project
       # these facts directly; do not synthesize request/receipt witnesses.
       ledger <- tryCatch({
-        relative <- substring(path, nchar(bundle$dir) + 2L)
-        safe <- .wb_bundle_path_require(bundle, relative, expected_type='directory', purpose='invocation metadata')
+        safe <- .wb_read_path(bundle, file.path("operation_calls", basename(path)), "directory")
         jsonlite::read_json(file.path(safe, 'invocation.json'), simplifyVector=FALSE)
       }, error=function(e) NULL)
       if (is.null(ledger) || !identical(ledger$completion, 'complete')) next

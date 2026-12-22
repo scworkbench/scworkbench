@@ -507,9 +507,8 @@ wb_operation_pack_registry_receipts <- function(bundle, transition_id = NULL) {
       "Committed registry receipt has an invalid family identity.",
       phase = "recipient", class = "wb_operation_pack_v2_error"
     )
-    transition <- file.path(.wb_operation_pack_v2_store(bundle),
-      .wb_operation_pack_v2_safe_component(payload$transition_id,
-        "transition_id"))
+    transition <- .wb_read_path(bundle, file.path("operation_calls",
+      .wb_operation_pack_v2_safe_component(payload$transition_id, "transition_id")), "directory")
     record <- .wb_operation_pack_record_validate(transition,
       load_payloads = TRUE, bundle = bundle)
     output <- Filter(function(x) identical(x$name, payload$output_name) &&

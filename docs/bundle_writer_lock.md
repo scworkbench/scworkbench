@@ -191,3 +191,26 @@ manifest, which `wb_manifest(view = "reconstructed")` and bundle validation
 expose as recoverable disagreement. Interruption after the rename leaves the
 complete new manifest. A recipient cannot enter during either state because
 publication remains inside the exclusive writer scope.
+
+## Committed invocation files in a private session
+
+The session snapshot includes its own SQLite database and an inventory of
+complete committed invocations under `operation_calls/`. The inventory pins
+the source directory, registry fingerprint, run IDs and invocation seals.
+Opening a durable session authenticates this inventory against the checkpoint.
+Use `wb_session_open()` for inspection and `wb_session_resume()` to continue.
+The private stage by itself is insufficient to reconstruct the investigation.
+
+Only newly computed invocations live under the stage's own `operation_calls/`.
+Reads of inherited files use the exact source occurrence with the session's
+SQL snapshot. A private entry with a colliding transition or run ID is an
+error. The first read of a committed BPCells fragment on a connection checks
+the bytes against its sealed descriptor. A change to the observed file
+metadata triggers revalidation. The writer reservation and append-only
+committed transition directories protect lazy readers from cooperating writers.
+An open filesystem handle does not protect against arbitrary external writes.
+
+Keep the original bundle in place while inspecting or resuming a workspace.
+A published bundle can travel independently of the workspace. Older staging
+directories with inherited invocation copies cannot be resumed using this
+layout. Finish them with their original version before upgrading.
