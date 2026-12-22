@@ -15,7 +15,7 @@
       "package": "scwbStatistics",
       "namespace": "scwbstatistics",
       "version": "0.1.12",
-      "source_commit": "379a823d0e52b29620f5a0613c44c471eb7e4411",
+      "source_commit": "c6edd8f4fd3796fad40d8b45670000b6da12c5dc",
       "manifest_source_sha256": "f62479a03531f872fa331e7c9cc448cdfffb8087660711c10ea9815f9d809ae4",
       "manifest_sha256": "db8f64c054634548d463f9667e67cf9a0d560bb869f976504e0534684cb1991f",
       "operation_count": 17

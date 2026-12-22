@@ -25,6 +25,11 @@ if (stage) {
   f <- wb$reopen(keys[c("scores","membership")])
   g <- wb$reopen(keys[c("labels","label_table")])
 }
+# A valid measurement cannot determine the population it should represent.
+pair <- f$scores$next_ops("membership_contrast_summary", scope = "active")
+i <- match("scwbstatistics::membership_contrast_summary", pair$operation)
+stopifnot(!is.na(i), pair$compatibility[i] == "unknown",
+          grepl("reference_", pair$accepts[i]), grepl("query_", pair$accepts[i]))
 cat("family\n")
 chosen <- member(family=f,key="A")
 manual <- member(family=f$scores,key="A")

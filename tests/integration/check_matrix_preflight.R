@@ -27,6 +27,11 @@ if (stage) {
   e <- tryCatch(wb$ops$scwbrepresentation$pca_fit(matrix=twin),error=identity)
   stopifnot(inherits(e,"scwb_selection_error"),e$status=="ambiguous")
 }
+# A valid measurement cannot determine the population it should represent.
+pair <- norm$matrix$next_ops("membership_contrast_summary", scope = "active")
+i <- match("scwbstatistics::membership_contrast_summary", pair$operation)
+stopifnot(!is.na(i), pair$compatibility[i] == "unknown",
+          grepl("reference_", pair$accepts[i]), grepl("query_", pair$accepts[i]))
 ids <- paste0("cell",1:32)
 de <- function(x) wb$ops$scwbstatistics$de_wilcox_seurat(matrix=x,
   group_a=ids[1:16],group_b=ids[17:32])
