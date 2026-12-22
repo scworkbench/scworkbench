@@ -37,4 +37,16 @@ For a pack operation, use its qualified name from the search results. On an open
 
 Choose a trusted package before using `wb$activate(g$package)`. Activation runs package code and lasts for the R process. Reacquire operation functions after refreshing. Substitute scientific choices for placeholders and check the recorded units, population, direction, defaults and adjustment scope.
 
-For a new step try `wb$suggest(from = ref, scope = "all")`. Use `wb$search(include_deprecated = TRUE)` to investigate older runs. If a method is missing, [record the gap](EXTERNAL_ANALYSIS.md).
+## Continue from a result
+
+When a result lacks the output you wanted, inspect its downstream operations before repeating the calculation. Use a single staged or retained reference.
+
+```r
+hits <- ref$next_ops()
+print(hits)
+print(hits, full = TRUE)
+```
+
+Search by purpose with `ref$next_ops("project")`. A compatible row confirms at least one input slot for this reference. Inspect `hits$reason` for individual slots. Unknown means that the contract check was inconclusive. Inactive packs are checked using their installed declarations. Activate a trusted pack before execution. Other inputs are inventoried by kind only. Check the population and remaining requirements with `wb$guide(operation, from = ref, format = "compact")`. For an older client use `wb$suggest(from = ref, scope = "all")`.
+
+Use `wb$search(include_deprecated = TRUE)` to investigate older runs. If a method is missing, [record the gap](EXTERNAL_ANALYSIS.md).

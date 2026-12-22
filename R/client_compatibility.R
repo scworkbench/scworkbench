@@ -121,27 +121,34 @@
 #' still validates provenance, values, axes, parameters and related inputs.
 #'
 #' @param bundle Open bundle owning these references.
-#' @param operation Qualified name of an activated pack operation.
+#' @param operation Qualified pack operation name.
 #' @param input Exact direct input slot name.
 #' @param candidates Nonempty uniquely named list of [wb_ref_run()] or
 #'   [wb_ref_artifact()] references. Use [wb_ref_entity()] for retained spaces
 #'   and matrices, and NULL entries for unresolved alternatives. Include all
 #'   outputs in the collection under consideration.
 #' @param session Live session for staged references.
+#' @param preview Optional result of wb_operation_pack_validate with manifest_only
+#'   enabled. Checks the declared input without activating the pack. A preview
+#'   cannot establish that its implementation is installed or executable.
 #' @return List containing status (unique, ambiguous, unknown or incompatible),
 #'   selected candidate name or NULL, per-candidate checks and reasons, and
 #'   runtime_validation_required (always TRUE).
 #' @export
-wb_client_compatibility <- function(bundle, operation, input, candidates, session = NULL) {
+wb_client_compatibility <- function(bundle, operation, input, candidates, session = NULL, preview = NULL) {
   .wb_assert(inherits(bundle, "scworkbench_bundle") && .wb_compat_text(operation) &&
     .wb_compat_text(input), "Supply an open bundle, qualified operation and direct input name.")
   .wb_assert(is.list(candidates) && !is.data.frame(candidates) && length(candidates) > 0L &&
     !is.null(names(candidates)) && !anyDuplicated(names(candidates)) &&
     all(vapply(names(candidates), .wb_compat_text, logical(1))),
     "Supply a nonempty uniquely named list of candidates.")
-  op <- .wb_operation_pack_registry$operations[[operation]]$definition$current_definition
+  op <- if (is.null(preview)) {
+    .wb_operation_pack_registry$operations[[operation]]$definition$current_definition
+  } else {
+    preview$contracts[[operation]]
+  }
   slots <- Filter(function(x) identical(x$name, input), op$inputs)
-  .wb_assert(length(slots) == 1L, "Choose an activated pack operation and an exact direct input.")
+  .wb_assert(length(slots) == 1L, "Choose an activated or previewed pack operation and an exact direct input.")
   slot <- slots[[1L]]
   # Keep at most one producer for this synchronous call only.
   table_preflight <- new.env(parent = emptyenv())

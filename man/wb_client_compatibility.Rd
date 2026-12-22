@@ -4,12 +4,12 @@
 \alias{wb_client_compatibility}
 \title{Check direct output candidates against a declared input slot}
 \usage{
-wb_client_compatibility(bundle, operation, input, candidates, session = NULL)
+wb_client_compatibility(bundle, operation, input, candidates, session = NULL, preview = NULL)
 }
 \arguments{
 \item{bundle}{Open bundle owning these references.}
 
-\item{operation}{Qualified name of an activated pack operation.}
+\item{operation}{Qualified pack operation name.}
 
 \item{input}{Exact direct input slot name.}
 
@@ -19,6 +19,10 @@ and matrices, and NULL entries for unresolved alternatives. Include all
 outputs in the collection under consideration.}
 
 \item{session}{Live session for staged references.}
+
+\item{preview}{Optional result of wb_operation_pack_validate with manifest_only
+enabled. Checks the declared input without activating the pack. A preview
+cannot establish that its implementation is installed or executable.}
 }
 \value{
 List containing status (unique, ambiguous, unknown or incompatible),

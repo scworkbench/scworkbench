@@ -15,7 +15,7 @@ wb_operation_pack_validate(package, lib.loc = NULL, manifest_only = FALSE)
 without loading or running the pack. This does not authenticate the runner.}
 }
 \value{
-With manifest_only, a list of namespace, package and declared interfaces.
+With manifest_only, a list of namespace, package, declared interfaces and input contracts for preflight.
 Otherwise a machine-readable conformance report containing canonical pack,
 manifest, and operation-definition identities.
 }

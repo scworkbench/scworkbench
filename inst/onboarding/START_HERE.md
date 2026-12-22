@@ -23,7 +23,7 @@ The history records how a result was made. A **decision capsule** records why so
 
 **Before computing**, inspect installed operations with `wb$search()`. After activating trusted packs with `wb$activate(package)` or opening with `packs =`, inspect `wb$search(scope = "active")` to see what you can call. [Search across installed packs](DISCOVERY.md) for each transformation and check `wb$guide(operation, format = "compact")` before running it.
 
-**Working with a result?** Ask `fit$space$methods()` what it supports. Use `fit$space$cells()` to get its cell IDs in coordinate order. Pass `fit$space` directly to the next operation.
+**Working with a result?** Ask `fit$space$methods()` what it supports. Use `fit$space$cells()` to get its cell IDs in coordinate order. Use `fit$space$next_ops()` to find operations that accept it. Pass `fit$space` directly to the chosen operation.
 
 ## How an analysis works
 

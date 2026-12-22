@@ -73,7 +73,7 @@ the same sequence.
    `wb$ops` using its registered namespace. Core operations live under
    `wb$ops$core`. See [the workflow](ANALYSIS_WORKFLOW.md) for an example.
 3. Inspect `wb$staged()`. Pass the collection to a supported input
-   or supply a specific reference. Use `wb$suggest(from = fit$space)` for candidates and
+   or supply a specific reference. Use `fit$space$next_ops()` for candidate operations and
    `wb$plot(fit$space)` for a visual check with ggplot2. Check cell coverage
    and parameters before continuing. Loading a large space can use substantial memory.
 4. Keep selected results together, for example `saved <- wb$keep(pca = fit$space)`.

@@ -617,7 +617,7 @@ wb_operation_pack_register <- function(manifest, operations) {
 #' @param lib.loc Optional R library location.
 #' @param manifest_only Preview the installed declaration and method records
 #'   without loading or running the pack. This does not authenticate the runner.
-#' @return With manifest_only, a list of namespace, package and declared interfaces.
+#' @return With manifest_only, a list of namespace, package, declared interfaces and input contracts for preflight.
 #'   Otherwise a machine-readable conformance report containing canonical pack,
 #'   manifest, and operation-definition identities.
 #' @export
@@ -632,7 +632,8 @@ wb_operation_pack_validate <- function(package, lib.loc = NULL, manifest_only = 
     names(defs) <- vapply(manifest$operations, `[[`, "", "qualified_name")
     interfaces <- .wb_interfaces_from_catalog(defs, defs, function(id) defs[[id]])
     return(list(namespace = manifest$namespace, package = package,
-      interfaces = lapply(interfaces, .wb_complete_interface)))
+      interfaces = lapply(interfaces, .wb_complete_interface),
+      contracts = lapply(defs, `[[`, "current_definition")))
   }
   registration <- .wb_pack_invoke(package, lib.loc)
   structure(list(ok = TRUE, activated = FALSE, identity = registration$identity,

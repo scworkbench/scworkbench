@@ -75,7 +75,7 @@ keys <- readRDS("fit_keys.rds")
 refs <- wb$reopen(keys)
 ids <- refs$space$cells()
 stopifnot(length(ids) > 0L, !anyNA(ids), !anyDuplicated(ids))
-print(wb$suggest(from = refs$space, scope = "all", limit = 5L))
+print(refs$space$next_ops(limit = 5L))
 wb$close()
 ```
 

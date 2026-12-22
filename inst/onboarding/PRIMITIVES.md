@@ -4,7 +4,7 @@
 
 **A primitive is a typed piece of scientific data.** Operations take primitives as inputs and return named outputs. In scwbClient you work with references to those outputs. A reference tells the bench exactly which result to use and lets it record the dependency.
 
-Use `scwbClient::scwb_methods()` to list the reference methods for every primitive kind before opening a bundle. With an open client, `wb$methods("space")` shows descriptions and availability for spaces. For a particular result, start with `ref$methods()`. A method may require a particular column or binding. Use `ref$history()` for an unresolved result.
+Use `scwbClient::scwb_methods()` to list the reference methods for every primitive kind before opening a bundle. With an open client, `wb$methods("space")` shows descriptions and availability for spaces. For a particular result, start with `ref$methods()`. Use `ref$next_ops()` to discover downstream operations and their input requirements. A method may require a particular column or binding. Use `ref$history()` for an unresolved result.
 
 **Follow the IDs the result actually represents.** For a retained graph, `graph$nodes()` includes isolated nodes. Use `graph$bindings()` to see which scientific entities they represent. For a family, `$cells()` and `$keys()`, where available, return distinct IDs. Use `$data()` to keep repeated observations aligned. On a model reference, `$parameters()` reports settings for the operation that produced it.
 
