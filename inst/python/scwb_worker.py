@@ -39,6 +39,16 @@ def restrict(roots):
                 checked(syscall(445, rules, 1, ctypes.byref(entry), 0))
             finally:
                 os.close(fd)
+        # The CUDA driver names new threads via /proc/self/task/<tid>/comm
+        # with O_WRONLY | O_TRUNC. Future TIDs cannot be listed in advance.
+        # Limit this exception to our own task tree on NVIDIA hosts.
+        if os.path.exists("/dev/nvidiactl"):
+            fd = os.open("/proc/self/task", os.O_PATH | os.O_DIRECTORY)
+            try:
+                entry = (ctypes.c_uint64 * 2)((1 << 1) | (1 << 14), fd)
+                checked(syscall(445, rules, 1, ctypes.byref(entry), 0))
+            finally:
+                os.close(fd)
         # CUDA opens its character devices read/write. Never grant a
         # general /dev subtree (it may include unrelated mounted files).
         devices = ["/dev/null", "/dev/nvidiactl", "/dev/nvidia-uvm",

@@ -51,7 +51,12 @@ Both launchers use the installed scwb_worker.py bootstrap before loading
 the target Python module. Linux Landlock ABI 3 or higher on x86-64 or
 AArch64 is required. Filesystem write, directory mutation and truncation
 rights are limited to private scratch and worker output. Approved device
-nodes can be opened for CUDA and null output. Unsupported kernels fail at
+nodes can be opened for CUDA and null output. When /dev/nvidiactl is present,
+the worker also permits writing and truncating existing entries under its own
+/proc/self/task directory. CUDA names newly created threads through their
+comm files. This permission covers the task subtree, including other writable
+task controls. It grants no directory mutation rights there.
+Unsupported kernels fail at
 worker launch. Check the real target container and GPU devices before release.
 
 This protects scientific files against ordinary write attempts by the

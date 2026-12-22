@@ -7,6 +7,7 @@ test_guarded_model_worker_contract <- function() {
   writeLines("original", payload)
   entries <- list(list(path = "model.pt", size = 9L,
     sha256 = digest::digest(file = payload, algo = "sha256")))
+  gpu <- identical(Sys.getenv("SCWB_TEST_WORKER_CUDA"), "1")
   probe <- file.path(stage, "probe.py")
   writeLines(c(
     "import os, sys, json, hashlib",
@@ -17,6 +18,7 @@ test_guarded_model_worker_contract <- function() {
     "assert json.loads(os.environ['SCWB_WORKER_MODEL_ENTRIES']) == [dict(",
     "    path='model.pt',size=9,sha256=hashlib.sha256(payload.read_bytes()).hexdigest())]",
     "assert sys.stdin.readline().strip() == 'first-matrix-digest'",
+    if (gpu) c("import torch", "assert torch.ones(1, device='cuda').item() == 1.0"),
     "for op in (lambda: payload.write_bytes(b'changed'), payload.unlink,",
     "           lambda: (root / 'extra').touch(), lambda: os.truncate(payload, 0)):",
     "    try: op()",
@@ -31,7 +33,7 @@ test_guarded_model_worker_contract <- function() {
   child <- .wb_start_bound_model_worker(python, probe, stage, control, stream, model, entries)
   on.exit(if (child$is_alive()) child$kill(), add = TRUE, after = FALSE)
   child$write_input("first-matrix-digest\n")
-  child$wait(10000L)
+  child$wait(if (gpu) 90000L else 10000L)
   stopifnot(identical(child$get_exit_status(), 0L),
     readLines(payload) == "original", identical(list.files(model), "model.pt"),
     identical(readLines(file.path(stage, "inode"), warn = FALSE),
