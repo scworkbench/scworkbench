@@ -14,7 +14,7 @@ wb_op_interface(op_name, bundle = NULL)
 \value{
 A JSON-serializable interface list containing title, intent, typed
 inputs, parameters, declared primitive outputs, and chunking metadata.
-For table outputs, inspect produces[[output_name]]$columns for the
+For table outputs, inspect \code{produces[[output_name]]$columns} for the
 ordered fields of the public view. Each entry describes its name, type,
 meaning and optional condition (when). Names containing braces expand
 from settings or inputs. Type source inherits the input type and numeric
