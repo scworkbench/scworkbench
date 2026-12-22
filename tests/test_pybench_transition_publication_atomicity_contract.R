@@ -25,6 +25,10 @@
   pre_db <- .wb_pybench_db_snapshot(destination$con)
   pre_payload <- .wb_pybench_payload_snapshot(destination_dir)
   source <- .wb_pybench_clone_bundle(destination)
+  # Explicitly simulate a pre-existing worker output for rollback injection.
+  for (name in c("replaced", "deleted"))
+    fs::dir_copy(file.path(destination_dir, "artifact_models", name),
+                 file.path(source$root, "artifact_models", name))
   DBI::dbExecute(source$bundle$con, "UPDATE cells SET dataset_id='after' WHERE cell_id='c1';")
   writeLines("new model", file.path(source$root, "artifact_models", "replaced", "model.txt"))
   unlink(file.path(source$root, "artifact_models", "deleted"), recursive = TRUE, force = TRUE)

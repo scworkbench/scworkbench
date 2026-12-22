@@ -201,6 +201,8 @@ test_pybench_typed_table_binding_contract <- function() {
   # The native bridge publishes into a session stage. Transfer only after
   # canonical terminal promotion and recipient finalization, not from a live WAL.
   retained <- wb_art_load(stage, adversarial_id)
+  # Direct publication requires releasing the independent active stage.
+  wb_close_bundle(stage)
   canonical <- wb_new_run("metadata_cell_vector", outputs = list(vector = retained),
     notes = "Synthetic Python-produced typed table promotion fixture")
   promoted <- wb_promote_analysis(bundle, setNames(list(canonical), canonical$run_id),

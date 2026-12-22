@@ -130,18 +130,58 @@
   list(db = db, payload = .wb_pybench_payload_snapshot(source, ignore_manifest = TRUE))
 }
 
+# Only file-backed inputs explicitly bound by the supervisor are visible
+# through PyBench readers. Ordinary relative-path resolution stays private.
+.wb_pybench_read_bindings <- function(bundle, request, worker_root) {
+  paths <- list()
+  bind <- function(rel, type) {
+    .wb_assert(length(rel) == 1L && !is.na(rel) && nzchar(rel),
+               "PYBENCH_INPUT_UNAVAILABLE: no single file-backed input")
+    owner <- .wb_read_owner(bundle, rel, expected_type = type,
+                            purpose = "PyBench declared input")
+    path <- normalizePath(owner$absolute, mustWork = TRUE)
+    paths[[rel]] <<- list(type = type, path = path)
+  }
+  inputs <- request$inputs
+  matrix <- request$params$matrix_id %||% inputs[["matrix"]]
+  if (is.character(matrix) && length(matrix) == 1L && nzchar(matrix))
+    bind(.wb_get_matrices_row(bundle$con, matrix)$path, "directory")
+  for (key in c("fit_space", "plot_space", "space_id")) {
+    id <- inputs[[key]]
+    if (is.list(id)) id <- id$space_id
+    if (!is.character(id) || length(id) != 1L || !nzchar(id)) next
+    row <- .wb_get_spaces_row(bundle$con, id)
+    if (identical(row$storage[[1]], "hdf5:dense-space:v1")) {
+      data <- DBI::dbGetQuery(bundle$con,
+        "SELECT path FROM space_payloads WHERE space_id=?", params = list(id))
+      bind(data$path, "file")
+    }
+  }
+  if (!is.null(inputs$model_path))
+    stop("PYBENCH_INPUT_UNAVAILABLE: legacy model path requires a verified model reader.")
+  jsonlite::toJSON(list(schema = "scwb.pybench.read.v1", worker = worker_root,
+                        paths = paths), auto_unbox = TRUE)
+}
+
 .wb_pybench_clone_bundle <- function(bundle) {
   root <- tempfile("pybench_transition_")
   dir.create(root, recursive = TRUE, showWarnings = FALSE)
-  status <- system2("cp", c("-aL", "--reflink=auto", shQuote(paste0(normalizePath(bundle$dir, winslash = "/", mustWork = TRUE), "/.")), shQuote(root)))
-  .wb_assert(identical(as.integer(status), 0L), "PYBENCH_TRANSITION_FAILED: could not create isolated staging transition")
-  manifest <- jsonlite::read_json(file.path(root, "manifest.json"), simplifyVector = TRUE)
-  db_rel <- as.character(manifest$storage$sqlite$path)[1]
-  for (suffix in c("", "-wal", "-shm", "-journal")) unlink(file.path(root, paste0(db_rel, suffix)), force = TRUE)
+  ready <- FALSE
+  on.exit(if (!ready) unlink(root, recursive = TRUE, force = TRUE))
+  # Snapshot the database only. Never dereference a payload link or seed a
+  # mutable worker tree with scientific files belonging to another owner.
+  manifest <- file.path(bundle$dir, "manifest.json")
+  .wb_assert(file.copy(manifest, root), "Cannot stage worker manifest.")
+  db_rel <- as.character(bundle$manifest$storage$sqlite$path)[1]
+  .wb_bundle_path_require(bundle, db_rel, expected_type = "file", purpose = "worker database")
+  dir.create(dirname(file.path(root, db_rel)), recursive = TRUE, showWarnings = FALSE)
+  for (dir in c("artifact_models", "artifact_payloads", "space_payloads", "models", "mat"))
+    if (dir.exists(file.path(bundle$dir, dir))) dir.create(file.path(root, dir))
   .wb_session_sqlite_backup(bundle$con, file.path(root, db_rel))
   transition <- wb_open_bundle(root, validate = FALSE)
   transition$staging_source_dir <- bundle$staging_source_dir
   transition$pybench_session_binding <- bundle$pybench_session_binding
+  ready <- TRUE
   list(root = root, bundle = transition)
 }
 
@@ -469,6 +509,7 @@
     pre_db <- .wb_pybench_db_snapshot(cloned$bundle$con)
     pre_payload <- .wb_pybench_payload_snapshot(cloned$root)
     request$bundle_dir <- normalizePath(cloned$root, winslash = "/", mustWork = TRUE)
+  env <- c(env, paste0("SCWB_PYBENCH_READS=", .wb_pybench_read_bindings(bundle, request, request$bundle_dir)))
     result <- .wb_pybench_run_module(module, request, bundle = NULL, python_bin = python_bin, env = env,
                                      request_path = request_path, receipt_path = receipt_path, isolated = FALSE,
                                      command_args = command_args, timeout_seconds = timeout_seconds)
@@ -504,6 +545,7 @@
   pre_db <- .wb_pybench_db_snapshot(cloned$bundle$con)
   pre_payload <- .wb_pybench_payload_snapshot(cloned$root)
   request$bundle_dir <- normalizePath(cloned$root, winslash = "/", mustWork = TRUE)
+  env <- c(env, paste0("SCWB_PYBENCH_READS=", .wb_pybench_read_bindings(bundle, request, request$bundle_dir)))
   .wb_pybench_write_stage_marker(cloned$root, request)
   result <- .wb_pybench_run_module(module, request, bundle = cloned$bundle, python_bin = python_bin, env = env,
                                    request_path = request_path, receipt_path = receipt_path, isolated = FALSE,
@@ -528,6 +570,14 @@
     .wb_pybench_publication_fault("after_receipt_before_publication"),
     error = function(e) stop(.wb_pybench_publication_condition(e))
   )
+  # An empty worker input tree must never authorize replacement of a
+  # pre-existing subtree in the real stage. Allow only new output roots.
+  for (rel in .wb_pybench_changed_payload_roots(pre_payload, post_payload)) {
+    dst <- file.path(bundle$dir, rel)
+    .wb_assert(!file.exists(dst) && !isTRUE(nzchar(Sys.readlink(dst), keepNA = TRUE)) &&
+                 !startsWith(paste0(rel, "/"), "operation_calls/"),
+               paste0("PYBENCH_OUT_OF_SCOPE_MUTATION: output collision: ", rel))
+  }
   .wb_pybench_publish_transition(cloned$bundle, bundle, pre_payload, post_payload)
   result$request <- request
   result$observed_write_manifest <- observed
