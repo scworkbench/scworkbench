@@ -1039,6 +1039,26 @@
         "scworkbench.operation_pack.contained_matrix_model_sibling_write_grant.v1")
       derived <- identical(as.character(grant$schema)[1],
         "scworkbench.operation_pack.sealed_model_sibling_grant.v1")
+      .wb_assert(!anyDuplicated(names(value)) &&
+        !any(c("model_source_ref", "fitted_cell_ids") %in% names(value)),
+        "Model source and fitted axis are core-owned.")
+      if (derived && !is.null(value[["cells"]])) {
+        .wb_assert(identical(value$cells, unlist(state$derived_fitted_axis$seal$fitted_cell_ids,
+          use.names = FALSE)), "Model cells differ from the sealed axis.")
+        value$cells <- NULL
+      }
+      value$model_source_ref <- adoption$model_source_ref
+      if (!is.null(value$model_source_ref)) {
+        .wb_assert(is.null(value[["source_sha256"]]) ||
+          identical(value$source_sha256, value$model_source_ref$sha256),
+          "Model source differs from the registered capture.")
+        value$source_sha256 <- NULL
+      }
+      if (.wb_model_meta_write(root, value, value$model_source_ref))
+        manifest <- .wb_operation_pack_v3_model_tree_manifest(root,
+          grant$engine, grant$model_type, grant$primary_path,
+          grant$limits$maximum_file_count, grant$limits$maximum_total_bytes)
+      if (!length(value[["meta"]])) value$meta <- NULL
       non_embedding <- matrix_trained && is.null(grant$paired_space_output)
       if (non_embedding && (!identical(as.character(value$in_space_id %||% ""), "") ||
           !identical(as.character(value$model_space_id), grant$operational_model_id)))

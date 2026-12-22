@@ -578,10 +578,11 @@
   invisible(TRUE)
 }
 
-.wb_operation_pack_v3_dfa_reopen <- function(bundle, model, linkage,
-    tree_root, code = "PYBENCH_INPUT_IDENTITY_MISMATCH",
-    phase = "resolution") {
+.wb_model_axis_evidence <- function(linkage, tree_root,
+    code = "PYBENCH_INPUT_IDENTITY_MISMATCH", phase = "resolution") {
   .wb_operation_pack_v3_assert_model_source_linkage_v3(linkage, code, phase)
+  .wb_assert(identical(linkage$selected_axis_evidence$relative_path,
+    ".scworkbench/selected-axis-v1.json"), "Unexpected fitted-axis evidence path.")
   path <- file.path(tree_root,
     as.character(linkage$selected_axis_evidence$relative_path)[1])
   if (!file.exists(path) || dir.exists(path)) .wb_operation_pack_v3_error(
@@ -612,6 +613,17 @@
         linkage$fitted_axis_seal_identity))
     .wb_operation_pack_v3_error(code,
       "Derived fitted-axis evidence contradicts model linkage.", phase)
+  .wb_assert(identical(.wb_operation_pack_v2_identity_plain(
+    "scworkbench.cell_order.v1", sidecar$fitted_cell_ids),
+    linkage$fitted_cell_order_identity), "Fitted cell order changed.")
+  sidecar
+}
+
+.wb_operation_pack_v3_dfa_reopen <- function(bundle, model, linkage,
+    tree_root, code = "PYBENCH_INPUT_IDENTITY_MISMATCH",
+    phase = "resolution") {
+  sidecar <- .wb_model_axis_evidence(linkage, tree_root, code, phase)
+  parent_id <- sidecar$parent_snapshot_identity
   plan <- tryCatch(.wb_space_payload_reader(bundle,
     linkage$source_space_id), error = identity)
   if (inherits(plan,"error") && !is.null(plan$memory_budget_source)) stop(plan)
@@ -644,11 +656,6 @@
       current_parent$parent_snapshot_identity), parent_id))
     .wb_operation_pack_v3_error(code,
       "Derived fitted-axis parent snapshot changed.", phase)
-  observed <- .wb_operation_pack_v2_identity_plain(
-    "scworkbench.cell_order.v1", unname(as.list(fitted)))
-  if (!identical(observed, linkage$fitted_cell_order_identity))
-    .wb_operation_pack_v3_error(code,
-      "Retained fitted-axis order differs from model linkage.", phase)
   dimension_ids <- as.character(unlist(linkage$selected_dimension_ids,
     use.names = FALSE))
   dimension_positions <- match(dimension_ids, plan$labels)

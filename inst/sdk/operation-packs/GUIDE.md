@@ -272,3 +272,27 @@ temporary index construction and close/failure cleanup. The hint does not change
 authenticated axes, `read_mode`, logical block limits or completion checks.
 Omission (or `cell_tiled`) preserves the existing cell-oriented plan. Storage
 paths and index details remain core-owned and are never supplied to the pack.
+
+## Scientific descriptors on contained models
+
+Before closing a model tree, assign a named list to the model reference.
+For example, use `ref$meta <- list(fit_id = "run-a", iterations = 5L, converged = TRUE, tolerance = 1e-8)`
+and then `tree$finish(ref)`. Use up to 64 unique names matching
+`^[A-Za-z][A-Za-z0-9._]{0,63}$`. Each value must be one plain character
+string (up to 1024 UTF-8 bytes), logical, integer or double. Missing and
+nonfinite values, attributes, vectors of multiple values, tables and nested
+objects are unsupported. Keep cell data and native fits out of descriptors.
+
+Core reserves model identifiers, storage fields, provenance and axis names.
+For new adopted models, read the registered capture from
+`ref$model_source_ref` (source_id and sha256). A native fit digest can be a
+separate scientific descriptor with its own documented hashing convention.
+For models with a sealed derived axis, read `ref$fitted_cell_ids` in order.
+These fields are absent when no corresponding evidence exists.
+
+Core binds descriptors and capture evidence to the contained tree, including
+its file and byte limits. Reserve space for one additional core record when
+using descriptors or adoption. Descriptors retain order and scalar types on
+staged and reopened references. Omitting metadata or providing an empty list
+leaves `ref[["meta"]]` NULL, as on previous models without descriptors.
+Client `model$metadata()` exposes absence as an empty list.

@@ -56,7 +56,7 @@
       fail("Selected staged primitive differs from its completed producer content.")
     if (value$kind == "model_ref") {
       fields <- c("engine", "model_type", "model_space_id", "in_space_id",
-        "model_primary_path", "model_tree_manifest", "model_payload_manifest_identity",
+        "meta", "model_source_ref", "fitted_cell_ids", "model_primary_path", "model_tree_manifest", "model_payload_manifest_identity",
         "model_source_linkage", "model_linkage")
       if (!all(vapply(fields, function(field) identical(value[[field]], expected[[field]]), logical(1))) ||
           !identical(.wb_operation_pack_v3_model_tree_source(bundle, value,

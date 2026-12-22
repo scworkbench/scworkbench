@@ -456,6 +456,7 @@ wb_art_load <- function(bundle, artifact_id, expected_kind = NULL,
         p$model_primary_path <- primary
         p$model_tree_manifest <- tree
         p$model_payload_manifest_identity <- payload
+        p <- .wb_model_descriptors(p, model_path, tree)
         verified_primary_path <- file.path(model_path, primary)
         verified_primary_entry <- tree$entries[[match(primary, vapply(
           tree$entries, `[[`, character(1), "path"))]]

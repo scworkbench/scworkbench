@@ -826,6 +826,8 @@
             valid <- tryCatch({
                 tree <- .wb_operation_pack_v3_model_tree_manifest(file.path(dirname(payload), "model_tree"), value$engine,
                   value$model_type, value$model_primary_path)
+                value <- .wb_model_descriptors(value, file.path(dirname(payload), "model_tree"),
+                  tree, check = TRUE)
                 identical(tree, value$model_tree_manifest) && identical(.wb_operation_pack_v3_model_payload_identity(tree),
                   value$model_payload_manifest_identity)
             }, error = function(e) FALSE)

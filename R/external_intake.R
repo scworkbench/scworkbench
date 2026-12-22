@@ -234,7 +234,9 @@ wb_external_import <- function(bundle, capture, source_type, base, adapters = li
       path %in% names(binding$entries), "Invalid or expired external entry.")
     binding$entries[[path]]
   }
-  grant <- list(name = a$state_input, candidate_snapshot = list(tree_manifest = binding$manifest),
+  grant <- list(name = a$state_input,
+    model_source_ref = list(sha256 = binding$source_sha256, source_id = binding$source_id),
+    candidate_snapshot = list(tree_manifest = binding$manifest),
     adopted_closure = list(outputs = list(list(name = a$model_output))),
     close = function() active <<- FALSE,
     reader = function() {
@@ -270,6 +272,15 @@ wb_external_receipts <- function(bundle) {
     DBI::dbExecute(bundle$con, "INSERT INTO prov_external_adoptions VALUES (?,?)",
       params = list(record$key, .wb_external_json(record)))
   }
+}
+
+# The candidate hash covers imported bytes only. Retain the previous receipt
+# format for models without descriptors, including historical adoptions.
+.wb_external_output_content <- function(x, payload) {
+  if (x$kind != "model_ref") return(.wb_external_hash(x))
+  if (!length(x[["meta"]])) return(payload)
+  bytes <- .wb_model_meta_bytes(x[["meta"]], x$model_source_ref)
+  digest::digest(c(charToRaw(payload), bytes), algo = "sha256", serialize = FALSE)
 }
 
 .wb_external_run <- function(bundle, ref, selection, capture, adapters, replay = NULL) {
@@ -319,7 +330,7 @@ wb_external_receipts <- function(bundle) {
   names(inputs) <- c(policy$inputs[[1L]]$name, "dims", "cell_ids", "min_cells")
   r <- wb_session_run_op(session, bundle, op, inputs = inputs)
   session <- r$session
-  content <- lapply(r$run$outputs, function(x) if (x$kind == "model_ref") payload else .wb_external_hash(x))
+  content <- lapply(r$run$outputs, .wb_external_output_content, payload = payload)
   if (!is.null(replay)) {
     .wb_assert(identical(content, replay$content), "Replay output mismatch.")
     return(list(status = "verified", message = ""))

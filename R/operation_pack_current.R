@@ -1218,6 +1218,7 @@
         function(field) identical(checked$retained_payloads[[output]][[field]], primitive[[field]]), logical(1))) else
       if (primitive$kind == "model_ref") all(vapply(c(
         "engine", "model_type", "model_space_id", "in_space_id", "model_primary_path",
+        "meta", "model_source_ref", "fitted_cell_ids",
         "model_tree_manifest", "model_payload_manifest_identity", "model_source_linkage", "model_linkage"),
         function(field) identical(checked$retained_payloads[[output]][[field]], primitive[[field]]), logical(1))) else
         identical(checked$retained_payloads[[output]], primitive)),
