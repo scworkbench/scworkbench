@@ -7,7 +7,11 @@
   stopifnot(nrow(header)==1L,header$kind %in% c('cell_vector','cell_vector_family'))
   kind <- header$kind[[1L]]
   table <- if(kind=='cell_vector')'artifact_labels' else 'artifact_pseudotime'
-  closure <- .wb_graph_object_closure(con,artifact_id,budgets)
+  # Continuous labels preserve exact decimals and signed zero. Verify both
+  # physical carriers against retained evidence before hashing the labels.
+  closure <- if (kind == "cell_vector" && identical(header$value_type[[1L]], "continuous"))
+    .wb_graph_object_verify(con, artifact_id, budgets) else
+    .wb_graph_object_closure(con, artifact_id, budgets)
   metadata <- .wb_graph_object_metadata_hash(con,artifact_id,budgets)
   metadata_file <- tempfile('scwb_object_meta_descriptor_')
   on.exit(unlink(metadata_file),add=TRUE)
@@ -105,18 +109,13 @@
   fields <- c('kind','cell_id','value','value_type',if(header$meta_present[[1L]]==1L)'meta')
   prefix <- '{"type":"character","attributes":{},"value":['
   vector <- function(emit,field) {
-    cursor <- DBI::dbSendQuery(selector,'SELECT cell_id,label,value_num FROM artifact_labels WHERE artifact_id=? ORDER BY payload_ordinal;',params=list(artifact_id))
+    cursor <- DBI::dbSendQuery(selector,'SELECT cell_id,label FROM artifact_labels WHERE artifact_id=? ORDER BY payload_ordinal;',params=list(artifact_id))
     on.exit(DBI::dbClearResult(cursor),add=TRUE)
     emit(prefix);first <- TRUE;observed <- 0
     repeat {
       rows <- DBI::dbFetch(cursor,n=batch_rows)
       if(!nrow(rows))break
-      values <- if(field=='cell_id')rows$cell_id else if(header$value_type[[1L]]=='continuous') {
-        value <- as.numeric(rows$value_num)
-        bad <- is.na(value) & !is.na(rows$label) & nzchar(rows$label)
-        if(any(bad))value[bad] <- suppressWarnings(as.numeric(rows$label[bad]))
-        as.character(value)
-      } else as.character(rows$label)
+      values <- if (field == "cell_id") rows$cell_id else as.character(rows$label)
       encoded <- enc2utf8(jsonlite::serializeJSON(values,digits=NA))
       stopifnot(startsWith(encoded,prefix),endsWith(encoded,']}'),nchar(encoded,type='bytes')<=budgets$partition_bytes)
       if(!first)emit(',')
