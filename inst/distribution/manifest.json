@@ -7,7 +7,7 @@
     "metadata_cell_vector"
   ],
   "packed_operation_count": 104,
-  "pybench_source_commit": "663e08f160647af7bd34a9b5bfb3c692745aeae8",
+  "pybench_source_commit": "b88bfecaf8fd43ae1bf9fdc701458fb8ca84fec6",
   "core_start_commit": "e5622ddb4983e61ca0c9470dd1ea352a67f77cd3",
   "packs": [
     {
