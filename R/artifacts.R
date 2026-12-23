@@ -887,6 +887,10 @@ wb_art_get_labels <- function(bundle, artifact_id) {
   obj <- try(jsonlite::fromJSON(txt, simplifyVector = FALSE), silent = TRUE)
   if (inherits(obj, "try-error")) return(character(0))
 
+  .wb_art_refs_from_prov_object(obj)
+}
+
+.wb_art_refs_from_prov_object <- function(obj) {
   refs <- character(0)
   rec_refs <- function(x, allow_plain = FALSE) {
     if (is.null(x)) return(invisible(NULL))
@@ -934,7 +938,7 @@ wb_art_get_labels <- function(bundle, artifact_id) {
   for (i in seq_len(nrow(arts))) {
     child <- as.character(arts$artifact_id[i])
     if(is.na(arts$provenance_length[i]) || arts$provenance_length[i]==0 || arts$source_type[i]!="text")next
-    parents <- .wb_getter_artifact_provenance_refs(bundle$con,arts$source_rowid[i],budgets)
+    parents <- .wb_art_dependency_refs(bundle$con, arts$source_rowid[i], arts$provenance_length[i], budgets)
     if (!length(parents)) next
     for (p in parents) {
       k <- k + 1L
