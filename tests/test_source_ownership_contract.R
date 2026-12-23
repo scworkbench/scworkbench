@@ -135,7 +135,9 @@ test_source_ownership_contract <- function() {
     stopifnot(identical(owner, unname(expected_schema_owners[[table_name]])))
   }
   core_provenance <- schema_inventory[grepl("^prov_", schema_inventory$table), , drop = FALSE]
-  non_registry_provenance <- core_provenance$table != "prov_registry_mutations"
+  intake <- c("prov_external_captures", "prov_external_adoptions")
+  stopifnot(setequal(core_provenance$table[core_provenance$file == "R/external_intake.R"], intake))
+  non_registry_provenance <- !core_provenance$table %in% c("prov_registry_mutations", intake)
   stopifnot(all(core_provenance$file[non_registry_provenance] == "R/provenance_store.R"))
   stopifnot(identical(
     core_provenance$file[core_provenance$table == "prov_registry_mutations"],

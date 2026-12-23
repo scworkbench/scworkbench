@@ -6,6 +6,11 @@
 \alias{wb_external_receipts}
 \alias{wb_external_replay}
 \title{Import a trusted capture and adopt declared external models}
+\description{
+Register a trusted capture, inspect the external models recognized by
+activated packs, and adopt selected models with their source references.
+Use the recorded receipts to review or repeat an adoption.
+}
 \usage{
 wb_external_adapters(packages)
 wb_external_import(bundle, capture, source_type, base, adapters = list(), auto = TRUE)

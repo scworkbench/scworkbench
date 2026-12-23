@@ -32,4 +32,5 @@ test_typed_table_metadata_contract <- function() {
     observed <- try(stored(id),silent=TRUE)
     stopifnot(if (native) inherits(observed,"try-error") else !identical(h,observed))
   }
+  TRUE
 }

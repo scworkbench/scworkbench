@@ -43,7 +43,11 @@ test_numeric_table_batched_bytes_and_identity_contract <- function() {
   cases <- list(table, table[0, ], table[16:1, ], table[rep(1:16, 64), ], special,
     data.frame(value = c(NA_real_, -0, pi)), data.frame(row.names = 1:3))
   for (x in cases) {
-    prim <- wb_prim_obs_table(x)
+    current <- wb_prim_obs_table(x)
+    stopifnot(identical(current$table_storage$metadata_codec, "r_v1"))
+    # Recreate the historical v2 header independently of the current default.
+    prim <- current
+    prim$table_storage$metadata_codec <- NULL
     storage <- scworkbench:::.wb_table_storage(prim)
     rows <- seq_len(nrow(x))
     expected <- .numeric_table_450213c_emitter(x, rows, storage)
@@ -57,6 +61,13 @@ test_numeric_table_batched_bytes_and_identity_contract <- function() {
     for (row in expected) sha <- scworkbench:::.wb_prov_sha256_object(list(
       previous = sha, row_sha256 = digest::digest(row, algo = "sha256", serialize = FALSE)))
     stopifnot(identical(scworkbench:::.wb_prov_table_content_sha256(prim), sha))
+    header$identity_version <- "scworkbench.payload.table.stream.v3"
+    header$storage <- storage
+    header$meta <- scworkbench:::.scwb_metadata_encode(list())
+    sha3 <- scworkbench:::.wb_prov_sha256_object(header)
+    for (row in expected) sha3 <- scworkbench:::.wb_prov_sha256_object(list(
+      previous = sha3, row_sha256 = digest::digest(row, algo = "sha256", serialize = FALSE)))
+    stopifnot(identical(scworkbench:::.wb_prov_table_content_sha256(current), sha3))
   }
   TRUE
 }

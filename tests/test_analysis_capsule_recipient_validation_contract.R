@@ -15,6 +15,9 @@ sys.source(.capsule_helper_file, envir=.capsule_helper_env)
 .capsule_fs_fingerprint <- function(root){files<-sort(list.files(root,recursive=TRUE,all.files=TRUE,full.names=TRUE,include.dirs=FALSE,no..=TRUE));list(paths=substring(files,nchar(normalizePath(root,winslash="/",mustWork=TRUE))+2L),sha=vapply(files,scworkbench:::.wb_prov_sha256_file,character(1)))}
 
 test_analysis_capsule_recipient_validation_contract <- function() {
+  fixture_scope <- new.env()
+  sys.source("tests/fixtures/terminal.R", envir = fixture_scope)
+  on.exit(fixture_scope$registry$operations$fixture_terminal <- NULL, add = TRUE)
   required<-c("BPCells","Matrix","rhdf5");missing<-required[!vapply(required,requireNamespace,logical(1),quietly=TRUE)];if(length(missing))return(contract_test_skip(paste("Missing runtime dependencies:",paste(missing,collapse=", "))))
   f<-.capsule_fixture();on.exit({try(wb_close_bundle(f$bundle),silent=TRUE);unlink(f$root,recursive=TRUE,force=TRUE)},add=TRUE)
   first<-.capsule_register_fixture(f,"original")$capsule
@@ -47,6 +50,9 @@ test_analysis_capsule_recipient_validation_contract <- function() {
 }
 
 test_analysis_capsule_tamper_validation_contract <- function() {
+  fixture_scope <- new.env()
+  sys.source("tests/fixtures/terminal.R", envir = fixture_scope)
+  on.exit(fixture_scope$registry$operations$fixture_terminal <- NULL, add = TRUE)
   required<-c("BPCells","Matrix","rhdf5");missing<-required[!vapply(required,requireNamespace,logical(1),quietly=TRUE)];if(length(missing))return(contract_test_skip(paste("Missing runtime dependencies:",paste(missing,collapse=", "))))
   for(target in c("script","output","manifest")){
     f<-.capsule_fixture();reg<-.capsule_register_fixture(f,paste0("tamper-",target));cap<-reg$capsule

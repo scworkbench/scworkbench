@@ -32,7 +32,7 @@ wb_operation_pack_capabilities()
 ## Installation Is Not Activation
 
 Core alone exposes four operations, namely `feature_set_import`,
-`feature_set_namespace_transfer`, `cell_set_derive` and `metadata_cell_vector`. Activate `scwbTrajectory` for `scwbtrajectory::slingshot_adopt`.
+`feature_set_namespace_transfer`, `cell_set_derive` and `metadata_cell_vector`.
 
 Use `wb$search(include_deprecated = TRUE)` to see installed operations. Limit the list with `scope = "active"`. Installation alone does not activate a pack. The [distribution inventory](../distribution/README.md) records the packages and operation counts for one release.
 

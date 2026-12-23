@@ -142,7 +142,7 @@ test_source_table_admission_recipient_contract <- function(source_dir = NULL,
   b <- wb_open_bundle(source_dir,read_only=TRUE);on.exit(wb_close_bundle(b),add=TRUE)
   arts <- wb_art_list(b,include_provenance=TRUE)
   ground <- arts[arts$source_op=='source_table_import',,drop=FALSE]
-  stopifnot(nrow(ground)==2L,length(wb_list_ops())==5L)
+  stopifnot(nrow(ground)==2L,length(wb_list_ops())==4L)
   ids <- Filter(function(id) identical(wb_art_load(b,id)$table_type,'keyed_numeric_compare_summary'),arts$artifact_id)
   stopifnot(length(ids)==1L)
   wb_operation_pack_load('scwbStatistics')

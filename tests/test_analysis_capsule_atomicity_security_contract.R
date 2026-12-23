@@ -16,6 +16,9 @@ sys.source(.capsule_helper_file, envir=.capsule_helper_env)
 .capsule_register_fixture <- .capsule_helper_env$.capsule_register_fixture
 
 test_analysis_capsule_atomicity_security_contract <- function() {
+  fixture_scope <- new.env()
+  sys.source("tests/fixtures/terminal.R", envir = fixture_scope)
+  on.exit(fixture_scope$registry$operations$fixture_terminal <- NULL, add = TRUE)
   required<-c("BPCells","Matrix","rhdf5");missing<-required[!vapply(required,requireNamespace,logical(1),quietly=TRUE)];if(length(missing))return(contract_test_skip(paste("Missing runtime dependencies:",paste(missing,collapse=", "))))
   f<-.capsule_fixture();on.exit({try(wb_close_bundle(f$bundle),silent=TRUE);unlink(f$root,recursive=TRUE,force=TRUE)},add=TRUE)
   boundaries<-c("before_payload_publication","during_multifile_publication","before_sqlite_commit")
