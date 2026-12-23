@@ -61,6 +61,11 @@ test_object_primitive_family_durable_roundtrip_contract <- function() {
 
   artifact_ids <- character()
   identities_before <- character()
+  reused <- character()
+  hooks <- options(scworkbench.graph_storage_test_hook = function(event, state) {
+    if (event == "source_object_closure_reuse") reused <<- c(reused, state$artifact_id)
+  })
+  on.exit(options(hooks), add = TRUE)
   for (kind in names(primitives)) {
     primitive <- primitives[[kind]]
     run <- wb_new_run(
@@ -83,9 +88,14 @@ test_object_primitive_family_durable_roundtrip_contract <- function() {
     )$content_sha256
   }
 
+  stopifnot(all(artifact_ids[c("cell_vector", "cell_vector_family")] %in% reused),
+    is.null(b$con@ref$wb_publication_objects))
+  reused <- character()
   wb_close_bundle(b)
   b <- wb_open_bundle(root)
   loaded <- lapply(artifact_ids, function(id) wb_art_load(b, id))
+  stopifnot(!length(reused))
+  options(hooks)
   for (kind in names(primitives)) {
     if (kind %in% c("cell_vector", "cell_vector_family")) {
       verified <- scworkbench:::.wb_getter_legacy_object_identity(b, artifact_ids[[kind]])
