@@ -1423,6 +1423,15 @@
   if (all(is.na(ids) | !nzchar(ids))) return(list(committed = TRUE, published = FALSE))
   .wb_operation_pack_assert(length(ids) == 1L && !anyNA(ids) && nzchar(ids) &&
     length(unique(rows$primitive_kind)) == 1L && all(rows$primitive_kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph")), "PRIMITIVE_OUTPUT_INVALID", "Committed table association is ambiguous.")
+  # A single read snapshot binds the loaded SQL rows to the producer and
+  # envelope checked below. End it before the reader is reused by retirement
+  # so a later lookup always sees changes, including those from fault hooks.
+  table_snapshot <- rows$primitive_kind[[1L]] %in% c("obs_table", "feature_table") &&
+    !RSQLite::sqliteIsTransacting(source$con)
+  if (table_snapshot) {
+    DBI::dbBegin(source$con)
+    on.exit(DBI::dbRollback(source$con), add = TRUE, after = FALSE)
+  }
   getter_source <- source
   native_owner <- source$staging_source_bundle
   projected_model <- identical(rows$primitive_kind[[1L]], "model_ref") &&
@@ -1450,13 +1459,15 @@
     length(operations) == 1L && identical(fact$op_name, operations[[1L]]) && identical(owner$source_op[[1L]], operations[[1L]]),
     "PRIMITIVE_OUTPUT_INVALID", "Published artifact differs from its exact native producer/output slot.")
   producer <- .wb_certificate_producer(getter_source$con, "artifact", ids[[1L]])
-  # Table getters still validate and load the retained payload above. Hash the
-  # canonical stored rows through the same owner used by certificates, avoiding
-  # a second JSON reconstruction of the entire validated table on every open.
-  identity <- if (value$kind %in% c("feature_table", "obs_table")) list(
-    content_sha256 = .wb_prov_stored_table_content_sha256(getter_source$con, ids[[1L]]),
-    content_identity_scheme = .wb_table_stored_identity_scheme(getter_source$con, ids[[1L]])
-  ) else .wb_prov_payload_identity(getter_source, value)
+  # wb_art_load() verifies the ordered native digest against table_sql_sha256
+  # and all producer evidence while decoding the rows. Reuse that exact digest
+  # only within this snapshot. Older table encodings need their own hash pass.
+  identity <- if (value$kind %in% c("feature_table", "obs_table")) {
+    native <- table_snapshot && identical(value$table_storage$format, .wb_sql_table_format)
+    list(content_sha256 = if (native) fact$table_sql_sha256 else
+        .wb_prov_stored_table_content_sha256(getter_source$con, ids[[1L]]),
+      content_identity_scheme = .wb_table_stored_identity_scheme(getter_source$con, ids[[1L]]))
+  } else .wb_prov_payload_identity(getter_source, value)
   .wb_operation_pack_assert(identical(producer$run_id, run_id) &&
     identical(producer$output$output_name, output) &&
     all(rows$content_sha256 == identity$content_sha256) &&
