@@ -45,6 +45,7 @@ extern SEXP scwb_matrix_slice_append(SEXP, SEXP, SEXP, SEXP, SEXP);
 extern SEXP scwb_matrix_slice_csc_append(SEXP, SEXP, SEXP, SEXP);
 extern SEXP scwb_matrix_slice_dense_append(SEXP, SEXP, SEXP, SEXP);
 extern SEXP scwb_matrix_counts_valid(SEXP);
+extern SEXP scwb_checkpoint_digest_update(SEXP, SEXP);
 extern SEXP scwb_matrix_digest_open(SEXP);
 extern SEXP scwb_matrix_digest_update(SEXP, SEXP);
 extern SEXP scwb_matrix_digest_finish(SEXP);
@@ -86,6 +87,7 @@ static const R_CallMethodDef sdk_calls[] = {
     {"scwb_session_guard", (DL_FUNC) &scwb_session_guard, 2},
     {"scwb_operation_owner", (DL_FUNC) &scwb_operation_owner, 2},
     {"scwb_matrix_counts_valid", (DL_FUNC) &scwb_matrix_counts_valid, 1},
+    {"scwb_checkpoint_digest_update", (DL_FUNC) &scwb_checkpoint_digest_update, 2},
     {"scwb_matrix_digest_open", (DL_FUNC) &scwb_matrix_digest_open, 1},
     {"scwb_matrix_digest_update", (DL_FUNC) &scwb_matrix_digest_update, 2},
     {"scwb_matrix_digest_finish", (DL_FUNC) &scwb_matrix_digest_finish, 1},

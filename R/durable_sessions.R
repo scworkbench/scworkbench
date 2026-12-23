@@ -207,9 +207,22 @@
   state <- list(source_index = durable$source_index, runs = session$runs, head_run_id = session$head_run_id,
                 active = session$active, payload_identities = durable$payload_identities,
                 lifecycle_state = durable$state, promotion_receipt = durable$promotion_receipt %||% NULL)
+  # Generations without a format tag bound the compressed RDS bytes.
+  # Keep their verification exact until the next successful checkpoint.
+  legacy <- is.null(durable$checkpoint_state_format)
+  if (!legacy) {
+    .wb_assert(identical(durable$checkpoint_state_format, "xdr-v3"),
+               "DURABLE_SESSION_CORRUPT: unsupported checkpoint state format.")
+    sink <- .wb_operation_pack_matrix_digest_open()
+    if (!is.null(sink)) {
+      on.exit(.Call(C_scwb_matrix_digest_close, sink), add = TRUE)
+      .Call(C_scwb_checkpoint_digest_update, sink, state)
+      return(.Call(C_scwb_matrix_digest_finish, sink))
+    }
+  }
   tmp <- tempfile("scwb_session_state_")
   on.exit(unlink(tmp, force = TRUE), add = TRUE)
-  saveRDS(state, tmp, version = 3)
+  saveRDS(state, tmp, version = 3, compress = legacy)
   .wb_prov_sha256_file(tmp)
 }
 
@@ -245,6 +258,7 @@
     # The metadata SHA is filled into the live handle after its own bytes exist.
     session$durable$checkpoint_generation <- generation
     session$durable$checkpoint_metadata_sha256 <- NULL
+    session$durable$checkpoint_state_format <- "xdr-v3"
     session$durable$checkpoint_state_sha <- .wb_session_checkpoint_state_sha(session)
     # SQLite connections are process-local external pointers.  The stage itself
     # is durable; reopening it is part of resume rather than RDS restoration.
@@ -252,7 +266,9 @@
     persisted$staging_bundle <- NULL
     .wb_session_fault("before_serialization")
     rds <- file.path(dir, "session.rds")
-    saveRDS(persisted, rds, version = 3)
+    # The file hash below binds the actual compressed checkpoint separately.
+    output <- gzfile(rds, open = "wb", compression = 1L)
+    tryCatch(saveRDS(persisted, output, version = 3), finally = close(output))
     .wb_session_fault("after_serialized_bytes")
     meta <- list(schema = "scworkbench.durable_session.v2", generation = generation,
                  parent_generation = if (nzchar(parent_generation)) parent_generation else NULL,
