@@ -34,6 +34,29 @@ if ("--preflight-only" %in% args) quit(status = 0L)
 devtools::load_all(core_source, quiet = TRUE)
 source(file.path(core_source, "inst", "tests", "contract_test_runner.R"), local = globalenv())
 Sys.setenv(SCWBSTATISTICS_SOURCE = pack_source)
+# Make each declared pack visible at a single location before the first
+# activation. A namespace loaded transitively cannot switch libraries later.
+pack_library <- tempfile("composite-library-")
+stopifnot(dir.create(pack_library))
+.libPaths(c(pack_library, .libPaths()))
+Sys.setenv(R_LIBS = paste(c(pack_library, Sys.getenv("R_LIBS")),
+  collapse = .Platform$path.sep))
+for (pkg in c("scwbStatistics", "scwbGenePrograms", "scwbRNA", "scwbRepresentation",
+              "scwbTrajectory")) {
+  path <- Sys.getenv(paste0(toupper(pkg), "_SOURCE"))
+  if (!nzchar(path)) next
+  src <- normalizePath(path, mustWork = TRUE)
+  status <- system2(file.path(R.home("bin"), "R"), c("CMD", "INSTALL", "--clean",
+    paste0("--library=", shQuote(pack_library)), shQuote(src)))
+  if (status != 0L) stop("Installation failed for ", pkg)
+  file <- "operation-pack.json"
+  hash <- function(path) digest::digest(path, file = TRUE, algo = "sha256", serialize = FALSE)
+  if (!identical(hash(file.path(src, "inst", "scworkbench", file)),
+                 hash(file.path(pack_library, pkg, "scworkbench", file))))
+    stop("Installed manifest differs from source for ", pkg)
+  state <- get(paste0(".contract_test_", tolower(sub("^scwb", "", pkg)), "_state"))
+  state$library <- pack_library
+}
 inventory <- contract_test_discover(file.path(core_source, "tests", "composite"))
 run <- contract_test_execute(inventory)
 contract_test_assert_success(run)

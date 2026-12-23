@@ -40,18 +40,18 @@ test_representation_leiden_atomic_lifecycle_contract <- function() {
   state <- function() getFromNamespace(".wb_manifest_registry_snapshot",
     "scworkbench")(b$con)$fingerprint
   before <- state()
+  reached <- FALSE
   options(scworkbench.operation_pack_v2_test_hook = function(event, ...) {
-    if (identical(event, "before_publication"))
+    if (identical(event, "before_publication")) {
+      reached <<- TRUE
       stop("injected Representation publication failure", call. = FALSE)
+    }
   })
-  execute <- getFromNamespace(".wb_operation_pack_v2_execute",
-    "scworkbench")
-  failed <- tryCatch(execute(b, "scwbrepresentation::leiden",
-    list(space = f$space), list(dims = NULL, k = 5L, resolution = 1,
-      n_iterations = 2L, seed = 7L, weight = TRUE),
-    effective_cells = f$cells), error = identity)
+  failed <- tryCatch(wb_session_run_op(wb_session_new(), b, "leiden",
+    inputs = list(space = "latent", dims = NULL, k = 5L, resolution = 1,
+      n_iterations = 2L, seed = 7L, weight = TRUE, min_cells = 1L)), error = identity)
   options(scworkbench.operation_pack_v2_test_hook = NULL)
-  stopifnot(inherits(failed, "error"), identical(before, state()),
+  stopifnot(reached, inherits(failed, "error"), identical(before, state()),
     nrow(wb_art_list(b)) == 0L,
     !dir.exists(file.path(b$dir, "operation_pack_v2")))
 
@@ -83,14 +83,15 @@ test_representation_leiden_atomic_lifecycle_contract <- function() {
     promoted$provenance_snapshot_id)
   reference_params <- reference$retained_effective_parameters[c("k", "dims",
     "resolution", "n_iterations", "seed", "weight")]
+  run$session <- wb_session_discard(run$session)
   stopifnot(identical(expected_identity, observed_identity),
     identical(expected_identity, reference$terminal$content_sha256),
-    identical(details$run$params[names(reference_params)], reference_params),
+    all(vapply(names(reference_params), function(key)
+      isTRUE(all.equal(details$run$params[[key]], reference_params[[key]], tolerance = 0)), logical(1))),
     identical(as.integer(details$run$execution_inputs$effective_n), 8L),
     identical(details$run$execution_inputs$resolved$space$space_id, "latent"),
     isTRUE(wb_finalize_recipient_bundle(b)$ready))
   artifacts <- wb_art_list(b)
-  run$session <- wb_session_discard(run$session)
   wb_close_bundle(b); b <- NULL
 
   registry <- getFromNamespace(".wb_operation_pack_registry", "scworkbench")

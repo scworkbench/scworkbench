@@ -13,22 +13,22 @@
 test_geneprograms_catalog_activation_orders_contract <- function() {
   baseline <- .geneprograms_registry_snapshot()
   on.exit(.geneprograms_registry_restore(baseline), add = TRUE)
-  stopifnot(length(wb_list_ops()) == 32L)
+  stopifnot(length(wb_list_ops()) == 4L)
   none <- wb_operation_catalog_identity()
 
   contract_test_activate_statistics_pack()
-  stopifnot(length(wb_list_ops()) == 38L)
+  stopifnot(length(wb_list_ops()) == 21L)
   statistics <- wb_operation_catalog_identity()
   contract_test_activate_geneprograms_pack()
-  stopifnot(length(wb_list_ops()) == 48L)
+  stopifnot(length(wb_list_ops()) == 33L)
   statistics_then_geneprograms <- wb_operation_catalog_identity()
 
   .geneprograms_registry_restore(baseline)
   contract_test_activate_geneprograms_pack()
-  stopifnot(length(wb_list_ops()) == 42L)
+  stopifnot(length(wb_list_ops()) == 16L)
   geneprograms <- wb_operation_catalog_identity()
   contract_test_activate_statistics_pack()
-  stopifnot(length(wb_list_ops()) == 48L)
+  stopifnot(length(wb_list_ops()) == 33L)
   geneprograms_then_statistics <- wb_operation_catalog_identity()
   stopifnot(identical(statistics_then_geneprograms,
       geneprograms_then_statistics),
@@ -47,7 +47,7 @@ test_geneprograms_catalog_activation_orders_contract <- function() {
     lib.loc = .contract_test_geneprograms_state$library)
   stopifnot(identical(duplicate$identity$pack_sha256,
     wb_operation_pack_inspect("scwbgeneprograms")$identity$pack_sha256),
-    length(wb_list_ops()) == 48L)
+    length(wb_list_ops()) == 33L)
   TRUE
 }
 

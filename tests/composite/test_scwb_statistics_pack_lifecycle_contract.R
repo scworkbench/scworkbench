@@ -23,8 +23,21 @@
 }
 
 .statistics_run <- function(bundle, op_name, inputs) {
-  wb_session_run_op(wb_session_new(), bundle, op_name,
+  r <- wb_session_run_op(wb_session_new(), bundle, op_name,
     inputs = utils::modifyList(list(cell_set = "all", min_cells = 1L), inputs))
+  # Verify the completed invocation and every output seal before discarding
+  # its private session. The former transition receipt is no longer returned.
+  path <- .wb_pack_call_path(wb_session_view(r$session), r$run$run_id)
+  checked <- .wb_operation_pack_record_validate(path, load_payloads = TRUE)
+  ledger <- checked$ledger
+  stopifnot(isTRUE(checked$ok), identical(ledger$completion, "complete"),
+    identical(ledger$operation, r$run$op_name), identical(ledger$run_id, r$run$run_id),
+    setequal(vapply(ledger$outputs, `[[`, "", "name"), names(r$run$outputs)),
+    all(vapply(ledger$outputs, function(out)
+      identical(out$payload_sha256, digest::digest(file = file.path(path, out$path),
+        algo = "sha256")), logical(1))))
+  wb_session_discard(r$session)
+  r
 }
 
 test_six_operation_qualified_name_and_receipt_smoke <- function() {
@@ -62,8 +75,8 @@ test_six_operation_qualified_name_and_receipt_smoke <- function() {
     "feature_trend_spearman"))
   stopifnot(identical(vapply(runs, function(x) x$run$op_name, character(1)),
     stats::setNames(qualified, names(runs))))
-  stopifnot(all(vapply(runs, function(x) nzchar(as.character(
-    x$result$operation_pack_transition$receipt_identity$sha256)), logical(1))))
+  stopifnot(all(vapply(runs, function(x)
+    grepl("^[0-9a-f]{64}$", x$run$operation_definition_sha256), logical(1))))
   TRUE
 }
 
@@ -130,13 +143,12 @@ test_promotion_replay_recipient <- function() {
       chunk_size = 2L, min_cells = 1L))
   session <- trend$session
 
-  promoted <- wb_promote_analysis(
-    bundle = b, runs = session$runs,
-    head_run_id = c(first$run$run_id, second$run$run_id, third$run$run_id,
-      de$run$run_id, markers$run$run_id, predecessor$run$run_id,
-      association$run$run_id, comparison$run$run_id, trend$run$run_id),
-    staging_bundle = wb_session_view(session), created_by = "contract")
+  selectors <- do.call(c, lapply(session$runs, function(r)
+    lapply(intersect(.wb_get_op(r$op_name)$promotable, names(r$outputs)),
+      function(out) wb_ref_run(r$run_id, out))))
+  promoted <- wb_session_promote_current(b, session, outputs = selectors, created_by = "contract")
   stopifnot(all(promoted$promoted$status == "ok"))
+  wb_session_discard(session)
   snapshot_id <- as.character(promoted$provenance_snapshot_id)[1]
   sources <- as.character(wb_art_list(b)$source_op)
   stopifnot(all(paste0("scwbstatistics::", c(
@@ -146,6 +158,7 @@ test_promotion_replay_recipient <- function() {
 
   replay <- wb_prov_validate_replay(b, snapshot_id = snapshot_id,
     mode = "symbolic", profile = "strict", strict = TRUE)
+  wb_session_discard(replay$replay_session)
   stopifnot(isTRUE(replay$summary$valid), all(replay$per_run$status == "ok"))
 
   trend_artifact <- wb_art_list(b)
@@ -171,7 +184,7 @@ test_promotion_replay_recipient <- function() {
   script <- tempfile("scwb_statistics_pack_free_", fileext = ".R")
   writeLines(c(
     paste0("devtools::load_all(", shQuote(normalizePath(".")), ", quiet=TRUE)"),
-    "stopifnot(length(wb_list_ops()) == 32L)",
+    "stopifnot(length(wb_list_ops()) == 4L)",
     paste0("root <- ", shQuote(fixture$root)),
     "stopifnot(isTRUE(wb_validate_bundle(root, read_only=TRUE)))",
     "bundle <- wb_open_bundle(root, validate=TRUE, read_only=TRUE)",
@@ -179,7 +192,7 @@ test_promotion_replay_recipient <- function() {
     "artifacts <- wb_art_list(bundle)",
     "stopifnot(nrow(artifacts) == 12L)",
     "for (id in artifacts$artifact_id) stopifnot(inherits(wb_art_load(bundle, id), 'wb_primitive'))",
-    "missing <- tryCatch(scworkbench:::.wb_op('cell_vector_compare'), error=identity)",
+    "missing <- tryCatch(scworkbench:::.wb_op('scwbstatistics::cell_vector_compare'), error=identity)",
     "stopifnot(inherits(missing, 'wb_operation_pack_error'), identical(missing$code, 'OPERATION_PACK_REQUIRED'))",
     "cat('SCWBSTATISTICS_PACK_FREE_RECIPIENT_OK artifacts=12\\n')"
   ), script, useBytes = TRUE)

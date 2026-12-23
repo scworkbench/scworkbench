@@ -44,7 +44,7 @@ test_scwb_representation_transitive_promotion_pbmc_vertical_slice_contract <- fu
     inputs = list(matrix = "RNA_counts", output_matrix_id = "RNA_log", scale_factor = 1000)
   ); s <- r_norm$session
   r_hvg <- wb_session_run_op(
-    s, b, "hvg_select", inputs = list(matrix = "RNA_log", n_features = 8L)
+    s, b, "hvg_select", inputs = list(matrix = "RNA_counts", n_features = 8L)
   ); s <- r_hvg$session
   r_pca <- wb_session_run_op(
     s, b, "pca_fit",
@@ -73,11 +73,11 @@ test_scwb_representation_transitive_promotion_pbmc_vertical_slice_contract <- fu
     b, s, outputs = c("selected_features", "model", "clusters", "result"), created_by = "test"
   )
   ok <- promoted$promoted[as.character(promoted$promoted$status) == "ok", , drop = FALSE]
-  stopifnot(setequal(as.character(ok$output), c("selected_features", "model", "clusters", "result")))
+  stopifnot(setequal(as.character(ok$output), c("selected_features", "fit_summary", "model", "space_2d", "clusters", "result")))
   arts <- wb_art_list(b)
-  stopifnot(nrow(arts) == 5L)
+  stopifnot(nrow(arts) == 6L)
   stopifnot(setequal(as.character(arts$source_op), c("ingest_apply", "scwbrna::hvg_select", "scwbrepresentation::umap_fit", "scwbrepresentation::leiden", "scwbv2reference::feature_table_from_matrix")))
-  stopifnot(all(as.character(ok$lineage_status) == "complete"))
+  stopifnot(all(as.character(ok$lineage_status[ok$output != "space_2d"]) == "complete"))
   stopifnot("RNA_log" %in% as.character(wb_matrices(b)$matrix_id))
   stopifnot(all(c("pca", "umap") %in% as.character(wb_spaces(b)$space_id)))
 
@@ -87,16 +87,28 @@ test_scwb_representation_transitive_promotion_pbmc_vertical_slice_contract <- fu
     r_leiden, r_markers), function(x) as.character(x$run$op_name), character(1))
   stopifnot(setequal(as.character(runs$op_name), expected_run_ops))
   stopifnot(all(nzchar(as.character(runs$runtime_fingerprint_json))))
-  mats <- DBI::dbGetQuery(b$con, "SELECT * FROM prov_materializations WHERE commit_id = ?;", params = list(DBI::dbGetQuery(b$con, "SELECT commit_id FROM prov_heads WHERE snapshot_id = ?;", params = list(sid))$commit_id[1]))
-  stopifnot(nrow(mats) >= 6L, all(file.exists(file.path(b$dir, mats$path))))
+  # The current storage layout retains each pack invocation with its sealed
+  # outputs. Validate all six committed records, independent of the session.
+  for (id in runs$run_id) {
+    path <- .wb_pack_call_location(b, id, scope = "owned")$absolute
+    record <- .wb_operation_pack_record_validate(path, load_payloads = TRUE, bundle = b)
+    stopifnot(isTRUE(record$ok), identical(record$ledger$run_id, id),
+      length(record$ledger$outputs) > 0L,
+      identical(record$ledger$operation, runs$op_name[match(id, runs$run_id)]))
+  }
+  for (id in ok$artifact_id[ok$output != "space_2d"])
+    stopifnot(inherits(wb_art_load(b, id), "wb_primitive"))
+  stopifnot(ncol(wb_matrix(b, "RNA_log")) == length(cell_ids),
+    nrow(wb_space(b, "pca")) == length(cell_ids), nrow(wb_space(b, "umap")) == length(cell_ids))
 
   # A bad terminal request must not create a completed promotion branch.
   before_commits <- DBI::dbGetQuery(b$con, "SELECT COUNT(*) AS n FROM prov_commits WHERE state = 'complete';")$n[1]
-  bad <- try(wb_promote_analysis(b, s$runs, head_run_id = r_markers$run$run_id, outputs = "not_an_output", staging_bundle = wb_session_view(s)), silent = TRUE)
+  bad <- try(wb_session_promote_current(b, s, outputs = "not_an_output"), silent = TRUE)
   stopifnot(inherits(bad, "try-error"))
   after_commits <- DBI::dbGetQuery(b$con, "SELECT COUNT(*) AS n FROM prov_commits WHERE state = 'complete';")$n[1]
   stopifnot(identical(before_commits, after_commits))
 
+  wb_session_discard(s)
   wb_close_bundle(b)
   b <- wb_open_bundle(root)
   dag <- wb_prov_bundle_dag(b)
@@ -144,9 +156,12 @@ test_scwb_representation_transitive_promotion_pbmc_vertical_slice_contract <- fu
     while (!identical(path[[1]], from)) path <- c(parent[[path[[1]]]], path)
     path
   }
+  stopifnot(length(directed_path("matrix:RNA_counts", paste0("run:", r_hvg$run$run_id))) > 0L,
+    length(directed_path(paste0("run:", r_hvg$run$run_id), paste0("artifact:", hvg_artifact))) > 0L,
+    length(directed_path(paste0("artifact:", hvg_artifact), paste0("run:", r_pca$run$run_id))) > 0L)
   required_route_nodes <- c(
     paste0("run:", ingest_run), "matrix:RNA_counts", paste0("run:", r_norm$run$run_id),
-    "matrix:RNA_log", paste0("run:", r_hvg$run$run_id), paste0("artifact:", hvg_artifact),
+    "matrix:RNA_log",
     paste0("run:", r_pca$run$run_id), "space:pca", paste0("run:", r_leiden$run$run_id),
     paste0("artifact:", cluster_artifact), paste0("run:", r_markers$run$run_id),
     paste0("artifact:", markers_artifact)

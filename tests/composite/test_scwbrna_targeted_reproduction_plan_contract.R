@@ -12,7 +12,7 @@ test_targeted_reproduction_plan_contract <- function() {
   promoted <- wb_session_promote_current(b, res$session, outputs="model")
   plan <- wb_target_reproduction_plan(b, "space:umap_target")
   policy <- setNames(plan$terminal_outputs$replay_equivalence_policy, plan$terminal_outputs$output_name)
-  stopifnot(identical(plan$status,"ok"), identical(plan$run_order, res$run$run_id), all(c("model","space_2d") %in% plan$terminal_outputs$output_name), all(plan$terminal_outputs$verification_level == "content"), identical(policy[["model"]], "loadable_reference"), identical(policy[["space_2d"]], "cell_aligned_embedding"))
+  stopifnot(identical(plan$status,"ok"), identical(plan$run_order, res$run$run_id), all(c("model","space_2d") %in% plan$terminal_outputs$output_name), all(plan$terminal_outputs$verification_level == "content"), identical(policy[["model"]], "loadable_reference"), identical(policy[["space_2d"]], "exact_canonical_value"))
   stopifnot(identical(plan$run_order, wb_target_reproduction_plan(b, paste0("run:", res$run$run_id))$run_order))
   model_id <- paste("uwot", "umap_target", "pca_source", sep="|")
   stopifnot(identical(wb_target_reproduction_plan(b, paste0("model:",model_id))$status,"ok"))
@@ -60,7 +60,10 @@ test_targeted_reproduction_execute_contract <- function() {
   b <- wb_init_bundle(root, overwrite=TRUE)
   on.exit({try(wb_close_bundle(b),silent=TRUE); if (length(cleanup)) unlink(cleanup,recursive=TRUE,force=TRUE); unlink(root,recursive=TRUE,force=TRUE)},add=TRUE)
   cells <- paste0("cell_",letters[1:12]); wb_define_cells(b,cells)
-  mat <- Matrix::Matrix(matrix(rep(c(10,1,0,8,2,6),each=12),nrow=6,dimnames=list(paste0("g",1:6),cells)),sparse=TRUE)
+  # Distinct means and variances are required for the Seurat VST fit.
+  set.seed(11)
+  mat <- Matrix::Matrix(matrix(rpois(64L * length(cells), lambda = seq(1, 10, length.out = 64L)),
+    nrow = 64L, dimnames = list(paste0("g", 1:64), cells)), sparse = TRUE)
   wb_attach_matrix(b,"RNA_counts",mat,feature_type="gene")
   copy_bundle <- function(source, label) {
     parent <- tempfile(paste0("scwb_", label, "_")); dir.create(parent)
@@ -120,7 +123,7 @@ test_targeted_reproduction_execute_contract <- function() {
   n <- wb_session_run_op(wb_session_new(),b,"matrix_log_normalize",inputs=list(matrix="RNA_counts",cell_set="all",min_cells=1L,output_matrix_id="RNA_log_norm",overwrite=FALSE))
   wb_session_promote_current(b,n$session,outputs="summary")
   wb_close_bundle(b); b <- wb_open_bundle(root)
-  h <- wb_session_run_op(wb_session_new(),b,"hvg_select",inputs=list(matrix="RNA_log_norm",cell_set="all",min_cells=1L,n_features=4L,method="vst",chunk_size=2L))
+  h <- wb_session_run_op(wb_session_new(),b,"hvg_select",inputs=list(matrix="RNA_counts",cell_set="all",min_cells=1L,n_features=4L,method="vst",chunk_size=2L))
   ph <- wb_session_promote_current(b,h$session,outputs="selected_features"); aid <- as.character(ph$promoted$artifact_id[ph$promoted$output=="selected_features"][1])
   wb_close_bundle(b); b <- wb_open_bundle(root)
   p <- wb_session_run_op(wb_session_new(),b,"pca_fit",inputs=list(matrix="RNA_log_norm",features=wb_ref_artifact(aid,"selected_features"),cell_set="all",min_cells=1L,n_components=2L,center=TRUE,scale=TRUE,backend="irlba",seed=1L,space_id_out="rna_pca",overwrite=FALSE,max_dense_gb=1))
@@ -131,7 +134,10 @@ test_targeted_reproduction_execute_contract <- function() {
   plan <- wb_target_reproduction_plan(b,"space:rna_umap")
   run_ids <- c(n$run$run_id,h$run$run_id,p$run$run_id,u$run$run_id)
   snapshots <- DBI::dbGetQuery(b$con,paste0("SELECT DISTINCT run_id, snapshot_id FROM prov_runs WHERE run_id IN (",paste(rep("?",4),collapse=","),")"),params=as.list(run_ids))
-  stopifnot(nrow(snapshots)==4L,length(unique(snapshots$snapshot_id))==4L,identical(plan$run_order,run_ids))
+  # Normalization and VST are independent branches that converge at PCA.
+  valid_order <- function(ids) length(ids) == 4L && setequal(ids[1:2], run_ids[1:2]) &&
+    identical(ids[3:4], run_ids[3:4])
+  stopifnot(nrow(snapshots)==4L,length(unique(snapshots$snapshot_id))==4L,valid_order(plan$run_order))
   mid <- paste("uwot","rna_umap","rna_pca",sep="|")
   required_nodes <- c("matrix:RNA_counts","matrix:RNA_log_norm",paste0("artifact:",aid),"space:rna_pca","space:rna_umap",paste0("model_ref:",mid),paste0("run:",run_ids))
   stopifnot(identical(plan$status,"ok"),all(required_nodes %in% plan$subgraph$nodes$id),nrow(plan$excluded_siblings)==0L)
@@ -139,7 +145,8 @@ test_targeted_reproduction_execute_contract <- function() {
   stopifnot(
     has_edge("matrix:RNA_counts",paste0("run:",n$run$run_id),"CONSUMES"),
     has_edge(paste0("run:",n$run$run_id),"matrix:RNA_log_norm","MATERIALIZES"),
-    has_edge("matrix:RNA_log_norm",paste0("run:",h$run$run_id),"CONSUMES"),
+    has_edge("matrix:RNA_log_norm",paste0("run:",p$run$run_id),"CONSUMES"),
+    has_edge("matrix:RNA_counts",paste0("run:",h$run$run_id),"CONSUMES"),
     has_edge(paste0("run:",h$run$run_id),paste0("artifact:",aid),"PRODUCES"),
     has_edge(paste0("artifact:",aid),paste0("run:",p$run$run_id),"CONSUMES"),
     has_edge(paste0("run:",p$run$run_id),"space:rna_pca","MATERIALIZES"),
@@ -155,9 +162,9 @@ test_targeted_reproduction_execute_contract <- function() {
   target_plans <- list(artifact=artifact_plan,matrix=matrix_plan,space=pca_plan,model=model_plan,run=run_plan)
   target_status <- vapply(target_plans,function(x) as.character(x$status),character(1))
   if (!all(target_status=="ok")) stop(paste(names(target_status),target_status,collapse="; "))
-  stopifnot(identical(model_plan$run_order,run_ids),identical(run_plan$run_order,run_ids))
+  stopifnot(valid_order(model_plan$run_order),valid_order(run_plan$run_order))
   policy <- setNames(plan$terminal_outputs$replay_equivalence_policy,plan$terminal_outputs$output_name)
-  stopifnot(identical(policy[["space_2d"]],"cell_aligned_embedding"),identical(policy[["model"]],"loadable_reference"))
+  stopifnot(identical(policy[["space_2d"]],"exact_canonical_value"),identical(policy[["model"]],"loadable_reference"))
   source_umap <- wb_space(b,"rna_umap")
   emitted <- wb_target_emit_r_script(plan, clone)
   emitted_symbols <- unique(all.names(parse(text = emitted), functions = TRUE))
@@ -206,7 +213,11 @@ test_targeted_reproduction_execute_contract <- function() {
     "args <- list(...);",
     "if (identical(event, 'before_terminal_verification')) {",
     "stage <- wb_session_view(args$session);",
-    "unlink(file.path(stage$dir, 'models', 'umap', 'rna_umap.uwot'), force = TRUE);",
+    "path <- args$target_result$run$outputs$model$model_path;",
+    "if (!startsWith(path, '/')) path <- file.path(stage$dir, path);",
+    "path <- normalizePath(path, mustWork = TRUE);",
+    "stopifnot(startsWith(path, paste0(normalizePath(stage$dir), '/')));",
+    "stopifnot(unlink(path, recursive = TRUE) == 0L, !file.exists(path));",
     "};",
     "args$target_result",
     "})"
@@ -367,15 +378,16 @@ test_targeted_reproduction_execute_contract <- function() {
             all(is.finite(replayed_umap_matrix)),
             all(apply(replayed_umap_matrix,2L,function(x) diff(range(x)) > 0)),nrow(eq)==2L,
             all(eq$equivalence_verified==1L),
-            identical(eq_policy[["space_2d"]],"cell_aligned_embedding"),
+            identical(eq_policy[["space_2d"]],"exact_canonical_value"),
             identical(eq_policy[["model"]],"loadable_reference"),
             identical(eq$expected_reference[eq$original_output_name=="space_2d"],
                       eq$replayed_reference[eq$original_output_name=="space_2d"]),
             all(grepl("^[0-9a-f]{64}$",eq$original_content_sha256)),
             all(grepl("^[0-9a-f]{64}$",eq$replayed_content_sha256)),
             !is.null(wb_load_space_model(cb,"rna_umap")),
-            identical(as.character(replay_runs$op_name),
-                      c("matrix_log_normalize", "scwbrna::hvg_select", "pca_fit", "umap_fit")),
+            nrow(replay_runs) == 4L,
+            setequal(replay_runs$op_name[1:2], c("scwbrna::matrix_log_normalize", "scwbrna::hvg_select")),
+            identical(replay_runs$op_name[3:4], c("scwbrepresentation::pca_fit", "scwbrepresentation::umap_fit")),
             nrow(replay_edges) >= 3L,
             all(c("depends_on_run", "input_run_ref") %in% replay_edges$edge_type),
             identical(as.character(payload_rows$space_id), c("rna_pca", "rna_umap")),

@@ -41,6 +41,7 @@ test_phase5_s1_rna_representation_trajectory_composite_contract <- function() {
       branch_membership = branches, branch_a = "A", branch_b = "B",
       features = features[1:3], min_cells = 1L))
   stopifnot(nrow(staged_compared$run$outputs$branch_de_table$table) == 3L)
+  wb_session_discard(staged_compared$session)
   compared <- wb_session_run_op(wb_session_new(), b,
     "scwbtrajectory::trajectory_branch_compare", inputs = list(
       matrix = "RNA",

@@ -21,17 +21,17 @@ test_representation_catalog_activation_identity_contract <- function() {
   after_ops <- wb_list_ops()
   after_identity <- wb_operation_catalog_identity()
   expected <- paste0("scwbrepresentation::", c("leiden", "pca_fit",
-    "umap_fit", "umap_transform", "knn_neighbors", "knn_pseudobulk"))
+    "umap_fit", "umap_transform", "knn_neighbors", "knn_pseudobulk", "pca_contrast_project"))
   stopifnot(setequal(setdiff(after_ops, before_ops), expected),
     identical(wb_op_interface("leiden")$op_name,
       "scwbrepresentation::leiden"),
     !identical(before_identity$sha256, after_identity$sha256))
   manifest <- wb_operation_pack_inspect("scwbrepresentation")
-  stopifnot(identical(manifest$manifest$pack_abi_version, "3"),
+  stopifnot(identical(manifest$manifest$schema_version, "scworkbench.operation_pack.current"),
     identical(manifest$manifest$namespace, "scwbrepresentation"),
     identical(vapply(manifest$manifest$operations, `[[`, "", "name"),
       c("leiden", "pca_fit", "umap_fit", "umap_transform",
-        "knn_neighbors", "knn_pseudobulk")))
+        "knn_neighbors", "knn_pseudobulk", "pca_contrast_project")))
   TRUE
 }
 

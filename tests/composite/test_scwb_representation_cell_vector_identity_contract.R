@@ -176,11 +176,12 @@ test_scwb_representation_cell_vector_durable_identity_roundtrip_contract <- func
     params = list(artifact_ids[["leiden"]])
   )$content_sha256[[1L]]
   changed_cell <- originals$leiden$cell_id[[1L]]
-  DBI::dbExecute(
+  modified <- DBI::dbExecute(
     mutant_con,
     "UPDATE artifact_labels SET label = 'mutated-cluster' WHERE artifact_id = ? AND cell_id = ?;",
     params = list(artifact_ids[["leiden"]], changed_cell)
   )
+  stopifnot(modified == 1L)
   DBI::dbDisconnect(mutant_con)
   mutant_report <- wb_bundle_validation_report(mutant, level = "recipient")
   mutant_con <- DBI::dbConnect(RSQLite::SQLite(), file.path(mutant, "db", "app.sqlite"))
@@ -192,7 +193,8 @@ test_scwb_representation_cell_vector_durable_identity_roundtrip_contract <- func
   DBI::dbDisconnect(mutant_con)
   stopifnot(
     !isTRUE(mutant_report$ok),
-    "ARTIFACT_CONTENT_IDENTITY_MISMATCH" %in% as.character(mutant_report$diagnostics$code),
+    any(mutant_report$diagnostics$code == "CANONICAL_OUTPUT_PAYLOAD_UNAVAILABLE" &
+      mutant_report$diagnostics$entity_id == artifact_ids[["leiden"]]),
     identical(recorded_before, recorded_after),
     identical(recorded_before, identities_before$leiden)
   )

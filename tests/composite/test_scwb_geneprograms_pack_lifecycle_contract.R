@@ -48,21 +48,23 @@ test_geneprograms_promotion_reopen_replay_recipient_contract <- function() {
   fourth <- wb_session_run_op(third$session, b, "winner_cell_sets", inputs = list(
     winners = wb_ref_run(third$run$run_id, "winners"),
     cell_set_prefix = "winner_", replace = TRUE, min_cells = 1L))
-  promotion <- wb_promote_analysis(b, fourth$session$runs,
-    c(second$run$run_id, fourth$run$run_id),
-    staging_bundle = wb_session_view(fourth$session),
-    created_by = "composite", fail_fast = TRUE)
+  selectors <- do.call(c, lapply(list(second$run, fourth$run), function(r)
+    lapply(intersect(.wb_get_op(r$op_name)$promotable, names(r$outputs)),
+      function(out) wb_ref_run(r$run_id, out))))
+  promotion <- wb_session_promote_current(b, fourth$session,
+    outputs = selectors, created_by = "composite")
   stopifnot(all(promotion$promoted$status[promotion$promoted$status != "skipped"] == "ok"),
     identical(sum(promotion$promoted$status == "skipped"), 2L),
     all(vapply(list(first, second, third, fourth), function(x)
       startsWith(x$run$op_name, "scwbgeneprograms::"), logical(1))))
+  fourth$session <- wb_session_discard(fourth$session)
   snapshot <- promotion$provenance_snapshot_id
   replay <- wb_prov_validate_replay(b, snapshot_id = snapshot,
     profile = "strict", strict = TRUE)
+  wb_session_discard(replay$replay_session)
   stopifnot(isTRUE(replay$summary$valid),
     isTRUE(wb_finalize_recipient_bundle(b)$ready))
   artifacts <- wb_art_list(b); stopifnot(nrow(artifacts) >= 8L)
-  fourth$session <- wb_session_discard(fourth$session)
   wb_close_bundle(b); b <- NULL
 
   registry <- getFromNamespace(".wb_operation_pack_registry", "scworkbench")
@@ -100,35 +102,28 @@ test_geneprograms_graph_ancestry_omitted_explicit_contract <- function() {
   score$session <- wb_session_discard(score$session)
   omitted <- wb_session_run_op(wb_session_new(), b,
     "cell_vector_family_graph_smooth", inputs = list(
-      signal = wb_ref_artifact(artifact, "module_scores"), space = f$space,
+      signal = wb_ref_artifact(artifact, "module_scores"), space = "fixture_space",
       k = 2L, alpha = .5, query_chunk_size = 3L, min_cells = 1L))
   meta <- omitted$run$outputs$smoothing_summary$meta
+  wb_session_discard(omitted$session)
   explicit <- wb_session_run_op(wb_session_new(), b,
     "cell_vector_family_graph_smooth", inputs = list(
-      signal = wb_ref_artifact(artifact, "module_scores"), space = f$space,
+      signal = wb_ref_artifact(artifact, "module_scores"), space = "fixture_space",
       k = 2L, alpha = .5, query_chunk_size = 3L,
-      source_signal_artifact_id = artifact, source_run_id = meta$source_run_id,
-      source_snapshot_id = meta$source_snapshot_id, min_cells = 1L))
+      source_signal_artifact_id = artifact, source_run_id = score$run$run_id,
+      source_snapshot_id = promoted$provenance_snapshot_id, min_cells = 1L))
   stopifnot(identical(omitted$run$outputs$smoothed_signal,
       explicit$run$outputs$smoothed_signal),
-    identical(meta$source_signal_artifact_id, artifact))
-  stale_inputs <- list(signal = wb_art_load(b, artifact,
-    expected_kind = "cell_vector_family"), space = f$space)
-  attr(stale_inputs, "operation_pack_v3_source_refs") <- list(
-    signal = wb_ref_artifact(artifact, "module_scores"), space = f$space)
-  transport <- getFromNamespace(".wb_operation_pack_params_transport",
-    "scworkbench")
-  execute <- getFromNamespace(".wb_operation_pack_v2_execute",
-    "scworkbench")
-  stale <- tryCatch(execute(b,
-    "scwbgeneprograms::cell_vector_family_graph_smooth", stale_inputs,
-    transport(list(signal_keys = NULL, dims = NULL, k = 2L, alpha = .5,
-      distance_metric = "euclidean", query_chunk_size = 3L,
-      include_self = FALSE, na_policy = "ignore",
-      source_signal_artifact_id = artifact, source_run_id = "run_wrong",
-      source_snapshot_id = NULL)), effective_cells = f$cells), error = identity)
-  stopifnot(inherits(stale, "wb_operation_pack_error"))
-  omitted$session <- wb_session_discard(omitted$session)
-  explicit$session <- wb_session_discard(explicit$session)
+    !any(c("source_signal_artifact_id", "source_run_id", "source_snapshot_id") %in% names(meta)),
+    identical(explicit$run$params$source_signal_artifact_id, artifact),
+    identical(explicit$run$params$source_run_id, score$run$run_id))
+  wb_session_discard(explicit$session)
+  stale <- tryCatch(wb_session_run_op(wb_session_new(), b,
+    "cell_vector_family_graph_smooth", inputs = list(
+      signal = wb_ref_artifact(artifact, "module_scores"), space = "fixture_space",
+      k = 2L, alpha = .5, query_chunk_size = 3L, min_cells = 1L,
+      source_signal_artifact_id = artifact, source_run_id = "run_wrong")), error = identity)
+  stopifnot(inherits(stale, "error"),
+    grepl("ancestry parameter assertion", conditionMessage(stale), ignore.case = TRUE))
   TRUE
 }

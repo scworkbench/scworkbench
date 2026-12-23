@@ -19,7 +19,7 @@ y<-wb_session_run_op(x$session,b,'completedfixture::project',inputs=list(query_m
 union_args<-function(model,summary,reference,query)list(reference_space=reference,query_space=query,model=model,projection_summary=summary,space_id_out='fixture_union',min_cells=1L)
 u<-wb_session_run_op(y$session,b,'scwblatent::model_bound_latent_union',inputs=union_args(wb_ref_run(x$run$run_id,'model'),wb_ref_run(y$run$run_id,'projection_summary'),wb_ref_run(x$run$run_id,'space'),wb_ref_run(y$run$run_id,'space')))
 pca_args<-function(loadings,summary)list(contrasts=contrasts,loadings=loadings,fit_summary=summary,mode='centered_unscaled_contrast',feature_col='feature',observation_col='observation',value_col='value')
-z<-wb_session_run_op(x$session,b,'scwbrepresentation::pca_contrast_project',inputs=pca_args(wb_ref_run(x$run$run_id,'loadings'),wb_ref_run(x$run$run_id,'fit_summary')))
+z<-wb_session_run_op(u$session,b,'scwbrepresentation::pca_contrast_project',inputs=pca_args(wb_ref_run(x$run$run_id,'loadings'),wb_ref_run(x$run$run_id,'fit_summary')))
 stage<-wb_session_view(z$session)
 stopifnot(DBI::dbGetQuery(b$con,'SELECT count(*) n FROM prov_commits')$n[[1L]]==0L,
  DBI::dbGetQuery(stage$con,'SELECT count(*) n FROM prov_commits')$n[[1L]]==0L)
@@ -33,11 +33,11 @@ model_id<-artifact(x$run$run_id,'model');load_id<-artifact(x$run$run_id,'loading
 fit_space<-x$run$outputs$space$space_id;query_space<-y$run$outputs$space$space_id
 invisible(wb_session_discard(y$session))
 rp<-wb_session_run_op(wb_session_new(),b,'scwbrepresentation::pca_contrast_project',inputs=pca_args(wb_ref_artifact(load_id,'loadings'),wb_ref_artifact(summary_id,'fit_summary')))
+pp<-wb_session_promote_current(b,rp$session,outputs=names(rp$run$outputs));invisible(wb_session_discard(rp$session))
 ru<-wb_session_run_op(wb_session_new(),b,'scwblatent::model_bound_latent_union',inputs=union_args(wb_ref_artifact(model_id,'model'),wb_ref_artifact(projection_id,'projection_summary'),fit_space,query_space))
 after_coordinates<-wb_space(wb_session_view(ru$session),'fixture_union');attr(after_coordinates,'scworkbench_payload_read')<-NULL
 stopifnot(identical(stage_pca,ids(rp$run$outputs)),identical(stage_union,ids(ru$run$outputs['union_summary'])),identical(before_coordinates,after_coordinates))
 cat('STAGED_RETAINED_FULL_SCIENTIFIC_IDENTITIES_AND_UNION_COORDINATES_EQUAL\n')
-pp<-wb_session_promote_current(b,rp$session,outputs=names(rp$run$outputs));invisible(wb_session_discard(rp$session))
 pu<-wb_session_promote_current(b,ru$session,outputs='union_summary');invisible(wb_session_discard(ru$session))
 m<-wb_session_run_op(wb_session_new(),b,'completedfixture::matrix_copy',inputs=list(matrix='counts',cell_set='all',min_cells=1L))
 pm<-wb_session_promote_current(b,m$session,outputs=names(m$run$outputs));invisible(wb_session_discard(m$session))

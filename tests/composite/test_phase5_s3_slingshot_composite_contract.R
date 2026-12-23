@@ -41,7 +41,7 @@ test_phase5_s3_representation_slingshot_composite_contract <- function() {
     value_type = "categorical")
   fit <- wb_session_run_op(wb_session_new(), bundle,
     "scwbtrajectory::slingshot_fit", inputs = list(fit_space = "pca_s3",
-      clusters = clusters, start.clus = "root",
+      clusters = clusters, model_id_out = "s3_fit", start.clus = "root",
       end.clus = c("left", "right"), min_cells = 1L))
   stopifnot(identical(sort(names(fit$run$outputs)),
     c("lineage_weights", "model", "pseudotime")))
@@ -55,17 +55,17 @@ test_phase5_s3_representation_slingshot_composite_contract <- function() {
   weights <- wb_session_run_op(wb_session_new(), bundle,
     "scwbtrajectory::slingshot_lineage_weights",
     inputs = list(model = reference, min_cells = 1L))
+  wb_session_discard(weights$session)
   project <- wb_session_run_op(wb_session_new(), bundle,
     "scwbtrajectory::slingshot_project",
     inputs = list(model = reference, plot_space = "pca_s3_plot",
       approx_points = 20L, min_cells = 1L))
+  wb_session_discard(project$session)
   stopifnot(identical(unique(weights$run$outputs$lineage_weights$key),
     unique(fit$run$outputs$lineage_weights$key)),
     identical(unique(project$run$outputs$curves$key),
       unique(fit$run$outputs$pseudotime$key)),
     isTRUE(wb_finalize_recipient_bundle(bundle)$ready))
   wb_session_discard(fit$session)
-  wb_session_discard(weights$session)
-  wb_session_discard(project$session)
   TRUE
 }

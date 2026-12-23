@@ -23,7 +23,7 @@
       "package": "scwbGenePrograms",
       "namespace": "scwbgeneprograms",
       "version": "0.1.2",
-      "source_commit": "f7cad73bb24286099f83a7f101dc8db351c43760",
+      "source_commit": "1251e8c0f7c976efa93ee52718cee5499727ce16",
       "manifest_source_sha256": "c5a7d0be67bbb6c71f5f22ed4633e3f3fb2e8d86bee9c02014258445f72b4711",
       "operation_count": 12,
       "manifest_sha256": "20ddd5a271eee648a00146e1ade3df8eddf226c9c4d98f36cda1b5338e4a90ce"
@@ -32,7 +32,7 @@
       "package": "scwbRNA",
       "namespace": "scwbrna",
       "version": "0.2.0",
-      "source_commit": "59179014aa9a7795d6c4c3ad58afc03818102b05",
+      "source_commit": "351fa2db93299b687678a61317dbbdf184cbaa84",
       "manifest_source_sha256": "209e1b18defd9b2f63fe50b822ee226468edf7e1cacc81c8c922aab4efa0f585",
       "manifest_sha256": "8cb440b268c66f65596302f0ef26a363fbbc62a775f116bb0b7c2befab2c69e3",
       "operation_count": 5
@@ -41,7 +41,7 @@
       "package": "scwbRepresentation",
       "namespace": "scwbrepresentation",
       "version": "0.1.3",
-      "source_commit": "ca2b198c4995b4578632922a4e269513f00a9892",
+      "source_commit": "d18d2d2e0b536a41322ca184852f1dfd2b6f169c",
       "manifest_source_sha256": "3dec35761f32223497e87abed90fdb6313696096866163c0d4e24ce48ac79f48",
       "operation_count": 7,
       "manifest_sha256": "9ff25018d386f1c5bfbd9336fcf46597eb37b642767b8fd462868c7fb69b4900"
@@ -50,7 +50,7 @@
       "package": "scwbTrajectory",
       "namespace": "scwbtrajectory",
       "version": "0.1.12",
-      "source_commit": "ec6e78200849cfdb8de330e9174781b5c0364e2d",
+      "source_commit": "402e5b048994cb6c6c7ba39b3f9535d4d73def3a",
       "manifest_source_sha256": "9d8f08c2aeca9e5acab57c6c78b9632891ef26e0ea1913fe0a4fb270546abc82",
       "operation_count": 39,
       "manifest_sha256": "d8667d53edd390b6f8912f059f4825b51eb3bc88308ce5ab8eba48f5ab229ca7"
@@ -59,7 +59,7 @@
       "package": "scwbLatent",
       "namespace": "scwblatent",
       "version": "0.1.9",
-      "source_commit": "62e9cc942c17aae0eebf6d9619dea098d815e64f",
+      "source_commit": "a0921d90be8a2317538a017042c926d86794c289",
       "manifest_source_sha256": "10bb7592a69f226ea5685088fdc7b1105780e59511c9796231190a82a56efc1b",
       "operation_count": 6,
       "manifest_sha256": "055fc183157a2a71e581039e8b9f4a25eb846ecfc587a286c6081ee5a3ed5534"
@@ -68,7 +68,7 @@
       "package": "scwbATAC",
       "namespace": "scwbatac",
       "version": "0.1.5",
-      "source_commit": "950cb13646aa211380298bf9f8f1c2642a9f21e9",
+      "source_commit": "26466201f78c1beefced03f6c3a88e479b1c4b87",
       "manifest_source_sha256": "83c440eeaf844083e2cbd2220b52b9cf83bf9a9107b096a54617b01512df1fea",
       "manifest_sha256": "7c171fa72b55e7b53c63e4e6680c0560febc43bbdd4d96d717a6eced2566c2b0",
       "operation_count": 5
