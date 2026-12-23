@@ -60,3 +60,34 @@ test_interrupted_promotion_contract <- function() {
   b <- wb_open_bundle(tmp, read_only = TRUE, immutable = FALSE)
   TRUE
 }
+
+test_unsealed_preparation_preservation_contract <- function() {
+  path <- tempfile()
+  b <- wb_init_bundle(path)
+  on.exit({wb_close_bundle(b); unlink(path, recursive = TRUE)})
+  id <- scworkbench:::.wb_promotion_commit_id(b$con)
+  w <- scworkbench:::.wb_promotion_workspace_new(b, id)
+  payload <- scworkbench:::.wb_promotion_workspace_path(w, "artifact_models/test/model.bin")
+  writeLines("partial", payload)
+  marker <- file.path(w$pending_root, ".preparing")
+  aside <- file.path(path, "provenance", paste0(".interrupted-", id))
+  recover <- function() scworkbench:::.wb_operation_pack_v2_recover(b)
+  refuse <- function() {
+    stopifnot(inherits(tryCatch(recover(), error = identity), "error"),
+      identical(readLines(payload), "partial"))
+  }
+  writeLines("wrong id", marker)
+  refuse()
+  writeLines(id, marker)
+  link <- paste0(payload, ".link")
+  stopifnot(file.symlink(payload, link))
+  refuse()
+  stopifnot(file.remove(link), dir.create(aside))
+  refuse()
+  stopifnot(unlink(aside, recursive = TRUE) == 0L)
+  recover()
+  stopifnot(!dir.exists(w$pending_root),
+    identical(readLines(file.path(aside, "artifact_models/test/model.bin")), "partial"))
+  recover()
+  TRUE
+}

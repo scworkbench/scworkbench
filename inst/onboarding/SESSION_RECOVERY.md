@@ -106,7 +106,9 @@ This inspection closes without keeping. To continue, retrieve the desired staged
 
 ## If a process dies during retention
 
-Confirm the writer has stopped and follow the stale-lock procedure above.
+Confirm the writer has stopped. If a lock remains, inspect it with
+`scworkbench::wb_bundle_writer_lock_info(path)`. For a confirmed dead
+writer, see `?scworkbench::wb_recover_bundle_writer_lock`.
 Reopen writable. If you see “Interrupted save preserved”, the bundle has
 moved an unfinished private copy aside under `provenance/.interrupted-*`.
 Check committed results first. Resume the durable session and retry
