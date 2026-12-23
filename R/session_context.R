@@ -667,6 +667,7 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
     run_inputs$primitive_input_references <- res$primitive_input_references
   if (!is.null(res$primitive_source_occurrences))
     run_inputs$primitive_source_occurrences <- res$primitive_source_occurrences
+  if (length(res$derived_family_axes)) run_inputs$derived_family_axes <- res$derived_family_axes
   if (length(res$registry_dependencies %||% list()))
     run_inputs$registry_dependencies <- res$registry_dependencies
   run_inputs <- .wb_selection_inputs(work_bundle, run_inputs, inputs, resolved,

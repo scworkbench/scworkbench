@@ -764,7 +764,7 @@
                       jsonlite::fromJSON(calls$contract_json[[i]], simplifyVector = FALSE)$interface$source_pack, jsonlite::fromJSON(calls$inputs_json[[i]],
                         simplifyVector = FALSE), published$value$cell_id, if (output$kind %in% c("cell_vector_family", "relation_family"))
                         published$value$key
-                      else NULL, rectangular_family = .wb_family_rectangular(published$value)))
+                      else NULL, rectangular_family = .wb_family_rectangular(published$value), output = output$name))
                       return(fail("invocation_selection_mismatch"))
                   }
                 published_outputs <- c(published_outputs, output$name)

@@ -763,6 +763,7 @@
     value <- list(outputs = Filter(function(x) x$kind != "cell_set_family_admission", result$outputs), params = result$receipt$ledger$parameters,
       operation_pack_registry_requests = requests,
       primitive_source_occurrences = .wb_prov_native_source_occurrences(bundle, result$request$inputs),
+      derived_family_axes = result$receipt$ledger$derived_family_axes,
       registry_dependencies = result$receipt$ledger$dependencies %||% list())
     tables <- Filter(function(x) x$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph"), resolved)
     if (length(tables)) value$primitive_input_references <- lapply(tables, .wb_prim_summary)
@@ -1178,6 +1179,8 @@
       attr(request, "scientific_dependency_facts") %||% list()),
     resolved_dependencies = attr(request, "resolved_dependencies"),
     reads = reads, completion = "published")
+  if (length(adapter$state$derived_family_axes))
+    ledger$derived_family_axes <- adapter$state$derived_family_axes
   list(outputs = Filter(function(x) x$descriptor$kind != "cell_set_family_admission", outputs),
     registry_requests = Filter(function(x) x$descriptor$kind == "cell_set_family_admission", outputs), ledger = ledger)
 }
@@ -1214,7 +1217,7 @@
       .wb_pack_call_matches(checked$ledger, run$op_name, run$params, run$operation_pack, run$inputs,
         if (primitive$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) primitive$cell_id else NULL,
         if (primitive$kind %in% c("cell_vector_family", "relation_family")) primitive$key else NULL,
-        rectangular_family = .wb_family_rectangular(primitive)) &&
+        rectangular_family = .wb_family_rectangular(primitive), output = output) &&
       (if (primitive$kind == "graph") all(vapply(c("content_identity", "binding_identity", "descriptor_identity"),
         function(field) identical(checked$retained_payloads[[output]][[field]], primitive[[field]]), logical(1))) else
       if (primitive$kind == "model_ref") all(vapply(c(
@@ -1252,7 +1255,7 @@
 
 # Compare actual call facts, without another persisted hash/witness layer.
 .wb_pack_call_matches <- function(ledger, operation, params, source, inputs, cell_ids = NULL, cell_keys = NULL,
-    rectangular_family = FALSE) {
+    rectangular_family = FALSE, output = NULL) {
   same <- function(x, y) identical(.wb_operation_pack_canonical_json(x),
     .wb_operation_pack_canonical_json(y))
   # Canonical run params include engine controls as well as scientific params.
@@ -1271,6 +1274,13 @@
   resolved <- inputs$execution_inputs$resolved
   input_names <- vapply(ledger$inputs, function(x) x$name %||% "", character(1))
   if (!same(ledger$dependencies %||% list(), inputs$registry_dependencies %||% list())) return(FALSE)
+  axes <- ledger$derived_family_axes
+  if (!is.null(axes) || !is.null(inputs$derived_family_axes)) {
+    families <- Filter(function(x) identical(x$kind, "cell_vector_family"), ledger$outputs)
+    if (!is.list(axes) || !length(axes) || is.null(names(axes)) || anyDuplicated(names(axes)) ||
+        !all(names(axes) %in% vapply(families, `[[`, character(1), "name")) ||
+        !same(axes, inputs$derived_family_axes)) return(FALSE)
+  }
   admissions <- lapply(Filter(function(x) identical(x$kind, "cell_set_family_admission"), ledger$outputs),
     function(x) list(output_name = x$name, request_kind = x$kind, family_identity = x$family_identity))
   if (!same(admissions, inputs$operation_pack_registry_requests %||% list())) return(FALSE)
@@ -1312,6 +1322,25 @@
         content_identity = fact$content_identity, producer_occurrence = occurrence))
     if (is.null(fact$content_identity) || !identical(fact$kind, source_kind) ||
         !identical(fact$entity_id, id) || !same(input, expected)) return(FALSE)
+  }
+  # Only the writer's sealed ordered subset can replace the full cell axis.
+  # Check it even when coverage spans several inputs or no IDs were requested.
+  if (!is.null(output) && !is.null(axes[[output]])) {
+    cells <- unique(cell_ids)
+    keys <- unique(cell_keys)
+    if (!length(cells) || !length(keys) || anyNA(keys) || any(!nzchar(keys)) ||
+        !same(axes[[output]], .wb_operation_pack_v3_g7_plain(
+          "scworkbench.cell_order.v1", unname(as.list(cells))))) return(FALSE)
+    # The sealed Cartesian grant requires key-major tuples. Rectangular
+    # storage already shares one intrinsic cell axis across all keys.
+    if (isTRUE(rectangular_family)) {
+      if (!identical(cell_ids, cells) || !identical(cell_keys, keys)) return(FALSE)
+    } else if (length(cell_ids) != length(cells) * as.double(length(keys)) ||
+        !identical(cell_ids, rep(cells, times = length(keys))) ||
+        !identical(cell_keys, rep(keys, each = length(cells)))) return(FALSE)
+    selected <- unlist(inputs$user_inputs$cell_ids, use.names = FALSE)
+    return(isTRUE(length(cells) <= inputs$effective_n) &&
+      (!length(selected) || .wb_operation_pack_v3_g7_ordered_subset(cells, selected)))
   }
   coverage <- inputs$coverage$per_input
   if (!is.null(cell_ids) && length(coverage) == 1L &&
@@ -1891,6 +1920,9 @@
     name <- output$name
     policy <- .wb_operation_pack_v3_g7_sealed_cardinality(output_map[[name]], axis)
     .wb_operation_pack_v3_g7_observe_cardinality(writes[[name]]$value, policy)
+    if (identical(policy$kind, "cell_vector_family") &&
+        identical(axis$derivation$derivation_mode, "ordered_unique_subset_v1"))
+      state$derived_family_axes[[name]] <- axis$seal$final_cell_order_identity
   }
   reads <- list()
   check <- function(name, count, expected) {

@@ -138,5 +138,41 @@ test_rectangular_family_explicit_selection_retention <- function() {
   stopifnot(matches(cells[c(1, 3)], keys, TRUE, family_inputs),
     !matches(cells[c(3, 1)], keys, TRUE, family_inputs),
     !matches(c("c8", "foreign"), keys, TRUE, family_inputs))
+
+  # A single scalar input can produce a family on a sealed ordered subset.
+  # Check the output name, invocation/run binding and every member's axis.
+  ledger$inputs[[1]]$kind <- family_inputs$execution_inputs$resolved$matrix$kind <- "cell_vector"
+  subset <- cells[c(1, 3)]
+  ledger$outputs <- list(list(name = "family", kind = "cell_vector_family"))
+  derived <- function(ids, keys = rep("k", length(ids)), output = "family", rectangular = FALSE)
+    scworkbench:::.wb_pack_call_matches(ledger, operation, list(), source, family_inputs,
+      ids, keys, rectangular_family = rectangular, output = output)
+  stopifnot(!derived(subset))
+  ledger$derived_family_axes <- list(family = scworkbench:::.wb_operation_pack_v3_g7_plain(
+    "scworkbench.cell_order.v1", as.list(subset)))
+  stopifnot(!derived(subset))
+  family_inputs$derived_family_axes <- ledger$derived_family_axes
+  stopifnot(derived(subset), !derived(subset, output = "sibling"),
+    !derived(rev(subset)), !derived(cells[1:2]), !derived(cells),
+    !derived(c("c8", "foreign")), !derived(rep(subset, 2)),
+    derived(rep(subset, 2), rep(c("a", "b"), each = 2L)),
+    !derived(c(subset, subset[1]), c("a", "a", "b")))
+  stopifnot(derived(subset, keys, rectangular = TRUE),
+    !derived(c(subset, subset[1]), keys, rectangular = TRUE),
+    !derived(rep(subset, each = 2L), rep(c("a", "b"), 2L)),
+    !derived(c(subset, rev(subset)), rep(c("a", "b"), each = 2L)))
+  ledger$outputs[[1]]$kind <- "relation_family"
+  stopifnot(!derived(subset))
+  ledger$outputs[[1]]$kind <- "cell_vector_family"
+  family_inputs$user_inputs$cell_ids <- rev(cells)
+  stopifnot(!derived(subset))
+  family_inputs$user_inputs$cell_ids <- NULL
+  stopifnot(derived(subset), !derived(rev(subset)), !derived(cells[1:2]))
+  ledger$inputs[[1]]$kind <- family_inputs$execution_inputs$resolved$matrix$kind <- "cell_vector_family"
+  stopifnot(derived(subset), !derived(rev(subset)))
+  family_inputs$coverage <- NULL
+  stopifnot(derived(subset), !derived(rev(subset)))
+  family_inputs$effective_n <- 1L
+  stopifnot(!derived(subset))
   TRUE
 }
