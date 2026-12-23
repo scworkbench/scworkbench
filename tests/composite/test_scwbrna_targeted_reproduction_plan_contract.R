@@ -225,7 +225,8 @@ test_targeted_reproduction_execute_contract <- function() {
   tampered_reject <- run_emitted(
     wb_target_emit_r_script(plan, tampered_clone), prelude = tamper_hook
   )
-  expect_failure(tampered_reject, "Missing model reference payload")
+  expect_failure(tampered_reject, "PAYLOAD_MISSING:")
+  stopifnot(any(grepl("outputs/model/model_tree", tampered_reject$output, fixed = TRUE)))
   tampered_bundle <- wb_open_bundle(tampered_clone)
   stopifnot(
     isTRUE(wb_validate_bundle(tampered_clone)),
