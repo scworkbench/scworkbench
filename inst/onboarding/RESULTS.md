@@ -49,3 +49,25 @@ or replace recipient integrity validation.
 Before publication use `wb$plan_keep(...)` with the same references you intend to keep. Check the unselected outputs across the entire session. Add the exact staged keys you want with `.include`, as in the [selection recipe](RECIPES.md). The warning lists unselected outputs that may remain unresolved. Core can retain required dependencies or companions automatically. Check `wb$receipt()` and `wb$results()` after publication.
 
 Save `wb$keys(saved)` for the complete named collection returned by `keep()`. Use `wb$reopen(keys)` with the same bundle in a fresh R process. Keys locate results in the bundle. They do not contain the data or the reasoning behind an analysis choice. Record that reasoning with the retained evidence in a [decision capsule](ANALYSIS_CAPSULES.md).
+
+## Prepare a copy for a recipient
+
+A successful local read can still leave SQLite journal files. Close all
+clients and writers. On the quiet copy to be transferred, run the following
+after checking your required keys locally with `wb$handoff()`. Finalization needs write access.
+
+```r
+path <- "labels.bundle"
+b <- scworkbench::wb_open_bundle(path)
+tryCatch(scworkbench::wb_finalize_recipient_bundle(b),
+         finally = scworkbench::wb_close_bundle(b))
+stopifnot(isTRUE(scworkbench::wb_recipient_readiness(path)$ready))
+
+reader <- scwbClient::scwb_open(path, read_only = TRUE, immutable = TRUE)
+check <- tryCatch(reader$handoff(readRDS("labels-key.rds")),
+                  finally = reader$close())
+stopifnot(all(check$required$status == "available"))
+```
+
+Use immutable mode only on an unchanging copy. If work resumes, finalize
+again before the next transfer.

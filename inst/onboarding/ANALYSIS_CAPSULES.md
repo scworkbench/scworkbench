@@ -144,11 +144,41 @@ did not observe, control, sandbox, or scientifically validate the computation.
 A matching script/output hash is not replay-equivalence evidence. Declared
 runtime metadata is not engine-observed runtime attestation.
 
-If you used scwbClient, inspect `wb$receipt()` and `wb$history(ref)` for the
-retained inputs. A client key helps locate a result. Use the exact identifiers
-required by the capsule API when registering it. Close the client before
-opening the core writer. Exporting a graph or rendering a plot alone does
-not register a capsule.
+With scwbClient, use `wb$capsule()` on a writable client after retention.
+It resolves a named list of retained references or full keys, including
+spaces. Use the key even when the artifact ID in a receipt is empty.
+For example, after saving `wb$keys(saved)` to `keys.rds`, reopen the same
+bundle. Supply the actual script, output file and catalog review.
+
+```r
+keys <- readRDS("keys.rds")
+cap <- wb$capsule(
+  name = "Coordinate export", inputs = list(map = keys[["map"]]),
+  script = "export.R",
+  outputs = list(coords = list(path = "coords.tsv", role = "table",
+                               media_type = "text/tab-separated-values")),
+  purpose = "dataset_specific_reporting",
+  rationale = "Preserve the exact coordinates shared for review.",
+  catalog_review = review)
+print(cap$inputs)
+```
+
+For the lower-level core example below, resolve the full retained keys
+through `wb$results()` before closing the client. A space uses its own
+storage class and ID.
+
+```r
+index <- wb$results()
+i <- match(unname(keys), index$key)
+stopifnot(!anyNA(i), all(index$state[i] == "retained"))
+bindings <- setNames(Map(scworkbench::wb_ref_entity,
+                         index$storage[i], index$id[i]), names(keys))
+wb$close()
+```
+
+Pass `bindings` as `inputs` when registering the same evidence with
+`wb_capsule_register()`. Choose one registration route. See
+`scwb_help("results")` for transfer readiness.
 
 ## The op-first decision law
 
