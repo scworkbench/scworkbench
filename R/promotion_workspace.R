@@ -3,7 +3,11 @@
 .wb_promotion_workspace_new <- function(bundle, commit_id) {
   pending_root <- file.path(bundle$dir, "provenance", ".pending", as.character(commit_id))
   .wb_assert(!dir.exists(pending_root), paste0("Promotion workspace already exists: ", pending_root))
-  dir.create(pending_root, recursive = TRUE, showWarnings = FALSE)
+  .wb_assert(dir.create(pending_root, recursive = TRUE, showWarnings = FALSE),
+    "Cannot create a private promotion workspace.")
+  # Establish ownership before writing payloads. An interrupted preparation
+  # lacks a sealed inventory, so preserve it separately on writable reopen.
+  writeLines(basename(pending_root), file.path(pending_root, ".preparing"))
   workspace <- new.env(parent = emptyenv())
   workspace$bundle <- bundle
   workspace$commit_id <- as.character(commit_id)
@@ -243,16 +247,37 @@
 # SQLite rolls back the commit row on process exit. Seal the exact private
 # generation while all external outputs are staged. Invalidate this evidence
 # before the first move, so a partially published tree cannot qualify.
-.wb_promotion_private_digest <- function(root) {
+.wb_promotion_private_digest <- function(root, preparing = FALSE) {
   paths <- as.character(fs::dir_ls(root, all = TRUE, recurse = TRUE, follow = FALSE))
   types <- as.character(fs::file_info(paths, follow = FALSE)$type)
   .wb_assert(all(types %in% c("file", "directory")), "Unsafe private promotion entry preserved.")
   relative <- substring(paths, nchar(root) + 2L)
   indices <- order(relative, method = "radix")
+  if (preparing) indices <- indices[relative[indices] != ".preparing"]
   inventory <- lapply(indices[relative[indices] != ".unpublished"], function(i)
     list(path = relative[i], type = types[i],
       sha256 = if (types[i] == "file") .wb_prov_sha256_file(paths[i])))
   .wb_prov_sha256_object(list(version = 1L, commit = basename(root), inventory = inventory))
+}
+
+.wb_promotion_preparing <- function(bundle, entry) {
+  id <- basename(entry)
+  marker <- file.path(entry, ".preparing")
+  seal <- file.path(entry, ".unpublished")
+  if (!grepl("^commit_[0-9]{8}_[0-9]{6}_[a-zA-Z0-9]{8}$", id) ||
+      file.exists(seal) || !is.na(Sys.readlink(seal)) ||
+      !identical(as.character(fs::file_info(marker, follow = FALSE, fail = FALSE)$type), "file") ||
+      !identical(readBin(marker, "raw", nchar(id) + 2L), charToRaw(paste0(id, "\n"))))
+    return(FALSE)
+  paths <- fs::dir_ls(entry, all = TRUE, recurse = TRUE, follow = FALSE)
+  all(fs::file_info(paths, follow = FALSE)$type %in% c("file", "directory")) &&
+    !nrow(DBI::dbGetQuery(bundle$con, "SELECT 1 FROM prov_heads WHERE commit_id=? LIMIT 1",
+      params = list(id)))
+}
+
+.wb_promotion_end_preparation <- function(workspace) {
+  .wb_assert(file.remove(file.path(workspace$pending_root, ".preparing")),
+    "Could not close private promotion preparation.")
 }
 
 .wb_promotion_seal_private <- function(workspace) {
@@ -260,7 +285,9 @@
   marker <- file.path(root, ".unpublished")
   .wb_assert(!file.exists(marker) && is.na(Sys.readlink(marker)),
     "Unexpected private promotion marker.")
-  writeLines(.wb_promotion_private_digest(root), marker)
+  seal <- .wb_promotion_private_digest(root, preparing = TRUE)
+  .wb_promotion_end_preparation(workspace)
+  writeLines(seal, marker)
   workspace$seal <- marker
 }
 
@@ -277,6 +304,7 @@
 }
 
 .wb_promotion_workspace_publish <- function(workspace) {
+  if (is.null(workspace$seal)) .wb_promotion_end_preparation(workspace)
   if (!is.null(workspace$seal))
     .wb_assert(file.remove(workspace$seal), "Could not invalidate private promotion marker.")
   final_paths <- names(workspace$mappings)

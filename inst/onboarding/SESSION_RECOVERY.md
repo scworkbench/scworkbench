@@ -103,3 +103,13 @@ wb$close()
 If a local reader blocked publication, close that reader first. Check for an existing receipt and retained output. If the result is still staged, resume the workspace identified by the error and retry publication of that output. For example, after `wb$resume(workspace)` and before closing, inspect `st <- wb$staged()`, select the intended row by run and output, then pass its exact key to `wb$get()`. A completed staged calculation can be kept without executing it again.
 
 This inspection closes without keeping. To continue, retrieve the desired staged reference with `wb$get(key)` while the resumed client is open. Verify the output, then use `saved <- wb$keep(result = ref)`, inspect `wb$receipt()` and record `saved$result$key`. If a client reports a paused checkpoint, resolve the reported error before using `wb$resume()` to revalidate it. See [recovery details](PLAYBOOK.md).
+
+## If a process dies during retention
+
+Confirm the writer has stopped and follow the stale-lock procedure above.
+Reopen writable. If you see “Interrupted save preserved”, the bundle has
+moved an unfinished private copy aside under `provenance/.interrupted-*`.
+Check committed results first. Resume the durable session and retry
+`keep()` on the staged outputs if they are still awaiting retention.
+Leave the internal files alone. An unknown workspace or an interruption
+during payload moves may still require inspection.
