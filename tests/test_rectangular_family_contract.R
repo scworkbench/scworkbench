@@ -147,11 +147,32 @@ test_rectangular_family_explicit_selection_retention <- function() {
   derived <- function(ids, keys = rep("k", length(ids)), output = "family", rectangular = FALSE)
     scworkbench:::.wb_pack_call_matches(ledger, operation, list(), source, family_inputs,
       ids, keys, rectangular_family = rectangular, output = output)
+  # Publication diagnostics identify the failing companion without exposing
+  # its values, keys or cell IDs.
+  payload <- list(kind = "cell_vector_family", key = rep("private_key", 2L),
+    cell_id = subset, value = c(12345, 67890))
+  check <- function(value) scworkbench:::.wb_pack_assert_retained_table(
+    list(ok = TRUE, ledger = c(ledger, list(completion = "complete")),
+      retained_payloads = list(family = payload)),
+    list(op_name = operation, params = list(), operation_pack = source, inputs = family_inputs),
+    "family", value)
+  rejected <- function(value, reason) {
+    err <- tryCatch(check(value), error = identity)
+    stopifnot(inherits(err, "wb_operation_pack_validation_error"),
+      identical(err$code, "PRIMITIVE_OUTPUT_INVALID"),
+      grepl("proof::shape$family", conditionMessage(err), fixed = TRUE),
+      grepl(reason, conditionMessage(err), fixed = TRUE),
+      !grepl("private_key|12345|67890|c8|c5", conditionMessage(err)))
+  }
+  rejected(payload, "2 distinct output cells and 4 effective input cells")
   stopifnot(!derived(subset))
   ledger$derived_family_axes <- list(family = scworkbench:::.wb_operation_pack_v3_g7_plain(
     "scworkbench.cell_order.v1", as.list(subset)))
   stopifnot(!derived(subset))
   family_inputs$derived_family_axes <- ledger$derived_family_axes
+  stopifnot(isTRUE(check(payload)))
+  rejected(within(payload, cell_id <- rev(cell_id)), "sealed cell order")
+  rejected(within(payload, value <- rev(value)), "value field")
   stopifnot(derived(subset), !derived(subset, output = "sibling"),
     !derived(rev(subset)), !derived(cells[1:2]), !derived(cells),
     !derived(c("c8", "foreign")), !derived(rep(subset, 2)),

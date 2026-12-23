@@ -1213,20 +1213,7 @@
     verification_stages <- lapply(checked$retained_payloads, function(value) attr(value, "graph_stage", exact = TRUE))
     verification_stages <- Filter(is.environment, verification_stages)
     if (is.null(.checked)) on.exit(for (stage in verification_stages) .wb_graph_stage_discard(stage), add = TRUE)
-    .wb_operation_pack_assert(isTRUE(checked$ok) && identical(checked$ledger$completion, "complete") &&
-      .wb_pack_call_matches(checked$ledger, run$op_name, run$params, run$operation_pack, run$inputs,
-        if (primitive$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) primitive$cell_id else NULL,
-        if (primitive$kind %in% c("cell_vector_family", "relation_family")) primitive$key else NULL,
-        rectangular_family = .wb_family_rectangular(primitive), output = output) &&
-      (if (primitive$kind == "graph") all(vapply(c("content_identity", "binding_identity", "descriptor_identity"),
-        function(field) identical(checked$retained_payloads[[output]][[field]], primitive[[field]]), logical(1))) else
-      if (primitive$kind == "model_ref") all(vapply(c(
-        "engine", "model_type", "model_space_id", "in_space_id", "model_primary_path",
-        "meta", "model_source_ref", "fitted_cell_ids",
-        "model_tree_manifest", "model_payload_manifest_identity", "model_source_linkage", "model_linkage"),
-        function(field) identical(checked$retained_payloads[[output]][[field]], primitive[[field]]), logical(1))) else
-        identical(checked$retained_payloads[[output]], primitive)),
-      "PRIMITIVE_OUTPUT_INVALID", "Retained table differs from its actual completed invocation output.")
+    .wb_pack_assert_retained_table(checked, run, output, primitive)
     return(invisible(file.path("operation_calls", basename(path))))
   }
   info <- wb_matrix_info(bundle, primitive$matrix_id)
@@ -1251,6 +1238,55 @@
     .wb_matrix_layer_checked(value$meta[[.wb_matrix_layer_field()]])$layer),
     "PRIMITIVE_OUTPUT_LAYER_INVALID", "Registered matrix layer differs from its completed output.")
   invisible(relative)
+}
+
+# Report only the output, failed invariant and counts. Keep cell IDs, keys,
+# parameters and scientific values out of the publication error.
+.wb_pack_assert_retained_table <- function(checked, run, output, primitive) {
+  reject <- function(reason) .wb_operation_pack_assert(FALSE, "PRIMITIVE_OUTPUT_INVALID",
+    paste0("Cannot retain ", run$op_name, "$", output, " (", primitive$kind, "). ", reason))
+  if (!isTRUE(checked$ok)) reject(paste0("Invocation validation failed (",
+    checked$code %||% "invalid_invocation", ")."))
+  if (!identical(checked$ledger$completion, "complete")) reject("The invocation is incomplete.")
+  ids <- if (primitive$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) primitive$cell_id
+  keys <- if (primitive$kind %in% c("cell_vector_family", "relation_family")) primitive$key
+  if (!.wb_pack_call_matches(checked$ledger, run$op_name, run$params, run$operation_pack, run$inputs,
+      ids, keys, rectangular_family = .wb_family_rectangular(primitive), output = output)) {
+    # Retry only on failure, without output selection, to distinguish a
+    # changed call record from an axis mismatch.
+    if (!.wb_pack_call_matches(checked$ledger, run$op_name, run$params, run$operation_pack, run$inputs))
+      reject("The run and invocation disagree on operation, parameters, inputs or recorded axes.")
+    n <- length(unique(ids))
+    effective <- run$inputs$effective_n %||% NA_integer_
+    counts <- sprintf("%d distinct output cells and %d effective input cells.", n, effective)
+    axis <- checked$ledger$derived_family_axes[[output]]
+    if (!is.null(axis)) {
+      observed <- .wb_operation_pack_v3_g7_plain("scworkbench.cell_order.v1", unname(as.list(unique(ids))))
+      if (!identical(.wb_operation_pack_canonical_json(axis), .wb_operation_pack_canonical_json(observed)))
+        reject(paste("The family differs from its sealed cell order.", counts))
+      reject(paste("The family key layout or selection differs from the invocation.", counts))
+    }
+    if (isTRUE(n != effective))
+      reject(paste("The output failed selection validation with", counts))
+    reject(paste("Cell membership or order differs from the invocation selection.", counts))
+  }
+  retained <- checked$retained_payloads[[output]]
+  if (is.null(retained)) reject("The completed invocation has no payload for this output.")
+  fields <- switch(primitive$kind,
+    graph = c("content_identity", "binding_identity", "descriptor_identity"),
+    model_ref = c("engine", "model_type", "model_space_id", "in_space_id", "model_primary_path",
+      "meta", "model_source_ref", "fitted_cell_ids", "model_tree_manifest",
+      "model_payload_manifest_identity", "model_source_linkage", "model_linkage"))
+  if (length(fields)) {
+    for (field in fields) if (!identical(retained[[field]], primitive[[field]]))
+      reject(paste0("The ", field, " field differs from the completed invocation."))
+  } else if (!identical(retained, primitive)) {
+    for (field in c("kind", "cell_id", "key", "value", "value_type", "table", "meta"))
+      if (!identical(retained[[field]], primitive[[field]]))
+        reject(paste0("The ", field, " field differs from the completed invocation."))
+    reject("The output payload or its attributes differ from the completed invocation.")
+  }
+  invisible(TRUE)
 }
 
 # Compare actual call facts, without another persisted hash/witness layer.
