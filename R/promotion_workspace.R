@@ -81,6 +81,7 @@
   # certificates and SQLite epochs; a DB mutation invalidates that observation.
   read_connection <- .wb_sqlite_aux_read_connect(workspace$bundle$con)
   on.exit(DBI::dbDisconnect(read_connection), add = TRUE)
+  read_connection@ref$wb_publication_objects <- workspace$object_observations
   if (length(workspace$graph_connections)) {
     restore <- .wb_graph_aggregate_connection_budget(
       c(workspace$graph_connections, list(read_connection)),

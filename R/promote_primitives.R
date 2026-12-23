@@ -481,6 +481,11 @@ wb_promote_analysis <- function(bundle,
   prior_payload_workspace <- bundle$con@ref$wb_payload_workspace
   bundle$con@ref$wb_payload_workspace <- workspace
   on.exit({ bundle$con@ref$wb_payload_workspace <- prior_payload_workspace }, add = TRUE)
+  # Never persist publication observations in the bundle or in a recovery job.
+  workspace$object_observations <- new.env(parent = emptyenv())
+  prior_objects <- bundle$con@ref$wb_publication_objects
+  bundle$con@ref$wb_publication_objects <- workspace$object_observations
+  on.exit({ bundle$con@ref$wb_publication_objects <- prior_objects }, add = TRUE)
   workspace$graph_connections <- graph_connections
   workspace$target_reproduction_atomicity <-
     !is.null(target_reproduction_receipts)
