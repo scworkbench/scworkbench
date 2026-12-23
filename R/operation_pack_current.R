@@ -1104,7 +1104,7 @@
   writes <- .wb_pack_graph_writes(request, writes)
   writes <- .wb_pack_model_writes(request, writes)
   sparse <- lapply(names(attr(request, "sparse_axes")), function(name)
-    .wb_operation_pack_v3_sparse_ledger(writes[[name]]$value, attr(request, "sparse_axes")[[name]]))
+    .wb_sparse_membership_columns(writes[[name]]$value, attr(request, "sparse_axes")[[name]]))
   names(sparse) <- names(attr(request, "sparse_axes"))
   for (policy in operation$dimension_policies %||% list()) {
     value <- writes[[policy$output]]$value
@@ -1112,7 +1112,7 @@
     if (!is.null(axis)) .wb_operation_pack_v3_parameter_axis_observe(value, policy, axis)
     if (identical(policy$policy, "authenticated_sparse_membership_v1") &&
         !identical(policy$partner_output, policy$output)) .wb_operation_pack_assert(
-      identical(sparse[[policy$output]]$edge_ledger, sparse[[policy$partner_output]]$edge_ledger),
+      identical(sparse[[policy$output]], sparse[[policy$partner_output]]),
       "PRIMITIVE_OUTPUT_AXIS_INVALID", "Sparse scientific siblings disagree on their actual membership.")
     if (identical(policy$policy, "authenticated_pseudobulk_v1")) {
       matrix <- Filter(function(x) identical(x$reader_name %||% x$name, policy$matrix_slice_read), operation$inputs)[[1L]]
@@ -1120,7 +1120,8 @@
         query_cells = as.list(attr(request, "space_reads")[[policy$query_space_read]]$cells),
         features = as.list(attr(request, "registry_inputs")[[matrix$name]]$feature_id),
         aggregate = request$params[[policy$aggregate_parameter]], zero_neighbor_policy = policy$zero_neighbor_policy),
-        sparse[[policy$membership_output]])
+        .wb_sparse_membership_observation(sparse[[policy$membership_output]],
+          attr(request, "sparse_axes")[[policy$membership_output]]))
     }
   }
   outputs <- lapply(expected, function(name) {

@@ -170,7 +170,10 @@
   expected
 }
 
-.wb_operation_pack_v3_sparse_ledger <- function(value, grant) {
+# Native sparse outputs are sealed by their ordinary payload identities.
+# Validate and compare their edge columns directly, without rebuilding each
+# row as a list or emitting an unused second identity over JSON.
+.wb_sparse_membership_columns <- function(value, grant) {
   representation <- as.character(grant$representation)[1]
   if (identical(representation, "obs_table")) {
     table <- value$table
@@ -180,6 +183,10 @@
         "Sparse neighbor table lacks its required edge columns.", "audit")
     query <- as.character(table$query_cell_id)
     rank <- as.integer(table$neighbor_rank)
+    if (!is.numeric(table$neighbor_rank) || anyNA(rank) ||
+        any(table$neighbor_rank != rank))
+      .wb_operation_pack_v3_error("PYBENCH_OUTPUT_INVALID",
+        "Sparse membership has invalid ranks.", "audit")
     cell <- as.character(table$cell_id)
     distance <- as.numeric(table$distance)
   } else {
@@ -191,16 +198,48 @@
   }
   queries <- attr(grant, "operation_pack_v3_query_cells")
   candidates <- attr(grant, "operation_pack_v3_candidate_cells")
+  query_index <- match(query, queries)
+  cell_index <- match(cell, candidates)
   if (length(query) != length(cell) || length(query) != length(distance) ||
       (!is.null(rank) && length(query) != length(rank)) || anyNA(query) || anyNA(cell) ||
       anyNA(rank) || any(!is.finite(distance)) || any(distance < 0) ||
-      length(setdiff(query, queries)) || length(setdiff(cell, candidates)) ||
-      anyDuplicated(paste(query, cell, sep = "\034")))
+      anyNA(query_index) || anyNA(cell_index) ||
+      .wb_sparse_membership_duplicates(query_index, cell_index))
     .wb_operation_pack_v3_error("PYBENCH_OUTPUT_INVALID",
       "Sparse membership has invalid, duplicate, or unauthorized edges.",
       "audit")
   rank <- .wb_sparse_membership_ranks(query, queries, rank,
     min(as.integer(grant$maximum_per_query), length(candidates)))
+  # Preserve the canonical v1 value domain even on paths without a ledger.
+  # Only values near/below the lower exponent boundary need decimal rounding.
+  for (d in unique(distance[distance > 0 & distance < 1e-307]))
+    .wb_operation_pack_canonical_number(.wb_operation_pack_number_token(d))
+  ids <- unique(c(unique(query), unique(cell)))
+  invalid <- which(is.na(iconv(ids, from = "", to = "UTF-8", sub = NA_character_)))
+  if (length(invalid)) .wb_operation_pack_canonical_string(ids[[invalid[[1L]]]])
+  list(query_cell_id = query, neighbor_rank = rank, cell_id = cell, distance = distance)
+}
+
+# Sort integer indexes only. No concatenated cell names or delimiter ambiguity.
+.wb_sparse_membership_duplicates <- function(query, cell) {
+  if (length(query) < 2L) return(FALSE)
+  index <- order(query, cell, method = "radix")
+  left <- index[-length(index)]
+  right <- index[-1L]
+  any(query[left] == query[right] & cell[left] == cell[right])
+}
+
+.wb_operation_pack_v3_sparse_ledger <- function(value, grant) {
+  .wb_sparse_membership_observation(.wb_sparse_membership_columns(value, grant), grant)
+}
+
+# Only consumers that request a v1 observation (including pseudobulk) need
+# its explicit row list and historical canonical digest.
+.wb_sparse_membership_observation <- function(columns, grant) {
+  query <- columns$query_cell_id
+  rank <- columns$neighbor_rank
+  cell <- columns$cell_id
+  distance <- columns$distance
   ledger <- unname(Map(function(q, r, c, d) list(query_cell_id = q,
     neighbor_rank = as.integer(r), cell_id = c, distance = unname(d)),
     query, rank, cell, distance))
