@@ -50,10 +50,10 @@
       "package": "scwbTrajectory",
       "namespace": "scwbtrajectory",
       "version": "0.1.13",
-      "source_commit": "555b050d674340b52e3ca90fff17be41fbcccdad",
-      "manifest_source_sha256": "08d5b0a8e28965acaedcb114af3d75a3dd2f23424963f272e20bbe47b96ce5e0",
+      "source_commit": "49a6a3b904a65f64b3bf18e39d74513fdc258b0d",
+      "manifest_source_sha256": "c3b6c5c5a9f7f6f195db277f3ec8f1350c64791bd4b1b7e88aa0ad67bf1d3260",
       "operation_count": 39,
-      "manifest_sha256": "28a2837e3856c0a63971a26922c1a8e124e119400377b1d12cf0c2ce84c26f6b"
+      "manifest_sha256": "3d6d49712291cfa03dfd0ca16bd3c1ed0c9e31e6034e4af8294dd00c1a527f9e"
     },
     {
       "package": "scwbLatent",

@@ -93,3 +93,29 @@ When defining a selection from a retained ranking, see `?scworkbench::wb_feature
 Supply an imported matrix by its exact ID. Check `scworkbench::wb_matrices(b)` on the open core bundle for the layer and feature type. A matrix name alone cannot establish what its values mean.
 
 Inspect the [owning pack’s guide](DISCOVERY.md) for accepted measurements, schemas and selectors. Preserve the true source scale when importing values.
+
+## Derive cells from a retained vector
+
+When membership determines which cells a later operation uses, preserve the selector recipe. Passing only literal IDs can give the same numbers while losing the link to the source run. Start with the exact key of the retained vector, the desired value and a new set name. Finish any pending work and close the writer before opening the selector reader.
+
+```r
+library(scworkbench)
+library(scwbClient)
+w <- scwb_open(path, read_only = TRUE)
+rows <- w$results()
+m <- rows[rows$key == membership_key, ]
+w$close()
+stopifnot(nrow(m) == 1L, m$storage == "artifact")
+b <- wb_open_bundle(path, read_only = TRUE, immutable = FALSE)
+picked <- tryCatch(
+  wb_sel_vector_values(b, paste0("artifact:", m$id), values = "assigned"),
+  finally = wb_close_bundle(b))
+w <- scwb_open(path)
+saved <- w$keep(w$ops$core$cell_set_derive(
+  target_cell_set = "set:assigned_primary", cell_ids = as.character(picked),
+  recipe = wb_recipe(picked), origin = "derived", created_by = "analyst"))
+keys <- w$keys(saved)
+w$close()
+```
+
+Check the selected barcodes against the intended population. A set gives membership in bundle order. Keep the ordered table separately when rank matters. Supply `cell_set = "set:assigned_primary"` to operations supporting that argument. After reopening, inspect `result$ancestry()` for the upstream vector and the selection revision. The set registration run may be absent from the step list. Use `wb_selection_history()` for the verified recipe and source reference.
