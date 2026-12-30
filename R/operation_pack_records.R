@@ -601,7 +601,7 @@
         }
         sparse <- attr(request, "sparse_axes")[[name]]
         if (!is.null(sparse))
-            .wb_operation_pack_v3_sparse_ledger(value, sparse)
+            .wb_sparse_membership_columns(value, sparse)
         if (!.wb_family_rectangular(value) && !computed && is.null(sparse) && !name %in% vapply(.wb_operation_pack_v3_rfk_policies(operation), `[[`, character(1),
             "output") && declaration$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) {
             source <- inputs[[declaration$axis_source]] %||% attr(request, "registry_values")[[declaration$axis_source]]
@@ -764,7 +764,7 @@
                       jsonlite::fromJSON(calls$contract_json[[i]], simplifyVector = FALSE)$interface$source_pack, jsonlite::fromJSON(calls$inputs_json[[i]],
                         simplifyVector = FALSE), published$value$cell_id, if (output$kind %in% c("cell_vector_family", "relation_family"))
                         published$value$key
-                      else NULL, rectangular_family = .wb_family_rectangular(published$value)))
+                      else NULL, rectangular_family = .wb_family_rectangular(published$value), output = output$name))
                       return(fail("invocation_selection_mismatch"))
                   }
                 published_outputs <- c(published_outputs, output$name)
@@ -969,6 +969,10 @@
   if (length(private) && !is.null(bundle$stage_index))
     assert_record(!nzchar(Sys.readlink(file.path(bundle$dir, "provenance"))), "cannot recover source promotion through a stage")
   if (!length(c(records,pending,private))) return(list(records=records,recover=character(),pending=pending,private=private))
+  journals <- Filter(Negate(is.null), lapply(stats::setNames(private,private),
+    function(entry) .wb_save_move_check(bundle,entry)))
+  for (plan in journals) if (!plan$committed)
+    records <- setdiff(records, vapply(plan$moved, `[[`, character(1), "final"))
   # One batch of existing durable facts; no payload columns or hashes are read.
   committed <- DBI::dbGetQuery(bundle$con,paste0(
     "SELECT r.run_id FROM prov_runs r JOIN prov_heads h ON h.snapshot_id=r.snapshot_id ",
@@ -1120,20 +1124,33 @@
     info <- fs::file_info(retained,follow=FALSE,fail=FALSE)
     assert_record(all(!is.na(info$type) & as.character(info$type)=="file"),"missing or unsafe retained primary payload")
   }
-  rollback <- character()
+  interrupted <- rollback <- character()
   if (length(private)) for (entry in private) {
     state <- DBI::dbGetQuery(bundle$con,"SELECT state FROM prov_commits WHERE commit_id=?;",params=list(basename(entry)))
     contained <- .wb_path_status(bundle$dir,file.path("provenance",".pending",basename(entry)),expected_type="directory",must_exist=TRUE,purpose="private promotion workspace")
     assert_record(isTRUE(contained$ok) && !nzchar(Sys.readlink(entry)), "unsafe private promotion workspace")
+    journal <- journals[[entry]]
+    if (!is.null(journal) && !journal$committed) {
+      contents <- fs::dir_ls(entry,recurse=TRUE,all=TRUE,follow=FALSE)
+      assert_record(all(fs::file_info(contents,follow=FALSE)$type %in% c("directory","file")),
+        "unsafe entry during interrupted save")
+      interrupted <- c(interrupted, entry)
+      next
+    }
+    if (!nrow(state) && .wb_promotion_preparing(bundle, entry)) {
+      interrupted <- c(interrupted, entry)
+      next
+    }
     if (!nrow(state) && .wb_promotion_private_rollback(bundle, entry)) {
       rollback <- c(rollback, entry)
       next
     }
     assert_record(nrow(state)==1L && identical(state$state[[1L]],"complete"),"unknown/incomplete private promotion workspace")
     contents <- as.character(fs::dir_ls(entry,recurse=TRUE,all=TRUE,follow=FALSE))
+    if (!is.null(journal)) contents <- setdiff(contents,journal$marker)
     assert_record(all(dir.exists(contents)) && !any(nzchar(Sys.readlink(contents))),"private promotion workspace contains unresolved payloads")
   }
-  list(records=records,recover=unique(recover),pending=pending,private=private,rollback=rollback)
+  list(records=records,recover=unique(recover),pending=pending,private=private,rollback=rollback,interrupted=interrupted,journals=journals)
 }
 
 .wb_operation_pack_v2_assert_openable <- function(bundle) {
@@ -1151,6 +1168,7 @@
   if (!length(c(inventory$recover,inventory$pending,inventory$private))) return(invisible(TRUE))
   root <- .wb_operation_pack_v2_store(bundle)
   pending <- file.path(root,".pending")
+  for (plan in inventory$journals) .wb_save_move_preserve(plan)
   for (entry in inventory$pending) unlink(entry,recursive=TRUE,force=TRUE)
   records <- inventory$recover
   audited <- FALSE
@@ -1193,6 +1211,15 @@
         .wb_operation_pack_assert(FALSE,"PRIMITIVE_OUTPUT_INVALID","Unfinished invocation validation failed; state preserved.")
     } else .wb_operation_pack_assert(isTRUE(result$ok) && identical(state,"reopened"),
       "PRIMITIVE_OUTPUT_INVALID","Unfinished invocation cannot be recovered; state preserved.")
+  }
+  # No inventory seal yet. Move the entire tree intact under the writer
+  # lock, without touching any checkpoint or published artifact.
+  for (entry in inventory$interrupted) {
+    dest <- file.path(bundle$dir, "provenance", paste0(".interrupted-", basename(entry)))
+    .wb_assert(!file.exists(dest) && is.na(Sys.readlink(dest)) && file.rename(entry, dest),
+      "Could not preserve interrupted preparation. Private files left in place.")
+    message("Interrupted save preserved at ", dest,
+      ". Resume the staged session and retry retention before recomputing.")
   }
   # Only the sealed, fully private generation can be discarded. Inventory
   # validation and cleanup run under the same exclusive writer lock.

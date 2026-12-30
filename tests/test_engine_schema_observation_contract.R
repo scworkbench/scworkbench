@@ -9,8 +9,10 @@
   counts <- new.env(parent = emptyenv()); counts$fk <- 0L; counts$ledger <- 0L
   foreign <- .engine_schema_function(".wb_schema_table_foreign_key_status")
   ledger <- .engine_schema_function(".wb_schema_ledger_exists")
-  env$.wb_schema_table_foreign_key_status <- function(con, table) {
-    counts$fk <- counts$fk + 1L; foreign(con, table)
+  env$.wb_schema_table_foreign_key_status <- function(con, table, batch = NULL) {
+    counts$fk <- counts$fk + 1L
+    if (!is.null(batch)) counts$batched <- TRUE
+    foreign(con, table, batch)
   }
   env$.wb_schema_ledger_exists <- function(con) {
     counts$ledger <- counts$ledger + 1L; ledger(con)
@@ -28,7 +30,7 @@ test_engine_schema_observation_ledger_and_full_reads_contract <- function() {
   con <- b$con; con@ref$wb_schema_structure_observation <- NULL
   tracked <- .engine_schema_tracker(); status <- tracked$status
   first <- status(con); fk <- tracked$counts$fk; ledger <- tracked$counts$ledger
-  stopifnot(first$status == "current", fk > 0L,
+  stopifnot(first$status == "current", fk > 0L, isTRUE(tracked$counts$batched),
     is.list(con@ref$wb_schema_structure_observation),
     identical(status(con), first), tracked$counts$fk == fk,
     tracked$counts$ledger == ledger + 1L)

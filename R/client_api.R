@@ -33,6 +33,7 @@ wb_client_discover <- function(bundle,
         "wb_bundle_from_10x_mtx", "wb_bundle_from_h5ad", "wb_bundle_from_sce",
         "wb_bundle_from_seurat", "wb_ingest_apply", "wb_attach_apply"
       ),
+      session_capsule_append = TRUE,
       direct_mutating_implementation_calls = FALSE,
       catalog = "wb_mutation_catalog_semantic"
     )

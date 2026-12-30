@@ -9,6 +9,26 @@
   })
 }
 
+# The cursor admits at most 512 values. Encode each numeric column in a single
+# little-endian write, preserving signed zero and the scalar codec's nulls.
+.wb_graph_source_f64_batch <- function(values) {
+  if (is.object(values) || !is.null(attributes(values)))
+    return(vapply(.wb_graph_source_f64_tokens(values),
+      function(value) if (is.null(value)) NA_character_ else value, character(1)))
+  .wb_graph_require(is.numeric(values), "GRAPH_ATTRIBUTE_INVALID", "Expected numeric values.")
+  missing <- is.na(values)
+  .wb_graph_require(!any(is.nan(values)) && !any(is.infinite(values)),
+    "GRAPH_ATTRIBUTE_INVALID", "Non-finite binary64.")
+  tokens <- rep.int(NA_character_, length(values))
+  if (all(missing)) return(tokens)
+  bytes <- writeBin(as.double(values[!missing]), raw(), size = 8L, endian = "little")
+  hex <- as.character(bytes)
+  starts <- seq.int(1L, length(bytes), by = 8L)
+  tokens[!missing] <- paste0(hex[starts], hex[starts+1L], hex[starts+2L], hex[starts+3L],
+                            hex[starts+4L], hex[starts+5L], hex[starts+6L], hex[starts+7L])
+  tokens
+}
+
 # Supplemental bounded durable authority for retained cell-axis sources. It
 # preserves, but does not pretend to stream-recompute, legacy R-object identity.
 .wb_graph_object_schema <- function(con) {
@@ -79,7 +99,8 @@
   list(sha256 = sha, bytes = as.character(bytes))
 }
 
-.wb_graph_object_closure <- function(con, artifact_id, budgets = .wb_graph_budgets()) {
+.wb_graph_object_closure <- function(con, artifact_id, budgets = .wb_graph_budgets(),
+                                     .observations = con@ref$wb_publication_objects) {
   if (.wb_family_artifact_marker(con, artifact_id)) {
     compact_bundle <- .wb_family_connection_bundle(con)
     compact <- .wb_family_artifact_reference(compact_bundle, artifact_id)
@@ -122,6 +143,13 @@
     (header$meta_present[[1]] == 1 || metadata$bytes == "0"),
     "GRAPH_SOURCE_PAYLOAD_INVALID", "Absent metadata has retained bytes.")
   value_type <- header$value_type[[1]]
+  # A writer transaction also writes unrelated rows between retention and the
+  # snapshot. Compare the actual ordered batches on every pass, including the
+  # separate retirement reader. Only canonical encoding can be skipped. This
+  # rolling witness stays private to publication and never enters a certificate.
+  witness <- if (is.environment(.observations)) digest::digest(list(
+    kind, value_type, header$meta_present, content, metadata, budgets), algo = "sha256") else NULL
+  prior <- .observations[[artifact_id]]
   digest <- .wb_graph_token_hash(function(emit) {
     emit(paste0('{"content_identity":', .wb_operation_pack_canonical_json(content),
       ',"kind":', .wb_operation_pack_canonical_json(kind), ',"metadata":',
@@ -131,7 +159,7 @@
     # Preserve one ordered cursor and the exact canonical row preimage.
     # Precharge source/type/output carriers before bounded batches; the cursor
     # also enforces that byte bound if the source changes after admission.
-    # Verification is recomputed at every authority boundary without a cache.
+    # Admission and the bounded cursor run at every authority boundary.
     byte_expression <- paste0("COALESCE(octet_length(cell_id),0)+",
       if (kind == "cell_vector") "COALESCE(octet_length(label),0)+COALESCE(octet_length(value_type),0)" else
         "COALESCE(octet_length(lineage_id),0)")
@@ -167,6 +195,13 @@
         decoded_reservation_bytes = 8 * budgets$partition_bytes))
       rows <- DBI::dbFetch(cursor, n = batch_rows)
       if (!nrow(rows)) break
+      if (!is.null(witness)) {
+        witness <<- digest::digest(list(witness, rows), algo = "sha256")
+        if (!is.null(prior)) {
+          next_row <- .wb_graph_add_count(next_row, nrow(rows))
+          next
+        }
+      }
       if (batch_enabled) {
         expected_ordinals <- as.character(bit64::as.integer64(next_row) +
           bit64::as.integer64(seq.int(0L, nrow(rows) - 1L)))
@@ -184,8 +219,7 @@
         for (field in string_fields) .wb_operation_pack_assert(!anyNA(iconv(rows[[field]][!is.na(rows[[field]])],
           from = "", to = "UTF-8", sub = NA_character_)), "OPERATION_PACK_CANONICAL_STRING_INVALID",
           "Canonical identity strings must be valid UTF-8.", class = "wb_operation_pack_identity_error")
-        values <- vapply(.wb_graph_source_f64_tokens(rows[[numeric_column]]),
-          function(value) if (is.null(value)) NA_character_ else value, character(1))
+        values <- .wb_graph_source_f64_batch(rows[[numeric_column]])
         framed <- if (kind == "cell_vector") data.frame(cell_id = rows$cell_id,
           label = rows$label, ordinal = expected_ordinals, value_num = values,
           value_type = rows$value_type, stringsAsFactors = FALSE) else
@@ -220,7 +254,18 @@
     emit(paste0('],"schema":"scworkbench.artifact.ordered-object-payload.v1","value_type":',
       .wb_operation_pack_canonical_json(value_type), "}"))
   }, budgets)
-  list(scheme = "scworkbench.artifact.ordered-object-payload.canonical-json.v1", sha256 = digest)
+  if (!is.null(prior)) {
+    if (identical(witness, prior$witness)) {
+      .wb_graph_storage_fault("source_object_closure_reuse", list(artifact_id = artifact_id))
+      return(prior$closure)
+    }
+    # Even a harmless change in batch boundaries takes the full canonical path.
+    .observations[[artifact_id]] <- NULL
+    return(.wb_graph_object_closure(con, artifact_id, budgets, .observations = NULL))
+  }
+  closure <- list(scheme = "scworkbench.artifact.ordered-object-payload.canonical-json.v1", sha256 = digest)
+  if (!is.null(witness)) .observations[[artifact_id]] <- list(witness = witness, closure = closure)
+  closure
 }
 
 .wb_graph_object_retain <- function(bundle, artifact_id, prim) {

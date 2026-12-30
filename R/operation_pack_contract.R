@@ -277,6 +277,28 @@
   if (array_like && any(c("items", "prefixItems", "minItems", "maxItems", "uniqueItems") %in% names(schema))) {
     if (!is.null(schema$minItems) && length(instance) < as.integer(schema$minItems)) return(fail("minItems"))
     if (!is.null(schema$maxItems) && length(instance) > as.integer(schema$maxItems)) return(fail("maxItems"))
+    # Plain ID lists dominate large axis selectors. For printable ASCII
+    # strings equality is identical before and after canonical JSON quoting.
+    # Fall through for complex schemas, encodings and attributed values.
+    item <- schema[["items"]]
+    if (length(instance) >= 16L && is.null(attributes(instance)) &&
+        !length(schema$prefixItems) && is.list(item) &&
+        identical(item$type, "string") &&
+        all(names(item) %in% c("type", "minLength", "maxLength")) &&
+        all(vapply(instance, function(x) is.character(x) && length(x) == 1L &&
+          is.null(attributes(x)) && !is.na(x), logical(1)))) {
+      ids <- unlist(instance, use.names = FALSE)
+      if (!any(grepl("[^ -~]", ids, useBytes = TRUE))) {
+        if (isTRUE(schema$uniqueItems) && anyDuplicated(ids)) return(fail("uniqueItems"))
+        size <- nchar(ids, type = "bytes")
+        invalid <- rep(FALSE, length(ids))
+        if (!is.null(item$minLength)) invalid <- size < as.integer(item$minLength)
+        if (!is.null(item$maxLength)) invalid <- invalid | size > as.integer(item$maxLength)
+        if (!any(invalid)) return(pass())
+        i <- which(invalid)[1L]
+        return(.wb_json_schema_validate_2020(instance[[i]], item, root, paste0(path, "/", i - 1L)))
+      }
+    }
     if (isTRUE(schema$uniqueItems) && anyDuplicated(vapply(instance, .wb_operation_pack_canonical_json, character(1)))) return(fail("uniqueItems"))
     prefix <- schema$prefixItems %||% list()
     if (length(prefix)) for (i in seq_len(min(length(prefix), length(instance)))) {
@@ -395,6 +417,10 @@
             value$label <- metadata$label
         if (!is.null(metadata$help))
             value$help <- metadata$help
+        if (!is.null(x$paired_matrix)) value$paired_matrix <- x$paired_matrix
+        if (isTRUE(attr(op,"current_contract")) && !isTRUE(x$required)) {
+            value$help <- trimws(paste(value$help %||% "", "Optional. Active session aliases are ignored."))
+        }
         value
     }), vapply(op$inputs, `[[`, character(1), "name"))
     interface_produces <- stats::setNames(lapply(ordinary, function(x) {
@@ -434,10 +460,10 @@
     class = "wb_operation_pack_v3_error")
 }
 
-.wb_operation_pack_v3_read_manifest <- function(path) {
+.wb_operation_pack_v3_read_manifest <- function(path, text = NULL) {
   path <- normalizePath(.wb_operation_pack_scalar(path, "manifest"),
     winslash = "/", mustWork = TRUE)
-  text <- readChar(path, nchars = file.info(path)$size, useBytes = TRUE)
+  if (is.null(text)) text <- readChar(path, nchars = file.info(path)$size, useBytes = TRUE)
   .wb_operation_pack_v2_assert_strict_json(text)
   parsed <- tryCatch(.wb_operation_pack_parse_canonical_json(text),
     error = identity)

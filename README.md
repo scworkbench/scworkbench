@@ -2,6 +2,8 @@
 
 [Start here](inst/onboarding/START_HERE.md) to import data, continue a bundle or recover a session. Learn how [primitives connect operations](inst/onboarding/PRIMITIVES.md).
 
+[Understanding scworkbench](inst/onboarding/UNDERSTANDING_SCWORKBENCH.md) follows one investigation from import to a colleague’s review.
+
 Portable, provenance-bound analysis with a small core engine and independently
 installed scientific operation packs. Start with the
 [documentation index](docs/getting_started.md) or the installed

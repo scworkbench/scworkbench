@@ -99,7 +99,13 @@
 }
 
 .wb_table_exists <- function(con, tbl) {
-  tbl %in% DBI::dbListTables(con)
+  if (!is.character(tbl) || length(tbl) != 1L) return(tbl %in% DBI::dbListTables(con))
+  # Query both namespaces directly. DDL (including rolled back DDL) is visible
+  # immediately without maintaining a second schema catalog.
+  nrow(DBI::dbGetQuery(con, paste0(
+    "SELECT 1 FROM main.sqlite_master WHERE type IN ('table','view') AND name=?1 ",
+    "UNION ALL SELECT 1 FROM temp.sqlite_master WHERE type IN ('table','view') AND name=?1 LIMIT 1"),
+    params = list(tbl))) > 0L
 }
 
 .wb_get_matrices_row <- function(con, matrix_id) {

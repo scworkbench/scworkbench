@@ -1,5 +1,7 @@
 # Running an analysis with scworkbench
 
+[Inspect a bundle](INSPECT_BUNDLE.md) to trace a report or decision before revising an analysis.
+
 [Start here](START_HERE.md) · [Primitives](PRIMITIVES.md) · [Import a source file](IMPORT_DATA.md) · [Continue a bundle](CONTINUE_ANALYSIS.md) · [Recover a session](SESSION_RECOVERY.md)
 
 Use **scwbClient** for discovery, execution, plots and handoffs when it is
@@ -79,10 +81,9 @@ the same sequence.
    `wb$plot(fit$space)` for a visual check with ggplot2. Check cell coverage
    and parameters before continuing. Loading a large space can use substantial memory.
 4. Keep selected results together, for example `saved <- wb$keep(pca = fit$space)`.
-   Check `wb$receipt()` for dependencies and skipped outputs. Keeping ends
-   the active session. To preserve two alternatives, give their outputs
-   distinct IDs and select both before ending the session, or retain the
-   first and start a new branch from its shared inputs.
+   Check `wb$receipt()` for dependencies and skipped outputs. Continue with the original references.
+   Save alternatives separately or use `wb$keep(.all = TRUE)` to save
+   every remaining promotable output. Give independent fits distinct IDs.
 5. Record `saved$pca$key` and the reason for choosing it. Close with
    `wb$close()`. After reopening, use `ref <- wb$get(key)` with the recorded
    key, inspect `wb$history(ref)` and verify the result with `wb$load(ref)`.

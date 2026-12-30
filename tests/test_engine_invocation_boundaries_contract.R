@@ -79,6 +79,16 @@ test_engine_source_registry_continuity_contract <- function() {
   scworkbench:::.wb_session_source_forget(b$con)
   scworkbench:::.wb_session_source_identity(b)
   stopifnot(calls$n == 6L)
+  # A committed refresh already scanned the new state under exclusion. A
+  # later observation must reuse it only while the SQL epoch stays current.
+  DBI::dbExecute(b$con, "UPDATE cells SET dataset_id='freshly_committed';")
+  wb_refresh_manifest(b)
+  published <- scworkbench:::.wb_session_source_identity(b)
+  stopifnot(calls$n == 7L, identical(published$scientific_state_fingerprint,
+    jsonlite::read_json(file.path(b$dir, "manifest.json"))$current_state$fingerprint))
+  DBI::dbExecute(other, "UPDATE cells SET dataset_id='later_commit';")
+  stopifnot(!identical(published, scworkbench:::.wb_session_source_identity(b)),
+    calls$n == 8L)
   TRUE
 }
 
@@ -88,6 +98,14 @@ test_engine_invocation_registry_observation_contract <- function() {
   on.exit({wb_session_discard(stage$session); wb_close_bundle(b)
     unlink(fixture$root, recursive = TRUE)}, add = TRUE)
   work <- stage$bundle
+  published <- 0L
+  old <- options(scworkbench.manifest_test_hook = function(event, ...) {
+    if (event == "published") published <<- published + 1L
+  })
+  on.exit(options(old), add = TRUE)
+  scworkbench:::.wb_with_mutation_context(work, route = "session_execution",
+    code = DBI::dbGetQuery(work$con, "SELECT COUNT(*) FROM cells;"))
+  stopifnot(published == 0L)
   scworkbench:::.wb_with_mutation_context(work, route = "session_execution",
     code = {
       a <- scworkbench:::.wb_operation_pack_registry_snapshot(work)
@@ -103,6 +121,9 @@ test_engine_invocation_registry_observation_contract <- function() {
         !identical(token$epoch, context$observations$registry$epoch))
     })
   stopifnot(is.null(scworkbench:::.wb_current_mutation_context(work$con)))
+  stopifnot(published == 1L, is.null(work$con@ref$wb_stage_copy_observation),
+    identical(jsonlite::read_json(file.path(work$dir, "manifest.json"))$current_state$fingerprint,
+      scworkbench:::.wb_manifest_registry_snapshot(work$con)$fingerprint))
   scworkbench:::.wb_with_mutation_context(work, route = "session_execution",
     code = stopifnot(is.null(scworkbench:::.wb_current_mutation_context(work$con)$
       observations$registry)))

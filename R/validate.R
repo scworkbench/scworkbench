@@ -407,13 +407,22 @@ wb_bundle_validation_report <- function(bundle_dir,
   })
   on.exit(if (!is.null(con)) try(DBI::dbDisconnect(con), silent = TRUE), add = TRUE)
 
-  # Only this fresh recipient report owns these observations. The immutable
-  # SQL view and complete before/after filesystem proof remain authoritative;
-  # expected provenance/physical claims are NEVER retained as actual evidence.
+  # Only this report owns actual observations. Recipient validation already
+  # proves the full filesystem before/after. For content validation use a
+  # separate physical guard around reuse on large native tables. Immutable
+  # SQLite's data_version alone cannot detect an external file change.
+  table_db_before <- NULL
+  table_db_guard <- function() tryCatch({
+    path <- .wb_validation_path(root, db_rel, "file")
+    if (!isTRUE(path$ok)) return(NULL)
+    .wb_sqlite_immutable_admit(path$absolute, "no_sidecars")
+    if (file.exists(paste0(path$absolute, "-journal"))) return(NULL)
+    .wb_prov_sha256_file(path$absolute)
+  }, error = function(e) NULL)
   table_observations <- list()
   table_report_epoch <- NULL
   table_epoch <- function() tryCatch({
-    if (!identical(level, "recipient") || is.null(con) || !DBI::dbIsValid(con) ||
+    if (!has_level("content") || is.null(con) || !DBI::dbIsValid(con) ||
         isTRUE(RSQLite::sqliteIsTransacting(con))) return(NULL)
     if (DBI::dbGetQuery(con, "SELECT EXISTS(SELECT 1 FROM sqlite_temp_schema) AS n")$n[[1L]] ||
         DBI::dbGetQuery(con, paste0("SELECT COUNT(*) AS n FROM pragma_database_list ",
@@ -439,6 +448,24 @@ wb_bundle_validation_report <- function(bundle_dir,
     on.exit(if (!complete) table_observations <<- list(), add = TRUE)
     actual <- function() list(content_sha256 = .wb_prov_stored_table_content_sha256(con, id, observe_only = TRUE),
       content_identity_scheme = .wb_table_stored_identity_scheme(con, id))
+    if (identical(level, "content")) {
+      # An indexed ordinal probe selects expensive folds, never evidence.
+      # Keep the bounded ledger available for them across many small tables.
+      large <- tryCatch({
+        name <- .wb_sql_table_name(id)
+        name %in% tables && nrow(DBI::dbGetQuery(con,
+          "SELECT 1 FROM main.sqlite_schema WHERE type='table' AND name=?",
+          params = list(name))) == 1L && nrow(DBI::dbGetQuery(con, paste0(
+            "SELECT 1 FROM main.", name, " WHERE ord >= 100000 LIMIT 1"))) == 1L
+      }, error = function(e) FALSE)
+      if (!large || is.null(table_report_epoch)) {
+        value <- actual()
+        complete <- TRUE
+        return(value)
+      }
+      if (is.null(table_db_before)) table_db_before <<- table_db_guard()
+      if (is.null(table_db_before)) return(actual())
+    }
     key <- function() {
       tryCatch({
         epoch <- table_epoch()
@@ -598,7 +625,7 @@ wb_bundle_validation_report <- function(bundle_dir,
         if (!identical(cached_ids,authoritative_ids)) add("MANIFEST_REGISTRY_MISMATCH",check_class="manifest",entity_kind=kind,entity_id="registry_ids",table="manifest.json",expected=.wb_prov_sha256_object(authoritative_ids),observed=.wb_prov_sha256_object(cached_ids),message=paste0("Manifest ",kind," inventory disagrees with the authoritative registry."))
       }
       if (identical(manifest_version, "2.3.0")) {
-        authoritative_state <- .wb_manifest_registry_snapshot(con)
+        authoritative_state <- .wb_manifest_registry_snapshot(con, fresh = TRUE)
         cached_state <- manifest$current_state %||% list()
         cached_tables <- cached_state$tables %||% list()
         for (table in union(names(authoritative_state$tables), names(cached_tables))) {
@@ -1014,6 +1041,21 @@ wb_bundle_validation_report <- function(bundle_dir,
       has <- function(x) x %in% tables
       runs <- if (has("prov_runs")) DBI::dbGetQuery(con, "SELECT * FROM prov_runs ORDER BY snapshot_id,run_id;") else data.frame(snapshot_id=character(),run_id=character())
       run_key <- paste(runs$snapshot_id, runs$run_id, sep = "\r")
+      if ("original_snapshot_id" %in% names(runs)) {
+        links <- which(!is.na(runs$original_snapshot_id))
+        origin <- match(paste(runs$original_snapshot_id[links], runs$run_id[links], sep = "\r"), run_key)
+        for (j in seq_along(links)) {
+          i <- links[j]
+          k <- origin[j]
+          if (is.na(k) || !is.na(runs$original_snapshot_id[k]) ||
+              !identical(runs$run_hash[i], runs$run_hash[k]) ||
+              !identical(runs$contract_hash[i], runs$contract_hash[k]))
+            add("PROVENANCE_ORIGINAL_RUN_MISMATCH", check_class="provenance",
+                entity_kind="run", entity_id=runs$run_id[i], table="prov_runs",
+                observed=runs$original_snapshot_id[i],
+                message="Snapshot membership must identify the original invocation and its contract.")
+        }
+      }
       head_schemas <- if (has("prov_heads")) DBI::dbGetQuery(con,"SELECT snapshot_id,schema_version FROM prov_heads;") else data.frame()
       edges <- if (has("prov_run_edges")) DBI::dbGetQuery(con, "SELECT * FROM prov_run_edges;") else data.frame()
       output_index <- if (has("prov_run_outputs")) DBI::dbGetQuery(con, "SELECT * FROM prov_run_outputs;") else data.frame()
@@ -1221,7 +1263,16 @@ wb_bundle_validation_report <- function(bundle_dir,
           if (identical(as.character(refs$ref_type[j]),"run")) {
             parent <- as.character(refs$run_id[j]); output_name <- as.character(refs$output[j] %||% "")[1]
             if (!.wb_validation_nonempty(parent) || !.wb_validation_nonempty(output_name)) next
-            output_exists <- nrow(output_index) && any(output_index$snapshot_id==sid & output_index$run_id==parent & output_index$output_name==output_name)
+            # A later publication repeats local ancestry edges, but the
+            # original snapshot owns the full output declaration. Only
+            # follow a same-run link, never a global output-name lookup.
+            parent_row <- match(paste(sid,parent,sep="\r"), run_key)
+            origin <- if ("original_snapshot_id" %in% names(runs))
+              runs$original_snapshot_id[parent_row] else NA_character_
+            scope <- if (is.na(origin)) sid else origin
+            output_exists <- !is.na(parent_row) && nrow(output_index) &&
+              any(output_index$snapshot_id==scope & output_index$run_id==parent &
+                    output_index$output_name==output_name)
             edge_exists <- nrow(edges) && any(edges$snapshot_id==sid & edges$parent_run_id==parent & edges$child_run_id==rid & edges$edge_type=="input_run_ref")
             if (!output_exists || !edge_exists) add("RUN_SYMBOLIC_INPUT_ANCESTRY_MISSING",check_class="provenance",entity_kind="run",entity_id=run_entity,table="prov_run_edges",expected=paste(parent,output_name,sep="::"),observed=if(output_exists) "edge missing" else "run output missing",message="Symbolic run input is not backed by its output and ancestry edge.")
           } else if (identical(as.character(refs$ref_type[j]),"artifact")) {
@@ -1719,6 +1770,14 @@ wb_bundle_validation_report <- function(bundle_dir,
   }) else skip("recipient", "recipient", "finalized transfer invariants require level='recipient'")
 
   if (!is.null(con)) { try(DBI::dbDisconnect(con), silent=TRUE); con <- NULL }
+  if (!is.null(table_db_before)) {
+    after <- table_db_guard()
+    if (!identical(table_db_before, after))
+      add("VALIDATION_MUTATED_BUNDLE", check_class = "content_completeness",
+          entity_kind = "sqlite", entity_id = "main", path = db_rel,
+          expected = table_db_before, observed = after %||% "unavailable",
+          message = "SQLite changed or could not be rechecked during content validation.")
+  }
   after_fingerprint <- if (has_level("recipient")) fingerprint() else NA_character_
   if (has_level("recipient")) emit_progress("complete","recipient_fingerprint_after")
   if (has_level("recipient") && !identical(before_fingerprint, after_fingerprint)) add("VALIDATION_MUTATED_BUNDLE",check_class="recipient",entity_kind="bundle",entity_id=basename(root),expected=before_fingerprint,observed=after_fingerprint,message="Recipient validation changed the bundle filesystem fingerprint.")

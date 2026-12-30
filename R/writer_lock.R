@@ -553,13 +553,17 @@ wb_bundle_writer_lock_info <- function(bundle_or_dir, stale_after_seconds = 3600
 .wb_with_bundle_writer_lock <- function(bundle_or_dir,
                                         operation = "committed mutation",
                                         timeout_seconds = getOption("scworkbench.writer_lock_timeout_seconds", 10),
-                                        code) {
+                                        code, stage = NULL) {
   outermost <- !.wb_writer_lock_held(bundle_or_dir)
   lock <- .wb_bundle_writer_lock_acquire(
     bundle_or_dir, operation = operation, timeout_seconds = timeout_seconds
   )
   on.exit(.wb_bundle_writer_lock_release(lock), add = TRUE)
   result <- force(code)
+  # A private stage whose SQL registry and manifest are still exactly the
+  # inherited copy needs no publication. Never apply this to promotion.
+  if (!is.null(stage) && outermost && .wb_stage_copy_unchanged(stage))
+    return(result)
   # Publication is the final step of the outermost successful writer scope.
   # Nested scopes may still be inside their coordinator's SQLite transaction,
   # so they must never advertise state independently.

@@ -165,3 +165,7 @@ inspection is independent of producer pack activation. Deserializing a model
 runs trusted backend code, with any explicit trust acknowledgement required
 by that backend. Keep issued entry access and paths within the callback
 lifetime. Execution requires a compatible activated pack and numerical runtime.
+
+## Transform an existing matrix-trained fit
+
+With scwbSDK 0.6.0 declare a self-linked `model_input()` and use `matrix_model_output(..., source = "fit", derived = TRUE)` for the new model. In the native closure policy specify exactly one of `source_matrix_input` for training or `source_model_input` for transformation. Transforms support non-embedding matrix models with unchanged fitted sample and feature axes. Use a new operational ID. The source matrix identity and ordered axes come from the parent, while the parent linkage and payload digests, input role and operation are recorded under `model_source_linkage$parent_model`. Actual coefficients and parameters belong to the scientific runner and invocation record. Validate the returned axes against the authenticated input in the pack.

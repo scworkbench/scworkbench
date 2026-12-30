@@ -49,21 +49,34 @@
     }
   },
   "$defs": {
+    "table_columns": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"pattern": "[^\\s]"},
+      "additionalProperties": {
+        "type": "string",
+        "enum": ["character", "integer", "double", "numeric", "logical"]
+      }
+    },
+    "table_output_contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["columns"],
+      "properties": {
+        "columns": {"$ref": "#/$defs/table_columns"},
+        "optional": {"$ref": "#/$defs/table_columns"},
+        "key": {"type": "array", "minItems": 1, "uniqueItems": true,
+                "items": {"type": "string"}},
+        "closed": {"type": "boolean"}
+      }
+    },
     "table_requirement": {
       "type": "object",
       "additionalProperties": false,
       "required": ["type", "columns"],
       "properties": {
         "type": {"type": "string", "pattern": "^\\S(.*\\S)?$"},
-        "columns": {
-          "type": "object",
-          "minProperties": 1,
-          "propertyNames": {"pattern": "[^\\s]"},
-          "additionalProperties": {
-            "type": "string",
-            "enum": ["character", "integer", "double", "numeric", "logical"]
-          }
-        }
+        "columns": {"$ref": "#/$defs/table_columns"}
       }
     },
     "vector_role": {
@@ -133,6 +146,16 @@
             "block_size_parameter": {
               "description": "Optional link to a declared parameter bounding each logical read along the declared read mode axis. Default ordered_cells uses successive ordered cells; ordered_features requires the parameter. If absent for ordered_cells or indexed_selection, the admitted cell selection bounds the read. Existing getter/source/memory limits remain applicable.",
               "type": "string"
+            },
+            "paired_matrix": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["input", "output", "peer_output"],
+              "properties": {
+                "input": {"type": "string", "minLength": 1},
+                "output": {"type": "string", "minLength": 1},
+                "peer_output": {"type": "string", "minLength": 1}
+              }
             },
             "feature_selection_parameter": {
               "type": "string"
@@ -454,6 +477,7 @@
             "kind": {
               "const": "obs_table"
             },
+            "table_contract": {"$ref": "#/$defs/table_output_contract"},
             "table_type": {
               "type": "string"
             },
@@ -530,6 +554,7 @@
             "kind": {
               "const": "feature_table"
             },
+            "table_contract": {"$ref": "#/$defs/table_output_contract"},
             "table_type": {
               "type": "string"
             },
@@ -950,6 +975,10 @@
               }
             },
             "matrix_trained_contained_model_closure_policy": {
+              "oneOf": [
+                {"required": ["source_matrix_input"]},
+                {"required": ["source_model_input"]}
+              ],
               "type": "object",
               "additionalProperties": false,
               "required": [
@@ -957,7 +986,6 @@
                 "engine",
                 "model_type",
                 "primary_path",
-                "source_matrix_input",
                 "paired_space_output",
                 "latent_dimensions_parameter",
                 "required_sibling_terminals",
@@ -980,6 +1008,10 @@
                 "primary_path": {
                   "type": "string",
                   "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*\\\\)[A-Za-z0-9._/-]+$"
+                },
+                "source_model_input": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
                 },
                 "source_matrix_input": {
                   "type": "string",

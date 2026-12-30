@@ -70,10 +70,16 @@ test_graph_bounded_legacy_refs_parser_and_fileless_contract <- function() {
   DBI::dbExecute(con,"INSERT INTO artifacts VALUES('');")
   policy <- .graph_collector_policy()
   for(text in c('{}','{"parent_artifacts":["a","a","b"]}',
+    '{"parent_artifacts":["β","b"],"inputs":{"provenance_refs":{"x":{"ref_type":"artifact","artifact_id":"z"}}}}',
+    '{"parent_artifacts":"one","inputs":{"provenance_refs":["two"]}}',
+    '{"parent_artifacts":["a"],"parent_artifacts":["ignored"]}',
     '{"inputs":{},"inputs":{"provenance_refs":["ignored"]}}',
     '{"parent_artifacts":["a",]}','{"inputs":{"provenance_refs":["a"]}}garbage')) {
     DBI::dbExecute(con,"UPDATE artifacts SET provenance_json=?;",params=list(text))
-    stopifnot(identical(scworkbench:::.wb_getter_artifact_provenance_refs(con,"1",policy),
+    slow <- scworkbench:::.wb_getter_artifact_provenance_refs(con,"1",policy)
+    stopifnot(identical(scworkbench:::.wb_art_dependency_refs(con,"1",nchar(text,type="bytes"),
+        scworkbench:::.wb_graph_budgets()),slow))
+    stopifnot(identical(slow,
       scworkbench:::.wb_art_refs_from_prov_json(text)))
   }
   DBI::dbExecute(con,"UPDATE artifacts SET provenance_json=NULL;")

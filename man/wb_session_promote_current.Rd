@@ -43,6 +43,8 @@ For an in-memory session from \code{\link[=wb_session_new]{wb_session_new()}}, n
 returned: keep the current operation-returned handle for inspection/discard.
 For a durable session from \code{\link[=wb_session_create]{wb_session_create()}}, \code{session} is the refreshed
 terminal handle; use it instead of the now-stale pre-promotion handle.
+After every output has been published successfully, the durable receipt
+replaces the private stage. Partially published sessions keep their stage.
 Promotion is terminal for durable execution. Start a new session and use
 retained IDs from \code{promoted} for the next chain.
 }

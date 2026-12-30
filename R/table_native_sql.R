@@ -161,6 +161,30 @@
   invisible(TRUE)
 }
 
+# Reuse only native SQL payloads on the private, read-only retirement
+# connection. Each pass still verifies the ledger and producer independently.
+.wb_load_published_table <- function(con, id) {
+  cache <- con@ref$wb_retirement_tables
+  if (!is.environment(cache) || !RSQLite::sqliteIsTransacting(con))
+    return(.wb_sql_table_scan(con, id, load = TRUE))
+  before <- .wb_session_source_epoch(con, read_snapshot = TRUE)
+  if (is.null(before) || !identical(before, cache$epoch)) {
+    cache$tables <- list()
+    cache$bytes <- 0
+    cache$epoch <- before
+  }
+  if (!is.null(cache$tables[[id]])) return(cache$tables[[id]])
+  value <- .wb_sql_table_scan(con, id, load = TRUE)
+  if (!is.null(before) && identical(before, .wb_session_source_epoch(con, read_snapshot = TRUE))) {
+    size <- as.numeric(utils::object.size(value))
+    if (size + cache$bytes <= 64 * 1024^2) {
+      cache$tables[[id]] <- value
+      cache$bytes <- cache$bytes + size
+    }
+  }
+  value
+}
+
 .wb_sql_table_scan <- function(con,id,load=FALSE,observe_only=FALSE) {
   h <- DBI::dbGetQuery(con,paste0("SELECT a.type,a.provenance_json,t.table_type,t.entity_kind,t.meta_json ",
     "FROM artifacts a JOIN artifact_tables t ON t.artifact_id=a.artifact_id WHERE a.artifact_id=?"),params=list(id))

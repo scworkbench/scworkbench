@@ -14,7 +14,8 @@ wb_metadata_import(
   unknown_cell_policy = c("error", "warn_drop"),
   validate_only = FALSE,
   created_by = NULL,
-  description = NULL
+  description = NULL,
+  require_complete = FALSE
 )
 }
 \arguments{
@@ -42,6 +43,9 @@ acquiring a writer lock or changing bundle, SQLite, WAL, or filesystem state.}
 \item{created_by}{Optional importing actor.}
 
 \item{description}{Optional evidence description.}
+
+\item{require_complete}{Require a row for every bundle cell. A row can
+still have missing field values. Defaults to FALSE for partial imports.}
 }
 \value{
 A metadata-import plan when \code{validate_only=TRUE}; otherwise a durable

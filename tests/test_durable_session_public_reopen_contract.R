@@ -44,7 +44,8 @@ test_durable_session_public_open_resume_terminal_contract <- function() {
   stopifnot(all(promoted$promoted$status == "ok"))
   wb_close_bundle(next_run$session$staging_bundle); stages <- list()
   terminal <- wb_session_open(f$workspace); stages[[1L]] <- terminal$staging_bundle
-  stopifnot(identical(terminal$durable$state, "promoted"))
+  stopifnot(identical(terminal$durable$state, "promoted"),
+    dir.exists(file.path(f$workspace, "stage")), !is.null(terminal$staging_bundle))
   wb_close_bundle(terminal$staging_bundle); stages <- list()
   before <- .reopen_checkpoint_files(f$workspace)
   rejected <- tryCatch(wb_session_resume(b, f$workspace), error = identity)
@@ -97,5 +98,27 @@ test_durable_session_public_missing_source_and_stage_contract <- function() {
     !dir.exists(f$source), identical(before, .reopen_checkpoint_files(f$workspace)))
   # Restore only the exact owned directory moved by this negative control.
   stopifnot(file.rename(source_held, f$source))
+  TRUE
+}
+
+test_durable_session_receipt_only_contract <- function() {
+  f <- .reopen_checkpoint_fixture()
+  b <- wb_open_bundle(f$source)
+  on.exit({wb_close_bundle(b); unlink(f$root, recursive = TRUE)}, add = TRUE)
+  s <- wb_session_resume(b, f$workspace)
+  stage <- file.path(f$workspace, "stage")
+  stopifnot(dir.exists(stage))
+  p <- wb_session_promote_current(b, s, outputs = "vector")
+  saved <- wb_session_open(f$workspace)
+  id <- p$promoted$artifact_id[[1L]]
+  stopifnot(!dir.exists(stage), is.null(p$session$staging_bundle),
+    is.null(saved$staging_bundle), identical(saved$durable$state, "promoted"),
+    identical(saved$durable$promotion_receipt$view, "receipt_only"),
+    id %in% saved$durable$promotion_receipt$artifact_ids,
+    identical(saved$runs[[f$run$run_id]], f$run),
+    inherits(wb_art_load(b, id), "wb_primitive"),
+    inherits(try(wb_session_resume(b, f$workspace), silent = TRUE), "try-error"),
+    !dir.exists(stage))
+  wb_session_discard(saved)
   TRUE
 }

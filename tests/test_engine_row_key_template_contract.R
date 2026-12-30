@@ -200,3 +200,36 @@ test_engine_row_key_bounded_total_over_old_admission_contract <- function() {
     .engine_row_key_template_observe(.engine_row_key_template_old, mixed)))
   TRUE
 }
+
+test_engine_row_key_typed_path_contract <- function() {
+  ns <- asNamespace("scworkbench")
+  actual <- ns$.wb_object_row_key_tokens
+  template <- ns$.wb_object_row_key_tokens_template
+  old <- options(scworkbench.max_dense_materialize_mb = 256)
+  on.exit(options(old))
+  index <- rep(c(0L, -1L, 1900000003L, .Machine$integer.max,
+                 -.Machine$integer.max, 11L), length.out = 1002L)
+  for (keys in list(
+    data.frame(key = c("1900000002", "path:1"), point = index),
+    data.frame(space_id = "space_x", path_id = c("p", "__scwb_row_key_template_1__"),
+               point = index, dim = seq_along(index)))) {
+    expected <- .engine_row_key_template_old(keys)
+    stopifnot(identical(actual(keys), expected),
+              identical(.engine_row_key_template_raw(actual(keys)), .engine_row_key_template_raw(expected)))
+    if (ns$.wb_literal_json_runtime_supported(getRversion(),getNamespaceVersion("jsonlite")))
+      stopifnot(identical(template(keys[1:1000, , drop=FALSE]), expected[1:1000]))
+    for (bad in list(NA_integer_, 1.1, "1")) {
+      x <- keys[1:5, , drop=FALSE]
+      x$point[[2L]] <- bad
+      stopifnot(identical(actual(x), .engine_row_key_template_old(x)))
+    }
+  }
+  rows <- data.frame(space_id="sp",path_id="path",point=c(2L,1L,1L),dim=c(1L,2L,1L))
+  tokens <- .engine_row_key_template_old(rows)
+  restore <- function(order)
+    ns$.wb_artifact_restore_object_row_order(rows,list(row_order=order),"space_path_family","test")
+  stopifnot(identical(restore(rev(tokens)),rows[3:1, , drop=FALSE]))
+  for (invalid in list(tokens[1:2], tokens[c(1,1,2)], c(tokens[1:2],"unknown")))
+    stopifnot(inherits(try(restore(invalid), silent=TRUE), "try-error"))
+  TRUE
+}

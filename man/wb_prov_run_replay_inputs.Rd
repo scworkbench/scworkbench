@@ -11,8 +11,8 @@ wb_prov_run_replay_inputs(bundle, run_id, snapshot_id = NULL)
 
 \item{run_id}{Persisted run identifier.}
 
-\item{snapshot_id}{Optional provenance snapshot. It is required when the run
-identifier occurs in more than one snapshot.}
+\item{snapshot_id}{Optional provenance snapshot. Required for ambiguous run IDs
+without explicit publication links.}
 }
 \value{
 A \code{wb_prov_run_replay_inputs} list with schema, resolved run and

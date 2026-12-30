@@ -511,13 +511,16 @@ wb_ref_entity <- function(entity_kind, entity_id) {
 #'   A `decision_review` may declare `preserves` with `original` and `candidate`
 #'   inputs to keep a separate branch without replacing the decision.
 #' @param limitations Optional recipient-facing limitations.
+#' @param session Optional active durable session owning the bundle writer.
+#'   Registration uses only retained evidence. It leaves the checkpoint open
+#'   and does not publish or alter any staged results.
 #' @return Registered capsule inspection record.
 #' @export
 wb_capsule_register <- function(bundle, name, description = NULL, inputs, script, outputs,
                                 parameters = list(), command = NULL, runtime = list(),
                                 executed_at = NULL, created_by = NULL, purpose, rationale,
                                 catalog_review, language = NULL, family_hint = NULL,
-                                relationships = list(), limitations = list()) {
+                                relationships = list(), limitations = list(), session = NULL) {
   .wb_assert(inherits(bundle, "scworkbench_bundle"), "bundle must be scworkbench_bundle")
   .wb_assert_bundle_writable(bundle, "analysis capsule registration")
   .wb_require_pkg("jsonlite", "analysis capsule registration")
@@ -529,6 +532,24 @@ wb_capsule_register <- function(bundle, name, description = NULL, inputs, script
   script <- .wb_capsule_assert_external_file(bundle, script, "script")
   entrypoint <- basename(script)
   language <- .wb_capsule_language(language, entrypoint)
+  # Only the existing writer may add documentary evidence while a session
+  # runs. Never claim a reservation for an inspection handle or release the
+  # writer on return. A failed capsule must leave its session usable.
+  if (!is.null(session)) {
+    .wb_assert(wb_is_session(session) && identical(session$durable$state, "active") &&
+               !is.null(session$staging_bundle), "Expected an active durable session.")
+    lock <- .wb_bundle_writer_lock_acquire(session$durable$workspace,
+      operation = "durable session capsule registration")
+    on.exit(.wb_bundle_writer_lock_release(lock), add = TRUE)
+    .wb_session_assert_mutation_owner(session)
+    .wb_session_validate_checkpoint_state(session)
+    owner <- session$staging_bundle$con@ref$wb_stage_reservation
+    .wb_assert(.wb_reservation_valid(owner, .wb_writer_lock_target(bundle)) &&
+               identical(owner, bundle$con@ref$wb_source_reservation),
+               "Expected the active session owning this bundle. Resume before registering a capsule.")
+    attr(bundle, "session_writer") <- owner
+    .wb_session_validate_source(session, bundle)
+  }
   .wb_with_bundle_writer_lock(bundle, operation = "analysis capsule registration", code = {
     in_rows <- .wb_capsule_inputs_prepare(bundle, inputs)
     out_rows <- .wb_capsule_outputs_prepare(bundle, outputs)
@@ -787,7 +808,8 @@ wb_capsule_emit_reproduction <- function(bundle,capsule_id,out_dir) {
   out_dir
 }
 
-.wb_validate_analysis_capsules <- function(root, con, add, content = TRUE, .file_sha256 = NULL) {
+.wb_validate_analysis_capsules <- function(root, con, add, content = TRUE, .file_sha256 = NULL,
+                                           .capsule_ids = NULL) {
   # Recipient reports may supply their independently observed initial digests.
   # Safe paths/types stay fresh; final full fingerprinting is never reused.
   file_sha256 <- .file_sha256 %||% .wb_prov_sha256_file
@@ -812,6 +834,11 @@ wb_capsule_emit_reproduction <- function(bundle,capsule_id,out_dir) {
     all_inputs <- if (nrow(caps)) DBI::dbGetQuery(con,paste0(
       "SELECT i.* FROM analysis_capsule_inputs i JOIN analysis_capsules c ON c.capsule_id=i.capsule_id ",
       "ORDER BY i.capsule_id,i.input_order;")) else data.frame(capsule_id=character())
+    if (!is.null(.capsule_ids)) {
+      caps <- caps[caps$capsule_id %in% .capsule_ids,,drop=FALSE]
+      all_inputs <- all_inputs[all_inputs$capsule_id %in% .capsule_ids,,drop=FALSE]
+      .wb_assert(setequal(caps$capsule_id, .capsule_ids), "Missing registered capsule.")
+    }
     lapply(seq_len(nrow(all_inputs)),function(j) list(
       entity_kind=as.character(all_inputs$entity_kind[j]),entity_id=as.character(all_inputs$entity_id[j])))
   },capture_errors=TRUE),error=identity)
@@ -830,6 +857,11 @@ wb_capsule_emit_reproduction <- function(bundle,capsule_id,out_dir) {
     if (is.null(manifest)) issue("CAPSULE_MANIFEST_MALFORMED",row$manifest_path[[1L]],message="Capsule manifest is malformed JSON.")
     else {
       if (!identical(as.character(manifest$schema),.wb_capsule_schema())) issue("CAPSULE_MANIFEST_SCHEMA_UNSUPPORTED",row$manifest_path[[1L]],.wb_capsule_schema(),as.character(manifest$schema),"Capsule manifest schema is unsupported.")
+      if (!identical(manifest$capsule_id, id) || !identical(manifest$name, row$name[[1L]]) ||
+          !identical(manifest$family_hint %||% NA_character_, row$family_hint[[1L]]) ||
+          !identical(manifest$source$path, row$script_path[[1L]]) ||
+          !identical(manifest$source$content_sha256, row$script_sha256[[1L]]))
+        issue("CAPSULE_MANIFEST_REGISTRY_DISAGREEMENT", message="Capsule identity or source differs from its manifest.")
       stored <- tryCatch(.wb_capsule_parse(row$manifest_json[[1L]]),error=function(e) NULL)
       if (is.null(stored) || !identical(.wb_capsule_json(manifest),.wb_capsule_json(stored))) issue("CAPSULE_MANIFEST_REGISTRY_DISAGREEMENT",row$manifest_path[[1L]],message="Capsule manifest and SQLite registry disagree.")
     }

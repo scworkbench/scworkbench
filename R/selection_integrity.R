@@ -130,8 +130,16 @@ wb_selection_history <- function(bundle, set, matrix_id = NULL) {
         vector <- step$args$vector_id
         if (startsWith(vector,"artifact:")) {
           id <- sub("^artifact:", "", vector)
-          out <- DBI::dbGetQuery(b$con,"SELECT DISTINCT output_name FROM prov_run_outputs WHERE artifact_id=?",
+          # A save-and-continue overlay can predate the retained artifact.
+          # Match wb_art_load's fallback only when that artifact is absent.
+          lookup <- function(bundle) DBI::dbGetQuery(bundle$con,
+            "SELECT DISTINCT output_name FROM prov_run_outputs WHERE artifact_id=?",
             params=list(id))$output_name
+          out <- lookup(b)
+          if (!length(out) && nzchar(b$staging_source_dir %||% "") &&
+              !nrow(wb_art_list(b, artifact_id=id))) {
+            out <- .wb_art_staging_source_observe(b, b$staging_source_dir, lookup)
+          }
           .wb_assert(length(out)==1L, "Cannot identify retained selector source.")
           refs[[id]] <<- wb_ref_artifact(id, out)
         }

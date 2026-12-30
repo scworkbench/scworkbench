@@ -8,7 +8,8 @@ wb_art_list(
   bundle,
   type = NULL,
   include_history = FALSE,
-  include_provenance = FALSE
+  include_provenance = FALSE,
+  artifact_id = NULL
 )
 }
 \arguments{
@@ -22,6 +23,8 @@ artifacts. Historical evidence remains loadable by id.}
 
 \item{include_provenance}{If \code{TRUE}, return all registry columns including
 potentially large \code{provenance_json}. Default \code{FALSE} omits that column.}
+
+\item{artifact_id}{Optional single artifact identifier for indexed lookup.}
 }
 \value{
 A data frame ordered by \code{created_at} descending, then \code{artifact_id}

@@ -6,7 +6,7 @@ Record count: 97
 
 Meaningful public transformations: 56
 
-Exported directly guarded functions: 16
+Exported directly guarded functions: 15
 
 Exactly-one-route invariant: PASS
 

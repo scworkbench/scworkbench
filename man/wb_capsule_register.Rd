@@ -22,7 +22,8 @@ wb_capsule_register(
   language = NULL,
   family_hint = NULL,
   relationships = list(),
-  limitations = list()
+  limitations = list(),
+  session = NULL
 )
 }
 \arguments{
@@ -63,6 +64,10 @@ A \code{decision_review} may declare \code{preserves} with \code{original} and \
 inputs to keep a separate branch without replacing the decision.}
 
 \item{limitations}{Optional recipient-facing limitations.}
+
+\item{session}{Optional active durable session owning the bundle writer.
+Registration uses only retained evidence. It leaves the checkpoint open
+and does not publish or alter any staged results.}
 }
 \value{
 Registered capsule inspection record.

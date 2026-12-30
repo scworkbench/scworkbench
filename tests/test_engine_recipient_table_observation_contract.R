@@ -162,3 +162,50 @@ test_engine_recipient_table_error_retries_actual_bytes_contract <- function() {
   stopifnot(isTRUE(report$ok))
   TRUE
 }
+
+test_engine_large_native_content_observations_contract <- function() {
+  old <- options(scworkbench.native_tables = TRUE)
+  on.exit(options(old), add = TRUE)
+  root <- tempfile("content_table_")
+  b <- wb_init_bundle(root)
+  on.exit({
+    if (DBI::dbIsValid(b$con)) wb_close_bundle(b)
+    unlink(root, recursive = TRUE)
+  }, add = TRUE)
+  p <- wb_prim_obs_table(data.frame(value = seq_len(100000L)), table_type = "large_fixture")
+  run <- wb_new_run("metadata_cell_vector", outputs = list(vector = p),
+    notes = "Synthetic table storage fixture")
+  saved <- wb_promote_analysis(b, setNames(list(run), run$run_id),
+    head_run_id = run$run_id, outputs = "vector")
+  id <- saved$promoted$artifact_id[[1L]]
+  db <- DBI::dbGetQuery(b$con, "PRAGMA database_list")$file[[1L]]
+  stopifnot(wb_finalize_recipient_bundle(b)$ready)
+  wb_close_bundle(b)
+  change <- function(value) {
+    writer <- DBI::dbConnect(RSQLite::SQLite(), db)
+    on.exit(DBI::dbDisconnect(writer))
+    name <- scworkbench:::.wb_sql_table_name(id)
+    stopifnot(DBI::dbExecute(writer, paste0("UPDATE ", name, " SET v1=? WHERE ord=3"),
+      params = list(value)) == 1L)
+  }
+  count <- 0L
+  scan <- scworkbench:::.wb_sql_table_scan
+  restore <- .engine_recipient_table_replace(".wb_sql_table_scan",
+    function(...) { count <<- count + 1L; scan(...) })
+  on.exit(restore(), add = TRUE, after = FALSE)
+  report <- function(progress = FALSE)
+    wb_bundle_validation_report(root, level = "content", progress = progress)
+  stopifnot(report()$ok, count == 1L, report()$ok, count == 2L)
+  change(7L)
+  bad <- report()
+  stopifnot(!bad$ok, count == 3L, all(c("ARTIFACT_CONTENT_IDENTITY_MISMATCH",
+    "ENTITY_CONTENT_IDENTITY_MISMATCH", "DURABLE_CONTENT_IDENTITY_MISMATCH") %in%
+    bad$diagnostics$code))
+  change(3L)
+  stopifnot(report()$ok)
+  changed <- report(function(e) {
+    if (e$event == "complete" && e$check_class == "provenance") change(9L)
+  })
+  stopifnot(!changed$ok, "VALIDATION_MUTATED_BUNDLE" %in% changed$diagnostics$code)
+  TRUE
+}

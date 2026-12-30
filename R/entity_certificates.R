@@ -137,7 +137,7 @@
   )
 }
 
-.wb_certificate_producer <- function(con, kind, id) {
+.wb_certificate_producer <- function(con, kind, id, publication = FALSE) {
   producer_history <- NULL
   if (identical(kind, "run")) return(.wb_certificate_state("not_applicable"))
   if (identical(kind, "cell_set")) return(.wb_certificate_state("not_applicable", reason="cell_sets_are_registry_inputs"))
@@ -226,6 +226,14 @@
     if (nrow(output) == 1L) for (nm in names(output)) rows[[nm]] <- output[[nm]][[1L]]
   }
   run <- .wb_certificate_query(con, "prov_runs", "SELECT op_name, op_version, contract_json, contract_hash, contract_hash_scheme FROM prov_runs WHERE snapshot_id = ? AND run_id = ?;", list(sid, rid))
+  # Retirement needs the verified producer, not a fully rendered public
+  # certificate. Keep all run/output consistency assertions in this path.
+  if (publication && identical(kind, "artifact")) {
+    if (nrow(run)) .wb_certificate_run(con, rid, consistency_only = TRUE)
+    return(.wb_certificate_state("available", run_id = rid, snapshot_id = sid,
+      output = .wb_certificate_rows(rows)[[1L]], owner = owner,
+      source_op = native$source_op[[1L]]))
+  }
   .wb_certificate_state("available", run_id = rid, snapshot_id = sid,
     output = .wb_certificate_rows(rows)[[1]],
     history = producer_history,
@@ -233,7 +241,7 @@
     run = if (nrow(run)) .wb_certificate_run(con, rid) else .wb_certificate_state("corrupt", "producer_run_missing"))
 }
 
-.wb_certificate_run <- function(con, id) {
+.wb_certificate_run <- function(con, id, consistency_only = FALSE) {
   rows <- .wb_certificate_query(con, "prov_runs", paste0("SELECT *, ", .wb_prov_run_identity_select(con), " FROM prov_runs WHERE run_id = ? ORDER BY snapshot_id;"), list(id))
   if (!nrow(rows)) return(NULL)
   # A globally unique run may occur in several snapshots only with identical evidence.
@@ -250,6 +258,7 @@
       "replay_equivalence_reference", "replay_equivalence_status",
       "content_identity_scheme", "output_hash_scheme", "structural_fingerprint_scheme"),
     "PROVENANCE_EDGE_CONFLICT")
+  if (consistency_only) return(invisible(TRUE))
   bindings <- .wb_certificate_query(con, "prov_run_entity_bindings", "SELECT * FROM prov_run_entity_bindings WHERE run_id=? ORDER BY snapshot_id,direction,binding_name,entity_kind,entity_id;", list(id))
   edges <- .wb_certificate_query(con, "prov_run_edges", "SELECT snapshot_id, parent_run_id, child_run_id, edge_type, edge_label FROM prov_run_edges WHERE parent_run_id = ? OR child_run_id = ? ORDER BY snapshot_id, parent_run_id, child_run_id, edge_type, edge_label;", list(id, id))
   receipts <- .wb_certificate_query(con, "prov_replay_equivalence_results", "SELECT * FROM prov_replay_equivalence_results WHERE original_run_id = ? OR replay_run_id = ? ORDER BY original_run_id, original_output_name, replay_run_id;", list(id, id))

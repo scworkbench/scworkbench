@@ -1,58 +1,55 @@
-# Checksummed cell-metadata import
+# Add cell metadata
 
-[Start here](START_HERE.md)
+[Start here](START_HERE.md) · [Import measurements](IMPORT_DATA.md)
 
-Close any writable scwbClient session with `wb$close()` before opening a core writer. After import, reopen the client and verify the field and the number of matched cells before using it.
+Use `wb$import_metadata()` to add supplied facts such as a sample or donor
+to cells already in a bundle. Name the column containing the full cell IDs.
+Rows can be in any order. Keep barcode suffixes and leading zeros.
 
-Use `wb_metadata_import()` to add ordinary externally supplied per-cell facts
-from a CSV or TSV to an existing bundle. The cell-ID column is always named
-explicitly. The importer verifies a structured `wb_source_input()` declaration
-and full file SHA-256, aligns exact cell IDs, resolves stable metadata-field
-identities, writes through the canonical scalable metadata writer, and records
-one durable ingestion run and loadable evidence artifact.
+## Import a sample column
 
-## Import a complete sample column
-
-This example uses three full barcodes in a deliberately different row order.
-For real data, replace the temporary bundle and file setup with your existing
-bundle path and TSV. Keep the complete barcode, including any sample suffix.
+For your own data, set `path` to your bundle directory and `tsv` to your
+file. To try the example from scratch, create this small fixture first.
 
 ```r
-library(scworkbench)
 path <- tempfile("metadata-bundle-")
-b <- wb_init_bundle(path)
-wb_define_cells(b, c("AA-1", "AA-2", "CC-1"))
-wb_close_bundle(b)
+b <- scworkbench::wb_init_bundle(path)
+scworkbench::wb_define_cells(b, c("AA-1", "AA-2", "CC-1"))
+scworkbench::wb_close_bundle(b)
 tsv <- tempfile(fileext = ".tsv")
-writeLines(c("cell_id\tsample", "CC-1\tLSK", "AA-2\tFLT3", "AA-1\tLSK"), tsv)
-
-src <- wb_source_input(path = tsv, source_id = "sorted_samples",
-  role = "cell_metadata", format = "tsv", scope = "external_file")
-stopifnot(identical(src$sha256, wb_source_sha256(tsv)))
-b <- wb_open_bundle(path)
-tryCatch({
-  plan <- wb_metadata_import(b, tsv, "cell_id", src, fields = "sample",
-                             validate_only = TRUE)
-  print(plan$counts)
-  stopifnot(plan$valid, plan$counts$unknown == 0L,
-            plan$counts$unsupplied_known == 0L,
-            plan$counts$matched == length(wb_cells(b, cell_set = "all")))
-  imported <- wb_metadata_import(b, tsv, "cell_id", src, fields = "sample")
-  print(imported$report_artifact_id)
-}, finally = wb_close_bundle(b))
-b <- wb_open_bundle(path, read_only = TRUE)
-observed <- tryCatch(wb_meta(b, cols = c("cell_id", "sample")),
-                     finally = wb_close_bundle(b))
-expected <- read.delim(tsv, colClasses = "character")
-stopifnot(!anyDuplicated(expected$cell_id),
-          setequal(observed$cell_id, expected$cell_id),
-          identical(observed$sample, expected$sample[match(observed$cell_id, expected$cell_id)]))
-print(table(observed$sample))
+writeLines(c("cell_id\tsample", "CC-1\tA", "AA-2\tB", "AA-1\tA"), tsv)
 ```
 
-For a local external file, `wb_source_input()` computes SHA-256 automatically.
-The validation above requires full coverage because every cell needs a sample.
-For a planned partial import, review the unsupplied cells explicitly.
+With a writable client and no active session, import the field and check
+the matched count. If the client is already open, use the same handle.
+
+```r
+wb <- scwbClient::scwb_open(path)
+result <- wb$import_metadata(tsv, cell_id_col = "cell_id", fields = "sample")
+result$counts
+wb$close()
+```
+
+The example matches three cells. The import is committed immediately.
+Keep `result$run_id` and `result$report_artifact_id` to locate the evidence.
+The client uses the filename as the source label unless you supply
+`source_id`. The file checksum identifies its contents.
+
+## Check coverage or preview an update
+
+- The client requires one row per cell by default. Duplicate, missing or
+  unknown IDs fail. A matched row can still have a missing measurement.
+- For a planned subset, use `require_complete = FALSE`. Check
+  `result$counts$unsupplied_known`. Existing values in omitted rows remain
+  unchanged.
+- Omit `fields` to import all non-ID columns. A compatible existing field
+  with the same name can be updated. Before writing, add
+  `validate_only = TRUE` and inspect the returned `fields` for each action
+  and missing count. Repeat without that argument to import the current file.
+- To use a supplied checksum, target a field by stable identity or explicitly
+  drop unknown IDs, use the core API described in
+  `help("wb_metadata_import", package = "scworkbench")`. Core permits
+  partial coverage by default.
 
 ## Provenance and alignment
 
@@ -87,7 +84,7 @@ order. Explicit `fields` are order-preserving and must be unique and
 unambiguous. `field_refs` are position-aligned stable identities for explicit
 compatible updates.
 
-Unknown imported cell IDs fail by default. `unknown_cell_policy="warn_drop"`
+In the core API, unknown imported cell IDs fail by default. `unknown_cell_policy="warn_drop"`
 is an explicit opt-in that emits a warning and records counts plus at most 100
 rejected row identities. Known bundle cells absent from a partial table are
 reported as `unsupplied_known`; they are not an alignment error and existing

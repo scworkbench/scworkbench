@@ -64,6 +64,15 @@ test_engine_typed_space_backed_reader_contract <- function() {
   stopifnot(identical(plan$cells, cells), identical(dim(got), c(4L, 3L)),
     identical(as.numeric(got), as.numeric(values[selected, c(17L,1L,3L)])),
     identical(attr(got, "scworkbench_payload_read")$values_read, 12L))
+  # 513 unique rows in disconnected pairs exercise a one-row final tile.
+  fragmented <- rev(cells[seq_along(cells) %% 4L %in% c(1L, 2L)])
+  ids <- c(fragmented, fragmented[1L])
+  for (dims in list(3L, c(4L, 2L, 3L), seq_len(17L), c(1L, 17L))) {
+    tile <- plan$read(ids, dims)
+    stopifnot(identical(rownames(tile), ids),
+      identical(as.numeric(tile), as.numeric(values[ids, dims, drop = FALSE])),
+      identical(attr(tile, "scworkbench_payload_read")$values_read, 513L * length(dims)))
+  }
   expected <- values[cells, , drop = FALSE]
   observed <- scworkbench:::.wb_operation_pack_space_semantic_identity(cells,
     ncol(values), plan$read, plan)

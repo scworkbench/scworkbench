@@ -4,10 +4,14 @@
 \alias{wb_session_list}
 \title{List Durable Session Workspaces}
 \usage{
-wb_session_list(workspace_root = .wb_session_workspace_root())
+wb_session_list(workspace_root = .wb_session_workspace_root(), bundle = NULL)
 }
 \arguments{
 \item{workspace_root}{Durable session workspace parent.}
+
+\item{bundle}{Optional open bundle. Limit results to checkpoints for this
+bundle path and include n_outputs, the number of checkpointed outputs.
+Matching a path does not guarantee that the checkpoint will resume.}
 }
 \value{
 Data frame of discovered durable-session checkpoints.

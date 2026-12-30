@@ -274,7 +274,16 @@ wb_cells_with_matrix <- function(bundle, matrix_id) {
   } else {
     wb_cells(bundle, cell_set = cell_set)
   }
-  .wb_assert(length(requested) > 0L, paste0("Op '", op_name, "' requested an empty cell universe."))
+  if (!length(requested)) {
+    hint <- ""
+    if (!explicit) {
+      id <- paste0("set:", cell_set)
+      hint <- if (id %in% wb_cell_sets(bundle))
+        paste0(" Use the registered identifier cell_set = ", encodeString(id, quote = '"'), ".")
+      else " Check exact registered identifiers with wb_cell_sets(bundle)."
+    }
+    stop(paste0("Op '", op_name, "' requested an empty cell universe.", hint), call. = FALSE)
+  }
 
   current <- requested
   per_input <- list()
@@ -325,7 +334,9 @@ wb_cells_with_matrix <- function(bundle, matrix_id) {
     }, character(1)), collapse = "\n") else "    (no cell-indexed typed inputs)"
     stop(paste0("Op '", op_name, "' cannot run:\n  requested cells: ", length(requested),
                 "\n  effective cells: ", length(current), "\n  minimum cells: ", min_cells,
-                "\n  typed input coverage:\n", detail), call. = FALSE)
+                "\n  typed input coverage:\n", detail,
+                if (identical(op_name, "metadata_cell_vector") && length(current) > 0L)
+                  "\nFor a tiny metadata fixture only, set min_cells = 1L explicitly."), call. = FALSE)
   }
   list(cells = current, diagnostics = diagnostics)
 }

@@ -38,7 +38,9 @@ singularity exec --cleanenv \
   '
 ```
 
-## Keep a selection
+## Keep operation outputs
+
+For selecting cells from a retained vector, see [Derive cells from a retained vector](PRIMITIVES.md#derive-cells-from-a-retained-vector).
 
 Inspect `plan <- wb$plan_keep(result = ref)`. Check rows where `!plan$selected` before publication. Select any other required outputs by their exact keys in `.include`. Use `wb$receipt()` to verify the result and save the keys for a [handoff](RESULTS.md).
 

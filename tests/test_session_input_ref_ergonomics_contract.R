@@ -51,3 +51,14 @@ test_session_input_ref_ergonomics_contract <- function() {
 
   TRUE
 }
+
+test_optional_input_excludes_ambient_aliases <- function() {
+  s <- wb_session_new()
+  ref <- wb_ref_run("previous","matrix")
+  s <- wb_session_set_active(s, "matrix_id", ref)
+  stopifnot(!.wb_optional_input_present(s, "matrix", list(), active=FALSE),
+            !.wb_optional_input_present(s, "matrix", list(matrix=NULL), active=FALSE),
+            .wb_optional_input_present(s, "matrix", list(matrix_ref=ref), active=FALSE),
+            .wb_optional_input_present(s, "matrix", list(matrix_id="m"), active=FALSE))
+  TRUE
+}

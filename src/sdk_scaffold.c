@@ -45,6 +45,7 @@ extern SEXP scwb_matrix_slice_append(SEXP, SEXP, SEXP, SEXP, SEXP);
 extern SEXP scwb_matrix_slice_csc_append(SEXP, SEXP, SEXP, SEXP);
 extern SEXP scwb_matrix_slice_dense_append(SEXP, SEXP, SEXP, SEXP);
 extern SEXP scwb_matrix_counts_valid(SEXP);
+extern SEXP scwb_checkpoint_digest_update(SEXP, SEXP);
 extern SEXP scwb_matrix_digest_open(SEXP);
 extern SEXP scwb_matrix_digest_update(SEXP, SEXP);
 extern SEXP scwb_matrix_digest_finish(SEXP);
@@ -57,6 +58,7 @@ extern SEXP scwb_canonical_numeric_tokens(SEXP);
 extern SEXP scwb_table_row_hash_eligible(SEXP);
 extern SEXP scwb_table_digest_fold(SEXP, SEXP, SEXP, SEXP);
 extern SEXP scwb_promotion_table_observable(SEXP);
+extern SEXP scwb_manifest_ascii_json(SEXP);
 extern SEXP scwb_manifest_scalar_json(SEXP, SEXP, SEXP);
 extern SEXP scwb_canonical_numeric_array(SEXP, SEXP);
 extern SEXP scwb_canonical_numeric_partitionable(SEXP);
@@ -66,6 +68,7 @@ extern SEXP scwb_graph_readlink(SEXP, SEXP);
 extern SEXP scwb_graph_spill_path_kind(SEXP);
 extern SEXP scwb_graph_bytes_api_ready(void);
 extern SEXP scwb_graph_bytes_api_version(void);
+extern SEXP scwb_registry_stream(SEXP, SEXP, SEXP, SEXP);
 extern SEXP scwb_graph_bytes_open(SEXP, SEXP);
 extern SEXP scwb_graph_bytes_column(SEXP, SEXP, SEXP, SEXP);
 extern SEXP scwb_graph_bytes_read(SEXP, SEXP, SEXP);
@@ -86,6 +89,7 @@ static const R_CallMethodDef sdk_calls[] = {
     {"scwb_session_guard", (DL_FUNC) &scwb_session_guard, 2},
     {"scwb_operation_owner", (DL_FUNC) &scwb_operation_owner, 2},
     {"scwb_matrix_counts_valid", (DL_FUNC) &scwb_matrix_counts_valid, 1},
+    {"scwb_checkpoint_digest_update", (DL_FUNC) &scwb_checkpoint_digest_update, 2},
     {"scwb_matrix_digest_open", (DL_FUNC) &scwb_matrix_digest_open, 1},
     {"scwb_matrix_digest_update", (DL_FUNC) &scwb_matrix_digest_update, 2},
     {"scwb_matrix_digest_finish", (DL_FUNC) &scwb_matrix_digest_finish, 1},
@@ -101,6 +105,7 @@ static const R_CallMethodDef sdk_calls[] = {
     {"scwb_table_row_hash_eligible", (DL_FUNC) &scwb_table_row_hash_eligible, 1},
     {"scwb_table_digest_fold", (DL_FUNC) &scwb_table_digest_fold, 4},
     {"scwb_promotion_table_observable", (DL_FUNC) &scwb_promotion_table_observable, 1},
+    {"scwb_manifest_ascii_json", (DL_FUNC) &scwb_manifest_ascii_json, 1},
     {"scwb_manifest_scalar_json", (DL_FUNC) &scwb_manifest_scalar_json, 3},
     {"scwb_canonical_numeric_array", (DL_FUNC) &scwb_canonical_numeric_array, 2},
     {"scwb_canonical_numeric_partitionable", (DL_FUNC) &scwb_canonical_numeric_partitionable, 1},
@@ -117,6 +122,7 @@ static const R_CallMethodDef sdk_calls[] = {
     {"scwb_graph_spill_path_kind", (DL_FUNC) &scwb_graph_spill_path_kind, 1},
     {"scwb_graph_bytes_api_version", (DL_FUNC) &scwb_graph_bytes_api_version, 0},
     {"scwb_graph_bytes_api_ready", (DL_FUNC) &scwb_graph_bytes_api_ready, 0},
+    {"scwb_registry_stream", (DL_FUNC) &scwb_registry_stream, 4},
     {"scwb_graph_bytes_open", (DL_FUNC) &scwb_graph_bytes_open, 2},
     {"scwb_graph_bytes_column", (DL_FUNC) &scwb_graph_bytes_column, 4},
     {"scwb_graph_bytes_read", (DL_FUNC) &scwb_graph_bytes_read, 3},

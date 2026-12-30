@@ -458,7 +458,12 @@ wb_ingest_apply <- function(bundle,
     old_transaction <- getOption("scworkbench.ingest_transaction_open", FALSE)
     options(scworkbench.ingest_transaction_open = isTRUE(transaction_open))
     on.exit(options(scworkbench.ingest_transaction_open = old_transaction), add = TRUE)
-    wb_ingest_cells(
+    # The optional report links to existing producers. Without a report,
+    # ingest_apply itself owns the payloads and binds the source directly.
+    .wb_ingest_cells(
+      overwrite = FALSE,
+      payload_transaction = if (!isTRUE(emit_report_artifact)) "ingest_apply",
+      source_identity = if (!isTRUE(emit_report_artifact)) source_identity,
       bundle = bundle,
       set_name = set_name,
       cell_ids = norm$cell_ids,
@@ -488,14 +493,6 @@ wb_ingest_apply <- function(bundle,
         space_ids = names(norm$spaces %||% list()), source_identity = source_identity
       )
     }
-    if (!isTRUE(emit_report_artifact)) {
-      .wb_record_declared_ingestion(
-        bundle = bundle, transaction_name = "ingest_apply",
-        matrix_ids = names(norm$matrices %||% list()),
-        space_ids = names(norm$spaces %||% list()), source = source,
-        created_by = created_by, source_identity = source_identity
-      )
-    }
   } else {
     con <- bundle$con
     payload_collector <- .wb_space_payload_transaction_collector()
@@ -522,15 +519,6 @@ wb_ingest_apply <- function(bundle,
             matrix_ids = names(norm$matrices %||% list()),
             space_ids = names(norm$spaces %||% list()),
             transaction_open = TRUE, source_identity = source_identity
-          )
-        }
-        if (!isTRUE(emit_report_artifact)) {
-          .wb_record_declared_ingestion(
-            bundle = bundle, transaction_name = "ingest_apply",
-            matrix_ids = names(norm$matrices %||% list()),
-            space_ids = names(norm$spaces %||% list()), source = source,
-            created_by = created_by, source_identity = source_identity,
-            transaction_open = TRUE
           )
         }
         .wb_external_record_capture(bundle, source_identity)

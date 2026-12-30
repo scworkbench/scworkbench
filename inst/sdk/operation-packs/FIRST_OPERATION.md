@@ -88,3 +88,49 @@ test as running a new operation from that artifact. To demonstrate continuation,
 start a new session and execute a consumer with the actual retained output ID.
 Test each session form you claim to support. Retain failed attempts and state
 which checks actually executed; successful publication is not itself replay proof.
+
+## Test a small fixture
+
+For a four-cell metadata fixture, pass `min_cells = 1L` to
+`wb$ops$core$metadata_cell_vector()` along with the metadata arguments.
+Keep the usual minimum of ten unless a smaller selection is intentional.
+Use the exact registered selector from `wb$summary()$cell_sets`, for example
+`cell_set = "set:query"`. Give same-slot results distinct labels with
+`wb$keep(donor = a$vector, condition = b$vector)`.
+
+The SDK defaults to `ordered_cells`. Read contiguous blocks in the issued
+order with all selected features. For deliberate cell reordering across
+bounded reads, set `mode = "indexed_multipass"` in `matrix_input()` and
+check membership, coverage and ordering explicitly in the runner.
+See [matrix selections](MATRIX_SELECTIONS.md). Include BPCells in Suggests
+if the test uses it for matrix attachment.
+
+If shipping methods.json, also install scworkbench/examples.tsv (tab-separated
+operation, file, arguments) and the indexed R scripts under examples/.
+Each method needs purpose, assumptions, algorithm, definition, outputs,
+computation, reproducibility, compatibility, limitations, references and a
+named capabilities object. See [documentation](DOCUMENTATION.md).
+
+## Enforce a table guarantee
+
+A declared array of strings arrives at the R runner as a character vector.
+The stored invocation retains its JSON representation. For an SDK table port,
+use the existing column type vocabulary in an executable output declaration
+before passing the port to `operation()`.
+
+```r
+port$spec$table_contract <- list(
+  columns = list(lineage = "character", donor = "character"),
+  optional = list(score = "numeric"),
+  key = list("lineage", "donor"),
+  closed = TRUE
+)
+```
+
+Only columns is required. Numeric accepts integer or double. Optional fields
+are checked when present. Leave the schema open (the default) for generated
+or inherited columns with unknown names or types. A key uses required columns,
+must be unique per row and cannot contain missing values or blank strings.
+The public column descriptions, templates and free-text conditions remain
+documentation. A new contract changes the pack definition and needs a core
+that supports this schema. Regenerate and test the pack before distribution.

@@ -35,6 +35,8 @@
 #'   returned: keep the current operation-returned handle for inspection/discard.
 #'   For a durable session from [wb_session_create()], `session` is the refreshed
 #'   terminal handle; use it instead of the now-stale pre-promotion handle.
+#'   After every output has been published successfully, the durable receipt
+#'   replaces the private stage. Partially published sessions keep their stage.
 #'   Promotion is terminal for durable execution. Start a new session and use
 #'   retained IDs from `promoted` for the next chain.
 #'
@@ -53,7 +55,13 @@ wb_session_promote_current <- function(bundle,
                                        created_by = NULL,
                                        fail_fast = TRUE,
                                        outputs = NULL) {
+  .wb_promote_current(bundle,session,name_prefix,description,created_by,fail_fast,outputs)
+}
+
+.wb_promote_current <- function(bundle,session,name_prefix=NULL,description=NULL,
+                                created_by=NULL,fail_fast=TRUE,outputs=NULL,incremental=FALSE) {
   .wb_assert_bundle_writable(bundle, "promotion")
+  keep_owner <- FALSE
   .wb_assert(wb_is_session(session), "session must be a wb_session.")
   if (!is.null(session$durable)) {
     .wb_assert(identical(as.character(session$durable$state %||% "")[1], "active"),
@@ -69,7 +77,7 @@ wb_session_promote_current <- function(bundle,
   if (!is.null(session$staging_bundle)) {
     owner <- .wb_reservation_stage(session$staging_bundle, bundle)
     attr(bundle, "session_writer") <- owner
-    if (!is.null(session$durable)) on.exit(.wb_reservation_release(owner), add = TRUE)
+    if (!is.null(session$durable)) on.exit(if (!keep_owner) .wb_reservation_release(owner), add = TRUE)
   }
   if (!is.null(session$durable)) .wb_session_validate_source(session, bundle)
   .wb_assert(!is.null(session$head_run_id) && nzchar(session$head_run_id),
@@ -149,9 +157,18 @@ wb_session_promote_current <- function(bundle,
   promotion_stage <- session$staging_bundle %||% NULL
   if (!is.null(session$durable)) {
     attr(promotion_stage, "durable_index_binding") <- session$durable[c("workspace", "source_index", "source_identity")]
-    attr(promotion_stage, "durable_source_identity") <- session$durable$source_identity
+    attr(promotion_stage, "durable_source_identity") <- .wb_save_source(session)
     attr(promotion_stage, "durable_payload_identities") <- session$durable$payload_identities
     .wb_session_fault("before_promotion_source_lock")
+  }
+  if (incremental) {
+    plan <- .wb_save_plan(bundle,session$runs,selected_by_run)
+    if (all(plan$disposition=="reused")) {
+      keep_owner <- TRUE
+      return(list(promoted=plan,session=session))
+    }
+    intent <- .wb_save_intent(bundle,session)
+    attr(promotion_stage,"save_intent") <- intent
   }
   promoted <- wb_promote_analysis(
     bundle = bundle,
@@ -166,6 +183,14 @@ wb_session_promote_current <- function(bundle,
     staging_bundle = promotion_stage
   )
   if (!is.null(session$durable)) {
+    if (incremental) {
+      .wb_session_fault("after_bundle_promotion_before_session_receipt")
+      rows <- .wb_save_receipt(bundle$con,intent$commit_id,intent$token)
+      .wb_assert(!is.null(rows), "No durable receipt. Resume before continuing.")
+      promoted$session <- .wb_save_finish(bundle,session,intent,rows)
+      keep_owner <- identical(promoted$session$durable$state,"active")
+      return(promoted)
+    }
     # Bundle publication precedes this receipt.  If a crash occurs here, the
     # still-active checkpoint carries the old source identity and a later open
     # fails closed with DURABLE_SESSION_SOURCE_CHANGED; it cannot repeat the
@@ -177,7 +202,23 @@ wb_session_promote_current <- function(bundle,
       artifact_ids = as.character(stats::na.omit(promoted$promoted$artifact_id %||% character(0))),
       statuses = as.character(promoted$promoted$status %||% character(0))
     )
+    # Only retire a private stage when every run and every output has a
+    # successful publication. Partial selections retain their inspection view.
+    rows <- promoted$promoted
+    complete <- nrow(rows) > 0L && isTRUE(all(rows$status == "ok")) &&
+      all(vapply(session$runs, function(run) {
+        saved <- rows$output[rows$run_id == run$run_id]
+        length(saved) > 0L && all(names(run$outputs) %in% saved)
+      }, logical(1)))
+    if (complete) session$durable$promotion_receipt$view <- "receipt_only"
     session <- .wb_session_checkpoint(session, "promoted", allow_uncheckpointed_state = TRUE)
+    # CURRENT now names a terminal receipt. A failure before this point
+    # leaves the recoverable stage intact. Still holding the workspace lock.
+    if (complete) {
+      tryCatch(.wb_retire_promoted_stage(session), error = function(e)
+        message("Published results retained. Could not retire session stage: ", conditionMessage(e)))
+      session$staging_bundle <- NULL
+    }
     promoted$session <- session
   }
   if (is.null(session$durable)) .wb_reservation_release(owner)

@@ -182,6 +182,7 @@ Every identifier-bearing child relationship in the 58-table durable schema is cl
 | `prov_run_entity_bindings` | `snapshot_id, run_id` | `prov_runs(snapshot_id, run_id)` | `sqlite_foreign_key` | Exact central FK signature; DEFERRABLE INITIALLY DEFERRED |
 | `prov_run_outputs` | `artifact_id` | `artifacts(artifact_id)` | `sqlite_foreign_key` | Exact central FK signature; DEFERRABLE INITIALLY DEFERRED |
 | `prov_run_outputs` | `snapshot_id, run_id` | `prov_runs(snapshot_id, run_id)` | `sqlite_foreign_key` | Exact central FK signature; DEFERRABLE INITIALLY DEFERRED |
+| `prov_runs` | `original_snapshot_id` | `prov_runs(snapshot_id, run_id)` | `application_validated` | PROVENANCE_ORIGINAL_RUN_MISMATCH |
 | `prov_runs` | `snapshot_id` | `prov_heads(snapshot_id)` | `sqlite_foreign_key` | Exact central FK signature; DEFERRABLE INITIALLY DEFERRED |
 | `prov_source_identities` | `matrix_id` | `matrices(matrix_id)` | `sqlite_foreign_key` | Exact central FK signature; DEFERRABLE INITIALLY DEFERRED |
 | `prov_source_identities` | `snapshot_id, run_id` | `prov_runs(snapshot_id, run_id)` | `sqlite_foreign_key` | Exact central FK signature; DEFERRABLE INITIALLY DEFERRED |

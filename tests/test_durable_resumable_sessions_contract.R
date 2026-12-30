@@ -52,5 +52,67 @@ test_durable_resumable_sessions_contract <- function() {
   refused <- try(wb_session_discard(impostor), silent = TRUE)
   stopifnot(inherits(refused, "try-error"), grepl("DURABLE_SESSION_OWNERSHIP", as.character(refused), fixed = TRUE), dir.exists(owned$durable$workspace))
   wb_session_discard(owned)
+  .test_capsule_append(b, root, promoted$promoted$artifact_id[[1L]])
+  TRUE
+}
+
+.test_capsule_append <- function(b, root, artifact_id) {
+  stopifnot(isTRUE(wb_client_discover(b, include_op_interfaces = FALSE, include_vectors = FALSE,
+    include_feature_sets = FALSE)$mutation_capabilities$session_capsule_append))
+  script <- file.path(root, "review.R")
+  report <- file.path(root, "review.md")
+  writeLines("writeLines('Review retained labels.', report)", script)
+  source(script, local = TRUE)
+  register <- function(name, family = NULL, relationships = list(), session = NULL) wb_capsule_register(
+    b, name, inputs = list(group = wb_ref_entity("artifact", artifact_id)), script = script,
+    outputs = list(report = list(path = report, role = "report", media_type = "text/markdown")),
+    purpose = "dataset_specific_reporting", rationale = "Review retained labels.",
+    catalog_review = list(catalog_identity = "scworkbench.operation_catalog",
+      catalog_version = "1", reviewed_at = "2026-01-01T12:00:00Z", decision = "retain_as_capsule"),
+    family_hint = family, relationships = relationships, session = session)
+  run <- function(session, name) wb_session_run_op(session, b, "metadata_cell_vector",
+    inputs = list(source_column = "group", vector_name = name, value_type = "categorical",
+      missing_policy = "error", overwrite = TRUE, cell_set = "all", min_cells = 1L))$session
+  changed <- function(expr) {
+    err <- tryCatch(force(expr), error = identity)
+    stopifnot(inherits(err, "scworkbench_durable_session_source_changed"))
+  }
+
+  # An older decision is part of the checkpoint. A later supersession must
+  # preserve its exact binding, just like an unrelated terminal report.
+  first <- register("Original", "decision_note")
+  s <- run(wb_session_create(b, root), "before_report")
+  original <- s$durable$source_identity
+  stopifnot(inherits(tryCatch(register("Denied"), error = identity), "scwb_session_reserved"))
+  brief <- register("Report", session = s)
+  stopifnot(inherits(tryCatch(register("Still denied"), error = identity), "scwb_session_reserved"))
+  s <- run(s, "after_report")
+  wb_close_bundle(wb_session_view(s))
+  revision <- register("Revised", "decision_note",
+    list(list(type = "supersedes", capsule_id = first$capsule_id)))
+  notices <- capture.output(s <- wb_session_resume(b, s$durable$workspace), type = "message")
+  stopifnot(identical(s$durable$source_identity, original),
+    any(grepl(first$capsule_id, notices, fixed = TRUE)),
+    identical(wb_capsule_inputs(b, first$capsule_id), first$inputs))
+  s <- run(s, "after_revision")
+  receipt <- wb_session_promote_current(b, s, outputs = "vector")
+  registry <- wb_capsules(b)
+  stopifnot(all(receipt$promoted$status == "ok"),
+    identical(registry$superseded_by[registry$capsule_id == first$capsule_id], revision$capsule_id),
+    file.exists(wb_capsule_output_path(b, brief$capsule_id, "report")))
+  wb_session_discard(receipt$session)
+
+  # Reject a broken new capsule and an edit to a pre-checkpoint record even
+  # if the same table has also gained legitimate new rows.
+  s <- wb_session_create(b, root)
+  bad <- register("Broken", session = s)
+  path <- wb_capsule_output_path(b, bad$capsule_id, "report")
+  writeLines("different", path)
+  changed(run(s, "invalid_report"))
+  stopifnot(file.copy(report, path, overwrite = TRUE))
+  DBI::dbExecute(b$con, "UPDATE analysis_capsules SET rationale='altered' WHERE capsule_id=?",
+                 params = list(first$capsule_id))
+  changed(run(s, "edited_decision"))
+  wb_session_discard(s)
   TRUE
 }

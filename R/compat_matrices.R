@@ -29,6 +29,8 @@
   route <- DBI::dbGetQuery(bundle$con, paste(
     "SELECT json_extract(r.params_json, '$.route') AS origin",
     .wb_graph_matrix_producer_query()), params = list(id))
+  .wb_operation_pack_assert(nrow(route) <= 1L, "PRIMITIVE_SOURCE_UNAVAILABLE",
+    paste("Matrix", id, "has multiple recorded producers. Reimport the source into a fresh bundle with an updated importer."))
   intake <- nrow(route) == 1L && identical(route$origin, "declared_ingestion_transaction")
   value <- if (!intake) .wb_computed_matrix_seal(bundle, info)$value
   verdict <- .wb_matrix_match(contract, info, value)
@@ -51,13 +53,37 @@
   owner <- if (staged) session$staging_bundle else bundle
   info <- if (staged) wb_matrix_info(owner, source$value$matrix_id) else source$info
   if (is.null(info) || nrow(info) != 1L) return(unknown("Unknown matrix identity"))
-  seal <- .wb_computed_matrix_seal(owner, info)
-  value <- seal$value
-  layer <- .wb_matrix_layer_checked(value$meta[[.wb_matrix_layer_field()]])$layer
-  if (!identical(info$layer, layer) || !identical(info$matrix_id, value$matrix_id) ||
-      !identical(value$kind,"matrix") ||
-      !identical(value$dimensions, as.integer(c(info$n_features,info$n_cells))))
-    return(unknown("Matrix layer or dimensions differ from producer"))
+  # Discovery must use the same intake/transition distinction as execution.
+  # A retained import has a verified producer but no operation-call directory.
+  intake <- FALSE
+  if (!staged) {
+    identity <- .wb_operation_pack_v5_matrix_source(bundle, info$matrix_id)$authority_identity
+    facts <- DBI::dbGetQuery(bundle$con, paste(
+      "SELECT o.run_id,o.output_name,o.content_sha256,o.content_identity_scheme,",
+      "o.verification_status,b.content_hash,b.content_identity_scheme AS scheme,",
+      "json_extract(r.params_json, '$.route') AS origin",
+      .wb_graph_matrix_producer_query()), params = list(info$matrix_id))
+    if (nrow(facts) != 1L || !identical(facts$verification_status,"content_verified") ||
+        !identical(facts$content_hash,identity$sha256) ||
+        !identical(facts$content_sha256,identity$sha256) ||
+        !identical(facts$scheme,identity$scheme) ||
+        !identical(facts$content_identity_scheme,identity$scheme))
+      return(unknown("Unverified matrix binding"))
+    intake <- identical(facts$origin, "declared_ingestion_transaction")
+  }
+  value <- NULL
+  if (!intake) {
+    seal <- .wb_computed_matrix_seal(owner, info)
+    value <- seal$value
+    layer <- .wb_matrix_layer_checked(value$meta[[.wb_matrix_layer_field()]])$layer
+    if (!identical(info$layer, layer) || !identical(info$matrix_id, value$matrix_id) ||
+        !identical(value$kind,"matrix") ||
+        !identical(value$dimensions, as.integer(c(info$n_features,info$n_cells))))
+      return(unknown("Matrix layer or dimensions differ from producer"))
+    if (!staged && (!identical(facts$run_id, seal$ledger$run_id) ||
+                    !identical(facts$output_name, seal$output)))
+      return(unknown("Unverified matrix binding"))
+  }
   if (staged) {
     run <- source$run
     if (!identical(run$run_id, seal$ledger$run_id) || !identical(ref$output, seal$output) ||
@@ -65,20 +91,6 @@
         !.wb_pack_call_matches(seal$ledger, run$op_name, run$params,
           run$operation_pack, run$inputs, value$cell_id))
       return(unknown("Staged matrix differs from producer"))
-  } else {
-    identity <- .wb_operation_pack_v5_matrix_source(bundle, info$matrix_id)$authority_identity
-    facts <- DBI::dbGetQuery(bundle$con, paste(
-      "SELECT o.run_id,o.output_name,o.content_sha256,o.content_identity_scheme,",
-      "o.verification_status,b.content_hash,b.content_identity_scheme AS scheme",
-      .wb_graph_matrix_producer_query()), params = list(info$matrix_id))
-    if (nrow(facts) != 1L || !identical(facts$run_id,seal$ledger$run_id) ||
-        !identical(facts$output_name,seal$output) ||
-        !identical(facts$verification_status,"content_verified") ||
-        !identical(facts$content_hash,identity$sha256) ||
-        !identical(facts$content_sha256,identity$sha256) ||
-        !identical(facts$scheme,identity$scheme) ||
-        !identical(facts$content_identity_scheme,identity$scheme))
-      return(unknown("Unverified matrix binding"))
   }
   verdict <- .wb_matrix_match(slot$matrix_contract, info, value)
   # A layer match cannot assign a matrix to one of two distinct populations.

@@ -50,13 +50,45 @@
   selected
 }
 
+# An absent optional selector refers to the entire ordered space in the
+# invocation's authenticated inputs. Only the ordinary, unrestricted array
+# contract can use this shorthand. More specific schemas still validate every
+# resolved ID, and a sliced/reordered source must keep its literal selection.
+.wb_pack_implicit_space_axis <- function(operation, parameter, bound) {
+  if (!length(operation$cell_selector_axes) || !nzchar(parameter)) return(NULL)
+  schema <- operation$params_schema
+  property <- schema$properties[[parameter]]
+  if (!("array" %in% unlist(property$type)) ||
+      parameter %in% unlist(schema$required) ||
+      length(setdiff(names(schema), c("type", "required", "properties", "additionalProperties"))) ||
+      any(vapply(c(operation$parameter_bindings, operation$retained_parameters),
+        function(x) identical(x$parameter, parameter), logical(1))) ||
+      length(setdiff(names(property), c("type", "items", "minItems", "uniqueItems"))) ||
+      !identical(property$items$type, "string") ||
+      length(setdiff(names(property$items), c("type", "minLength"))) ||
+      (property$minItems %||% 0) > 1 || (property$items$minLength %||% 0) > 1)
+    return(NULL)
+  declared <- Filter(function(x) identical(x$parameter, parameter),
+    operation$cell_selector_axes)
+  if (length(declared) != 1L || !isTRUE(declared[[1L]]$default_all_cells)) return(NULL)
+  reads <- Filter(function(x) identical(x$selection$parameter, parameter),
+    operation$space_reads)
+  if (length(reads) != 1L) return(NULL)
+  space <- bound[[reads[[1L]]$input]]
+  if (identical(space$cell_id, attr(space, "native_space_plan", exact = TRUE)$meta$cell_ids))
+    space$cell_id
+}
+
 .wb_operation_pack_v3_bind_cell_selectors <- function(bundle, operation,
                                                         params, bound) {
   for (declaration in operation$cell_selector_axes) {
     parameter <- declaration$parameter
     value <- params[[parameter]]
     if (is.null(value) && isTRUE(declaration$default_all_cells)) {
-      # Use the ordered axis of the space, which may cover only part of the bundle.
+      if (!is.null(.wb_pack_implicit_space_axis(operation, parameter, bound))) {
+        params[[parameter]] <- NULL
+        next
+      }
       reads <- Filter(function(read) identical(read$selection$parameter, parameter),
         operation$space_reads)
       .wb_operation_pack_assert(length(reads) == 1L, "PRIMITIVE_SELECTION_INVALID",
@@ -68,6 +100,18 @@
     params[[parameter]] <- unname(as.list(cells))
   }
   params
+}
+
+# Preserve the pack runner ABI without putting the expanded defaults in the
+# invocation, retained parameters or provenance.
+.wb_pack_runner_params <- function(request, operation) {
+  params <- .wb_operation_pack_v2_deep_copy(request$params)
+  for (read in operation$space_reads) {
+    key <- read$selection$parameter
+    if (!is.null(key) && is.null(params[[key]]))
+      params[[key]] <- unname(as.list(attr(request, "space_reads")[[read$name]]$cells))
+  }
+  .wb_pack_typed_params(params, operation$params_schema)
 }
 
 .wb_operation_pack_v3_space_content <- function(values, cells) {
@@ -170,7 +214,10 @@
   expected
 }
 
-.wb_operation_pack_v3_sparse_ledger <- function(value, grant) {
+# Native sparse outputs are sealed by their ordinary payload identities.
+# Validate and compare their edge columns directly, without rebuilding each
+# row as a list or emitting an unused second identity over JSON.
+.wb_sparse_membership_columns <- function(value, grant) {
   representation <- as.character(grant$representation)[1]
   if (identical(representation, "obs_table")) {
     table <- value$table
@@ -180,6 +227,10 @@
         "Sparse neighbor table lacks its required edge columns.", "audit")
     query <- as.character(table$query_cell_id)
     rank <- as.integer(table$neighbor_rank)
+    if (!is.numeric(table$neighbor_rank) || anyNA(rank) ||
+        any(table$neighbor_rank != rank))
+      .wb_operation_pack_v3_error("PYBENCH_OUTPUT_INVALID",
+        "Sparse membership has invalid ranks.", "audit")
     cell <- as.character(table$cell_id)
     distance <- as.numeric(table$distance)
   } else {
@@ -191,16 +242,48 @@
   }
   queries <- attr(grant, "operation_pack_v3_query_cells")
   candidates <- attr(grant, "operation_pack_v3_candidate_cells")
+  query_index <- match(query, queries)
+  cell_index <- match(cell, candidates)
   if (length(query) != length(cell) || length(query) != length(distance) ||
       (!is.null(rank) && length(query) != length(rank)) || anyNA(query) || anyNA(cell) ||
       anyNA(rank) || any(!is.finite(distance)) || any(distance < 0) ||
-      length(setdiff(query, queries)) || length(setdiff(cell, candidates)) ||
-      anyDuplicated(paste(query, cell, sep = "\034")))
+      anyNA(query_index) || anyNA(cell_index) ||
+      .wb_sparse_membership_duplicates(query_index, cell_index))
     .wb_operation_pack_v3_error("PYBENCH_OUTPUT_INVALID",
       "Sparse membership has invalid, duplicate, or unauthorized edges.",
       "audit")
   rank <- .wb_sparse_membership_ranks(query, queries, rank,
     min(as.integer(grant$maximum_per_query), length(candidates)))
+  # Preserve the canonical v1 value domain even on paths without a ledger.
+  # Only values near/below the lower exponent boundary need decimal rounding.
+  for (d in unique(distance[distance > 0 & distance < 1e-307]))
+    .wb_operation_pack_canonical_number(.wb_operation_pack_number_token(d))
+  ids <- unique(c(unique(query), unique(cell)))
+  invalid <- which(is.na(iconv(ids, from = "", to = "UTF-8", sub = NA_character_)))
+  if (length(invalid)) .wb_operation_pack_canonical_string(ids[[invalid[[1L]]]])
+  list(query_cell_id = query, neighbor_rank = rank, cell_id = cell, distance = distance)
+}
+
+# Sort integer indexes only. No concatenated cell names or delimiter ambiguity.
+.wb_sparse_membership_duplicates <- function(query, cell) {
+  if (length(query) < 2L) return(FALSE)
+  index <- order(query, cell, method = "radix")
+  left <- index[-length(index)]
+  right <- index[-1L]
+  any(query[left] == query[right] & cell[left] == cell[right])
+}
+
+.wb_operation_pack_v3_sparse_ledger <- function(value, grant) {
+  .wb_sparse_membership_observation(.wb_sparse_membership_columns(value, grant), grant)
+}
+
+# Only consumers that request a v1 observation (including pseudobulk) need
+# its explicit row list and historical canonical digest.
+.wb_sparse_membership_observation <- function(columns, grant) {
+  query <- columns$query_cell_id
+  rank <- columns$neighbor_rank
+  cell <- columns$cell_id
+  distance <- columns$distance
   ledger <- unname(Map(function(q, r, c, d) list(query_cell_id = q,
     neighbor_rank = as.integer(r), cell_id = c, distance = unname(d)),
     query, rank, cell, distance))

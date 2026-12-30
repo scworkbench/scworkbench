@@ -1712,7 +1712,7 @@
       "name": "wb_art_list",
       "title": "Artifacts",
       "description": "List current promoted artifact metadata without large provenance descriptors by default; optionally filter by type, include history, or explicitly include full provenance.",
-      "search_text": "Artifacts\nList current promoted artifact metadata without large provenance descriptors by default; optionally filter by type, include history, or explicitly include full provenance.\nartifacts\ndata.frame\nbundle\ntype\ninclude_history\ninclude_provenance\nfind promoted outputs\nchoose artifact for plotting or loading",
+      "search_text": "Artifacts\nList current promoted artifact metadata without large provenance descriptors by default; optionally filter by type, include history, or explicitly include full provenance.\nartifacts\ndata.frame\nbundle\ntype\ninclude_history\ninclude_provenance\nartifact_id\nfind promoted outputs\nchoose artifact for plotting or loading",
       "tags": ["getter", "artifacts"],
       "payload": {
         "function_name": "wb_art_list",
@@ -1721,7 +1721,7 @@
         "description": "List current promoted artifact metadata without large provenance descriptors by default; optionally filter by type, include history, or explicitly include full provenance.",
         "returns": "data.frame",
         "payload_level": "metadata",
-        "arguments": ["bundle", "type", "include_history", "include_provenance"],
+        "arguments": ["bundle", "type", "include_history", "include_provenance", "artifact_id"],
         "use_when": ["find promoted outputs", "choose artifact for plotting or loading"],
         "mutates": false
       }

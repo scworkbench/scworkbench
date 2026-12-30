@@ -1,49 +1,56 @@
 # Start here
 
-**scworkbench is the computational record of an investigation.** A colleague opening the **bundle** should be able to trace a number in a figure back to the cells, measurements, operations and settings that produced it, then continue the analysis without your chat history.
+**scworkbench keeps the computational record of an investigation in a bundle.** You can open a colleague’s bundle, trace a reported result back to its inputs and settings, read why they chose it and continue from there.
 
-**Save milestones and reuse them.** Before running an expensive step, check `wb$results()` and `wb$history()` for a suitable result. Once a calculation is complete, retain the outputs you need with `wb$keep()` and save their keys with `wb$keys()`. If a later table or plot fails, [reopen the saved results](SESSION_RECOVERY.md#restart-from-a-retained-fit) and retry only the failed step.
+Use **scwbClient** in R to work with the bundle. **Operation packs** supply scientific methods. The data that pass between methods are called **primitives**. For example, a clustering method can use a graph produced by another pack. You pass the result directly.
 
-**Use scworkbench operations for every scientific data transformation.** Even a percentage on a plot depends on a population and a denominator. Compute it in the bench, keep the result and use plotting code to display it. If you cannot find a suitable operation or chain, [report the gap](EXTERNAL_ANALYSIS.md). For an operations-only assignment, stop there.
+> **Want to understand how everything fits together?** Read [Understanding scworkbench](UNDERSTANDING_SCWORKBENCH.md). Use `scwbClient::scwb_help("book")` for the worked example in R.
 
-**Preserve the presentation too.** Link figures, tables, reports and their generating scripts to the retained results in an [analysis capsule](ANALYSIS_CAPSULES.md#external-analyses-and-reports). A colleague can then recover the exact files you showed.
+## Where are you starting?
 
-The history records how a result was made. A **decision capsule** records why someone chose it, with links to the exact evidence. Use `wb$decide()` with retained results. For a worked example, [create, revise and reaffirm a decision](DECISION_EXAMPLES.md) or run `scwbClient::scwb_help("decision_examples")`. When taking over, read `wb$decisions()` before changing the analysis. Before handoff, check `wb$review_decisions()` for [possible changes to evidence](ANALYSIS_CAPSULES.md#review-possible-changes-to-decision-evidence).
-
-## What do you have?
-
-| Starting point | First action | R help topic |
+| I want to… | First step | R help topic |
 |---|---|---|
-| A Seurat object, counts, H5AD or 10x files | [Create a bundle and check the import](IMPORT_DATA.md) | `import` |
-| A per-cell table with barcodes and sample labels | [Check and import metadata](METADATA_IMPORT.md) | `metadata` |
-| A bundle from a colleague | [Inspect saved work read-only](CONTINUE_ANALYSIS.md) | `continue` |
-| A running job or results missing after a restart | [Check the session before repeating work](SESSION_RECOVERY.md) | `sessions` |
-| No data yet | [Try the twelve-cell example](ANALYSIS_WORKFLOW.md) | `workflow` |
-| RNA and representation packs installed | [Compare two maps](RNA_MAP_TUTORIAL.md) | `tutorial` |
+| Start with my own data | [Import and check the data](IMPORT_DATA.md) | `import` |
+| Understand an existing bundle | [Find a result and trace its evidence](INSPECT_BUNDLE.md) | `inspect` |
+| Extend a previous analysis | [Check existing results and decisions](CONTINUE_ANALYSIS.md) | `continue` |
+| Recover after an interruption | [Check the session before repeating work](SESSION_RECOVERY.md) | `sessions` |
+| Try a small example | [Run an analysis with twelve cells](ANALYSIS_WORKFLOW.md) | `workflow` |
 
-**Restarting after an error?** Check `scwbClient::scwb_status(path)` first. Once the writer exits, look in `wb$results()` for a retained fit before rerunning a script. [Resume at the failed step](SESSION_RECOVERY.md) with its saved key or a staged checkpoint.
+For example, run `scwbClient::scwb_help("inspect")` in R. Use `scwbClient::scwb_help()` to return here.
 
-**Before computing**, inspect installed operations with `wb$search()`. After activating trusted packs with `wb$activate(package)` or opening with `packs =`, inspect `wb$search(scope = "active")` to see what you can call. [Search across installed packs](DISCOVERY.md) for each transformation and check `wb$guide(operation, format = "compact")` before running it.
+## How to work in a bundle
 
-**Working with a result?** Ask `fit$space$methods()` what it supports. Use `fit$space$cells()` to get its cell IDs in coordinate order. Use `fit$space$next_ops()` to find operations that accept it. Pass `fit$space` directly to the chosen operation.
+1. **Check what exists.** Use `wb$results()` and `wb$history()`. Read the relevant decisions and look for reusable results before computing. If a job may still be running, check `scwbClient::scwb_status(path)` first.
+2. **Choose a method.** Use `wb$search()` to see installed operations. After activating the packs you need, check `wb$search(scope = "active")`. Check `wb$guide(operation, format = "compact")` for the contract. Use operations for all scientific transformations, including summaries for figures. If a method is missing, [report the gap](EXTERNAL_ANALYSIS.md). Stop there if the assignment requires operations only.
+3. **Keep a milestone.** New results are staged. Inspect them, then use `wb$keep()` to retain the outputs you need together. Save their keys with `wb$keys()` so another script can reopen them. Closing the client alone leaves staged work outside the shared record.
+4. **Explain your choices.** Link a scientific judgment to the results that informed it in a decision capsule. For example, record why you chose one clustering over another. Use `wb$decide()` with retained evidence. Check `wb$review_decisions()` after revisions. Attach figures, reports and their scripts to the results they used in an analysis capsule.
 
-## How an analysis works
+## Follow a result
 
-**Core** imports data and maintains the record. **Operation packs** supply scientific methods. **scwbClient** is the usual R interface for finding and running those methods. Use the same bundle across scripts, notebooks and agent sessions.
+With an open client, use `wb$handoff()` to find reports and decisions. Follow a named input from a report or use `ref <- wb$get(key)` for a retained result.
 
-**Primitives are the data that flow between operations.** Pass a whole result collection to a supported named input. For example, give PCA `matrix = norm` after library normalization, then give UMAP `space = fit` after PCA. The bench selects a single compatible reference when the evidence is conclusive. Choose a named output such as `fit$space` yourself when needed. Use `wb$data(fit$space)` to read coordinates into R. Selectors limit the cells or features in scope. Parameters such as a seed configure the method.
+| Question | Ask the bundle |
+|---|---|
+| How did we produce this result? | `ref$ancestry()` |
+| Which later calculations used it? | `ref$descendants()` |
+| Which methods accept it as an input? | [Check candidate operations](DISCOVERY.md) with `ref$next_ops()` |
+| Which current decisions cite it directly? | `wb$decisions(for_result = ref)` |
 
-An operation returns references to **staged** results. Inspect them and pass them to the next step. **Keep** the results you want to share, record their keys and check them after reopening. Closing the client alone leaves unfinished work in a separate session.
+Check the other inputs and population before using a suggested method. The latest run may be an alternative. Check which result the report actually used. [Inspect a bundle](INSPECT_BUNDLE.md) shows how.
 
-| What do you need next? | Read | R help topic |
+## When you need more detail
+
+| Task | Guide | R help topic |
 |---|---|---|
-| Connect results across methods and sessions | [Primitives](PRIMITIVES.md) | `primitives` |
-| Run a method and save its outputs | [Analysis workflow](ANALYSIS_WORKFLOW.md) | `workflow` |
-| Check a method, parameter or statistical convention | [Discover methods](DISCOVERY.md) | `discovery` |
-| Get a table, plot or file | [Read results](RESULTS.md) | `results` |
-| Use work from R or Python, or handle a missing method | [External analysis](EXTERNAL_ANALYSIS.md) | `external_analysis` |
-| Record a judgment or review an earlier decision | [Decision capsules](ANALYSIS_CAPSULES.md) | `decisions` |
-| Compare branches or hand work to a colleague | [Scientific record](SCIENTIFIC_RECORD.md) | `record` |
+| Add sample labels | [Import metadata](METADATA_IMPORT.md) | `metadata` |
+| Connect results across methods | [Primitives](PRIMITIVES.md) | `primitives` |
+| Check inputs, settings and outputs | [Discover methods](DISCOVERY.md) | `discovery` |
+| Read, plot or export a result | [Read results](RESULTS.md) | `results` |
+| Compare two maps | [RNA map tutorial](RNA_MAP_TUTORIAL.md) | `tutorial` |
+| Use external results | [External analysis](EXTERNAL_ANALYSIS.md) | `external_analysis` |
+| Preserve evidence and reports | [Capsules](ANALYSIS_CAPSULES.md) | `decisions` |
+| Explain or revise a choice | [Decision examples](DECISION_EXAMPLES.md) | `decision_examples` |
+| Prepare a handoff | [Scientific record](SCIENTIFIC_RECORD.md) | `record` |
 | Contribute a method | [Develop a pack](PACK_DEVELOPMENT.md) | `packs` |
 
-Call `scwbClient::scwb_help("import")` to read one topic in R. Use `scwbClient::scwb_help()` to return here. With core alone, try [First analysis](FIRST_ANALYSIS.md). The [reference index](README.md) lists the longer guides.
+For the direct core API, see [First analysis](FIRST_ANALYSIS.md). The [reference index](README.md) lists the longer guides.

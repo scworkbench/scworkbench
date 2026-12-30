@@ -56,7 +56,8 @@
     }
     nms <- names(v) %||% rep("", length(v))
     if (!length(v)) return(invisible(NULL))
-    for (j in seq_along(v)) {
+    # Flat lists of cell or feature IDs cannot contain reference records.
+    for (j in which(vapply(v, is.list, logical(1)))) {
       nm <- as.character(nms[[j]] %||% "")[1]
       if (!nzchar(nm)) nm <- paste0("[[", j, "]]")
       rec(v[[j]], paste0(pth, "$", nm))

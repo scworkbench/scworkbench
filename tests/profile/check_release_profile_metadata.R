@@ -1,9 +1,20 @@
 test_release_metadata_profile_contract <- function() {
   root <- normalizePath(".", winslash = "/", mustWork = TRUE)
   profile <- jsonlite::read_json(file.path(root, "inst/distribution/manifest.json"))
-  activation <- paste(readLines(file.path(root, "inst/distribution/activate.R")),
-    collapse = "\n")
-  stopifnot(grepl(profile$pybench_source_commit, activation, fixed = TRUE))
+  # Exercise the actual activation gate with the checked-out release metadata.
+  gate <- new.env(parent = globalenv())
+  gate$system.file <- function(..., package, mustWork)
+    file.path(root, "inst", ...)
+  sys.source(file.path(root, "inst/distribution/activate.R"), envir = gate)
+  preflight <- function(lock) tryCatch({
+    gate$.scwb_profile_preflight(lock, list())
+    "unexpected success"
+  }, error = conditionMessage)
+  # A valid pin reaches the subsequent receipt check, while a changed peer cannot.
+  stopifnot(startsWith(preflight(profile), "DISTRIBUTION_RECEIPT_MISMATCH:"))
+  changed <- profile
+  changed$pybench_source_commit <- strrep("0", 40L)
+  stopifnot(startsWith(preflight(changed), "DISTRIBUTION_LOCK_INVALID:"))
   matrix_script <- parse(file.path(root,"tests/profile/run_distribution_matrix.R"))
   expected_expr <- Filter(function(expr) is.call(expr) &&
     identical(expr[[1L]],as.name("<-")) && identical(expr[[2L]],as.name("expected")),

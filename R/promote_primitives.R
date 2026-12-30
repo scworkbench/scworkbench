@@ -353,6 +353,28 @@ wb_promote_analysis <- function(bundle,
   .wb_assert(length(heads) >= 1, "head_run_id must have length >= 1.")
   .wb_assert(all(heads %in% names(runs)), "One or more head_run_id not in runs.")
 
+  # Incremental publication rechecks exact bindings under the writer lock.
+  # Never narrow the ancestor closure to the requested heads alone.
+  intent <- attr(staging_bundle, "save_intent", exact = TRUE)
+  incremental <- !is.null(intent)
+  if (incremental) {
+    .wb_assert(isTRUE(fail_fast) && is.null(target_reproduction_receipts) &&
+      is.character(intent$commit_id) && length(intent$commit_id) == 1L &&
+      grepl("^commit_[a-zA-Z0-9_]+$", intent$commit_id) &&
+      is.character(intent$token) && length(intent$token) == 1L &&
+      !is.na(intent$token) && nzchar(intent$token) &&
+      !is.null(selected_by_run) && setequal(heads, names(selected_by_run)),
+      "Invalid incremental publication intent or run selection.")
+    plan <- .wb_save_plan(bundle, runs, selected_by_run)
+    pending <- plan[plan$status == "pending", , drop = FALSE]
+    if (!nrow(pending)) return(list(artifact_pool = list(), promoted = plan,
+      provenance_snapshot_id = NULL, target_reproduction_verification = NULL))
+    heads <- unique(pending$run_id)
+    selected_by_run <- stats::setNames(lapply(heads, function(id)
+      pending$output[pending$run_id == id]), heads)
+    outputs <- unique(pending$output)
+  }
+
   # topo order by DFS postorder
   visited <- new.env(parent = emptyenv())
   topo <- character(0)
@@ -384,74 +406,81 @@ wb_promote_analysis <- function(bundle,
   on.exit(bundle$con@ref$wb_promotion_schema_admitted <- previous_admission,
     add = TRUE)
 
-  available <- unique(unlist(lapply(heads, function(rid) {
-    op <- .wb_get_op(runs[[rid]]$op_name)
-    intersect(as.character(op$promotable %||% character(0)), names(runs[[rid]]$outputs %||% list()))
-  }), use.names = FALSE))
-  selected_outputs <- as.character(outputs %||% character(0))
-  if (!length(selected_outputs)) {
-    # Low-level callers historically promote all outputs from the selected head.
-    # This remains head-local; ancestor outputs are never selected implicitly.
-    selected_outputs <- available
-  }
-  .wb_assert(all(selected_outputs %in% available),
-             paste0("Requested outputs are not promotable terminal outputs: ",
-                    paste(setdiff(selected_outputs, available), collapse = ", ")))
-  # A negotiated mixed ABI4 terminal admits its whole manifest-declared
-  # promotion group. Never publish only the graph half of a sealed closure.
-  # Existing ABI1/2/3 selection semantics remain unchanged.
-  for (rid in heads) {
-    definition <- .wb_operation_pack_registry$operations[[runs[[rid]]$op_name]]$definition
-    declaration <- definition$current_definition %||% NULL
-    if (is.null(declaration)) next
-    if (is.null(selected_by_run)) selected_by_run <- stats::setNames(
-      rep(list(selected_outputs), length(heads)), heads)
-    selected <- as.character(selected_by_run[[rid]] %||% character())
-    if (length(.wb_operation_pack_v3_rfk_policies(declaration))) {
-      required <- vapply(declaration$outputs, `[[`, character(1), "name")
-      .wb_assert(setequal(selected, required) && !anyDuplicated(selected), paste0(
-        "Runtime ordered cell-family promotion requires the complete terminal closure: ",
-        paste(required, collapse = ", "), "."))
+  if (incremental) {
+    # The planner already expanded required companion groups before removing
+    # their saved members. Expanding twice would publish old bindings again.
+    selected_outputs <- outputs
+  } else {
+    available <- unique(unlist(lapply(heads, function(rid) {
+      op <- .wb_get_op(runs[[rid]]$op_name)
+      intersect(as.character(op$promotable %||% character(0)), names(runs[[rid]]$outputs %||% list()))
+    }), use.names = FALSE))
+    selected_outputs <- as.character(outputs %||% character(0))
+    if (!length(selected_outputs)) {
+      # Low-level callers historically promote all outputs from the selected head.
+      # This remains head-local; ancestor outputs are never selected implicitly.
+      selected_outputs <- available
     }
-    closure <- unique(as.character(unlist(declaration$promotion_closure[selected], use.names = FALSE)))
-    terminals <- intersect(closure, .wb_get_op(runs[[rid]]$op_name)$promotable)
-    .wb_assert(all(terminals %in% names(runs[[rid]]$outputs)), "ABI4 promotion closure is incomplete.")
-    selected_by_run[[rid]] <- unique(c(selected, terminals))
-    selected_outputs <- unique(c(selected_outputs, terminals))
-  }
-  # A retry of an already durable current-table closure reuses its exact
-  # original occurrence; another artifact/snapshot would make it ambiguous.
-  reused <- list(); reuse_paths <- character(); reuse_pool <- list()
-  for (rid in heads) {
-    run <- runs[[rid]]
-    selected <- as.character(selected_by_run[[rid]] %||% selected_outputs)
-    if (!.wb_pack_current(run$operation_pack) || !length(selected) ||
-        any(!vapply(run$outputs[selected], function(x) x$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph"), logical(1)))) break
-    for (name in selected) {
-      published <- .wb_pack_published_primitive(bundle, rid, name)
-      if (!isTRUE(published$published)) break
-      relative <- .wb_pack_assert_retention(bundle, run, name, run$outputs[[name]])
-      reuse_paths <- c(reuse_paths, file.path(bundle$dir, relative, "outputs", name, "payload.rds"))
-      if (is.null(reuse_pool[[name]])) reuse_pool[[name]] <- published$artifact_id
-      reused[[length(reused) + 1L]] <- data.frame(run_id = rid, op_name = run$op_name,
-        output = name, artifact_id = published$artifact_id, status = "skipped", error = NA_character_,
-        snapshot_id = published$snapshot_id, stringsAsFactors = FALSE)
+    .wb_assert(all(selected_outputs %in% available),
+               paste0("Requested outputs are not promotable terminal outputs: ",
+                      paste(setdiff(selected_outputs, available), collapse = ", ")))
+    # A negotiated mixed ABI4 terminal admits its whole manifest-declared
+    # promotion group. Never publish only the graph half of a sealed closure.
+    # Existing ABI1/2/3 selection semantics remain unchanged.
+    for (rid in heads) {
+      definition <- .wb_operation_pack_registry$operations[[runs[[rid]]$op_name]]$definition
+      declaration <- definition$current_definition %||% NULL
+      if (is.null(declaration)) next
+      if (is.null(selected_by_run)) selected_by_run <- stats::setNames(
+        rep(list(selected_outputs), length(heads)), heads)
+      selected <- as.character(selected_by_run[[rid]] %||% character())
+      if (length(.wb_operation_pack_v3_rfk_policies(declaration))) {
+        required <- vapply(declaration$outputs, `[[`, character(1), "name")
+        .wb_assert(setequal(selected, required) && !anyDuplicated(selected), paste0(
+          "Runtime ordered cell-family promotion requires the complete terminal closure: ",
+          paste(required, collapse = ", "), "."))
+      }
+      closure <- unique(as.character(unlist(declaration$promotion_closure[selected], use.names = FALSE)))
+      terminals <- intersect(closure, .wb_get_op(runs[[rid]]$op_name)$promotable)
+      .wb_assert(all(terminals %in% names(runs[[rid]]$outputs)), "ABI4 promotion closure is incomplete.")
+      selected_by_run[[rid]] <- unique(c(selected, terminals))
+      selected_outputs <- unique(c(selected_outputs, terminals))
     }
-  }
-  requested <- sum(vapply(heads, function(rid)
-    length(selected_by_run[[rid]] %||% selected_outputs), integer(1)))
-  if (is.null(target_reproduction_receipts) && length(reused) == requested && length(reused)) {
-    reused <- do.call(rbind, reused)
-    if (length(unique(reused$snapshot_id)) == 1L) {
-      .wb_promotion_workspace_retire(list(bundle = bundle, retire_after_commit = reuse_paths))
-      return(list(artifact_pool = reuse_pool, promoted = reused,
-        provenance_snapshot_id = reused$snapshot_id[[1L]], target_reproduction_verification = NULL))
+    # A retry of an already durable current-table closure reuses its exact
+    # original occurrence; another artifact/snapshot would make it ambiguous.
+    reused <- list(); reuse_paths <- character(); reuse_pool <- list()
+    for (rid in heads) {
+      run <- runs[[rid]]
+      selected <- as.character(selected_by_run[[rid]] %||% selected_outputs)
+      if (!.wb_pack_current(run$operation_pack) || !length(selected) ||
+          any(!vapply(run$outputs[selected], function(x) x$kind %in% c("space", "space_2d", "cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph"), logical(1)))) break
+      for (name in selected) {
+        published <- .wb_pack_published_primitive(bundle, rid, name)
+        if (!isTRUE(published$published)) break
+        relative <- .wb_pack_assert_retention(bundle, run, name, run$outputs[[name]])
+        reuse_paths <- c(reuse_paths, file.path(bundle$dir, relative, "outputs", name, "payload.rds"))
+        if (is.null(reuse_pool[[name]])) reuse_pool[[name]] <- published$artifact_id
+        reused[[length(reused) + 1L]] <- data.frame(run_id = rid, op_name = run$op_name,
+          output = name, artifact_id = published$artifact_id, status = "skipped", error = NA_character_,
+          snapshot_id = published$snapshot_id, stringsAsFactors = FALSE)
+      }
     }
-  }
+    requested <- sum(vapply(heads, function(rid)
+      length(selected_by_run[[rid]] %||% selected_outputs), integer(1)))
+    if (is.null(target_reproduction_receipts) && length(reused) == requested && length(reused)) {
+      reused <- do.call(rbind, reused)
+      if (length(unique(reused$snapshot_id)) == 1L) {
+        .wb_promotion_workspace_retire(list(bundle = bundle, retire_after_commit = reuse_paths))
+        return(list(artifact_pool = reuse_pool, promoted = reused,
+          provenance_snapshot_id = reused$snapshot_id[[1L]], target_reproduction_verification = NULL))
+      }
+    }
 
+  }
   graph_outputs <- Filter(function(prim) .wb_is_primitive(prim) && identical(prim$kind, "graph"),
     unlist(lapply(runs[topo], function(run) unname(run$outputs %||% list())), recursive = FALSE))
   graph_connections <- list()
+  previous_graph_policy <- bundle$con@ref$wb_graph_policy
   if (length(graph_outputs)) {
     # Configure the caller's source connection before BEGIN. Native source
     # observations inside publication then never switch temp_store in a txn.
@@ -474,13 +503,18 @@ wb_promote_analysis <- function(bundle,
       .wb_graph_budgets(policy), extra = 1L)
     on.exit(restore_graph_budget(), add = TRUE)
   }
-  commit_id <- .wb_promotion_commit_id(bundle$con)
+  commit_id <- if (incremental) intent$commit_id else .wb_promotion_commit_id(bundle$con)
   runtime_fingerprint <- .wb_promotion_runtime_fingerprint()
   .wb_migrate_provenance_tables(bundle$con)
   workspace <- .wb_promotion_workspace_new(bundle, commit_id)
   prior_payload_workspace <- bundle$con@ref$wb_payload_workspace
   bundle$con@ref$wb_payload_workspace <- workspace
   on.exit({ bundle$con@ref$wb_payload_workspace <- prior_payload_workspace }, add = TRUE)
+  # Never persist publication observations in the bundle or in a recovery job.
+  workspace$object_observations <- new.env(parent = emptyenv())
+  prior_objects <- bundle$con@ref$wb_publication_objects
+  bundle$con@ref$wb_publication_objects <- workspace$object_observations
+  on.exit({ bundle$con@ref$wb_publication_objects <- prior_objects }, add = TRUE)
   workspace$graph_connections <- graph_connections
   workspace$target_reproduction_atomicity <-
     !is.null(target_reproduction_receipts)
@@ -488,6 +522,22 @@ wb_promote_analysis <- function(bundle,
     if (!is.null(staging_bundle)) {
       .wb_operation_pack_v2_prepare_transition_payloads(
         staging_bundle, bundle, workspace, runs, topo, graph_connections = graph_connections)
+      # A later sibling shares the first publication's invocation directory.
+      # Only the now redundant bundle copy can retire, never the private stage.
+      if (incremental) for (rid in heads) {
+        run <- runs[[rid]]
+        if (!.wb_run_is_committed(bundle, rid) || !.wb_pack_current(run$operation_pack)) next
+        for (name in selected_by_run[[rid]]) {
+          prim <- run$outputs[[name]]
+          relative <- .wb_pack_assert_retention(bundle, run, name, prim)
+          # An earlier save committed this invocation as an ancestor. Its model
+          # is only now selected for publication, so prepare that specific tree.
+          if (identical(prim$kind, "model_ref") && !is.null(prim$model_tree_manifest))
+            .wb_stage_prepare_model_payload(staging_bundle, bundle, workspace, prim)
+          .wb_promotion_workspace_retire_after_commit(workspace,
+            file.path(relative, "outputs", name, "payload.rds"))
+        }
+      }
       .wb_stage_prepare_materializations(
         staging_bundle, bundle, workspace, runs, topo, commit_id)
     }
@@ -536,8 +586,11 @@ wb_promote_analysis <- function(bundle,
           }
         }
       }
+      # Registry effects belong to a run, not to each later output save.
+      registry_runs <- if (incremental) Filter(function(id)
+        !.wb_run_is_committed(bundle, id), topo) else topo
       registry_events <- .wb_replay_registry_mutations(
-        staging_bundle, bundle, topo, commit_id)
+        staging_bundle, bundle, registry_runs, commit_id)
       if (is.data.frame(registry_events) && nrow(registry_events) &&
           any(as.character(registry_events$registry_type) ==
             "operation_pack_cell_set_family")) {
@@ -702,6 +755,7 @@ wb_promote_analysis <- function(bundle,
     workspace = workspace,
     staging_bundle = staging_bundle,
     transaction_open = TRUE,
+    .incremental = incremental,
     .table_observations = table_observations
   )
   DBI::dbExecute(bundle$con, "UPDATE prov_commits SET state = ? WHERE commit_id = ?;", params = list("complete", commit_id))
@@ -753,6 +807,7 @@ wb_promote_analysis <- function(bundle,
     )
   }
 
+  if (incremental) .wb_save_move_begin(workspace, intent)
   .wb_promotion_workspace_publish(workspace)
   .wb_promotion_transaction_fault(
     "after_payload_move_before_database_commit", commit_id = commit_id,
@@ -765,8 +820,17 @@ wb_promote_analysis <- function(bundle,
       snapshot_id = snapshot_id, workspace = workspace
     )
   }
+  if (incremental) {
+    # Graph promotion and byte validation are finished. The receipt observes
+    # only registry tables, using the same transactional reader as other saves.
+    # Retain physical SQLite cache reservations until the enclosing scope exits.
+    if (length(graph_connections)) bundle$con@ref$wb_graph_policy <- previous_graph_policy
+    promoted_df <- .wb_save_record(bundle$con, intent,
+      .wb_save_complete(plan, promoted_df))
+  }
   DBI::dbCommit(bundle$con)
   transaction_open <- FALSE
+  if (incremental) file.remove(workspace$move_marker)
   # All registered payloads have moved and the scientific transaction is durable.
   # Retirement may be interrupted; it must not strand the empty private tree.
   if (dir.exists(workspace$pending_root)) {

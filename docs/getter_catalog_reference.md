@@ -21,7 +21,7 @@ Returns: data.frame
 
 Payload level: metadata
 
-Arguments: bundle, type, include_history, include_provenance
+Arguments: bundle, type, include_history, include_provenance, artifact_id
 
 Use when:
 - find promoted outputs

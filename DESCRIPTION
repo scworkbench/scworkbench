@@ -1,7 +1,7 @@
 Package: scworkbench
 Type: Package
 Title: A Typed, Disk-Backed Substrate for Single-Cell Analysis
-Version: 0.1.14
+Version: 0.1.18
 Authors@R: c(
     person(
       given = "Hendrik",
@@ -23,37 +23,19 @@ BugReports: https://github.com/scworkbench/scworkbench/issues
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.3.3
-LazyData: true
 NeedsCompilation: yes
-SystemRequirements: SQLite3 development headers (RSQLite extension API for incremental read-only TEXT I/O)
+SystemRequirements: SQLite3 development headers (RSQLite extension API
+        for incremental read-only TEXT I/O)
 Depends: R (>= 4.1.0)
-Imports:
-    bit64,
-    DBI,
-    digest,
-    fs,
-    RSQLite,
-    jsonlite,
-    Matrix,
-    openssl,
-    processx,
-    rhdf5
-Suggests:
-    BPCells,
-    ggplot2,
-    igraph,
-    JASPAR2020,
-    methods,
-    SeuratObject,
-    SingleCellExperiment,
-    SummarizedExperiment,
-    S4Vectors,
-    zellkonverter,
-    irlba,
-    uwot,
-    Seurat,
-    TFBSTools,
-    viridisLite
+Imports: bit64, DBI, digest, fs, RSQLite, jsonlite, Matrix, openssl,
+        processx, rhdf5
+Suggests: BPCells, ggplot2, igraph, JASPAR2020, methods, SeuratObject,
+        SingleCellExperiment, SummarizedExperiment, S4Vectors,
+        zellkonverter, irlba, uwot, Seurat, TFBSTools, viridisLite
 Config/scworkbench/PyBench-Version: 0.1.0
 Config/scworkbench/PyBench-Protocol: 2
-Config/scworkbench/PyBench-Protocol-SHA256: d5e80b58e4f18b37d0e906e7dac127fd17fbb88ea56dd83926406691303b655b
+Config/scworkbench/PyBench-Protocol-SHA256:
+        d5e80b58e4f18b37d0e906e7dac127fd17fbb88ea56dd83926406691303b655b
+Packaged: 2026-12-27 01:01:54 UTC; dirk
+Author: Hendrik de Weerd [aut, cre]
+Maintainer: Hendrik de Weerd <dirkdeweerd.work@gmail.com>

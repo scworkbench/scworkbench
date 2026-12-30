@@ -537,7 +537,7 @@ wb_art_load <- function(bundle, artifact_id, expected_kind = NULL,
       decoded <- .wb_table_decode_meta(meta, .wb_table_artifact_is_typed(con, artifact_id))
       format <- if (!is.null(decoded$storage)) meta$storage_format
       tbl <- if (identical(format,.wb_sql_table_format))
-        .wb_sql_table_scan(con,artifact_id,load=TRUE) else if (is.null(decoded$storage)) .wb_art_table_rows_to_df(rows) else
+        .wb_load_published_table(con, artifact_id) else if (is.null(decoded$storage)) .wb_art_table_rows_to_df(rows) else
         .wb_art_table_rows_to_df(rows, decoded$storage)
       meta <- decoded$meta
       prim <- wb_prim_feature_table(
@@ -578,7 +578,7 @@ wb_art_load <- function(bundle, artifact_id, expected_kind = NULL,
       decoded <- .wb_table_decode_meta(meta, .wb_table_artifact_is_typed(con, artifact_id))
       format <- if (!is.null(decoded$storage)) meta$storage_format
       tbl <- if (identical(format,.wb_sql_table_format))
-        .wb_sql_table_scan(con,artifact_id,load=TRUE) else if (is.null(decoded$storage)) .wb_art_table_rows_to_df(rows) else
+        .wb_load_published_table(con, artifact_id) else if (is.null(decoded$storage)) .wb_art_table_rows_to_df(rows) else
         .wb_art_table_rows_to_df(rows, decoded$storage)
       meta <- decoded$meta
       prim <- wb_prim_obs_table(

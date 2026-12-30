@@ -67,6 +67,62 @@
     reservation_bytes = reservation)
 }
 
+# A shared registry snapshot often contains short tables of provenance records
+# with strings larger than the scalar projection's 256-byte limit. Admit a
+# single logical chunk directly only when SQLite proves the entire payload
+# fits. The uncorrelated guard and row fetch are ONE statement so a concurrent
+# update cannot enlarge the result between sizing and decoding. The observer
+# still checks the committed source at the end of the enclosing snapshot.
+.wb_manifest_bounded_table <- function(con, table, fields, count, quoted, budgets, state) {
+  nc <- nrow(fields)
+  if (nc < 1L || nc > 64L || !all(fields$type %in% c("INTEGER", "REAL", "TEXT")) ||
+      any(tolower(fields$name) %in% c("rowid", "_rowid_", "oid"))) return(NULL)
+  nr <- as.numeric(count)
+  text <- fields$type == "TEXT"
+  # Reserve carriers and worst-case encoded keys, punctuation, numeric values,
+  # nulls and quotes before any value is fetched. Charge each input text byte
+  # for fetched copies and eight copies of a sixfold JSON escape. UTF-16
+  # databases may expand by 1.5x in UTF-8. Cap the optimization independently
+  # of the caller's memory policy and leave large tables on the stream.
+  carrier <- 65536 + 1024 * nc + nr * (256 * nc + 128)
+  fixed <- 2 + nr * (3 + sum(6 * nchar(fields$name, type = "bytes") + 4 +
+    ifelse(text, 4, 512)))
+  available <- as.numeric(budgets$memory_bytes) - budgets$sqlite_cache_kib * 1024 -
+    8 * budgets$partition_bytes - carrier - 8 * fixed
+  limit <- floor(min(2^21, available / 96, (as.numeric(budgets$token_bytes) - fixed) / 9))
+  if (!is.finite(limit) || limit < 1) return(NULL)
+  # Only inspect bounded strings for embedded NUL. RSQLite can truncate
+  # those values, so leave them to the normal deferred reader.
+  cell_limit <- min(65536, budgets$partition_bytes, limit)
+  charge <- ifelse(text,
+    paste0("CASE WHEN ", quoted, " IS NULL THEN 0 WHEN typeof(", quoted,
+      ")!='text' THEN ", limit + 1, " WHEN octet_length(", quoted, ")>", cell_limit,
+      " THEN ", limit + 1, " WHEN instr(", quoted, ",char(0))>0 THEN ", limit + 1,
+      " ELSE octet_length(", quoted, ") END"),
+    paste0("CASE WHEN typeof(", quoted, ") IN ('integer','real','null') THEN 0 ELSE ",
+      limit + 1, " END"))
+  from <- DBI::dbQuoteIdentifier(con, table)
+  sql <- paste0("SELECT ", paste(quoted, collapse = ","), " FROM ", from,
+    " WHERE (SELECT COUNT(*)=", nr, " AND TOTAL(", paste(charge, collapse = "+"),
+    ")<=", limit, " FROM ", from, ") ORDER BY rowid;")
+  rows <- DBI::dbGetQuery(con, sql)
+  if (!nrow(rows) || any(vapply(rows, function(x)
+      is.character(x) && !all(validUTF8(x)), logical(1)))) return(NULL)
+  .wb_graph_require(nrow(rows) == nr, "GRAPH_SOURCE_PAYLOAD_INVALID",
+    "Manifest logical chunk did not match its admitted row count.")
+  payload <- as.character(jsonlite::toJSON(.wb_json_sanitize(rows),
+    dataframe = "rows", auto_unbox = TRUE, null = "null", na = "null"))
+  size <- nchar(payload, type = "bytes")
+  .wb_graph_require(size <= fixed + 9 * limit, "GRAPH_RESOURCE_EXCEEDED",
+    "Manifest registry table exceeded pre-admitted encoded size.")
+  .wb_graph_storage_fault("manifest_bounded_table", list(con = con, table = table,
+    rows = nr, budgets = budgets, actual_bytes = size, encoded_bytes = fixed + 9 * limit,
+    reservation_bytes = carrier + 8 * fixed + 96 * limit))
+  sha <- digest::digest(payload, algo = "sha256", serialize = FALSE)
+  list(row_count = as.integer(nr), content_sha256 = .wb_prov_sha256_object(
+    list(previous = state, rows_sha256 = sha)))
+}
+
 .wb_manifest_table_identity <- function(con, table, chunk_size = 5000L,
                                        observer = NULL, budgets = list(), windows = NULL) {
   budgets <- .wb_graph_effective_budgets(con, budgets)
@@ -106,6 +162,15 @@
     return(list(row_count = 0L, content_sha256 = state))
   }
   quoted <- as.character(DBI::dbQuoteIdentifier(con, fields$name))
+  if (!owned && isTRUE(attr(observer, "wb_manifest_spill_boundaries", exact = TRUE)) &&
+      count <= min(chunk_size, 5000L)) {
+    fast <- .wb_manifest_bounded_table(con, table, fields, count, quoted, budgets, state)
+    if (!is.null(fast)) {
+      .wb_graph_storage_fault("manifest_chunk", list(con = con, table = table,
+        rows = fast$row_count, budgets = budgets))
+      return(fast)
+    }
+  }
   projected <- vapply(quoted, function(column) paste0("CASE typeof(", column,
     ") WHEN 'text' THEN CASE WHEN octet_length(", column, ")<=256 THEN ", column,
     " ELSE '' END WHEN 'blob' THEN zeroblob(0) ELSE ", column, " END"), character(1))
@@ -135,6 +200,15 @@
   key_tokens <- vapply(fields$name, function(name)
     as.character(jsonlite::toJSON(name, auto_unbox = TRUE)), character(1))
   scalar_token <- function(rows, i, j) {
+    # SQLite's ordinary scalar neighbours of a deferred value need no
+    # one-cell data frame. Keep the original framing for classes, blobs,
+    # nonstandard column names and encoders outside our verified tuples.
+    column <- rows[[j]]
+    if (native_json && is.null(attributes(column)) &&
+        typeof(column) %in% c("character", "integer", "logical") &&
+        nzchar(fields$name[[j]])) {
+      return(as.character(jsonlite::toJSON(column[[i]], auto_unbox = TRUE, na = "null")))
+    }
     row <- rows[i, j, drop = FALSE]; names(row) <- fields$name[[j]]
     json <- as.character(jsonlite::toJSON(.wb_json_sanitize(row), dataframe = "rows",
       auto_unbox = TRUE, null = "null", na = "null"))
@@ -144,9 +218,19 @@
     substr(json, nchar(prefix) + 1L, nchar(json) - 2L)
   }
   emit_text <- function(rowid, column, emit) {
-    reader <- .wb_matrix_native_text_reader(con, rowid, column, budgets, observer, table,
-      allow_blob = TRUE)
+    # Keep the ordinary UTF-8 reader as the oracle for anything outside
+    # printable ASCII and for constrained partitions. A declined block has
+    # consumed no bytes, so fallback retains the original chunk boundaries.
+    fast <- if (native_json && budgets$partition_bytes >= 1048576 &&
+        exists("C_scwb_manifest_ascii_json", inherits = TRUE)) function(bytes) {
+      text <- .Call(C_scwb_manifest_ascii_json, bytes)
+      if (is.null(text)) return(FALSE)
+      emit(text)
+      TRUE
+    }
     emit('"')
+    reader <- .wb_matrix_native_text_reader(con, rowid, column, budgets, observer, table,
+      allow_blob = TRUE, consume_prefix = fast)
     repeat {
       chunk <- reader$next_chunk()
       if (is.null(chunk)) break

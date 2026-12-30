@@ -122,9 +122,12 @@
   invisible(TRUE)
 }
 
-.wb_pack_normalize <- function(manifest, package = NULL, package_description = NULL) {
-  check <- .wb_json_schema_validate_2020(manifest, .wb_operation_pack_v2_read_schema(
-    system.file("protocol", "operation-contract.schema.json", package = "scworkbench")))
+.wb_pack_schema <- function() .wb_operation_pack_v2_read_schema(
+  system.file("protocol", "operation-contract.schema.json", package = "scworkbench"))
+
+.wb_pack_normalize <- function(manifest, package = NULL, package_description = NULL,
+                               schema = .wb_pack_schema()) {
+  check <- .wb_json_schema_validate_2020(manifest, schema)
   .wb_operation_pack_assert(isTRUE(check$ok), "OPERATION_PACK_MANIFEST_SCHEMA_INVALID",
     paste0("Current declaration: ", check$path, ": ", check$message))
   .wb_operation_pack_assert(is.null(package) || identical(package, manifest$package$name),
@@ -154,6 +157,16 @@
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Matrix registry reads require a declared matrix input.")
     .wb_operation_pack_assert(!anyDuplicated(ins) && !anyDuplicated(outs),
       "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Duplicate input/output name.")
+    for (output in op$outputs) {
+      contract <- output$table_contract
+      if (is.null(contract)) next
+      .wb_operation_pack_assert(
+        !length(intersect(names(contract$columns), names(contract$optional))) &&
+        all(unlist(contract$key, use.names = FALSE) %in% names(contract$columns)),
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID",
+        paste0(op$qualified_name, " output ", output$name,
+          " requires disjoint required and optional columns and a key drawn from required columns."))
+    }
     for (entry in op$public_interface$outputs) {
       if (is.null(entry$columns)) next
       keys <- vapply(entry$columns, `[[`, character(1), "name")
@@ -188,6 +201,11 @@
           "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID",
           "Table contracts require unique, nonempty column names.")
       }
+      pair <- input$paired_matrix
+      if (!is.null(pair)) .wb_operation_pack_assert(input$kind == "matrix" &&
+        pair$input %in% setdiff(ins, input$name) && pair$output != pair$peer_output &&
+        op$inputs[[match(pair$input, ins)]]$kind == "matrix",
+        "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Matrix pairing needs distinct matrix inputs and output roles.")
       keys <- c(input$block_size_parameter, input$feature_selection_parameter %||% character())
       .wb_operation_pack_assert(all(keys %in% names(op$params_schema$properties)),
         "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Axis/block parameter is undeclared.")
@@ -317,10 +335,17 @@
         }
         if (!is.null(output$matrix_trained_contained_model_closure_policy)) {
           policy <- output$matrix_trained_contained_model_closure_policy
-          source <- op$inputs[[match(policy$source_matrix_input, ins)]]
+          derived <- !is.null(policy$source_model_input)
+          origin <- policy$source_model_input %||% policy$source_matrix_input
+          .wb_operation_pack_assert(origin %in% ins, "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "Missing model source port.")
+          source <- op$inputs[[match(origin, ins)]]
+          if (derived) .wb_operation_pack_assert(is.null(policy$paired_space_output) &&
+            is.null(policy$latent_dimensions_parameter) && identical(source$kind, "model_ref") &&
+            sum(vapply(op$self_linked_contained_model_reads, function(r) identical(r$input, origin), logical(1))) == 1L,
+            "OPERATION_PACK_MANIFEST_SEMANTICS_INVALID", "A derived model requires one self-linked model reader and no embedding.")
           non_embedding <- is.null(policy$paired_space_output) && is.null(policy$latent_dimensions_parameter)
           if (non_embedding) {
-            .wb_operation_pack_assert(identical(source$kind, "matrix") &&
+            .wb_operation_pack_assert((derived || identical(source$kind, "matrix")) &&
               policy$model_id_parameter %in% names(op$params_schema$properties) &&
               identical(op$params_schema$properties[[policy$model_id_parameter]]$type, "string") &&
               all(unlist(policy$required_sibling_terminals, use.names = FALSE) %in% setdiff(outs, output$name)) &&
@@ -568,10 +593,29 @@
   })
 }
 
+# Discovery of the entry point and registration both inspect the same installed
+# declaration. Re-read it at registration, but validate identical bytes against
+# the same schema just once per invocation. Never reuse across invocations.
+.wb_pack_declaration <- function(path, package, description, previous = NULL) {
+  text <- readChar(path, nchars = file.info(path)$size, useBytes = TRUE)
+  schema <- .wb_pack_schema()
+  if (!is.null(previous) && identical(path, previous$path) &&
+      identical(package, previous$package) && identical(description, previous$description) &&
+      identical(charToRaw(text), charToRaw(previous$text)) && identical(schema, previous$schema) &&
+      identical(.wb_operation_pack_v2_file_sha256(path),
+                attr(previous$manifest, "operation_pack_v3_source_sha256", exact = TRUE)))
+    return(previous)
+  manifest <- .wb_pack_normalize(.wb_operation_pack_v3_read_manifest(path, text),
+                                  package, description, schema)
+  list(path = path, text = text, schema = schema, package = package,
+       description = description, manifest = manifest)
+}
+
 .wb_pack_invoke <- function(package, lib.loc = NULL) {
   path <- .wb_operation_pack_manifest_path(package, lib.loc)
   description <- utils::packageDescription(package, lib.loc = lib.loc)
-  manifest <- .wb_pack_normalize(.wb_operation_pack_v3_read_manifest(path), package, description)
+  declaration <- .wb_pack_declaration(path, package, description)
+  manifest <- declaration$manifest
   .wb_operation_pack_assert(requireNamespace(package, quietly = TRUE, lib.loc = lib.loc),
     "OPERATION_PACK_PACKAGE_UNAVAILABLE", "Pack cannot be loaded.")
   parts <- strsplit(manifest$entry_point, "::", fixed = TRUE)[[1]]
@@ -581,6 +625,7 @@
   .wb_operation_pack_assert(is.function(entry) && !length(formals(entry)),
     "OPERATION_PACK_ENTRY_POINT_INVALID", "Entry point must take no arguments.")
   context <- new.env(parent = emptyenv())
+  context$declaration <- declaration
   context$current <- TRUE; context$package <- package; context$package_description <- description
   context$manifest_path <- path; context$installed_path <- dirname(dirname(path)); context$result <- NULL
   .wb_operation_pack_registry$registration_context <- context
@@ -739,7 +784,9 @@
     for (input in op$inputs) if (input$kind == "matrix" &&
         (!is.null(input$feature_selection_parameter) || !is.null(input$cell_selection_parameter))) {
       features <- params[[input$feature_selection_parameter %||% ""]]
-      cells <- params[[input$cell_selection_parameter %||% ""]] %||% bound[[input$name]]$cell_id
+      key <- input$cell_selection_parameter %||% ""
+      cells <- params[[key]] %||% .wb_pack_implicit_space_axis(op, key, bound) %||%
+        bound[[input$name]]$cell_id
       # A nullable selector means all features of this authenticated matrix.
       # Explicit singleton IDs still travel as arrays, never JSON scalars.
       if (!is.null(features) && is.character(features))
@@ -763,6 +810,7 @@
     value <- list(outputs = Filter(function(x) x$kind != "cell_set_family_admission", result$outputs), params = result$receipt$ledger$parameters,
       operation_pack_registry_requests = requests,
       primitive_source_occurrences = .wb_prov_native_source_occurrences(bundle, result$request$inputs),
+      derived_family_axes = result$receipt$ledger$derived_family_axes,
       registry_dependencies = result$receipt$ledger$dependencies %||% list())
     tables <- Filter(function(x) x$kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph"), resolved)
     if (length(tables)) value$primitive_input_references <- lapply(tables, .wb_prim_summary)
@@ -825,7 +873,8 @@
   attr(request, "space_reads") <- stats::setNames(lapply(operation$space_reads %||% list(), function(read) {
     source <- inputs[[read$input]]
     cells <- if (identical(read$selection$policy, "full_input_axis_v1")) source$cell_id else
-      as.character(unlist(params[[read$selection$parameter]], use.names = FALSE))
+      as.character(unlist(params[[read$selection$parameter]] %||%
+        .wb_pack_implicit_space_axis(operation, read$selection$parameter, inputs), use.names = FALSE))
     width <- as.integer(params[[read$chunk_size_parameter]])
     .wb_operation_pack_assert(source$kind == "space" && length(cells) > 0L &&
       !anyNA(cells) && !anyDuplicated(cells) && all(cells %in% source$cell_id) &&
@@ -943,6 +992,18 @@
     "matrix"), request$inputs)
   attr(request, "matrix_producer_associations") <-
     .wb_prov_native_source_occurrences(bundle, matrix_records)
+  for (port in operation$inputs) {
+    pair <- port$paired_matrix
+    if (is.null(pair) || is.null(inputs[[port$name]])) next
+    facts <- attr(request, "matrix_producer_associations")
+    left <- facts[[port$name]]$producer_occurrence
+    right <- facts[[pair$input]]$producer_occurrence
+    .wb_operation_pack_assert(is.character(left$run_id) && length(left$run_id) == 1L && !is.na(left$run_id) && nzchar(left$run_id) &&
+        identical(left$run_id, right$run_id) && identical(left$output, pair$output) &&
+        identical(right$output, pair$peer_output),
+      "PRIMITIVE_INPUT_PAIR_INVALID", paste0("Supply ", port$name, " and ", pair$input,
+        " from the same producer run (outputs ", pair$output, " and ", pair$peer_output, ")."))
+  }
   request
 }
 
@@ -992,6 +1053,10 @@
       for (reader in state$matrix_reader_plans) reader$close()
       invisible(TRUE)
     }
+  # Until the adapter is returned, the caller cannot release a row index
+  # if setup of another input fails.
+  ready <- FALSE
+  on.exit(if (!ready) for (plan in state$matrix_reader_plans) plan$close(), add = TRUE)
   base <- .wb_operation_pack_v5_native_adapter(base, request,
     attr(request, "current_operation"), inputs, bundle, stage_root)
   base <- .wb_operation_pack_v7_adapter(base, request, operation, inputs, bundle)
@@ -1032,7 +1097,9 @@
       }
     })
   }
-  .wb_pack_graph_adapter(base, request, bundle, stage_root)
+  result <- .wb_pack_graph_adapter(base, request, bundle, stage_root)
+  ready <- TRUE
+  result
 }
 
 .wb_pack_context <- function(request, inputs) {
@@ -1104,7 +1171,7 @@
   writes <- .wb_pack_graph_writes(request, writes)
   writes <- .wb_pack_model_writes(request, writes)
   sparse <- lapply(names(attr(request, "sparse_axes")), function(name)
-    .wb_operation_pack_v3_sparse_ledger(writes[[name]]$value, attr(request, "sparse_axes")[[name]]))
+    .wb_sparse_membership_columns(writes[[name]]$value, attr(request, "sparse_axes")[[name]]))
   names(sparse) <- names(attr(request, "sparse_axes"))
   for (policy in operation$dimension_policies %||% list()) {
     value <- writes[[policy$output]]$value
@@ -1112,7 +1179,7 @@
     if (!is.null(axis)) .wb_operation_pack_v3_parameter_axis_observe(value, policy, axis)
     if (identical(policy$policy, "authenticated_sparse_membership_v1") &&
         !identical(policy$partner_output, policy$output)) .wb_operation_pack_assert(
-      identical(sparse[[policy$output]]$edge_ledger, sparse[[policy$partner_output]]$edge_ledger),
+      identical(sparse[[policy$output]], sparse[[policy$partner_output]]),
       "PRIMITIVE_OUTPUT_AXIS_INVALID", "Sparse scientific siblings disagree on their actual membership.")
     if (identical(policy$policy, "authenticated_pseudobulk_v1")) {
       matrix <- Filter(function(x) identical(x$reader_name %||% x$name, policy$matrix_slice_read), operation$inputs)[[1L]]
@@ -1120,7 +1187,8 @@
         query_cells = as.list(attr(request, "space_reads")[[policy$query_space_read]]$cells),
         features = as.list(attr(request, "registry_inputs")[[matrix$name]]$feature_id),
         aggregate = request$params[[policy$aggregate_parameter]], zero_neighbor_policy = policy$zero_neighbor_policy),
-        sparse[[policy$membership_output]])
+        .wb_sparse_membership_observation(sparse[[policy$membership_output]],
+          attr(request, "sparse_axes")[[policy$membership_output]]))
     }
   }
   outputs <- lapply(expected, function(name) {
@@ -1136,6 +1204,7 @@
       storage <- .wb_table_storage(value)
       .wb_operation_pack_assert(!is.null(storage) && !any(storage$types == "legacy"),
         "PRIMITIVE_OUTPUT_INVALID", "Current output tables require supported scalar columns.")
+      .wb_pack_check_output_table(operation$qualified_name, declaration, value)
       semantics <- declaration$table_semantics %||% list(list(table_type = declaration$table_type,
         entity_kind = declaration$entity_kind))
       .wb_operation_pack_assert(any(vapply(semantics, function(pair)
@@ -1177,6 +1246,8 @@
       attr(request, "scientific_dependency_facts") %||% list()),
     resolved_dependencies = attr(request, "resolved_dependencies"),
     reads = reads, completion = "published")
+  if (length(adapter$state$derived_family_axes))
+    ledger$derived_family_axes <- adapter$state$derived_family_axes
   list(outputs = Filter(function(x) x$descriptor$kind != "cell_set_family_admission", outputs),
     registry_requests = Filter(function(x) x$descriptor$kind == "cell_set_family_admission", outputs), ledger = ledger)
 }
@@ -1209,20 +1280,7 @@
     verification_stages <- lapply(checked$retained_payloads, function(value) attr(value, "graph_stage", exact = TRUE))
     verification_stages <- Filter(is.environment, verification_stages)
     if (is.null(.checked)) on.exit(for (stage in verification_stages) .wb_graph_stage_discard(stage), add = TRUE)
-    .wb_operation_pack_assert(isTRUE(checked$ok) && identical(checked$ledger$completion, "complete") &&
-      .wb_pack_call_matches(checked$ledger, run$op_name, run$params, run$operation_pack, run$inputs,
-        if (primitive$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) primitive$cell_id else NULL,
-        if (primitive$kind %in% c("cell_vector_family", "relation_family")) primitive$key else NULL,
-        rectangular_family = .wb_family_rectangular(primitive)) &&
-      (if (primitive$kind == "graph") all(vapply(c("content_identity", "binding_identity", "descriptor_identity"),
-        function(field) identical(checked$retained_payloads[[output]][[field]], primitive[[field]]), logical(1))) else
-      if (primitive$kind == "model_ref") all(vapply(c(
-        "engine", "model_type", "model_space_id", "in_space_id", "model_primary_path",
-        "meta", "model_source_ref", "fitted_cell_ids",
-        "model_tree_manifest", "model_payload_manifest_identity", "model_source_linkage", "model_linkage"),
-        function(field) identical(checked$retained_payloads[[output]][[field]], primitive[[field]]), logical(1))) else
-        identical(checked$retained_payloads[[output]], primitive)),
-      "PRIMITIVE_OUTPUT_INVALID", "Retained table differs from its actual completed invocation output.")
+    .wb_pack_assert_retained_table(checked, run, output, primitive)
     return(invisible(file.path("operation_calls", basename(path))))
   }
   info <- wb_matrix_info(bundle, primitive$matrix_id)
@@ -1249,9 +1307,58 @@
   invisible(relative)
 }
 
+# Report only the output, failed invariant and counts. Keep cell IDs, keys,
+# parameters and scientific values out of the publication error.
+.wb_pack_assert_retained_table <- function(checked, run, output, primitive) {
+  reject <- function(reason) .wb_operation_pack_assert(FALSE, "PRIMITIVE_OUTPUT_INVALID",
+    paste0("Cannot retain ", run$op_name, "$", output, " (", primitive$kind, "). ", reason))
+  if (!isTRUE(checked$ok)) reject(paste0("Invocation validation failed (",
+    checked$code %||% "invalid_invocation", ")."))
+  if (!identical(checked$ledger$completion, "complete")) reject("The invocation is incomplete.")
+  ids <- if (primitive$kind %in% c("cell_vector", "cell_vector_family", "relation_family")) primitive$cell_id
+  keys <- if (primitive$kind %in% c("cell_vector_family", "relation_family")) primitive$key
+  if (!.wb_pack_call_matches(checked$ledger, run$op_name, run$params, run$operation_pack, run$inputs,
+      ids, keys, rectangular_family = .wb_family_rectangular(primitive), output = output)) {
+    # Retry only on failure, without output selection, to distinguish a
+    # changed call record from an axis mismatch.
+    if (!.wb_pack_call_matches(checked$ledger, run$op_name, run$params, run$operation_pack, run$inputs))
+      reject("The run and invocation disagree on operation, parameters, inputs or recorded axes.")
+    n <- length(unique(ids))
+    effective <- run$inputs$effective_n %||% NA_integer_
+    counts <- sprintf("%d distinct output cells and %d effective input cells.", n, effective)
+    axis <- checked$ledger$derived_family_axes[[output]]
+    if (!is.null(axis)) {
+      observed <- .wb_operation_pack_v3_g7_plain("scworkbench.cell_order.v1", unname(as.list(unique(ids))))
+      if (!identical(.wb_operation_pack_canonical_json(axis), .wb_operation_pack_canonical_json(observed)))
+        reject(paste("The family differs from its sealed cell order.", counts))
+      reject(paste("The family key layout or selection differs from the invocation.", counts))
+    }
+    if (isTRUE(n != effective))
+      reject(paste("The output failed selection validation with", counts))
+    reject(paste("Cell membership or order differs from the invocation selection.", counts))
+  }
+  retained <- checked$retained_payloads[[output]]
+  if (is.null(retained)) reject("The completed invocation has no payload for this output.")
+  fields <- switch(primitive$kind,
+    graph = c("content_identity", "binding_identity", "descriptor_identity"),
+    model_ref = c("engine", "model_type", "model_space_id", "in_space_id", "model_primary_path",
+      "meta", "model_source_ref", "fitted_cell_ids", "model_tree_manifest",
+      "model_payload_manifest_identity", "model_source_linkage", "model_linkage"))
+  if (length(fields)) {
+    for (field in fields) if (!identical(retained[[field]], primitive[[field]]))
+      reject(paste0("The ", field, " field differs from the completed invocation."))
+  } else if (!identical(retained, primitive)) {
+    for (field in c("kind", "cell_id", "key", "value", "value_type", "table", "meta"))
+      if (!identical(retained[[field]], primitive[[field]]))
+        reject(paste0("The ", field, " field differs from the completed invocation."))
+    reject("The output payload or its attributes differ from the completed invocation.")
+  }
+  invisible(TRUE)
+}
+
 # Compare actual call facts, without another persisted hash/witness layer.
 .wb_pack_call_matches <- function(ledger, operation, params, source, inputs, cell_ids = NULL, cell_keys = NULL,
-    rectangular_family = FALSE) {
+    rectangular_family = FALSE, output = NULL) {
   same <- function(x, y) identical(.wb_operation_pack_canonical_json(x),
     .wb_operation_pack_canonical_json(y))
   # Canonical run params include engine controls as well as scientific params.
@@ -1270,6 +1377,13 @@
   resolved <- inputs$execution_inputs$resolved
   input_names <- vapply(ledger$inputs, function(x) x$name %||% "", character(1))
   if (!same(ledger$dependencies %||% list(), inputs$registry_dependencies %||% list())) return(FALSE)
+  axes <- ledger$derived_family_axes
+  if (!is.null(axes) || !is.null(inputs$derived_family_axes)) {
+    families <- Filter(function(x) identical(x$kind, "cell_vector_family"), ledger$outputs)
+    if (!is.list(axes) || !length(axes) || is.null(names(axes)) || anyDuplicated(names(axes)) ||
+        !all(names(axes) %in% vapply(families, `[[`, character(1), "name")) ||
+        !same(axes, inputs$derived_family_axes)) return(FALSE)
+  }
   admissions <- lapply(Filter(function(x) identical(x$kind, "cell_set_family_admission"), ledger$outputs),
     function(x) list(output_name = x$name, request_kind = x$kind, family_identity = x$family_identity))
   if (!same(admissions, inputs$operation_pack_registry_requests %||% list())) return(FALSE)
@@ -1311,6 +1425,25 @@
         content_identity = fact$content_identity, producer_occurrence = occurrence))
     if (is.null(fact$content_identity) || !identical(fact$kind, source_kind) ||
         !identical(fact$entity_id, id) || !same(input, expected)) return(FALSE)
+  }
+  # Only the writer's sealed ordered subset can replace the full cell axis.
+  # Check it even when coverage spans several inputs or no IDs were requested.
+  if (!is.null(output) && !is.null(axes[[output]])) {
+    cells <- unique(cell_ids)
+    keys <- unique(cell_keys)
+    if (!length(cells) || !length(keys) || anyNA(keys) || any(!nzchar(keys)) ||
+        !same(axes[[output]], .wb_operation_pack_v3_g7_plain(
+          "scworkbench.cell_order.v1", unname(as.list(cells))))) return(FALSE)
+    # The sealed Cartesian grant requires key-major tuples. Rectangular
+    # storage already shares one intrinsic cell axis across all keys.
+    if (isTRUE(rectangular_family)) {
+      if (!identical(cell_ids, cells) || !identical(cell_keys, keys)) return(FALSE)
+    } else if (length(cell_ids) != length(cells) * as.double(length(keys)) ||
+        !identical(cell_ids, rep(cells, times = length(keys))) ||
+        !identical(cell_keys, rep(keys, each = length(cells)))) return(FALSE)
+    selected <- unlist(inputs$user_inputs$cell_ids, use.names = FALSE)
+    return(isTRUE(length(cells) <= inputs$effective_n) &&
+      (!length(selected) || .wb_operation_pack_v3_g7_ordered_subset(cells, selected)))
   }
   coverage <- inputs$coverage$per_input
   if (!is.null(cell_ids) && length(coverage) == 1L &&
@@ -1418,10 +1551,26 @@
     return(list(committed = TRUE, published = TRUE, value = value, artifact_id = NA_character_,
       snapshot_id = producer$snapshot_id))
   }
-  ids <- unique(rows$artifact_id)
-  if (all(is.na(ids) | !nzchar(ids))) return(list(committed = TRUE, published = FALSE))
+  # A later publication can supply the original unbound output slot. The
+  # producer and digest checks below still cover every historical occurrence.
+  ids <- unique(rows$artifact_id[!is.na(rows$artifact_id) & nzchar(rows$artifact_id)])
+  if (!length(ids)) return(list(committed = TRUE, published = FALSE))
+  if (anyNA(rows$artifact_id)) {
+    resolved <- .wb_save_binding(source, run_id, output)
+    .wb_operation_pack_assert(!is.null(resolved) && identical(resolved$artifact_id, ids),
+      "PRIMITIVE_OUTPUT_INVALID", "Published binding conflicts with its earlier occurrence.")
+  }
   .wb_operation_pack_assert(length(ids) == 1L && !anyNA(ids) && nzchar(ids) &&
     length(unique(rows$primitive_kind)) == 1L && all(rows$primitive_kind %in% c("cell_vector", "cell_vector_family", "feature_table", "obs_table", "relation_family", "path_2d_family", "space_path_family", "model_ref", "graph")), "PRIMITIVE_OUTPUT_INVALID", "Committed table association is ambiguous.")
+  # A single read snapshot binds the loaded SQL rows to the producer and
+  # envelope checked below. End it before the reader is reused by retirement
+  # so a later lookup always sees changes, including those from fault hooks.
+  table_snapshot <- rows$primitive_kind[[1L]] %in% c("obs_table", "feature_table") &&
+    !RSQLite::sqliteIsTransacting(source$con)
+  if (table_snapshot) {
+    DBI::dbBegin(source$con)
+    on.exit(DBI::dbRollback(source$con), add = TRUE, after = FALSE)
+  }
   getter_source <- source
   native_owner <- source$staging_source_bundle
   projected_model <- identical(rows$primitive_kind[[1L]], "model_ref") &&
@@ -1442,20 +1591,30 @@
     if (is.null(value)) value <- wb_art_load(source, ids[[1L]], expected_kind = rows$primitive_kind[[1L]])
   }
   if (value$kind == "space_path_family") .wb_pack_space_path_validate(value, source)
-  owner <- DBI::dbGetQuery(source$con, "SELECT provenance_json,source_op FROM artifacts WHERE artifact_id=?;", params = list(ids[[1L]]))
-  fact <- if (nrow(owner) == 1L) jsonlite::fromJSON(owner$provenance_json[[1L]], simplifyVector = FALSE) else NULL
+  # The producer check reads and validates the same native owner envelope.
+  # Projected models have separate staged and retained owners. Check both.
+  producer <- .wb_certificate_producer(getter_source$con, "artifact", ids[[1L]], publication = TRUE)
+  if (projected_model) {
+    owner <- DBI::dbGetQuery(source$con, "SELECT provenance_json,source_op FROM artifacts WHERE artifact_id=?;", params = list(ids[[1L]]))
+    fact <- if (nrow(owner) == 1L) jsonlite::fromJSON(owner$provenance_json[[1L]], simplifyVector = FALSE) else NULL
+    source_op <- owner$source_op[[1L]]
+  } else {
+    fact <- producer$owner
+    source_op <- producer$source_op
+  }
   operations <- unique(DBI::dbGetQuery(source$con, "SELECT op_name FROM prov_runs WHERE run_id=?;", params = list(run_id))$op_name)
   .wb_operation_pack_assert(identical(fact$run_id, run_id) && identical(fact$output_name, output) &&
-    length(operations) == 1L && identical(fact$op_name, operations[[1L]]) && identical(owner$source_op[[1L]], operations[[1L]]),
+    length(operations) == 1L && identical(fact$op_name, operations[[1L]]) && identical(source_op, operations[[1L]]),
     "PRIMITIVE_OUTPUT_INVALID", "Published artifact differs from its exact native producer/output slot.")
-  producer <- .wb_certificate_producer(getter_source$con, "artifact", ids[[1L]])
-  # Table getters still validate and load the retained payload above. Hash the
-  # canonical stored rows through the same owner used by certificates, avoiding
-  # a second JSON reconstruction of the entire validated table on every open.
-  identity <- if (value$kind %in% c("feature_table", "obs_table")) list(
-    content_sha256 = .wb_prov_stored_table_content_sha256(getter_source$con, ids[[1L]]),
-    content_identity_scheme = .wb_table_stored_identity_scheme(getter_source$con, ids[[1L]])
-  ) else .wb_prov_payload_identity(getter_source, value)
+  # wb_art_load() verifies the ordered native digest against table_sql_sha256
+  # and all producer evidence while decoding the rows. Reuse that exact digest
+  # only within this snapshot. Older table encodings need their own hash pass.
+  identity <- if (value$kind %in% c("feature_table", "obs_table")) {
+    native <- table_snapshot && identical(value$table_storage$format, .wb_sql_table_format)
+    list(content_sha256 = if (native) fact$table_sql_sha256 else
+        .wb_prov_stored_table_content_sha256(getter_source$con, ids[[1L]]),
+      content_identity_scheme = .wb_table_stored_identity_scheme(getter_source$con, ids[[1L]]))
+  } else .wb_prov_payload_identity(getter_source, value)
   .wb_operation_pack_assert(identical(producer$run_id, run_id) &&
     identical(producer$output$output_name, output) &&
     all(rows$content_sha256 == identity$content_sha256) &&
@@ -1559,7 +1718,8 @@
         inputs, records, params, unname(output_records))
       output_records[[output$name]]$descriptor$contained_model_write_grant <- grant
     } else if (!is.null(output$matrix_trained_contained_model_closure_policy)) {
-      source <- inputs[[output$matrix_trained_contained_model_closure_policy$source_matrix_input]]
+      policy <- output$matrix_trained_contained_model_closure_policy
+      source <- inputs[[policy$source_model_input %||% policy$source_matrix_input]]
       grant <- .wb_operation_pack_v3_matrix_model_grant(bundle, output, operation,
         inputs, records, params, list(), output_records,
         request$execution_capability$source_state_identity,
@@ -1879,6 +2039,9 @@
     name <- output$name
     policy <- .wb_operation_pack_v3_g7_sealed_cardinality(output_map[[name]], axis)
     .wb_operation_pack_v3_g7_observe_cardinality(writes[[name]]$value, policy)
+    if (identical(policy$kind, "cell_vector_family") &&
+        identical(axis$derivation$derivation_mode, "ordered_unique_subset_v1"))
+      state$derived_family_axes[[name]] <- axis$seal$final_cell_order_identity
   }
   reads <- list()
   check <- function(name, count, expected) {

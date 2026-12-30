@@ -1243,6 +1243,15 @@
     "scworkbench.operation_pack.matrix_model_source_linkage.v2")
   if (non_embedding) required <- c(setdiff(required,
     c("paired_fitted_space_id", "latent_dimension_count")), "model_id", "fitted_cell_ids")
+  if (non_embedding && !is.null(value$parent_model)) {
+    origin <- value$parent_model
+    if (!is.list(origin) || !setequal(names(origin), c("input_name","model_id","linkage_sha256","payload_sha256","transform")) ||
+        anyDuplicated(names(origin)) || !all(vapply(origin, function(v)
+          is.character(v) && length(v)==1L && !is.na(v) && nzchar(v), logical(1))) ||
+        !all(grepl("^[0-9a-f]{64}$", c(origin$linkage_sha256, origin$payload_sha256))))
+      .wb_operation_pack_v3_error(code, "Invalid parent model identity.", phase)
+    required <- c(required,"parent_model")
+  }
   cells <- if (non_embedding) as.character(unlist(value$fitted_cell_ids, use.names = FALSE)) else NULL
   valid_role <- if (non_embedding) {
     is.list(value$fitted_cell_ids) && all(vapply(value$fitted_cell_ids,
@@ -1342,10 +1351,20 @@
     output_records, transition_state, current_axes = NULL) {
   policy <- output$matrix_trained_contained_model_closure_policy
   if (is.null(policy)) return(NULL)
-  source_name <- as.character(policy$source_matrix_input)[1]
+  derived <- !is.null(policy$source_model_input)
+  source_name <- as.character(policy$source_model_input %||% policy$source_matrix_input)[1]
   source <- inputs[[source_name]]
   source_record <- input_records[[source_name]]
-  if (!is.null(current_axes)) {
+  if (derived) {
+    # Never re-admit the expression matrix as an input of the transform.
+    # The mandatory self-linked read independently verifies the parent tree,
+    # its fitted axes and the source matrix before the runner is invoked.
+    parent <- source$model_source_linkage
+    .wb_operation_pack_v3_assert_matrix_model_linkage(parent)
+    if (!identical(parent$schema, "scworkbench.operation_pack.matrix_model_source_linkage.v2"))
+      .wb_operation_pack_v3_error("PYBENCH_CAPABILITY_MISMATCH",
+        "Derived fits require a non-embedding matrix model.", "resolution")
+  } else if (!is.null(current_axes)) {
     cells <- as.character(current_axes$cells); features <- as.character(current_axes$features)
     axis_grant <- list()
     attr(axis_grant, "operation_pack_v3_cells") <- cells
@@ -1361,8 +1380,8 @@
     cells <- attr(axis_grant, "operation_pack_v3_cells")
     features <- attr(axis_grant, "operation_pack_v3_features")
   }
-  if (!length(cells) || !length(features) ||
-      !identical(features, as.character(source$feature_id)))
+  if (!derived && (!length(cells) || !length(features) ||
+      !identical(features, as.character(source$feature_id))))
     .wb_operation_pack_v3_error("PYBENCH_CAPABILITY_MISMATCH",
       "Matrix-trained model requires the complete authenticated feature axis.",
       "resolution")
@@ -1376,7 +1395,21 @@
     .wb_operation_pack_v3_error("PYBENCH_CAPABILITY_MISMATCH",
       "Matrix-trained latent dimension is outside its bound.", "resolution")
   paired <- if (non_embedding) NULL else output_records[[as.character(policy$paired_space_output)[1]]]
-  linkage <- .wb_operation_pack_v3_matrix_model_linkage(bundle, policy,
+  if (derived) {
+    if (identical(parent$model_id, model_id))
+      .wb_operation_pack_v3_error("PYBENCH_CAPABILITY_MISMATCH", "Choose a new model ID for the derived fit.", "resolution")
+    linkage <- parent
+    linkage$parent_model <- list(input_name = source_name, model_id = parent$model_id,
+      linkage_sha256 = parent$linkage_identity$sha256,
+      payload_sha256 = source$model_payload_manifest_identity$sha256, transform = operation$qualified_name)
+    linkage$model_id <- model_id
+    linkage$engine <- policy$engine
+    linkage$model_type <- policy$model_type
+    linkage$transition_source_state_identity <- transition_state
+    linkage$linkage_identity <- NULL
+    linkage$linkage_identity <- .wb_operation_pack_v2_identity_scoped(
+      linkage$schema, "linkage excluding linkage_identity", linkage)
+  } else linkage <- .wb_operation_pack_v3_matrix_model_linkage(bundle, policy,
     source, source_record, axis_grant, latent_count, transition_state,
     if (non_embedding) NULL else as.character(paired$allocated_id)[1], model_id)
   sibling_names <- as.character(unlist(policy$required_sibling_terminals,
@@ -1410,7 +1443,7 @@
     output = model_name, engine = linkage$engine, model_type = linkage$model_type,
     primary_path = as.character(policy$primary_path)[1],
     relative_root = paste0("outputs/", model_name, "/model_tree"),
-    source_matrix = list(input_name = source_name,
+    source_matrix = if (!derived) list(input_name = source_name,
       input_descriptor_identity = linkage$source_matrix_descriptor_identity,
       content_identity = source_record$content_identity,
       cell_order_identity = linkage$fitted_cell_order_identity,

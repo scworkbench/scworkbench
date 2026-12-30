@@ -17,6 +17,18 @@
 }
 
 test_graph_object_source_batch_identity_admission_restoration_contract <- function() {
+  # Compare every numeric token byte-for-byte to the independent scalar encoder.
+  batch <- scworkbench:::.wb_graph_source_f64_batch
+  scalar <- function(x) vapply(scworkbench:::.wb_graph_source_f64_tokens(x),
+    function(v) if (is.null(v)) NA_character_ else v, character(1))
+  extreme <- c(NA_real_, -0, 0, pi, -.Machine$double.xmax, .Machine$double.xmax,
+               .Machine$double.xmin, .Machine$double.xmin * .Machine$double.eps)
+  for (x in list(numeric(), rep(NA_real_, 512L), 1:512, c(NA_integer_, -1L),
+                 rep(extreme, length.out = 511L), sin(1:512), c(a = 0, b = -0)))
+    stopifnot(identical(batch(x), scalar(x)))
+  for (x in list(c(0, NaN), c(NA_real_, Inf), -Inf, "0"))
+    stopifnot(identical(tryCatch(batch(x), error = conditionMessage),
+                        tryCatch(scalar(x), error = conditionMessage)))
   path <- tempfile("object_closure_batch_", fileext = ".sqlite")
   con <- DBI::dbConnect(RSQLite::SQLite(), path)
   on.exit({DBI::dbDisconnect(con);unlink(path)},add=TRUE)
@@ -67,6 +79,30 @@ test_graph_object_source_batch_identity_admission_restoration_contract <- functi
       }
     }
   }
+  # A publication may observe equal row counts, header and IDs after a write.
+  # A late change to a value must still invalidate the previously observed bytes.
+  con@ref$wb_publication_objects <- new.env(parent = emptyenv())
+  hits <- 0L
+  hook <- options(scworkbench.graph_storage_test_hook = function(event, state) {
+    if (event == "source_object_closure_reuse") hits <<- hits + 1L
+  })
+  for (kind in c("cell_vector", "cell_vector_family")) {
+    prior <- run(observed, kind)
+    stopifnot(identical(run(observed, kind), prior))
+    restore <- scworkbench:::.wb_graph_aggregate_connection_budget(list(con), policy)
+    DBI::dbBegin(con)
+    sql <- if (kind == "cell_vector")
+      "UPDATE artifact_labels SET value_num = 3.5 WHERE payload_ordinal = 5000;" else
+      "UPDATE artifact_pseudotime SET pseudotime = 3.5 WHERE payload_ordinal = 5000;"
+    DBI::dbExecute(con, sql)
+    changed <- observed(con, kind, policy)
+    stopifnot(!identical(changed, prior), identical(changed, run(original, kind)))
+    DBI::dbRollback(con)
+    restore()
+  }
+  stopifnot(hits == 2L)
+  con@ref$wb_publication_objects <- NULL
+  options(hook)
   # SQL NULL labels are missing scalar values; required identity strings stay strict.
   DBI::dbExecute(con,"UPDATE artifact_labels SET label=NULL WHERE payload_ordinal=0;")
   stopifnot(identical(run(original,"cell_vector"),run(observed,"cell_vector")))

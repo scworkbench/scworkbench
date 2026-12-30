@@ -201,8 +201,22 @@
   # Never retain an invalid verdict or leave a prior success after a fresh
   # structural rejection. Graph-policy calls retain all original FK reads.
   con@ref$wb_schema_structure_observation <- NULL
+  # Fetch the same PRAGMA rows in one call on the ordinary main-schema path.
+  # Keep the original per-table reads for TEMP shadows, graph budgets,
+  # malformed structures and explicitly requested independent verification.
+  batch <- NULL
+  if (reusable && !isTRUE(verify_structure) && all(structure_key$type == "table") &&
+      identical(structure_key$name, relevant)) {
+    fk <- DBI::dbGetQuery(con, paste0(
+      "SELECT s.name AS child, fk.* FROM main.sqlite_schema AS s ",
+      "CROSS JOIN pragma_foreign_key_list(s.name, 'main') AS fk ",
+      "WHERE s.type='table' AND s.name IN (SELECT value FROM json_each(?));"
+    ), params = list(names_json))
+    batch <- list(rows = split(fk, fk$child), sql = stats::setNames(actual$sql, actual$name),
+                  specs = .wb_schema_foreign_key_contract())
+  }
   invalid_constraints <- lapply(names(definitions), function(table) {
-    .wb_schema_table_foreign_key_status(con, table)
+    .wb_schema_table_foreign_key_status(con, table, batch)
   })
   names(invalid_constraints) <- names(definitions)
   invalid_constraints <- invalid_constraints[!vapply(invalid_constraints, `[[`, logical(1), "ok")]
@@ -471,7 +485,11 @@
   actual <- DBI::dbGetQuery(con, paste0(
     "PRAGMA foreign_key_list(", DBI::dbQuoteIdentifier(con, table), ");"
   ))
-  if (!nrow(actual)) return(character())
+  .wb_schema_fk_rows_signatures(actual)
+}
+
+.wb_schema_fk_rows_signatures <- function(actual) {
+  if (is.null(actual) || !nrow(actual)) return(character())
   groups <- split(actual, actual$id)
   unname(sort(vapply(groups, function(rows) {
     rows <- rows[order(as.integer(rows$seq)), , drop = FALSE]
@@ -483,15 +501,16 @@
   }, character(1))))
 }
 
-.wb_schema_table_foreign_key_status <- function(con, table) {
-  expected_specs <- .wb_schema_foreign_key_contract()[[table]]
-  if (is.null(expected_specs) || !.wb_table_exists(con, table)) {
+.wb_schema_table_foreign_key_status <- function(con, table, batch = NULL) {
+  expected_specs <- if (is.null(batch)) .wb_schema_foreign_key_contract()[[table]] else batch$specs[[table]]
+  if (is.null(expected_specs) || (is.null(batch) && !.wb_table_exists(con, table))) {
     return(list(ok = FALSE, message = "required table is absent"))
   }
   expected <- unname(sort(vapply(expected_specs, .wb_schema_fk_signature, character(1))))
-  actual <- .wb_schema_actual_foreign_key_signatures(con, table)
+  actual <- if (is.null(batch)) .wb_schema_actual_foreign_key_signatures(con, table) else
+    .wb_schema_fk_rows_signatures(batch$rows[[table]])
   signature_ok <- identical(actual, expected)
-  schema <- DBI::dbGetQuery(
+  schema <- if (!is.null(batch)) batch$sql[[table]] else DBI::dbGetQuery(
     con, "SELECT sql FROM sqlite_schema WHERE type='table' AND name=?;", params = list(table)
   )$sql
   deferred_count <- if (length(schema) && !is.na(schema[[1L]])) {
@@ -544,6 +563,7 @@
     list("matrix_fragments", "cell_ids_json", "cells(cell_id)", "MATRIX_FRAGMENT_CELL_COVERAGE_GAP / payload identity checks"),
     list("matrix_fragment_features", "feature_id", "features(matrix_id, feature_id) via matrix_fragments.matrix_id", "MATRIX_FRAGMENT_FEATURE_REGISTRY_MISMATCH"),
     list("motif_match_membership", "feature_id", "features(matrix_id, feature_id) via motif_match_sets.matrix_id", "MOTIF_MATCH_DANGLING_MATRIX_FEATURE"),
+    list("prov_runs", "original_snapshot_id", "prov_runs(snapshot_id, run_id)", "PROVENANCE_ORIGINAL_RUN_MISMATCH"),
     list("prov_heads", "head_run_ids_json", "prov_runs(snapshot_id, run_id)", "PROVENANCE_DANGLING_HEAD_RUN"),
     list("prov_materializations", "run_id", "prov_runs(run_id), snapshot-independent legacy key", "MATERIALIZATION_DANGLING_RUN"),
     list("prov_registry_mutations", "run_id", "prov_runs(run_id), snapshot-independent materialization key", "registry/provenance deep validation"),
@@ -664,6 +684,60 @@
   invisible(TRUE)
 }
 
+# In v9 some promoted tables stored the producer but omitted its output slot.
+# Only fill an absent key, with independent agreement from the committed
+# occurrence and binding. Never infer from an operation or display name.
+.wb_schema_restore_v9_table_outputs <- function(con) {
+  tables <- DBI::dbGetQuery(con, "
+    SELECT a.artifact_id, a.provenance_json
+    FROM artifacts a
+    WHERE a.type IN ('obs_table','feature_table')
+      AND EXISTS (SELECT 1 FROM prov_run_outputs o
+                  WHERE o.artifact_id=a.artifact_id AND o.materialization_class='public_artifact')
+      AND NOT EXISTS (SELECT 1 FROM json_each(a.provenance_json) WHERE key='output_name');")
+  for (i in seq_len(nrow(tables))) {
+    id <- tables$artifact_id[[i]]
+    raw <- tables$provenance_json[[i]]
+    proof <- DBI::dbGetQuery(con, "
+      SELECT o.output_name
+      FROM artifacts a
+      JOIN prov_run_outputs o ON o.artifact_id=a.artifact_id
+      JOIN prov_runs r ON r.snapshot_id=o.snapshot_id AND r.run_id=o.run_id
+      JOIN prov_heads h ON h.snapshot_id=o.snapshot_id
+      JOIN prov_commits c ON c.commit_id=h.commit_id
+      JOIN prov_run_entity_bindings b ON b.snapshot_id=o.snapshot_id
+        AND b.run_id=o.run_id AND b.binding_name=o.output_name AND b.commit_id=c.commit_id
+      WHERE a.artifact_id=? AND a.provenance_snapshot_id=o.snapshot_id
+        AND a.lineage_status='complete' AND c.state='complete'
+        AND o.primitive_kind=a.type AND a.source_op=r.op_name
+        AND trim(o.output_name)<>'' AND trim(r.op_name)<>'' AND trim(r.run_id)<>''
+        AND b.direction='output' AND b.relationship_type='PRODUCES'
+        AND b.entity_kind='artifact' AND b.entity_id=a.artifact_id
+        AND b.content_hash=o.content_sha256 AND length(o.content_sha256)=64
+        AND b.content_identity_scheme=o.content_identity_scheme AND trim(o.content_identity_scheme)<>''
+        AND json_type(a.provenance_json)='object'
+        AND json_type(a.provenance_json,'$.op_name')='text'
+        AND json_type(a.provenance_json,'$.run_id')='text'
+        AND json_extract(a.provenance_json,'$.op_name')=r.op_name
+        AND json_extract(a.provenance_json,'$.run_id')=r.run_id
+        AND NOT EXISTS (SELECT 1 FROM json_each(a.provenance_json) GROUP BY key HAVING count(*)>1)
+        AND 1=(SELECT count(*) FROM prov_run_outputs WHERE artifact_id=a.artifact_id)
+        AND 1=(SELECT count(*) FROM prov_run_entity_bindings
+               WHERE entity_kind='artifact' AND entity_id=a.artifact_id AND relationship_type='PRODUCES')
+        AND 1=(SELECT count(*) FROM prov_run_entity_bindings
+               WHERE snapshot_id=o.snapshot_id AND run_id=o.run_id
+                 AND direction='output' AND binding_name=o.output_name);", params = list(id))
+    .wb_assert(nrow(proof) == 1L,
+      paste0("Cannot establish a unique committed v9 table output for ", id, "."))
+    # Preserve the original JSON values, including numeric precision.
+    updated <- paste0(sub("}[[:space:]]*$", "", raw), ',"output_name":',
+      jsonlite::toJSON(proof$output_name[[1L]], auto_unbox = TRUE), "}")
+    DBI::dbExecute(con, "UPDATE artifacts SET provenance_json=? WHERE artifact_id=?;",
+      params = list(updated, id))
+  }
+  invisible(TRUE)
+}
+
 .wb_schema_backup_database <- function(con, bundle_dir, from_version, to_version) {
   root <- file.path(
     dirname(bundle_dir), paste0(".", basename(bundle_dir), ".schema-backups")
@@ -700,6 +774,7 @@
   on.exit(if (!committed && DBI::dbIsValid(con) && RSQLite::sqliteIsTransacting(con)) try(DBI::dbRollback(con), silent = TRUE), add = TRUE)
   tryCatch({
     .wb_schema_create_ledger(con)
+    if (identical(initial$observed, 9L)) .wb_schema_restore_v9_table_outputs(con)
     for (migration in pending) {
       .wb_schema_migration_hook("before", migration$version, migration$id, con)
       migration$apply(con, bundle_dir = bundle_dir)

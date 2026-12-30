@@ -600,7 +600,8 @@ wb_operation_pack_register <- function(manifest, operations, plot_notes = NULL) 
   path <- normalizePath(.wb_operation_pack_scalar(manifest, "manifest"), winslash = "/", mustWork = TRUE)
   .wb_operation_pack_assert(identical(path, context$manifest_path), "OPERATION_PACK_MANIFEST_IDENTITY_MISMATCH",
     "Entry point attempted to register a manifest other than the installed manifest.")
-  validated <- .wb_pack_normalize(.wb_operation_pack_v3_read_manifest(path), context$package, context$package_description)
+  validated <- .wb_pack_declaration(path, context$package, context$package_description,
+                                     context$declaration)$manifest
   registration <- .wb_pack_registration(validated, operations, context)
   .wb_operation_pack_assert(is.null(context$result), "OPERATION_PACK_ENTRY_POINT_INVALID",
     "Operation-pack entry point called wb_operation_pack_register() more than once.")

@@ -506,6 +506,9 @@
     .wb_graph_require(!any(file.exists(paste0(stage$path, c("-wal", "-shm", "-journal")))),
       "GRAPH_SOURCE_AUTHORITY_INVALID", "Source graph could not be quiesced.")
     stage$con <- .wb_sqlite_connect_immutable(stage$path, bigint = "character", cache_size = -cache)
+    # The replacement pointer is newer than the original cleanup handler.
+    # Register after it so the idempotent discard runs before SQLite finalizes.
+    reg.finalizer(stage, .wb_graph_stage_discard, onexit = TRUE)
     attr(stage$con, "wb_graph_owned_stage") <- TRUE
     .wb_graph_configure(stage$con, stage$budgets, cache)
     stage$con@ref$wb_graph_policy <- policy; stage$con@ref$wb_graph_cache_kib <- cache

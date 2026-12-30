@@ -109,3 +109,20 @@ test_nonembedding_matrix_model_declaration_contract <- function() {
   }
   TRUE
 }
+
+test_matrix_model_derivation_source_contract <- function() {
+  root <- normalizePath(Sys.getenv("SCWORKBENCH_SOURCE_ROOT", unset = "."))
+  manifest <- jsonlite::read_json(file.path(root, "tests/fixtures/current-matrix-model/inst/scworkbench/operation-pack.json"))
+  index <- which(vapply(manifest$operations, function(x) x$name == "fit_reference", logical(1)))
+  for (fault in c("two_sources", "no_source", "matrix_as_parent", "unknown_parent")) {
+    bad <- manifest
+    output <- bad$operations[[index]]$outputs[[1]]
+    policy <- output$matrix_trained_contained_model_closure_policy
+    if (fault != "no_source") policy$source_model_input <- policy$source_matrix_input
+    if (fault == "unknown_parent") policy$source_model_input <- "unknown"
+    if (fault != "two_sources") policy$source_matrix_input <- NULL
+    bad$operations[[index]]$outputs[[1]]$matrix_trained_contained_model_closure_policy <- policy
+    stopifnot(inherits(tryCatch(.wb_pack_normalize(bad), error=identity), "error"))
+  }
+  TRUE
+}

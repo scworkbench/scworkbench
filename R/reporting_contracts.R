@@ -311,7 +311,7 @@ wb_art_sibling <- function(bundle, artifact_id, output_name) {
 #'
 #' @param bundle Open scworkbench bundle.
 #' @param snapshot_id Optional snapshot id. If `NULL`, all snapshots are used.
-#' @return Data frame with one row per persisted run per snapshot.
+#' @return Data frame with one row per persisted run. An explicit snapshot filter shows only its local publication occurrences.
 #' @export
 wb_run_history <- function(bundle, snapshot_id = NULL) {
   .wb_assert(inherits(bundle, "scworkbench_bundle"), "bundle must be scworkbench_bundle")
@@ -334,6 +334,11 @@ wb_run_history <- function(bundle, snapshot_id = NULL) {
     where <- " WHERE snapshot_id = ?"
     params <- list(as.character(snapshot_id)[1])
   }
+  # Only explicitly linked publication occurrences belong to one run.
+  # Unrelated historical duplicate IDs remain distinguishable.
+  roots <- .wb_publication_roots(con)
+  linked <- unique(roots$run_id[!is.na(roots$original_snapshot_id)])
+  if (is.null(snapshot_id) && length(linked)) where <- " WHERE original_snapshot_id IS NULL"
   run_query <- paste0(
     "SELECT snapshot_id, run_id, op_name, created_at, notes, params_json, inputs_json, ",
     if (.wb_db_has_column(con, "prov_runs", "symbolic_inputs_json")) "symbolic_inputs_json" else "NULL AS symbolic_inputs_json",
@@ -373,6 +378,11 @@ wb_run_history <- function(bundle, snapshot_id = NULL) {
        WHERE snapshot_id = ? AND parent_run_id = ?;",
       params = list(sid, rid)
     )$n[[1]] %||% 0L
+    if (is.null(snapshot_id) && rid %in% linked) {
+      current <- wb_prov_run_details(bundle, rid)
+      outs <- current$outputs
+      children <- length(current$children)
+    }
     art_ids <- unique(as.character(outs$artifact_id %||% character(0)))
     art_ids <- art_ids[!is.na(art_ids) & nzchar(art_ids)]
     statuses <- character(0)

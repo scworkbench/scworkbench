@@ -41,6 +41,8 @@
   )
 }
 
+# Every column is already an explicitly coerced scalar. Assemble the one-row
+# frame directly instead of dispatching as.data.frame once per field.
 .wb_prov_bundle_node <- function(id,
                                  node_type,
                                  label = NA_character_,
@@ -59,7 +61,7 @@
                                  entity_id = NA_character_, output_name = NA_character_,
                                  content_sha256 = NA_character_, content_identity_scheme = NA_character_) {
   snapshot_id <- as.character(snapshot_id %||% NA_character_)[1]
-  data.frame(
+  structure(list(
     id = as.character(id)[1],
     node_type = as.character(node_type)[1],
     label = as.character(label %||% NA_character_)[1],
@@ -79,9 +81,8 @@
     entity_id = as.character(entity_id)[1],
     output_name = as.character(output_name)[1],
     content_sha256 = as.character(content_sha256)[1],
-    content_identity_scheme = as.character(content_identity_scheme)[1],
-    stringsAsFactors = FALSE
-  )
+    content_identity_scheme = as.character(content_identity_scheme)[1]
+  ), class = "data.frame", row.names = 1L)
 }
 
 .wb_prov_bundle_edge <- function(from,
@@ -93,7 +94,7 @@
                                  artifact_id = NA_character_,
                                  binding = NA_character_) {
   snapshot_id <- as.character(snapshot_id %||% NA_character_)[1]
-  data.frame(
+  structure(list(
     from = as.character(from)[1],
     to = as.character(to)[1],
     edge_type = as.character(edge_type)[1],
@@ -102,9 +103,8 @@
     run_id = as.character(run_id %||% NA_character_)[1],
     snapshot_id = snapshot_id,
     snapshot_ids = .wb_prov_snapshot_ids_json(snapshot_id),
-    artifact_id = as.character(artifact_id %||% NA_character_)[1],
-    stringsAsFactors = FALSE
-  )
+    artifact_id = as.character(artifact_id %||% NA_character_)[1]
+  ), class = "data.frame", row.names = 1L)
 }
 
 .wb_prov_snapshot_ids <- function(snapshot_id = NULL, snapshot_ids = NULL) {
@@ -119,6 +119,13 @@
 }
 
 .wb_prov_snapshot_ids_json <- function(snapshot_ids) {
+  # Most graph rows reference zero or one machine-generated snapshot.
+  # Preserve jsonlite escaping for identifiers outside this literal alphabet.
+  if (is.character(snapshot_ids) && length(snapshot_ids) == 1L) {
+    if (is.na(snapshot_ids) || !nzchar(snapshot_ids)) return("[]")
+    if (grepl("^[A-Za-z0-9._:-]+$", snapshot_ids))
+      return(paste0('["', snapshot_ids, '"]'))
+  }
   ids <- .wb_prov_snapshot_ids(snapshot_id = snapshot_ids)
   as.character(jsonlite::toJSON(ids, auto_unbox = FALSE, null = "null"))
 }
@@ -282,6 +289,16 @@
     ))
   }
   refs
+}
+
+.wb_prov_staged_slots <- function(inputs, parent, output) {
+  slots <- names(inputs)
+  if (is.null(slots)) return(character())
+  matched <- vapply(inputs, function(ref) {
+    is.list(ref) && identical(ref[["ref_type"]], "run") &&
+      identical(ref[["run_id"]], parent) && identical(ref[["output"]], output)
+  }, logical(1))
+  slots[matched & !is.na(slots) & nzchar(slots)]
 }
 
 .wb_prov_run_artifact_refs <- function(row) {
@@ -846,40 +863,29 @@ wb_prov_bundle_dag <- function(bundle,
         binding = as.character(run_edges_src$edge_type[i])
       )
     }
-
-    # A promoted artifact is the durable representation of a referenced parent
-    # output. Relay an explicit input_run_ref through that artifact when the
-    # output/artifact mapping is persisted in prov_run_outputs. This is a
-    # typed join over run id and output name, not payload inspection.
-    run_ref_edges <- run_edges_src[
-      as.character(run_edges_src$edge_type) == "input_run_ref" &
-        nzchar(as.character(run_edges_src$edge_label %||% "")),
-      , drop = FALSE
-    ]
-    if (nrow(run_ref_edges) && nrow(outputs)) for (i in seq_len(nrow(run_ref_edges))) {
-      parent <- as.character(run_ref_edges$parent_run_id[i])
-      child <- as.character(run_ref_edges$child_run_id[i])
-      sid <- as.character(run_ref_edges$snapshot_id[i])
-      output_name <- as.character(run_ref_edges$edge_label[i])
-      matched <- outputs[
-        as.character(outputs$snapshot_id) == sid &
-          as.character(outputs$run_id) == parent &
-          as.character(outputs$output_name) == output_name &
-          !is.na(outputs$artifact_id) & nzchar(as.character(outputs$artifact_id)),
-        , drop = FALSE
-      ]
-      if (!nrow(matched)) next
-      for (j in seq_len(nrow(matched))) {
-        aid <- as.character(matched$artifact_id[j])
-        ei <- ei + 1L
-        edges[[ei]] <- .wb_prov_bundle_edge(
-          from = paste0("artifact:", aid), to = paste0("run:", child),
-          edge_type = "CONSUMES", label = output_name, run_id = child,
-          snapshot_id = sid, artifact_id = aid
-        )
-      }
-    }
   }
+
+  # Relay each staged reference through its exact producer binding. These
+  # outputs were filtered above, so historical views cannot acquire a sibling
+  # published later. The whole investigation can bridge separate saves.
+  sources <- artifact_outputs[, c("run_id", "output_name", "artifact_id")]
+  sources$entity_kind <- rep("artifact", nrow(sources))
+  if (.wb_table_exists(con, "prov_run_entity_bindings")) {
+    native <- DBI::dbGetQuery(con, paste0(
+      "SELECT snapshot_id,run_id,binding_name AS output_name,entity_id AS artifact_id,entity_kind ",
+      "FROM prov_run_entity_bindings WHERE direction='output' AND entity_kind IN ('space','matrix');"))
+    if (has_sid_filter) native <- native[native$snapshot_id %in% sid_filter, , drop = FALSE]
+    sources <- rbind(sources, native[, names(sources), drop = FALSE])
+  }
+  .wb_prov_assert_record_consistency(sources, c("run_id", "output_name"),
+    c("entity_kind", "artifact_id"), "PROVENANCE_EDGE_CONFLICT")
+  relays <- merge(
+    run_edges_src[which(run_edges_src$edge_type == "input_run_ref"),
+                  c("snapshot_id", "parent_run_id", "child_run_id", "edge_label")],
+    unique(sources),
+    by.x = c("parent_run_id", "edge_label"),
+    by.y = c("run_id", "output_name"), sort = FALSE
+  )
 
   if (nrow(runs)) {
     for (i in seq_len(nrow(runs))) {
@@ -929,11 +935,28 @@ wb_prov_bundle_dag <- function(bundle,
     }
   }
 
-  # A retained invocation input may be reused from another snapshot. Its
-  # existing sealed input reference is the dependency; do not fabricate a
-  # producer-output row or violate same-snapshot prov_run_edges constraints.
   if (nrow(runs)) for (i in seq_len(nrow(runs))) {
     recorded <- .wb_prov_json_read(runs$inputs_json[[i]])
+    sid <- runs$snapshot_id[[i]]
+    child <- runs$run_id[[i]]
+    for (j in which(relays$snapshot_id == sid & relays$child_run_id == child)) {
+      aid <- relays$artifact_id[[j]]
+      kind <- relays$entity_kind[[j]]
+      output <- relays$edge_label[[j]]
+      if (is.na(output) || !nzchar(output)) next
+      # Preserve the original output edge. One producer can occupy several
+      # named slots. Only direct, recorded references identify those slots.
+      slots <- .wb_prov_staged_slots(recorded$user_inputs, relays$parent_run_id[[j]], output)
+      labels <- c(output, if (length(slots)) paste0("inputs$provenance_refs$", slots))
+      for (label in labels) {
+        ei <- ei + 1L
+        edges[[ei]] <- .wb_prov_bundle_edge(
+          from = paste0(kind, ":", aid), to = paste0("run:", child),
+          edge_type = "CONSUMES", label = label, run_id = child,
+          snapshot_id = sid, artifact_id = if (kind == "artifact") aid else NA_character_
+        )
+      }
+    }
     for (selection in recorded$selection_bindings) {
       to <- paste0("run:",runs$run_id[[i]])
       for (part in selection$lineage) {
@@ -953,6 +976,10 @@ wb_prov_bundle_dag <- function(bundle,
         to <- id
       }
     }
+
+    # A retained invocation input may be reused from another snapshot. Its
+    # existing sealed input reference is the dependency; do not fabricate a
+    # producer-output row or violate same-snapshot prov_run_edges constraints.
     refs <- .wb_dag_collect_refs(recorded)
     refs <- refs[refs$ref_type == "native_intake",,drop=FALSE]
     if (!nrow(refs)) next

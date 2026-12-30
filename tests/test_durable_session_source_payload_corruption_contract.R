@@ -73,6 +73,7 @@ test_durable_session_source_payload_corruption_contract <- function() {
   failed_resume <- try(wb_session_resume(b, crash_case$session$durable$workspace), silent = TRUE)
   failed_retry <- try(wb_session_promote_current(b, crash_case$session, outputs = "vector"), silent = TRUE)
   stopifnot(inherits(crashed, "try-error"), artifacts_after == artifacts_before + 1L,
+            dir.exists(crash_case$session$staging_dir),
             inherits(failed_resume, "try-error"), inherits(failed_retry, "try-error"),
             grepl("DURABLE_SESSION_SOURCE_CHANGED", as.character(failed_resume), fixed = TRUE),
             grepl("DURABLE_SESSION_SOURCE_CHANGED", as.character(failed_retry), fixed = TRUE),

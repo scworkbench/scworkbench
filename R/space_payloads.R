@@ -329,6 +329,39 @@
   invisible(row)
 }
 
+# rhdf5's general index path builds a growing union of hyperslabs. On
+# fragmented cell selections that can cost more than reading the data.
+# Bound each union independently and read only the requested coordinates.
+# Inputs are already sorted and unique. The caller restores both axes.
+.wb_space_coordinate_block <- function(path, rows, dims) {
+  if (length(rows) < 512L || any(diff(dims) != 1L))
+    return(rhdf5::h5read(path, "coordinates", index = list(rows, dims)))
+  gaps <- diff(rows)
+  if (sum(gaps > 1L) < 128L || all(gaps == gaps[[1L]]))
+    return(rhdf5::h5read(path, "coordinates", index = list(rows, dims)))
+
+  file <- rhdf5::H5Fopen(path, flags = "H5F_ACC_RDONLY")
+  on.exit(rhdf5::H5Fclose(file))
+  dataset <- rhdf5::H5Dopen(file, "coordinates")
+  on.exit(rhdf5::H5Dclose(dataset), add = TRUE, after = FALSE)
+  space <- rhdf5::H5Dget_space(dataset)
+  on.exit(rhdf5::H5Sclose(space), add = TRUE, after = FALSE)
+  block <- matrix(0, length(rows), length(dims))
+  for (start in seq.int(1L, length(rows), by = 512L)) {
+    at <- seq.int(start, min(start + 511, length(rows)))
+    shape <- rhdf5::H5Sselect_index(space, list(rows[at], dims))
+    .wb_assert(length(shape) == 2L && all(shape == c(length(at), length(dims))) &&
+                 rhdf5::H5Sget_select_npoints(space) == prod(shape),
+               "Dense-space file selection differs from the requested tile.")
+    memory <- rhdf5::H5Screate_simple(shape)
+    tile <- tryCatch(rhdf5::H5Dread(dataset, h5spaceFile = space, h5spaceMem = memory),
+                     finally = rhdf5::H5Sclose(memory))
+    .wb_assert(length(tile) == prod(shape), "Incomplete dense-space tile.")
+    block[at, ] <- tile
+  }
+  block
+}
+
 .wb_space_payload_read <- function(bundle, space_id, cells = NULL, dims = NULL,
                                    drop_missing = FALSE, .plan = NULL) {
   .wb_space_payload_require_runtime()
@@ -357,7 +390,7 @@
     out <- matrix(numeric(), nrow = 0L, ncol = length(requested_dims))
   } else {
     row_unique <- sort(unique(rows)); dim_unique <- sort(unique(requested_dims))
-    block <- rhdf5::h5read(path, "coordinates", index = list(row_unique, dim_unique))
+    block <- .wb_space_coordinate_block(path, row_unique, dim_unique)
     block <- matrix(as.numeric(block), nrow = length(row_unique), ncol = length(dim_unique))
     out <- block[match(rows, row_unique), match(requested_dims, dim_unique), drop = FALSE]
   }

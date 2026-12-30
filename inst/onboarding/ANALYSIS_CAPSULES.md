@@ -12,9 +12,18 @@ no separate decision log to synchronize.
 
 [Run the decision examples](DECISION_EXAMPLES.md) with scwbClient 0.2.7 or later.
 Use retained evidence directly, including results reopened with `wb$get(key)`.
-If outputs are staged, inspect them and finish the active session with
-`wb$keep()` before recording a decision. In this example
-`map`, `groups` and `markers` are retained references from the open client.
+A writable client saves decisions, revisions and reports immediately.
+Other calculations can stay staged. If the evidence itself is staged,
+pass all the outputs you want to retain together to `wb$keep(...)` first.
+Use the saved evidence for the decision. Other branches can stay staged.
+
+After resuming, check `wb$decisions()` for revisions that affect your work.
+The original calculations still reflect the choices made at the time.
+If an older installation blocks registration, update the software or
+finish pending work first. Reopening alone can leave a checkpoint unusable
+after registration on older builds.
+
+In this example `map`, `groups` and `markers` are retained references from the open client.
 The illustration records a pending review without claiming a reviewer
 has approved an exclusion.
 
@@ -41,15 +50,18 @@ It cannot validate the interpretation or reproduce the upstream analysis.
 ### Read decisions before continuing
 
 ```r
-print(wb$decisions())
 choices <- wb$decisions(for_result = groups)
-for (id in choices$capsule_id) {
-  entry <- wb$decision(id)
-  print(entry$reports)
-  print(entry$inputs)
-  print(entry$relationships)
+print(choices)
+if (nrow(choices) == 1L) {
+  entry <- wb$decision(choices$capsule_id)
+  names(entry$evidence)
+  names(entry$reports)
 }
 ```
+
+If several choices match, select one by its exact capsule ID. Read its full
+rationale with `entry$rationale` and inspect `entry$relationships` for links
+to other decisions. Use `entry$reports[[name]]` to read a specific report.
 
 These lookups work read-only. After reopening, use a full retained key or
 retrieve a new reference with `wb$get(key)`. The filter matches direct
@@ -62,15 +74,18 @@ After `wb$keep()`, a message can flag decisions that cite earlier results.
 Check `wb$handoff()$decision_reviews` before sharing a bundle. Review is
 advisory. A new run can be a deliberate alternative.
 
+Use the current decision’s capsule ID for `id` and the retained references
+for the two tables below. You can also pass full result keys to the filters.
+Omit filters to broaden the search. If several bindings match, use
+`evidence` to select the exact label. Inspect the decision with
+`wb$decision(id)` and compare the results before acting.
+
 ```r
-pending <- wb$review_decisions()
-print(pending)
-# After choosing the relevant row, inspect both results and the judgment.
-stopifnot(nrow(pending) == 1L)  # This example assumes a single candidate.
-item <- pending
-print(wb$decision(item$capsule_id)$reports)
-print(wb$history(wb$get(item$original)))
-print(wb$history(wb$get(item$candidate)))
+wb$review_decisions()
+item <- wb$review_decisions(decision_id = id, original = old_table, candidate = new_table)
+print(item)
+old_table$preview()
+new_table$preview()
 ```
 
 Choose one action per row after checking the evidence. For example, if
@@ -144,11 +159,49 @@ did not observe, control, sandbox, or scientifically validate the computation.
 A matching script/output hash is not replay-equivalence evidence. Declared
 runtime metadata is not engine-observed runtime attestation.
 
-If you used scwbClient, inspect `wb$receipt()` and `wb$history(ref)` for the
-retained inputs. A client key helps locate a result. Use the exact identifiers
-required by the capsule API when registering it. Close the client before
-opening the core writer. Exporting a graph or rendering a plot alone does
-not register a capsule.
+Use `wb$capsule()` on a writable client once the report inputs are retained.
+It resolves a named list of retained references or full keys, including
+spaces. Use the key even when the artifact ID in a receipt is empty.
+For example, after saving `wb$keys(saved)` to `keys.rds`, reopen the same
+bundle. Review the available operations first. If only a custom export
+remains, declare that choice at registration. The client adds the current
+UTC time and installed core version. Use a detailed review list to record
+an earlier review or specific candidates.
+
+```r
+keys <- readRDS("keys.rds")
+wb$search("coordinate")
+cap <- wb$capsule(
+  name = "Coordinate export", inputs = list(map = keys[["map"]]),
+  script = "export.R",
+  outputs = c(coords = "coords.tsv"),
+  purpose = "dataset_specific_reporting",
+  rationale = "Preserve the exact coordinates shared for review.",
+  catalog_review = "retain_as_capsule")
+print(cap$inputs)
+```
+
+Named paths use extension conventions. The client treats Markdown as a
+report, CSV and TSV as tables, and PNG, JPEG and SVG as figures. For a PDF
+or another role, use a full declaration such as
+`outputs = list(chart = list(path = "chart.pdf", role = "figure", media_type = "application/pdf"))`.
+
+For the lower-level core example below, resolve the full retained keys
+through `wb$results()` before closing the client. A space uses its own
+storage class and ID.
+
+```r
+index <- wb$results()
+i <- match(unname(keys), index$key)
+stopifnot(!anyNA(i), all(index$state[i] == "retained"))
+bindings <- setNames(Map(scworkbench::wb_ref_entity,
+                         index$storage[i], index$id[i]), names(keys))
+wb$close()
+```
+
+Pass `bindings` as `inputs` when registering the same evidence with
+`wb_capsule_register()`. Choose one registration route. See
+`scwb_help("results")` for transfer readiness.
 
 ## The op-first decision law
 
@@ -346,3 +399,11 @@ the existing capsule current-input rule; this route does not weaken it or
 silently reactivate old scientific state. Content registration remains
 `externally_executed`, `content_registered`, `not_verified`, with declared
 runtime and no scientific-truth or author-authentication attestation.
+
+## Make the record usable by a successor
+
+Give each report a descriptive name. Bind the actual retained inputs under names that identify their roles. For a comparison distinguish left and right, the values and the population. Include scripts, settings and the report itself. Identify outputs by registered names. A working directory path alone cannot be reopened on another machine.
+
+Define each flag and denominator where it appears. For example, “passed through both intermediate groups” and “reached the required endpoint” are separate claims. For a fraction, identify the numerator, denominator and unit. State which branch is primary and what changed in each alternative. Link the decision to its evidence and say which earlier choice it replaces and which choices remain current.
+
+As a recipient, use [Inspect a bundle](INSPECT_BUNDLE.md). In a fresh read-only session, check that the report opens and that the named references identify the intended outputs.

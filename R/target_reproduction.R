@@ -147,14 +147,20 @@ wb_target_reproduction_plan <- function(bundle, target) {
   closure_edges <- unique(rbind(edges, typed_edges))
   topo <- .wb_target_toposort(closure, closure_edges)
   rr <- DBI::dbGetQuery(con, "SELECT snapshot_id, run_id, op_name, created_at, notes, params_json, inputs_json, symbolic_inputs_json FROM prov_runs ORDER BY created_at, snapshot_id, run_id;")
-  rr <- rr[as.character(rr$run_id) %in% closure, , drop=FALSE]; rr <- rr[!duplicated(as.character(rr$run_id)),,drop=FALSE]
+  roots <- .wb_publication_roots(con)
+  rr <- rr[as.character(rr$run_id) %in% closure, , drop=FALSE]
+  if (anyNA(roots$original_snapshot_id) && any(!is.na(roots$original_snapshot_id))) {
+    canonical <- roots[is.na(roots$original_snapshot_id), c("snapshot_id", "run_id")]
+    rr <- merge(rr, canonical, by=c("snapshot_id","run_id"), sort=FALSE)
+  }
+  rr <- rr[!duplicated(as.character(rr$run_id)),,drop=FALSE]
   # A cyclic target is absent from topo$order; retain its operation metadata
   # before ordering so the intended cyclic plan can still be returned.
   target_op <- as.character(rr$op_name[match(target_run, rr$run_id)])
   rr <- rr[match(topo$order, rr$run_id),,drop=FALSE]
   terminal <- out[as.character(out$run_id) == target_run, , drop=FALSE]
   # A fitted UMAP is a map plus its model reference: include both outputs.
-  terminal <- terminal[!duplicated(paste(terminal$run_id, terminal$output_name)),,drop=FALSE]
+  terminal <- .wb_publication_outputs(terminal)
   prereq <- unique(boundary)
   if (nrow(prereq)) for (i in seq_len(nrow(prereq))) {
     recorded <- as.character(prereq$content_hash[i] %||% "")[1]

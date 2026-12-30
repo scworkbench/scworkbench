@@ -56,9 +56,10 @@
   reset()
   original_builder <- get(".wb_bundle_build_manifest", ns)
   replace(ns, ".wb_bundle_build_manifest", function(bundle_dir, con, bundle_id,
-      bundle_name, created_at, id_policy = list()) {
+      bundle_name, created_at, id_policy = list(), publication_epoch = NULL) {
     counters$builders <- counters$builders + 1L
-    original_builder(bundle_dir, con, bundle_id, bundle_name, created_at, id_policy)
+    original_builder(bundle_dir, con, bundle_id, bundle_name, created_at, id_policy,
+                     publication_epoch = publication_epoch)
   })
   original_publisher <- get(".wb_manifest_publish_current_locked", ns)
   replace(ns, ".wb_manifest_publish_current_locked", function(bundle_or_dir, result = NULL, force = FALSE) {

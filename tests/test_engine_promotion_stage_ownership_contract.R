@@ -86,11 +86,25 @@ source(if (dir.exists("tests/fixtures")) "tests/fixtures/matrix_model_support.R"
     stringsAsFactors = FALSE, row.names = NULL)
 }
 
-.engine_stage_ownership_check_publication <- function(fixture, promoted,
-                                                     stage_manifest, source_tree) {
+.engine_stage_publish <- function(fixture, stage_manifest) {
+  # Check the immutable stage at commit, before receipt publication retires it.
   stage <- fixture$session$staging_bundle
-  stopifnot(identical(stage_manifest, digest::digest(
-    file = file.path(stage$dir, "manifest.json"), algo = "sha256")))
+  checked <- FALSE
+  old <- options(scworkbench.durable_session_fault_hook = function(where) {
+    if (identical(where, "after_bundle_promotion_before_session_receipt")) {
+      stopifnot(identical(stage_manifest, digest::digest(
+        file = file.path(stage$dir, "manifest.json"), algo = "sha256")),
+        !scworkbench:::.wb_writer_lock_held(stage))
+      checked <<- TRUE
+    }
+  })
+  on.exit(options(old))
+  p <- wb_session_promote_current(fixture$bundle, fixture$session, outputs = "model")
+  stopifnot(checked, !dir.exists(stage$dir), is.null(p$session$staging_bundle))
+  p
+}
+
+.engine_stage_ownership_check_publication <- function(fixture, promoted, source_tree) {
   model_ids <- as.character(promoted$promoted$artifact_id[
     promoted$promoted$output == "model" & promoted$promoted$status == "ok"])
   stopifnot(length(model_ids) == 1L)
@@ -133,13 +147,11 @@ test_engine_promotion_stage_verification_copy_ownership_contract <- function() {
   on.exit({ untrace(".wb_session_validate_payloads", where = ns)
     untrace(".wb_prepare_staged_payload", where = ns)
     options(engine.stage.ownership.probe = old) }, add = TRUE)
-  promoted <- wb_session_promote_current(fixture$bundle, fixture$session,
-    outputs = "model")
+  promoted <- .engine_stage_publish(fixture, stage_manifest)
   fixture$session <- promoted$session
-  .engine_stage_ownership_check_publication(fixture, promoted, stage_manifest, source_tree)
+  .engine_stage_ownership_check_publication(fixture, promoted, source_tree)
   stopifnot(setequal(state$seen, c("verification", "copy")),
-    all(promoted$promoted$status == "ok"),
-    !scworkbench:::.wb_writer_lock_held(fixture$session$staging_bundle))
+    all(promoted$promoted$status == "ok"))
   TRUE
 }
 
@@ -168,12 +180,10 @@ test_engine_promotion_stage_contention_retry_contract <- function() {
     identical(before, .engine_stage_ownership_destination(fixture$bundle)))
   stopifnot(file.create(worker$release))
   .engine_stage_ownership_wait(worker)
-  promoted <- wb_session_promote_current(fixture$bundle, fixture$session,
-    outputs = "model")
+  promoted <- .engine_stage_publish(fixture, stage_manifest)
   fixture$session <- promoted$session
-  .engine_stage_ownership_check_publication(fixture, promoted, stage_manifest, source_tree)
+  .engine_stage_ownership_check_publication(fixture, promoted, source_tree)
   stopifnot(all(promoted$promoted$status == "ok"),
-    nrow(wb_art_list(fixture$bundle)) > 0L,
-    !scworkbench:::.wb_writer_lock_held(fixture$session$staging_bundle))
+    nrow(wb_art_list(fixture$bundle)) > 0L)
   TRUE
 }

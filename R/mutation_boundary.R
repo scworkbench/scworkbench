@@ -113,6 +113,7 @@
   .wb_with_bundle_writer_lock(
     lock_target,
     operation = paste0("mutation route: ", route),
+    stage = if (identical(route, "session_execution")) bundle,
     code = run_in_context()
   )
 }

@@ -1,5 +1,7 @@
 # Agent Biologist Onboarding
 
+[Inspect a bundle](INSPECT_BUNDLE.md) to trace a report or decision before revising an analysis.
+
 [Start here](START_HERE.md)
 
 For an existing bundle, [inspect the retained results](CONTINUE_ANALYSIS.md). Read [SYSTEM_OVERVIEW.md](SYSTEM_OVERVIEW.md) before starting: core owns the

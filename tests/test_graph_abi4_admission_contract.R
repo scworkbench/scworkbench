@@ -8,6 +8,28 @@ source(if (dir.exists("tests/fixtures")) "tests/fixtures/current_graph_support.R
 test_graph_abi4_closed_admission_contract <- function() {
   manifest <- .graph_manifest()
   stopifnot(identical(.wb_pack_normalize(manifest), manifest))
+  # Registration rereads the declaration after loading the entry point. Even a
+  # same-size source change must not reuse the previous validation.
+  file <- tempfile(fileext = ".json")
+  on.exit(unlink(file), add = TRUE)
+  file.copy("tests/fixtures/ordinary-open-graph/inst/scworkbench/operation-pack.json", file)
+  pkg <- manifest$package$name
+  desc <- list(Version = manifest$package$version)
+  read <- scworkbench:::.wb_pack_declaration
+  declaration <- read(file, pkg, desc)
+  stopifnot(identical(read(file, pkg, desc, declaration), declaration))
+  wrong <- list(Version = "0.0.2")
+  stopifnot(inherits(tryCatch(read(file, pkg, wrong, declaration), error = identity),
+                     "wb_operation_pack_error"))
+  changed <- sub("Fixed", "fixed", declaration$text, fixed = TRUE)
+  stopifnot(!identical(changed, declaration$text))
+  writeBin(charToRaw(changed), file)
+  fresh <- read(file, pkg, desc, declaration)
+  stopifnot(!identical(fresh$manifest, declaration$manifest),
+            identical(fresh, read(file, pkg, desc)))
+  writeBin(charToRaw(sub("ordinaryopenfixture", "ordinaryopenfixturx", changed, fixed = TRUE)), file)
+  stopifnot(inherits(tryCatch(read(file, pkg, desc, fresh), error = identity),
+                     "wb_operation_pack_error"))
   legacy <- manifest
   legacy$operations[[1L]]$outputs[[1L]]$resource_budgets$max_incidences <- "64"
   for (attack in c("legacy", "unknown", "budget", "duplicate")) {

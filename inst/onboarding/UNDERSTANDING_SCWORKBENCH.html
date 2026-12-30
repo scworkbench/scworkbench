@@ -1,0 +1,319 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Understanding scworkbench</title><style>*{box-sizing:border-box}body{margin:0 auto;max-width:1180px;padding:0 4%;display:grid;grid-template-columns:235px minmax(0,1fr);gap:6%;color:#203847;background:#fdfdfb;font:18px/1.63 Georgia,serif}nav{position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto;padding:3rem 0;font:14px/1.4 system-ui}nav strong{font-size:20px;display:block;margin-bottom:1.2rem}nav a{display:block;text-decoration:none;padding:.46rem .2rem;border-bottom:1px solid #dfe7ea}main{padding:3rem 0 7rem;max-width:770px;min-width:0}h1,h2,h3,strong,th{font-family:system-ui;line-height:1.2}h1{font-size:clamp(2rem,4vw,3rem);margin:0;letter-spacing:-.04em}h2{font-size:1.75rem;padding-top:1.7rem;border-top:3px solid #08786d;margin-top:3.3rem}h3{font-size:1.15rem;margin-top:1.8rem}a{color:#006959;text-underline-offset:.2em}a:hover{color:#9e3e18}code{font: .85em/1.55 monospace;color:#155f5b;overflow-wrap:anywhere}pre{padding:1rem 1.25rem;background:#edf5f2;border-left:3px solid #06897b;overflow:auto}pre code{font-size:14px;color:#153a43}table{border-collapse:collapse;font:15px/1.5 system-ui;width:100%}td,th{vertical-align:top;text-align:left;padding:.6rem;border-bottom:1px solid #cededb}th{background:#e2eeeb}hr{border:0;border-top:1px solid #ccd;margin:3rem 0}li{margin:.5em 0}@media(max-width:850px){body{display:block}nav{position:static;max-height:none;padding:1rem 0}nav a{display:inline-block;margin-right:1em}main{padding-top:1em}}@media print{body{display:block;font-size:11pt}nav{display:none}main{max-width:none;padding:0}pre{white-space:pre-wrap}pre,table,tr{break-inside:avoid}h2,h3{break-after:avoid}}
+</style><body><nav><strong>scworkbench</strong><a href="#1-the-computational-investigation">1. The computational investigation</a><a href="#2-the-bundle">2. The bundle</a><a href="#3-working-with-scwbclient">3. Working with scwbClient</a><a href="#4-primitives">4. Primitives</a><a href="#5-operations-and-contracts">5. Operations and contracts</a><a href="#6-birth-certificates-and-identity">6. Birth certificates and identity</a><a href="#7-selectors-and-the-population-of-a-result">7. Selectors and the population of a result</a><a href="#8-sessions-and-retention">8. Sessions and retention</a><a href="#9-provenance">9. Provenance</a><a href="#10-decision-capsules">10. Decision capsules</a><a href="#11-analysis-capsules">11. Analysis capsules</a><a href="#12-operation-packs">12. Operation packs</a><a href="#13-the-lifecycle-of-an-investigation">13. The lifecycle of an investigation</a></nav><main><h1 id="understanding-scworkbench">Understanding scworkbench</h1>
+<p><em>An investigation from the first measurement to the next question</em></p>
+<p><a href="START_HERE.md">Start here</a> · <a href="README.md">Reference index</a> · First edition</p>
+<h2 id="1-the-computational-investigation">1. The computational investigation</h2>
+<p>A colleague asks for the table you used at last year’s workshop. They remember that each cell had five neighbors. In your analysis directory they find a script that asks for twelve. They have two questions.</p>
+<p><strong>Which calculation produced the table? And should we use the same setting for the next study?</strong></p>
+<p>The first question has a factual answer. The second requires judgment. You can answer the first perfectly and still have no idea how to answer the second.</p>
+<p>Suppose the analyst tried five neighbors, then twelve, and chose the first table for the handout. The script describes the later experiment. Both calculations were legitimate. Sorting by date would give the wrong answer about the handout.</p>
+<p>In scworkbench you follow the handout back to the result it used. From there you can inspect the calculation, find the alternative and read the analyst's reason for choosing between them. The investigation includes all of these relationships. It can survive a change of analyst, a new R session or the loss of a chat history.</p>
+<h3 id="how-to-use-this-book">How to use this book</h3>
+<p>Read straight through for the ideas. To follow the example, use a fresh working directory with scworkbench, scwbClient, SeuratObject, scwbRNA and scwbRepresentation installed. Run the R blocks in order through Chapter 12. Chapter 13 starts in a <strong>fresh R session</strong> in the same directory. It doubles as a test of what your colleague can recover.</p>
+<p>The example uses a small teaching dataset. We will make a practical choice about a handout. We will make no claim about the best neighborhood size for a biological study.</p>
+<h2 id="2-the-bundle">2. The bundle</h2>
+<p>A <strong>bundle</strong> is the unit of work you can hand to another analyst. It records the measurements brought into an investigation, the results retained along the way and the relationships between them. It can also hold the decisions, reports and figures that give the calculations a purpose.</p>
+<p>Start with a small Seurat object. It already contains more than we need. Our starting point is the RNA count layer. We will calculate our own representation of the cells.</p>
+<pre class="r"><code>path &lt;- &quot;neighborhoods.bundle&quot;
+b &lt;- scworkbench::wb_bundle_from_seurat(
+  input = SeuratObject::pbmc_small, bundle_dir = path,
+  assays = &quot;RNA&quot;, layers = &quot;counts&quot;
+)
+print(scworkbench::wb_matrices(b))
+scworkbench::wb_close_bundle(b)
+</code></pre>
+<p>The importer may print a compression warning for non-integer storage. Check the input layer and values before interpreting that message.</p>
+<p>This is the one place in the example where we call core directly. Its importer creates the bundle. Inspect the printed matrix entry before moving on. For this dataset the matrix is called <code>RNA</code> and has <strong>230 features and 80 cells</strong>. A layer called <code>counts</code> and a matrix called <code>RNA</code> can describe different aspects of the same input.</p>
+<p>Import establishes a boundary. If the cells were filtered before they reached us, the bundle cannot reconstruct the rejected cells from the surviving counts. Record what you know about upstream preparation and where the source came from. A colleague needs to know where the evidence starts.</p>
+<p>For your own data, follow <a href="IMPORT_DATA.md">Import data</a>. When identifiers and sample labels come from different files, check the correspondence using <a href="METADATA_IMPORT.md">Import metadata</a>.</p>
+<h2 id="3-working-with-scwbclient">3. Working with scwbClient</h2>
+<p>Open the bundle and choose the packs that supply normalization and representation methods.</p>
+<pre class="r"><code>library(scwbClient)
+wb &lt;- scwb_open(path, packs = c(&quot;scwbRNA&quot;, &quot;scwbRepresentation&quot;))
+wb$summary()$spaces
+</code></pre>
+<p>The list includes the existing spaces imported with the Seurat object. We will use the count matrix to fit a new space.</p>
+<p>In R, <code>wb</code> is your connection to this investigation. The bundle stays on disk. A second client could be working on an entirely different investigation, which is why the operation calls in this book begin with <code>wb$ops</code>.</p>
+<p>There are three useful starting points when you sit down to work.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Your question</th>
+<th>Where to start</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>What has someone already done?</td>
+<td><code>wb$handoff()</code> for an overview, then <code>wb$results()</code> for retained outputs</td>
+</tr>
+<tr class="even">
+<td>What methods are available?</td>
+<td><code>wb$search()</code> for installed methods and <code>wb$search(scope = "active")</code> for the callable set</td>
+</tr>
+<tr class="odd">
+<td>What can I do with this particular result?</td>
+<td><code>ref$methods()</code> for inspecting it and <code>ref$next_ops()</code> for methods that could use it</td>
+</tr>
+</tbody>
+</table>
+<p>Here <code>ref</code> stands for a result in your own analysis. You will meet one in the next chapter.</p>
+<p>The distinction between the client and the bundle matters most at a handoff. Your colleague can open the same record through a compatible interface. They need access to the bundle and its required data. They do not need your running R process.</p>
+<h2 id="4-primitives">4. Primitives</h2>
+<p>We want to ask which cells resemble each other. First we normalize the counts. Then we use principal component analysis (PCA) to describe each cell by five coordinates.</p>
+<pre class="r"><code>norm &lt;- wb$ops$matrix_log_normalize(
+  matrix = &quot;RNA&quot;, output_matrix_id = &quot;logrna&quot;
+)
+fit &lt;- wb$ops$pca_fit(matrix = norm, n_components = 5L, seed = 1L)
+</code></pre>
+<p>Look closely at <code>matrix = norm</code>. The normalization operation returns a collection of results. The PCA operation needs a matrix. The client can resolve that input when exactly one candidate satisfies the requirements and the others can be ruled out.</p>
+<p>A <strong>primitive</strong> is a typed piece of scientific data. The type tells another operation what sort of object it is receiving. One calculation can yield several primitives that answer different questions.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Question about PCA</th>
+<th>Output</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Where is each cell?</td>
+<td><code>fit$space</code></td>
+</tr>
+<tr class="even">
+<td>How do features contribute to the components?</td>
+<td><code>fit$loadings</code></td>
+</tr>
+<tr class="odd">
+<td>How much variation does each component explain?</td>
+<td><code>fit$variance</code></td>
+</tr>
+<tr class="even">
+<td>What did the fit report about the run?</td>
+<td><code>fit$fit_summary</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>fit$space</code> is a <strong>reference</strong>. Pass it to another operation and the bench can record exactly which space that operation used. Call <code>fit$space$data()</code> when you need the coordinates in R, for example to draw a plot. For a quick look, ask for the dimensions or a preview before reading the whole object.</p>
+<pre class="r"><code>fit$space$dimensions()
+head(fit$space$cells())
+</code></pre>
+<p>Those first cell identifiers tell you whose coordinates you are looking at. A row number alone would only tell you where a cell happened to appear.</p>
+<h2 id="5-operations-and-contracts">5. Operations and contracts</h2>
+<p>Imagine calling the neighbor search with the PCA loadings. The loadings are numeric and could make a perfectly plausible scatter plot. But their rows describe features. Our question concerns cells.</p>
+<p>An operation's <strong>contract</strong> describes the inputs it can accept and the outputs it promises to produce. A useful contract can distinguish a space of cells from a table of feature loadings. For a table it may also require particular columns or a relationship to another input.</p>
+<p>This is why a short call can carry a great deal of information. The author of the operation has already described what it needs. Each analyst can use that description.</p>
+<ul>
+<li>If one output is demonstrably suitable, the client can select it on a supported input.</li>
+<li>If several outputs qualify, choose the intended one by name.</li>
+<li>If the evidence is insufficient, inspect the requirements. Giving an object a new name cannot supply a missing measurement.</li>
+</ul>
+<p>Compatibility answers a technical question. You still decide whether the representation captures the variation relevant to your study. A perfectly valid space could mainly describe variation in sequencing depth.</p>
+<p>See <a href="PRIMITIVES.md">Primitives</a> for the vocabulary and <a href="DISCOVERY.md">Discover methods</a> for inspecting a contract.</p>
+<h2 id="6-birth-certificates-and-identity">6. Birth certificates and identity</h2>
+<p>You may have noticed a space named <code>pca</code> in the bundle when you opened it. The Seurat object already contained a PCA with 19 dimensions. We have just fitted a second one with five. A request to “use the PCA” is now ambiguous.</p>
+<p>We will keep the normalized matrix and both operations' supporting results together. We’ll use <code>pca_space</code> to refer to the retained coordinates.</p>
+<pre class="r"><code>basis &lt;- wb$keep(normalized = norm$matrix, normalization = norm$summary,
+                 pca = fit$space, loadings = fit$loadings, variance = fit$variance, summary = fit$fit_summary)
+pca_space &lt;- basis$pca
+pca_space$describe()
+names(pca_space$certificate())
+</code></pre>
+<p>A <strong>birth certificate</strong> is a useful way to think about the provenance certificate for a result. It brings together the recorded facts about that particular object. Three questions are especially useful.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Question</th>
+<th>Where to look</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Which object am I holding?</td>
+<td>The certificate's <code>subject</code> and the reference's <code>key</code></td>
+</tr>
+<tr class="even">
+<td>Where did it come from?</td>
+<td><code>producer</code> and, for the operations leading to it, <code>pca_space$ancestry()</code></td>
+</tr>
+<tr class="odd">
+<td>What identity evidence is available?</td>
+<td><code>identity</code>, including the recorded scheme and its scope where present</td>
+</tr>
+</tbody>
+</table>
+<p>An imported space may have an excellent record of its arrival and very little evidence of its original fitting procedure. A space calculated inside the bundle has a recorded producing operation. Read what the certificate actually establishes.</p>
+<p>Changing <code>pca_space</code> to <code>coordinates</code> in your script changes a local name. Repeating PCA with the same settings creates another run. Even if its coordinates agree, you may still need to distinguish the run the workshop used from a later reproduction.</p>
+<p><strong>A key lets you find the result again.</strong> Keep <code>pca_space$key</code> if you want to open this space in another session with <code>wb$get(key)</code>. An R reference belongs to its open client. A colleague who lacks your key file can also find the result through its connections to other records, as we will see in Chapter 13.</p>
+<h2 id="7-selectors-and-the-population-of-a-result">7. Selectors and the population of a result</h2>
+<p>Suppose a colleague asks for the neighbors of the cells from one sample. That leaves an important question open. May the neighbors themselves come from other samples?</p>
+<p>Consider three requests involving the same sample.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Request</th>
+<th>What changes?</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Show the existing neighbor lists for these cells</td>
+<td>Only which rows the reader sees</td>
+</tr>
+<tr class="even">
+<td>Find neighbors exclusively among these cells in the original PCA</td>
+<td>The pool of eligible neighbors</td>
+</tr>
+<tr class="odd">
+<td>Estimate PCA and find neighbors within this sample</td>
+<td>Both the coordinate system and the pool of neighbors</td>
+</tr>
+</tbody>
+</table>
+<p>The first request can use the existing table. The other two call for new calculations. Filtering the first table can leave a cell with fewer than five neighbors, even when many eligible neighbors exist a little farther away.</p>
+<p>A <strong>cell set</strong> or <strong>feature set</strong> names a population. A <strong>selector</strong> specifies what to take from a primitive. An operation's contract tells you which selections it supports and where they apply. In scworkbench these sets serve a different purpose from a matrix, space or graph. The same set can guide several operations on different primitives.</p>
+<p>In our example, both searches use all 80 cells in the same PCA. We exclude each cell from its own list. That choice leaves 79 possible neighbors per cell. For another study, check the identifiers on the actual input before promising a particular neighborhood size.</p>
+<h2 id="8-sessions-and-retention">8. Sessions and retention</h2>
+<p>We can now ask two questions of the same coordinates. Who are the five nearest neighbors of each cell? And who are the twelve nearest?</p>
+<pre class="r"><code>small &lt;- wb$ops$knn_neighbors(space = pca_space, k = 5L, include_self = FALSE)
+wide &lt;- wb$ops$knn_neighbors(space = pca_space, k = 12L, include_self = FALSE)
+wb$staged()
+</code></pre>
+<p>Both tables are <strong>staged</strong>. They are available for inspection and further operations in this working session. Look at the output of <code>wb$staged()</code>. Both rows can have the same operation name, output name and primitive kind. Their run identifiers distinguish them.</p>
+<p>Save both tables together.</p>
+<pre class="r"><code>saved &lt;- wb$keep(local = small$neighbors, broad = wide$neighbors)
+</code></pre>
+<p>Save a fit with <code>wb$keep(fit)</code> and continue with the same variables. Check <code>wb$plan_keep(fit)</code> to see which companions will be saved. Other pending branches stay on the bench. To save every remaining promotable output, use <code>wb$keep(.all = TRUE)</code>. Repeating a save reuses existing bindings. Closing the client does not save pending results.</p>
+<p><strong>Where should you save?</strong> We kept PCA before exploring neighborhoods because a colleague might use the coordinates for an entirely different analysis. We kept both searches together because they form a comparison. The cost of losing work and the value of reusing it are better guides than the number of lines in a script.</p>
+<p>If a later plot fails, first check whether the calculation is already retained. If the run was interrupted before publication, check the session. A staged checkpoint can survive locally without being part of the bundle your colleague receives. See <a href="SESSION_RECOVERY.md">Session recovery</a>.</p>
+<h2 id="9-provenance">9. Provenance</h2>
+<p>Here is the calculation so far. The two searches share an input. Neither uses the result of the other.</p>
+<pre class="text"><code>RNA counts
+    |
+    v
+normalized RNA
+    |
+    v
+five-component PCA
+    |
+    +----&gt; five neighbors per cell   ----&gt; workshop handout
+    |
+    +----&gt; twelve neighbors per cell
+</code></pre>
+<p>The handout is the intended destination. We will register it in Chapter 11.</p>
+<p>This is a <strong>directed acyclic graph</strong>, or DAG. Following a computational dependency leads from an input to a result made from it. Revising an analysis adds another result. The old result can remain available as evidence of what happened before.</p>
+<pre class="r"><code>saved$local$ancestry()
+pca_space$descendants()
+</code></pre>
+<p><strong>Ancestry</strong> starts with a result and traces its inputs. For the five-neighbor table the example returns four steps, from import through normalization and PCA to the search with <code>k = 5</code>. The twelve-neighbor search is absent. It could have run first or last without changing that answer.</p>
+<p><strong>Descendants</strong> starts with an input and follows its uses. From <code>pca_space</code> we find both searches. The earlier PCA imported from Seurat has no part in this calculation.</p>
+<p>A useful question at a lab meeting is “What would we have to redo if we changed this?” Suppose you want eight principal components but only need an updated handout. Trace the old handout backward to see what it used. Look forward from the PCA to see what a replacement could affect. You can preserve the normalized matrix, fit the new PCA, repeat the five-neighbor search and regenerate the handout. You only need the twelve-neighbor branch if you also want an updated comparison.</p>
+<p>That is a plan you can reason through with the graph. The traversal itself performs no recomputation. Whether an earlier interpretation still holds is a separate question.</p>
+<h2 id="10-decision-capsules">10. Decision capsules</h2>
+<p>Someone looking at both tables could reasonably conclude that the workshop used five neighbors because five gave a more convincing biological result. They would be wrong.</p>
+<pre class="r"><code>decision &lt;- wb$decide(
+  title = &quot;Show five neighbors per cell&quot;,
+  rationale = &quot;The handout has room for five neighbors per cell. Keep the wider search for comparison.&quot;,
+  evidence = list(chosen = saved$local, alternative = saved$broad),
+  decided_by = &quot;Tutorial analyst&quot;
+)
+</code></pre>
+<p>A <strong>decision capsule</strong> records a choice, its author, the reason and the evidence considered. Here the evidence has two roles. The chosen table supplied the handout. The alternative helps explain the choice. Recording both does not make the alternative a computational input to the chosen table.</p>
+<p>A good rationale tells a future colleague <strong>when the choice should change</strong>. If the next workshop uses an interactive display with room for a longer list, the reason for choosing five may disappear. If the next project studies cellular neighborhoods, it will need a scientific justification of its own.</p>
+<p>A decision is recorded immediately. A later analysis can produce new evidence without overturning that decision. Use <code>wb$review_decisions()</code> to look for evidence that may deserve attention. A reviewer can reaffirm the choice or replace it explicitly, preserving the earlier account. See <a href="DECISION_EXAMPLES.md">Create, revise and reaffirm a decision</a>.</p>
+<h2 id="11-analysis-capsules">11. Analysis capsules</h2>
+<p>The workshop participants received a file. They did not receive an R variable. To answer a question about exactly what they saw, preserve the file as well as the result it came from.</p>
+<p>An <strong>analysis capsule</strong> connects a script and its outputs to declared inputs in the bundle. This is especially useful for a figure, a supplementary table or a report whose presentation took work outside the bench.</p>
+<p>First check the catalog. In this example the neighbor calculation is already complete. The remaining task is to deliver the table. Check whether an existing operation still needs to run before preparing the handout.</p>
+<pre class="r"><code>wb$search(&quot;neighbor&quot;)
+</code></pre>
+<p>Save and run a short export script. The script expects <code>wb</code> and <code>saved</code> from this session.</p>
+<pre class="r"><code>writeLines(&#39;wb$export(saved$local, &quot;neighbors.tsv&quot;)&#39;, &quot;render.R&quot;)
+source(&quot;render.R&quot;)
+</code></pre>
+<p>Now register the output. By choosing <code>catalog_review = "retain_as_capsule"</code>, you confirm your review at registration. The client fills in the catalog version and time and recognizes a TSV file as a table. The name <code>neighbors</code> identifies the input. The name <code>handout</code> identifies the file that the recipient can request.</p>
+<pre class="r"><code>cap &lt;- wb$capsule(
+  name = &quot;Workshop handout&quot;, inputs = list(neighbors = saved$local),
+  script = &quot;render.R&quot;,
+  outputs = c(handout = &quot;neighbors.tsv&quot;),
+  purpose = &quot;dataset_specific_reporting&quot;,
+  rationale = &quot;Preserve the exact table distributed at the workshop.&quot;,
+  catalog_review = &quot;retain_as_capsule&quot;
+)
+wb$close()
+</code></pre>
+<p>Registration preserves the supplied evidence. It does not establish that the script ran as claimed or that it used only the inputs listed. In this example the script also depends on the surrounding R session. A colleague can retrieve the exact file without recreating that session. To run the script independently they would need to reopen the recorded input and supply it under the expected name.</p>
+<p>For a real analysis, keep numerical transformations in operations wherever possible. If a necessary method is missing, follow the project's <a href="EXTERNAL_ANALYSIS.md">external analysis policy</a>. An operations-only assignment requires you to stop and report that gap.</p>
+<h2 id="12-operation-packs">12. Operation packs</h2>
+<p>We used two packs. <strong>scwbRNA</strong> supplied normalization. <strong>scwbRepresentation</strong> supplied PCA and the neighbor search. The normalized matrix connected them.</p>
+<p>That connection is the reason to learn the primitive vocabulary. Imagine a colleague develops a different way to represent cells. Their pack can supply a space. If the space satisfies the neighbor search's contract, the existing search can use it. The representation author does not have to implement a second neighbor search, and the search author does not have to anticipate every future representation.</p>
+<p>There is still a scientific question. Does distance in the new space mean what the investigator intends? A search can be computationally correct and answer the wrong question about similarity.</p>
+<p>When choosing a method, start with the question and inspect the method's inputs, outputs, assumptions and settings. Activate the trusted pack that provides it. If two packs expose the same short name, use the qualified name shown by discovery. For the neighbor search in this example, <code>wb$search("knn_neighbors")</code> shows the qualified operation name and its package.</p>
+<p>The recipient in the next chapter can inspect the saved record without activating those two packs. Repeating the calculation requires the relevant implementations and a suitable environment. See <a href="PACK_DEVELOPMENT.md">Develop a pack</a> for the author's side of this agreement.</p>
+<h2 id="13-the-lifecycle-of-an-investigation">13. The lifecycle of an investigation</h2>
+<p><strong>Start a fresh R session in the same working directory.</strong> You are now the colleague from Chapter 1. You have the bundle and the name of the handout. You have neither the original R objects nor a separate list of result keys.</p>
+<h3 id="find-the-item-people-actually-saw">Find the item people actually saw</h3>
+<pre class="r"><code>library(scwbClient)
+wb &lt;- scwb_open(&quot;neighborhoods.bundle&quot;, read_only = TRUE)
+wb$handoff()
+reports &lt;- wb$reports()
+id &lt;- reports$capsule_id[reports$name == &quot;Workshop handout&quot;]
+stopifnot(length(id) == 1L)
+</code></pre>
+<p>In a larger investigation several reports may have similar names. The check stops if the name does not identify a single report. Inspect the candidates and choose the correct capsule ID before continuing.</p>
+<h3 id="follow-the-evidence">Follow the evidence</h3>
+<pre class="r"><code>report &lt;- wb$report(id)
+used &lt;- report$inputs$neighbors
+used$history()$run$params$k
+used$ancestry()
+</code></pre>
+<p>The result says <strong>five</strong>. Its ancestry leads through RNA normalization and the five-component PCA. Five components and five neighbors are different settings on different operations. Their values happen to agree here. The imported 19-dimensional PCA is present in the bundle but absent from this chain.</p>
+<h3 id="recover-the-reason-and-the-alternative">Recover the reason and the alternative</h3>
+<pre class="r"><code>choices &lt;- wb$decisions(for_result = used)
+stopifnot(nrow(choices) == 1L)
+choice &lt;- wb$decision(choices$capsule_id)
+choice$rationale
+choice$evidence$alternative$history()$run$params$k
+stopifnot(identical(used$key, choice$evidence$chosen$key))
+</code></pre>
+<p>The wider search used <strong>twelve</strong> neighbors. The recorded reason for choosing five was the space available on the handout. The key check establishes that the decision's chosen evidence and the report's input point to the same retained result. Matching a title or a parameter value would be weaker evidence.</p>
+<h3 id="retrieve-the-file">Retrieve the file</h3>
+<pre class="r"><code>readLines(report$path(&quot;handout&quot;), n = 2L)
+stopifnot(used$history()$run$params$k == 5L, choice$evidence$alternative$history()$run$params$k == 12L)
+wb$close()
+</code></pre>
+<p>The first line names the query cell, neighbor rank, neighboring cell and distance. The next line is an actual row of the registered table. You have answered the historical question without performing either search again.</p>
+<h3 id="what-would-you-do-next">What would you do next?</h3>
+<p>Suppose the workshop organizer asks for a table with twelve neighbors. You already have one. Check the alternative's population and settings, then use that retained result to prepare a new handout. Preserve the earlier handout so a question about last year's workshop still has an answer.</p>
+<p>Now suppose a collaborator asks whether twelve neighbors better reflects the biology. Nothing in the handout decision settles that. Ask what biological relationship the neighborhood should capture, what independent evidence would support it and how to assess sensitivity to the choice. This is where the next investigation begins.</p>
+<hr />
+<h3 id="four-questions-to-take-into-another-bundle">Four questions to take into another bundle</h3>
+<table>
+<thead>
+<tr class="header">
+<th>Question</th>
+<th>Starting point</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>What exactly did the reader see?</td>
+<td>A registered file and its declared inputs</td>
+</tr>
+<tr class="even">
+<td>How was this result made?</td>
+<td>The result's ancestry, settings and input bindings</td>
+</tr>
+<tr class="odd">
+<td>Why was it chosen?</td>
+<td>Decisions citing the result and the alternatives they considered</td>
+</tr>
+<tr class="even">
+<td>What might need attention if it changes?</td>
+<td>Descendants, reports and decisions that use the evidence</td>
+</tr>
+</tbody>
+</table>
+<p>A colleague should be able to disagree with your choice, recover the evidence you had and take a different path without erasing yours.</p>
+<p><a href="INSPECT_BUNDLE.md">Inspect another bundle</a> · <a href="SCIENTIFIC_RECORD.md">Prepare a handoff</a> · <a href="START_HERE.md">Return to the beginning</a></p>
+</main></body></html>

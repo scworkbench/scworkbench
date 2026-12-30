@@ -31,6 +31,15 @@ wb_ingest_cells <- function(
     source = "ingest",
     created_by = NULL
 ) {
+  .wb_ingest_cells(bundle, set_name, cell_ids, metadata, spaces, matrices,
+                   overwrite, source, created_by)
+}
+
+# Publish the payload once, with the source of the owning transaction.
+# A standalone cell write has no outer ingest_apply run.
+.wb_ingest_cells <- function(bundle, set_name, cell_ids, metadata, spaces, matrices,
+                             overwrite, source, created_by,
+                             payload_transaction = NULL, source_identity = NULL) {
   .wb_assert(inherits(bundle, "scworkbench_bundle"), "bundle must be a scworkbench_bundle handle")
   .wb_assert_mutation_context(
     bundle = bundle, action = "Low-level cell ingestion writer wb_ingest_cells()",
@@ -162,10 +171,11 @@ wb_ingest_cells <- function(
     )
   }
 
-  if (length(matrices) || length(spaces)) {
+  if (!is.null(payload_transaction) || length(matrices) || length(spaces)) {
     genome_outputs <- .wb_attach_genome_outputs(matrices)
     .wb_record_declared_ingestion(
-      bundle, transaction_name = "ingest_cells_payloads",
+      bundle, transaction_name = payload_transaction %||% "ingest_cells_payloads",
+      source_identity = source_identity,
       matrix_ids = names(matrices), space_ids = names(spaces),
       source = source, created_by = created_by,
       transaction_open = transaction_open,

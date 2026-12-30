@@ -2,6 +2,13 @@
 
 [Start here](START_HERE.md) · Next [check and save results](RESULTS.md)
 
+When an operation fails in an open client, read the last line of the error.
+If it confirms that the previous checkpoint was restored, correct the call
+and continue using your existing references. The client verifies that the
+checkpoint is unchanged and never repeats the failed operation. If execution
+remains paused or saving was interrupted, check the session and retained
+results before trying again.
+
 ## 1. Is another process working?
 
 One session at a time may write to a bundle. Keep independent calculations
@@ -59,7 +66,7 @@ After the writer exits, [inspect results, history and sessions](CONTINUE_ANALYSI
 
 ### Restart from a retained fit
 
-If the fit is your checkpoint, retain all its outputs together and save their named keys. This ends the current session. Select other outputs you still need in the same publication using `wb$keep()` instead. For example, after a fit that produces a space in `example.bundle` use the following in the original process.
+If the fit is your checkpoint, retain all its outputs together and save their named keys. Continue using the original variables. When you close with work still staged, copy the workspace path in the reminder. In a fresh client use `wb$resume(workspace)` for that checkpoint. Use saved keys directly for published results. For example, after a fit that produces a space in `example.bundle` use the following in the original process.
 
 ```r
 saved <- fit$keep()
@@ -87,7 +94,9 @@ A latent matrix uses row names for cell IDs. A 2D coordinate table can carry a `
 
 ## 3. Resume a known checkpoint
 
-On a writable copy with the original packs available, inspect `wb$sessions()`. A promoted session already saved its results. This example assumes exactly one active checkpoint and a confirmed exit of its writer. If several are active, match the session ID to the original job and select its full workspace path. If none are active, inspect the reported states and the recovery playbook. Keep custom workspace roots and mounted paths consistent.
+On a writable copy with the original packs available, inspect `wb$sessions()`. A promoted session already saved its results. Once every output is published, the session keeps its run history and receipt and releases the temporary stage. Reopen retained results from the bundle with `wb$reopen()`. After a partial save, resume the checkpoint to continue working with the remaining outputs. Check `wb$staged()` before saving again.
+
+This example assumes exactly one active checkpoint and a confirmed exit of its writer. If several are active, match the session ID to the original job and select its full workspace path. If none are active, inspect the reported states and the recovery playbook. Keep custom workspace roots and mounted paths consistent.
 
 ```r
 wb <- scwbClient::scwb_open("labels.bundle")
@@ -103,3 +112,15 @@ wb$close()
 If a local reader blocked publication, close that reader first. Check for an existing receipt and retained output. If the result is still staged, resume the workspace identified by the error and retry publication of that output. For example, after `wb$resume(workspace)` and before closing, inspect `st <- wb$staged()`, select the intended row by run and output, then pass its exact key to `wb$get()`. A completed staged calculation can be kept without executing it again.
 
 This inspection closes without keeping. To continue, retrieve the desired staged reference with `wb$get(key)` while the resumed client is open. Verify the output, then use `saved <- wb$keep(result = ref)`, inspect `wb$receipt()` and record `saved$result$key`. If a client reports a paused checkpoint, resolve the reported error before using `wb$resume()` to revalidate it. See [recovery details](PLAYBOOK.md).
+
+## If a process dies during retention
+
+Confirm the writer has stopped. If a lock remains, inspect it with
+`scworkbench::wb_bundle_writer_lock_info(path)`. For a confirmed dead
+writer, see `?scworkbench::wb_recover_bundle_writer_lock`.
+Reopen writable. If you see “Interrupted save preserved”, the bundle has
+moved an unfinished private copy aside under `provenance/.interrupted-*`.
+Check committed results first. Resume the durable session and retry
+`keep()` on the staged outputs if they are still awaiting retention.
+Leave the internal files alone. An unknown workspace or an interruption
+during payload moves may still require inspection.

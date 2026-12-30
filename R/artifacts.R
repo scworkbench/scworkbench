@@ -12,6 +12,7 @@
 #'
 #' @param include_provenance If `TRUE`, return all registry columns including
 #'   potentially large `provenance_json`. Default `FALSE` omits that column.
+#' @param artifact_id Optional single artifact identifier for indexed lookup.
 #' @return A data frame ordered by `created_at` descending, then `artifact_id`
 #'   descending. Default columns are `artifact_id`, `type`, `name`, `description`,
 #'   `created_at`, `created_by`, `source_op`, `input_space_id`, `input_matrix_id`,
@@ -29,7 +30,7 @@
 # contract-note: explicit provenance opt-in; stable created_at/artifact_id DESC
 #' @export
 wb_art_list <- function(bundle, type = NULL, include_history = FALSE,
-                        include_provenance = FALSE) {
+                        include_provenance = FALSE, artifact_id = NULL) {
   con <- bundle$con
   has_lifecycle <- .wb_table_exists(con, "entity_lifecycle")
   columns <- if (isTRUE(include_provenance)) "a.*" else paste0("a.", c(
@@ -40,6 +41,12 @@ wb_art_list <- function(bundle, type = NULL, include_history = FALSE,
     paste0("SELECT ", columns, ", COALESCE(el.lifecycle_state, 'current') AS lifecycle_state, COALESCE(el.provenance_bound, 0) AS provenance_bound FROM artifacts a LEFT JOIN entity_lifecycle el ON el.entity_kind = 'artifact' AND el.entity_id = a.artifact_id")
   } else paste0("SELECT ", columns, ", 'current' AS lifecycle_state, 0 AS provenance_bound FROM artifacts a")
   where <- character(0); params <- list()
+  if (!is.null(artifact_id)) {
+    .wb_assert(is.character(artifact_id) && length(artifact_id) == 1L &&
+      !is.na(artifact_id) && nzchar(artifact_id), "Supply one artifact identifier.")
+    where <- c(where, "a.artifact_id = ?")
+    params <- c(params, list(artifact_id))
+  }
   if (!is.null(type)) { where <- c(where, "a.type = ?"); params <- c(params, list(type)) }
   if (!isTRUE(include_history) && has_lifecycle) where <- c(where, "COALESCE(el.lifecycle_state, 'current') = 'current'")
   sql <- paste0(select, if (length(where)) paste0(" WHERE ", paste(where, collapse = " AND ")) else "", " ORDER BY a.created_at DESC, a.artifact_id DESC;")
@@ -887,6 +894,10 @@ wb_art_get_labels <- function(bundle, artifact_id) {
   obj <- try(jsonlite::fromJSON(txt, simplifyVector = FALSE), silent = TRUE)
   if (inherits(obj, "try-error")) return(character(0))
 
+  .wb_art_refs_from_prov_object(obj)
+}
+
+.wb_art_refs_from_prov_object <- function(obj) {
   refs <- character(0)
   rec_refs <- function(x, allow_plain = FALSE) {
     if (is.null(x)) return(invisible(NULL))
@@ -934,7 +945,7 @@ wb_art_get_labels <- function(bundle, artifact_id) {
   for (i in seq_len(nrow(arts))) {
     child <- as.character(arts$artifact_id[i])
     if(is.na(arts$provenance_length[i]) || arts$provenance_length[i]==0 || arts$source_type[i]!="text")next
-    parents <- .wb_getter_artifact_provenance_refs(bundle$con,arts$source_rowid[i],budgets)
+    parents <- .wb_art_dependency_refs(bundle$con, arts$source_rowid[i], arts$provenance_length[i], budgets)
     if (!length(parents)) next
     for (p in parents) {
       k <- k + 1L

@@ -155,9 +155,15 @@
             })
             next
         }
+        # Multiple ordered row reads over column storage otherwise decode
+        # the same columns once per feature batch. Use the existing temporary
+        # index, scoped to this grant and released with the adapter.
+        tile_rows <- identical(declaration$access_pattern, "feature_tiled") ||
+            (identical(declaration$read_mode, "ordered_features") &&
+             length(value$feature_id) > request$params[[declaration$block_size_parameter]])
         plan <- if (is.null(value$values))
             .wb_matrix_stream_reader(bundle, value$matrix_id,
-              if (identical(declaration$access_pattern, "feature_tiled")) "features" else "cells",
+              if (tile_rows) "features" else "cells",
               features = value$feature_id, cells = value$cell_id)
         else NULL
         if (!is.null(plan))
@@ -201,7 +207,13 @@
                 else identical(f, features) && length(selected) <= width && end <= length(cells) && identical(selected, cells[seq.int(cursor,
                   end)])
                 if (!valid)
-                  .wb_operation_pack_v3_error("PRIMITIVE_SELECTION_INVALID", "Native read differs from its declared bounded selection discipline.",
+                  .wb_operation_pack_v3_error("PRIMITIVE_SELECTION_INVALID", paste0(
+                    "Native read differs from its declared bounded selection discipline. Input ",
+                    declaration$name, " uses ", mode, " with block limit ", width, ". ",
+                    if (ordered) paste0("Read the next contiguous ", unit, " starting at position ",
+                      cursor, " in issued order with the full other axis. For intentional cell reordering, ",
+                      "declare indexed_multipass and check coverage in the runner.")
+                    else "Check block size, call count and unique selected IDs against the issued axes."),
                     "execution")
                 if (!ordered) .wb_matrix_progress_clear(adapter$state)
                 values <- if (is.null(plan))

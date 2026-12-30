@@ -30,3 +30,35 @@ test_matrix_reader_progress_contract <- function() {
     "clear", "reader b delivered 4 4 cells", "clear")))
   TRUE
 }
+
+test_matrix_reader_feature_index_contract <- function() {
+  root <- tempfile("matrix-reader-index-")
+  b <- wb_init_bundle(root)
+  on.exit({wb_close_bundle(b); unlink(root, recursive = TRUE)}, add = TRUE)
+  cells <- paste0("c", 1:6)
+  x <- matrix(seq_len(42), 7, dimnames = list(letters[1:7], cells))
+  wb_define_cells(b, cells)
+  wb_attach_matrix(b, "counts", x)
+  build <- getFromNamespace(".wb_operation_pack_v5_native_adapter", "scworkbench")
+  for (width in c(2L, 7L)) {
+    declaration <- list(list(name = "m", read_mode = "ordered_features",
+      block_size_parameter = "width"))
+    operation <- structure(list(), primitive_contract = list(inputs = declaration))
+    request <- list(input_contracts = declaration, params = list(width = width),
+      inputs = list(list(name = "m", descriptor = list(kind = "matrix"))))
+    projected <- cells[c(6, 2, 4)]
+    adapter <- build(list(state = new.env(), readers = list()), request,
+      operation, list(m = list(matrix_id = "counts", feature_id = rownames(x),
+        cell_id = projected)), b, NULL)
+    plan <- adapter$state$matrix_reader_plans$m
+    stopifnot(identical(length(list.files(plan$root)) > 0L, width < nrow(x)))
+    for (ids in wb_partition_axis(rownames(x), width)) {
+      result <- adapter$readers$m(features = ids, cells = projected)
+      stopifnot(identical(dimnames(result$values), list(ids, projected)),
+        all(as.matrix(result$values) == x[ids, projected, drop = FALSE]))
+    }
+    plan$close()
+    stopifnot(!dir.exists(plan$root))
+  }
+  TRUE
+}

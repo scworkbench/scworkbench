@@ -75,7 +75,7 @@
         on.exit(grant$close(), add = TRUE)
     }
     runner <- registration$runners[[op_name]]
-    result <- tryCatch(runner(readers = adapter$readers, writers = adapter$writers, params = .wb_operation_pack_v2_deep_copy(params),
+    result <- tryCatch(runner(readers = adapter$readers, writers = adapter$writers, params = .wb_pack_runner_params(request, operation),
         context = .wb_pack_context(request, inputs)), error = identity,
         finally = .wb_matrix_progress_clear(adapter$state))
     if (inherits(result, "error")) {

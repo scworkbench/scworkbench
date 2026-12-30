@@ -138,5 +138,62 @@ test_rectangular_family_explicit_selection_retention <- function() {
   stopifnot(matches(cells[c(1, 3)], keys, TRUE, family_inputs),
     !matches(cells[c(3, 1)], keys, TRUE, family_inputs),
     !matches(c("c8", "foreign"), keys, TRUE, family_inputs))
+
+  # A single scalar input can produce a family on a sealed ordered subset.
+  # Check the output name, invocation/run binding and every member's axis.
+  ledger$inputs[[1]]$kind <- family_inputs$execution_inputs$resolved$matrix$kind <- "cell_vector"
+  subset <- cells[c(1, 3)]
+  ledger$outputs <- list(list(name = "family", kind = "cell_vector_family"))
+  derived <- function(ids, keys = rep("k", length(ids)), output = "family", rectangular = FALSE)
+    scworkbench:::.wb_pack_call_matches(ledger, operation, list(), source, family_inputs,
+      ids, keys, rectangular_family = rectangular, output = output)
+  # Publication diagnostics identify the failing companion without exposing
+  # its values, keys or cell IDs.
+  payload <- list(kind = "cell_vector_family", key = rep("private_key", 2L),
+    cell_id = subset, value = c(12345, 67890))
+  check <- function(value) scworkbench:::.wb_pack_assert_retained_table(
+    list(ok = TRUE, ledger = c(ledger, list(completion = "complete")),
+      retained_payloads = list(family = payload)),
+    list(op_name = operation, params = list(), operation_pack = source, inputs = family_inputs),
+    "family", value)
+  rejected <- function(value, reason) {
+    err <- tryCatch(check(value), error = identity)
+    stopifnot(inherits(err, "wb_operation_pack_validation_error"),
+      identical(err$code, "PRIMITIVE_OUTPUT_INVALID"),
+      grepl("proof::shape$family", conditionMessage(err), fixed = TRUE),
+      grepl(reason, conditionMessage(err), fixed = TRUE),
+      !grepl("private_key|12345|67890|c8|c5", conditionMessage(err)))
+  }
+  rejected(payload, "2 distinct output cells and 4 effective input cells")
+  stopifnot(!derived(subset))
+  ledger$derived_family_axes <- list(family = scworkbench:::.wb_operation_pack_v3_g7_plain(
+    "scworkbench.cell_order.v1", as.list(subset)))
+  stopifnot(!derived(subset))
+  family_inputs$derived_family_axes <- ledger$derived_family_axes
+  stopifnot(isTRUE(check(payload)))
+  rejected(within(payload, cell_id <- rev(cell_id)), "sealed cell order")
+  rejected(within(payload, value <- rev(value)), "value field")
+  stopifnot(derived(subset), !derived(subset, output = "sibling"),
+    !derived(rev(subset)), !derived(cells[1:2]), !derived(cells),
+    !derived(c("c8", "foreign")), !derived(rep(subset, 2)),
+    derived(rep(subset, 2), rep(c("a", "b"), each = 2L)),
+    !derived(c(subset, subset[1]), c("a", "a", "b")))
+  stopifnot(derived(subset, keys, rectangular = TRUE),
+    !derived(c(subset, subset[1]), keys, rectangular = TRUE),
+    !derived(rep(subset, each = 2L), rep(c("a", "b"), 2L)),
+    !derived(c(subset, rev(subset)), rep(c("a", "b"), each = 2L)))
+  ledger$outputs[[1]]$kind <- "relation_family"
+  stopifnot(!derived(subset))
+  ledger$outputs[[1]]$kind <- "cell_vector_family"
+  family_inputs$user_inputs$cell_ids <- rev(cells)
+  stopifnot(!derived(subset))
+  family_inputs$user_inputs$cell_ids <- NULL
+  stopifnot(derived(subset), !derived(rev(subset)), !derived(cells[1:2]))
+  ledger$inputs[[1]]$kind <- family_inputs$execution_inputs$resolved$matrix$kind <- "cell_vector_family"
+  stopifnot(derived(subset), !derived(rev(subset)))
+  family_inputs$coverage <- NULL
+  stopifnot(derived(subset), !derived(rev(subset)))
+  family_inputs$effective_n <- 1L
+  stopifnot(!derived(subset))
   TRUE
 }

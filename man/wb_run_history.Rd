@@ -12,7 +12,7 @@ wb_run_history(bundle, snapshot_id = NULL)
 \item{snapshot_id}{Optional snapshot id. If \code{NULL}, all snapshots are used.}
 }
 \value{
-Data frame with one row per persisted run per snapshot.
+Data frame with one row per persisted run. An explicit snapshot filter shows only its local publication occurrences.
 }
 \description{
 Returns a chronological table of persisted runs. Complex inputs/params remain

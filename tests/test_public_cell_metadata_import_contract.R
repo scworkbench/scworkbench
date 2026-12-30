@@ -103,6 +103,7 @@ test_public_cell_metadata_import_contract <- function() {
                 value_type="continuous",missing_policy="drop",cell_set="all",min_cells=1L)
   )
   promoted <- wb_session_promote_current(b,vector_run$session,outputs="vector",created_by="contract")
+  wb_session_discard(vector_run$session)
   vector_artifact <- as.character(promoted$promoted$artifact_id[[1L]])
   selected <- wb_sel_vector(b,vector_id=paste0("artifact:",vector_artifact),min=0.5)
   derived <- wb_cell_set_derive(
@@ -117,6 +118,7 @@ test_public_cell_metadata_import_contract <- function() {
   )
   stopifnot(length(wb_cells(b,"set:imported_high"))>=1L,
             length(downstream$run$outputs$vector$cell_id)>=1L)
+  wb_session_discard(downstream$session)
   graph2 <- wb_prov_bundle_dag(b)
   stopifnot(
     any(graph2$edges$from==paste0("metadata_field:",stable_ids[[2L]]) & graph2$edges$to==paste0("run:",vector_run$run$run_id)),

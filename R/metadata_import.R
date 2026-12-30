@@ -23,18 +23,28 @@
   )
 }
 
-.wb_metadata_import_parse <- function(path, parser) {
-  tryCatch(
+.wb_metadata_import_parse <- function(path, parser, cell_id_col) {
+  read_rows <- function(nrows = -1L, classes = NA) tryCatch(
     utils::read.table(
       path, header = TRUE, sep = parser$delimiter, quote = "\"",
       comment.char = "", stringsAsFactors = FALSE, check.names = FALSE,
       na.strings = c("", "NA"), fill = FALSE, strip.white = FALSE,
-      numerals = "no.loss"
+      nrows = nrows, colClasses = classes, numerals = "no.loss"
     ),
     error = function(e) .wb_metadata_import_abort(
       "METADATA_IMPORT_PARSE_FAILED", conditionMessage(e)
     )
   )
+  # Reject a missing or ambiguous key before reading a large table. This
+  # also avoids a colClasses warning masking the field error under warn=2.
+  header <- names(read_rows(nrows = 0L))
+  hits <- which(header == cell_id_col)
+  if (length(hits) != 1L) .wb_metadata_import_abort(
+    if (!length(hits)) "METADATA_IMPORT_CELL_ID_COLUMN_MISSING" else "METADATA_IMPORT_CELL_ID_COLUMN_DUPLICATED",
+    paste0("cell_id_col '", cell_id_col, "' must identify exactly one source column.")
+  )
+  # Numeric inference would merge e.g. 001 and 1.
+  read_rows(classes = stats::setNames("character", cell_id_col))
 }
 
 .wb_metadata_import_source <- function(input, source_identity, parser) {
@@ -239,15 +249,11 @@
   }
   parser <- .wb_metadata_import_format(input)
   source <- .wb_metadata_import_source(input, source_identity, parser)
-  table <- .wb_metadata_import_parse(input, parser)
   if (!is.character(cell_id_col) || length(cell_id_col) != 1L || is.na(cell_id_col) || !nzchar(cell_id_col)) {
     .wb_metadata_import_abort("METADATA_IMPORT_CELL_ID_COLUMN_INVALID", "cell_id_col must be one explicit non-empty column name.")
   }
+  table <- .wb_metadata_import_parse(input, parser, cell_id_col)
   id_hits <- which(names(table) == cell_id_col)
-  if (length(id_hits) != 1L) .wb_metadata_import_abort(
-    if (!length(id_hits)) "METADATA_IMPORT_CELL_ID_COLUMN_MISSING" else "METADATA_IMPORT_CELL_ID_COLUMN_DUPLICATED",
-    paste0("cell_id_col '", cell_id_col, "' must identify exactly one source column.")
-  )
   ids <- as.character(table[[id_hits]])
   if (anyNA(ids) || any(!nzchar(ids))) .wb_metadata_import_abort(
     "METADATA_IMPORT_CELL_ID_EMPTY", "imported cell IDs may not be missing or empty."
@@ -379,6 +385,8 @@
 #'   acquiring a writer lock or changing bundle, SQLite, WAL, or filesystem state.
 #' @param created_by Optional importing actor.
 #' @param description Optional evidence description.
+#' @param require_complete Require a row for every bundle cell. A row can
+#'   still have missing field values. Defaults to FALSE for partial imports.
 #' @return A metadata-import plan when `validate_only=TRUE`; otherwise a durable
 #'   result containing field rows, provenance/run IDs, report artifact ID, and counts.
 #' @export
@@ -386,14 +394,28 @@ wb_metadata_import <- function(bundle, input, cell_id_col, source_identity,
                                fields = NULL, field_refs = NULL,
                                unknown_cell_policy = c("error", "warn_drop"),
                                validate_only = FALSE, created_by = NULL,
-                               description = NULL) {
+                               description = NULL, require_complete = FALSE) {
   .wb_assert(inherits(bundle, "scworkbench_bundle"), "bundle must be scworkbench_bundle")
   .wb_assert_bundle_writable(bundle, "cell metadata import")
   unknown_cell_policy <- match.arg(unknown_cell_policy)
-  plan <- .wb_metadata_import_plan(
-    bundle, input, cell_id_col, source_identity, fields, field_refs,
-    unknown_cell_policy
-  )
+  .wb_assert(is.logical(validate_only) && length(validate_only) == 1L && !is.na(validate_only),
+             "validate_only must be TRUE or FALSE.")
+  .wb_assert(is.logical(require_complete) && length(require_complete) == 1L && !is.na(require_complete),
+             "require_complete must be TRUE or FALSE.")
+  prepare <- function() {
+    plan <- .wb_metadata_import_plan(
+      bundle, input, cell_id_col, source_identity, fields, field_refs, unknown_cell_policy
+    )
+    missing_rows <- plan$counts$unsupplied_known
+    if (require_complete && missing_rows > 0L) .wb_metadata_import_abort(
+      "METADATA_IMPORT_INCOMPLETE",
+      paste0("Missing rows for ", missing_rows, " bundle cells. Check full cell IDs or ",
+             "use require_complete = FALSE for an intentional partial import."),
+      list(counts = plan$counts)
+    )
+    plan
+  }
+  plan <- prepare()
   public_plan <- plan
   public_plan$input <- basename(plan$input)
   public_plan$payload <- NULL
@@ -410,10 +432,7 @@ wb_metadata_import <- function(bundle, input, cell_id_col, source_identity,
     .wb_with_bundle_writer_lock(bundle, operation = "cell metadata import", code = {
       # Re-preflight under the lock so checksum, alignment, and update intent
       # cannot become stale between planning and publication.
-      locked <- .wb_metadata_import_plan(
-        bundle, input, cell_id_col, source_identity, fields, field_refs,
-        unknown_cell_policy
-      )
+      locked <- prepare()
       .wb_metadata_import_fault("after_staging", plan = public_plan)
       out <- DBI::dbWithTransaction(bundle$con, {
         report <- .wb_write_cell_metadata(

@@ -31,11 +31,16 @@ test_public_cell_metadata_import_safety_contract <- function() {
     duplicate=make_file("duplicate.csv",c("cell,x","c1,1","c1,2")),
     empty=make_file("empty.csv",c("cell,x",",1")),
     unknown=make_file("unknown.csv",c("cell,x","outside,1")),
-    missing_col=make_file("missing.csv",c("id,x","c1,1"))
+    missing_col=make_file("missing.csv",c("id,x","c1,1")),
+    duplicate_col=make_file("duplicate_col.csv",c("cell,x,cell","c1,1,c1"))
   )
   for(nm in names(failures)) {
     got<-try(wb_metadata_import(b,failures[[nm]],"cell",source_for(failures[[nm]],paste0("bad_",nm)),validate_only=TRUE),silent=TRUE)
     stopifnot(inherits(got,"try-error"),identical(before,.metadata_import_state(b)))
+    if (nm %in% c("missing_col", "duplicate_col")) {
+      expected <- if (nm == "missing_col") "METADATA_IMPORT_CELL_ID_COLUMN_MISSING" else "METADATA_IMPORT_CELL_ID_COLUMN_DUPLICATED"
+      stopifnot(identical(attr(got, "condition")$code, expected))
+    }
   }
   missing_field<-try(wb_metadata_import(b,good,"cell",src,fields="absent",validate_only=TRUE),silent=TRUE)
   duplicate_fields<-try(wb_metadata_import(b,good,"cell",src,fields=c("value","value"),validate_only=TRUE),silent=TRUE)

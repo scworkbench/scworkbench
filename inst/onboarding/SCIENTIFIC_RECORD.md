@@ -1,6 +1,14 @@
 # Compare alternatives and hand off a bundle
 
+[Inspect a bundle](INSPECT_BUNDLE.md) to trace a report or decision before revising an analysis.
+
 [Start here](START_HERE.md) · Next [continue an analysis](CONTINUE_ANALYSIS.md)
+
+## Leave a result you can explain
+
+When you finish a calculation, keep the outputs you used and any alternatives that informed your choice. Give each report input a meaningful name and bind it to the exact retained result. A script can change after a report is distributed.
+
+Record the reason for a scientific choice while it is fresh. In a [decision capsule](DECISION_EXAMPLES.md), link the evidence, explain what you chose and say what would lead you to reconsider. If you revisit the choice, keep the earlier branch and its rationale available.
 
 ## Compare two choices
 

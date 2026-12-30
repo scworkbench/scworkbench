@@ -53,10 +53,13 @@
     restore_source <- .wb_graph_aggregate_connection_budget(list(source_con),policy,extra=1L)
   }
   destination_con <- DBI::dbConnect(RSQLite::SQLite(), destination_path,cache_size=-cache_kib)
-  .wb_sqlite_configure_connection(destination_con, writable = TRUE)
+  # This is a new, private file. Copy directly into its main database
+  # before enabling WAL, avoiding a full WAL copy and checkpoint.
+  .wb_sqlite_configure_connection(destination_con, writable = TRUE, configure_journal = FALSE)
   if(!is.null(policy)) .wb_graph_scoped_connection_budget(destination_con,policy,cache_kib=cache_kib)
 
   RSQLite::sqliteCopyDatabase(source_con, destination_con)
+  .wb_sqlite_configure_connection(destination_con, writable = TRUE)
 
   test_hook <- getOption("scworkbench.session_backup_test_hook")
   if (is.function(test_hook)) test_hook(source_con, destination_con, destination_path)
@@ -131,6 +134,19 @@
     graph_cache_kib=bundle$con@ref$wb_graph_cache_kib,staging_source_bundle=bundle,stage_index=stage_index)
   opened$con@ref$wb_graph_session_copy_bytes <- copy_bytes
   opened
+}
+
+.wb_stage_copy_unchanged <- function(stage) {
+  copy <- stage$con@ref$wb_stage_copy_observation
+  if (is.null(copy)) return(FALSE)
+  valid <- tryCatch(
+    .wb_writer_lock_held(stage) &&
+      identical(copy$epoch, .wb_session_source_epoch(stage$con)) &&
+      identical(copy$sha256, .wb_manifest_publication_sha256(stage)) &&
+      identical(copy$epoch, .wb_session_source_epoch(stage$con)),
+    error = function(e) FALSE)
+  if (!valid) stage$con@ref$wb_stage_copy_observation <- NULL
+  valid
 }
 
 .wb_session_stage_bundle <- function(bundle, session, owner = NULL) {
@@ -210,6 +226,15 @@
   if (is.null(session$durable)) session$source_index <- index else
     session$durable$source_index <- .wb_stage_index_save(index, session$durable$workspace)
   stage_bundle <- .wb_session_stage_open(bundle,stage_dir,copy_bytes,stage_index=index)
+  # Only an engine-created fresh SQLite copy can use this shortcut. Resume,
+  # backup injection, migration and any later SQL write take the full path.
+  epoch <- .wb_session_source_epoch(stage_bundle$con)
+  if (is.null(getOption("scworkbench.session_backup_test_hook")) &&
+      !is.null(epoch) && epoch$changes == 0 &&
+      identical(stage_bundle$manifest$current_state$fingerprint, index$fingerprint)) {
+    stage_bundle$con@ref$wb_stage_copy_observation <- list(epoch = epoch,
+      sha256 = .wb_manifest_publication_sha256(stage_bundle))
+  }
   if(!is.null(copy_bytes)) stage_bundle$con@ref$wb_graph_session_copy_bytes <- copy_bytes
   # Runners receive this overlay bundle directly. Retain the known source
   # bundle location solely to resolve already-promoted artifact references
@@ -241,16 +266,6 @@
 #' @export
 wb_session_discard <- function(session) {
   .wb_assert(wb_is_session(session), "session must be wb_session")
-  discard_graphs <- function() {
-    # Graph staging databases are core-owned, bounded scratch outside the bundle.
-    # Discard them explicitly; waiting for GC is not a lifecycle cleanup boundary.
-    for (run in session$runs %||% list()) for (value in run$outputs %||% list()) {
-      if (is.list(value) && identical(value$kind, "graph")) {
-        graph_stage <- attr(value, "graph_stage", exact = TRUE)
-        if (is.environment(graph_stage)) .wb_graph_stage_discard(graph_stage)
-      }
-    }
-  }
   stage_dir <- as.character(session$staging_dir %||% "")[1]
   if (!is.null(session$durable)) {
     workspace <- as.character(session$durable$workspace %||% "")[1]
@@ -258,7 +273,7 @@ wb_session_discard <- function(session) {
     .wb_session_contained_path(root, workspace, "discard workspace")
     .wb_session_workspace_lock(session, "discard", {
       .wb_session_assert_mutation_owner(session)
-      discard_graphs()
+      .wb_release_session_graphs(session)
       if (!is.null(session$staging_bundle) && inherits(session$staging_bundle, "scworkbench_bundle")) {
         try(wb_close_bundle(session$staging_bundle), silent = TRUE)
       }
@@ -267,7 +282,7 @@ wb_session_discard <- function(session) {
       unlink(workspace, recursive = TRUE, force = TRUE)
     })
   } else {
-    discard_graphs()
+    .wb_release_session_graphs(session)
     if (!is.null(session$staging_bundle) && inherits(session$staging_bundle, "scworkbench_bundle")) {
       try(wb_close_bundle(session$staging_bundle), silent = TRUE)
     }
@@ -283,9 +298,9 @@ wb_session_discard <- function(session) {
 #' Get the Ephemeral Bundle View for a Session
 #'
 #' Returns the session-local bundle overlay that contains staged outputs from
-#' [wb_session_run_op()]. The handle is valid only while the session has not
-#' been discarded. Use it to inspect staged matrices or spaces before promotion;
-#' use the original bundle after promotion and reopen it for portable state.
+#' [wb_session_run_op()]. The private view ends on discard or full durable publication.
+#' Use it to inspect staged matrices or spaces before promotion.
+#' Use the original bundle after promotion and reopen it for portable state.
 #'
 #' @param session A `wb_session` returned by [wb_session_run_op()].
 #' @return An open `scworkbench_bundle` session view.
@@ -297,4 +312,39 @@ wb_session_view <- function(session) {
     "This session has no active staged bundle view. Run an operation first, or the session was discarded."
   )
   session$staging_bundle
+}
+
+.wb_release_session_graphs <- function(session) {
+  # Only the owning client or an explicit discard retires live graph
+  # scratch. A caller may still need graphs after closing a borrowed view.
+  for (run in session$runs) for (value in run$outputs) {
+    if (!is.list(value) || !identical(value$kind, "graph")) next
+    stage <- attr(value, "graph_stage", exact = TRUE)
+    if (is.environment(stage)) .wb_graph_stage_discard(stage)
+  }
+  invisible(NULL)
+}
+
+#' @rdname wb_client_save_plan
+#' @export
+wb_client_release <- function(session) {
+  view <- wb_session_view(session)
+  on.exit(wb_close_bundle(view))
+  .wb_release_session_graphs(session)
+}
+
+# Called under the promotion lock after the terminal pointer is durable.
+.wb_retire_promoted_stage <- function(session) {
+  workspace <- session$durable$workspace
+  stage <- file.path(workspace, "stage")
+  .wb_session_assert_mutation_owner(session)
+  .wb_assert(identical(session$durable$state, "promoted") &&
+    identical(session$durable$promotion_receipt$view, "receipt_only") &&
+    identical(.wb_session_contained_path(workspace, stage), stage) &&
+    identical(session$staging_dir, stage) &&
+    identical(session$staging_bundle$dir, stage), "Unexpected private stage path.")
+  wb_close_bundle(session$staging_bundle)
+  .wb_assert(unlink(stage, recursive = TRUE, expand = FALSE) == 0L,
+    "Private stage could not be removed.")
+  invisible(TRUE)
 }

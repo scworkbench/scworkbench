@@ -6,12 +6,26 @@ test_external_capture_contract <- function() {
   x <- matrix(seq_len(12), 6L, dimnames = list(paste0("id", 1:6), c("A", "B")))
   capture <- list(coords = x, source_id = "forged", source_sha256 = strrep("0", 64L))
   base <- function(view) list(set_name = "core", cell_ids = rownames(view$coords),
-    spaces = list(basis = view$coords))
+    spaces = list(basis = view$coords),
+    matrices = list(counts = t(view$coords)))
   z <- wb_external_import(bundle, capture, "fixture", base)
   ref <- z$source_ref
   stopifnot(!length(z$candidates), z$adopted == 0L, ref$scope == "in_memory",
     !length(wb_external_plan(bundle, ref, capture)),
     !length(wb_external_receipts(bundle)), nrow(wb_prov_source_inputs(bundle)) == 1L)
+  # One physical matrix/space must have one authoritative producer. More
+  # than one binding used to make native packs look for an operation seal.
+  check_producers <- function(b, ref) {
+    rows <- DBI::dbGetQuery(b$con, paste(
+      "SELECT run_id, snapshot_id, entity_kind, entity_id FROM prov_run_entity_bindings",
+      "WHERE entity_kind IN ('matrix','space') AND direction='output'",
+      "AND relationship_type='MATERIALIZES' ORDER BY entity_kind"))
+    stopifnot(identical(rows$entity_id, c("counts", "basis")),
+              all(rows$run_id == ref$run_id), all(rows$snapshot_id == ref$snapshot_id))
+    require_measurement <- getFromNamespace(".wb_require_matrix_measurement", "scworkbench")
+    require_measurement(b, "counts", list(measurement = "counts"))
+  }
+  check_producers(bundle, ref)
   reject <- function(expr) stopifnot(inherits(try(force(expr), silent = TRUE), "try-error"))
   check_reader <- function(b, ref, input, sha) {
     resolve <- getFromNamespace(".wb_external_resolve", "scworkbench")
@@ -53,6 +67,7 @@ test_external_capture_contract <- function() {
   saveRDS(capture, file, compress = FALSE, version = 3L)
   fref <- wb_external_import(fb, file, "fixture", base)$source_ref
   stopifnot(fref$scope == "external_file", identical(wb_source_sha256(file), sha))
+  check_producers(fb, fref)
   check_reader(fb, fref, NULL, sha)
   # Equal bytes alone cannot authorize a different scope.
   reject(wb_external_plan(fb, fref, capture))

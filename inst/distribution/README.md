@@ -66,3 +66,12 @@ To build a SIF, follow the source checkout's containers/apptainer/DISTRIBUTION.m
 | scwbATAC | TF-IDF, peak selection, motif activity and reference projection | 5 | current |
 | scwbNetworks | Network analysis | 11 | current |
 | scwbReferenceMap | Calibration and transfer | 2 | current |
+| scwbEdgeR | Count normalization, filtering and differential expression | 8 | current |
+| scwbFastMNN | Batch-corrected coordinates | 1 | current |
+| scwbLimma | Linear models, contrasts and differential expression | 15 | current |
+| scwbScrapper | Quality control, normalization, variable genes and pseudobulk | 4 | current |
+
+The local candidate contains 13 packs with 132 operations and four core operations.
+Use the local source snapshots for the pins in this candidate. The generic
+distribution builder assumes published revisions. The candidate also needs
+scwbBioc and the R dependencies recorded in its version lock.

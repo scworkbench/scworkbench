@@ -83,7 +83,11 @@
   if (!is.list(notes) || !length(notes) || is.null(names(notes)) ||
       !all(names(notes) %in% ids))
     stop("methods.json must map qualified pack operations to method records.")
-  index <- local_file(file.path(root, "scworkbench", "examples.tsv"))
+  index <- file.path(root, "scworkbench", "examples.tsv")
+  if (!file.exists(index))
+    stop("methods.json requires inst/scworkbench/examples.tsv with operation, file and arguments ",
+         "separated by tabs and an installed script under inst/examples/.")
+  index <- local_file(index)
   entries <- strsplit(readLines(index, warn = FALSE, encoding = "UTF-8"), "\t", fixed = TRUE)
   fields <- c("purpose", "assumptions", "algorithm", "definition", "outputs",
               "computation", "reproducibility", "compatibility", "limitations", "references")
@@ -93,7 +97,14 @@
     record <- notes[[id]]
     if (!is.list(record) || !setequal(setdiff(names(record), "validation"), c(fields, "capabilities")) ||
         !all(vapply(record[fields], scalar, logical(1))))
-      stop("Invalid or missing method documentation fields for ", id)
+      {
+        bad <- if (is.list(record)) fields[!vapply(record[fields], scalar, logical(1))] else fields
+        if (!is.list(record) || is.null(record$capabilities)) bad <- c(bad, "capabilities")
+        extra <- setdiff(names(record), c(fields, "capabilities", "validation"))
+        stop("Invalid or missing method documentation fields for ", id,
+             ". Check methods.json fields: ", paste(c(bad, extra), collapse = ", "),
+             ". Use nonblank text and a named capabilities object.")
+      }
     if ("validation" %in% names(record)) {
       evidence <- record$validation
       required <- c("reference", "scope", "check", "result")

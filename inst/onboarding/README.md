@@ -1,6 +1,10 @@
 # Reference index
 
+[Inspect a bundle](INSPECT_BUNDLE.md) to trace a report or decision before revising an analysis.
+
 [Start here](START_HERE.md) to choose a task. In R use `scwbClient::scwb_help()` or `scwbClient::scwb_help("import")`.
+
+Read [Understanding scworkbench](UNDERSTANDING_SCWORKBENCH.md) for a complete example in two R sessions. Run `scwbClient::scwb_help("book")` or open the [offline edition](UNDERSTANDING_SCWORKBENCH.html).
 
 ## Check what is available
 
@@ -31,3 +35,5 @@ The client can suggest inputs, but cannot decide whether a comparison is valid.
 The auditable-transformation law in the operator guide applies to every
 interface. A report should identify the retained inputs and decisions behind
 each claim. Verify those references when resuming an investigation.
+
+[Revise a result or reuse a report calculation](REVISION_AND_PROMOTION.md) with the local candidate.

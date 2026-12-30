@@ -10,7 +10,8 @@ wb_session_open(workspace)
 \item{workspace}{Durable session workspace directory.}
 }
 \value{
-A session with its private staging bundle reopened.
+An inspectable session. Fully published sessions retain the run record
+and receipt. Other sessions reopen their private staging bundle.
 }
 \description{
 Open A Durable Session Checkpoint

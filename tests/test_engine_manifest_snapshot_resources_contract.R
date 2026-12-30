@@ -62,7 +62,51 @@ test_engine_manifest_snapshot_shared_resources_contract <- function() {
   TRUE
 }
 
+.engine_manifest_bounded_table_checks <- function() {
+  path <- tempfile("manifest_admit_", fileext = ".sqlite")
+  con <- DBI::dbConnect(RSQLite::SQLite(), path)
+  on.exit({DBI::dbDisconnect(con); unlink(path)}, add = TRUE)
+  DBI::dbExecute(con, "CREATE TABLE prov_runs(id INTEGER PRIMARY KEY, label TEXT, x REAL);")
+  DBI::dbExecute(con, "INSERT INTO prov_runs VALUES(-5,NULL,NULL),(2,'short',-0.123456789);")
+  DBI::dbExecute(con, "INSERT INTO prov_runs VALUES(9007199254740993,?,3);",
+    params = list(strrep("\u00e9\t\n\\\"", 4096L)))
+  events <- 0L
+  old <- options(scworkbench.graph_storage_test_hook = function(event, state) {
+    if (event != "manifest_bounded_table") return()
+    events <<- events + 1L
+    b <- state$budgets
+    stopifnot(state$actual_bytes <= state$encoded_bytes,
+      state$encoded_bytes <= as.numeric(b$token_bytes),
+      state$reservation_bytes + b$sqlite_cache_kib * 1024 + 8 * b$partition_bytes <=
+        as.numeric(b$memory_bytes))
+  })
+  on.exit(options(old), add = TRUE)
+  compare <- function(expected_hits) {
+    expected <- .engine_manifest_snapshot_oracle(con)
+    actual <- scworkbench:::.wb_manifest_registry_snapshot(con)
+    stopifnot(identical(actual, expected), events == expected_hits)
+  }
+  compare(1L)
+  # Oversized strings, unexpected storage classes and tight budgets must
+  # still take the streaming route, with identical v1 fingerprints.
+  DBI::dbExecute(con, "UPDATE prov_runs SET label=? WHERE id=2;",
+    params = list(strrep("x", 65537L)))
+  compare(1L)
+  DBI::dbExecute(con, "UPDATE prov_runs SET label='short' WHERE id=2;")
+  con@ref$wb_graph_policy <- scworkbench:::.wb_graph_budgets(list(partition_bytes = 16384L))
+  compare(1L)
+  con@ref$wb_graph_policy <- NULL
+  DBI::dbExecute(con, "DELETE FROM prov_runs;")
+  DBI::dbExecute(con, "INSERT INTO prov_runs VALUES(1,zeroblob(20),NULL);")
+  compare(1L)
+  DBI::dbExecute(con, "DELETE FROM prov_runs;")
+  DBI::dbExecute(con, paste("WITH RECURSIVE seq(i) AS (SELECT 1 UNION ALL SELECT i+1",
+    "FROM seq WHERE i<5001) INSERT INTO prov_runs SELECT i,'s',1 FROM seq;"))
+  compare(1L)
+}
+
 test_engine_manifest_snapshot_types_and_fallback_contract <- function() {
+  .engine_manifest_bounded_table_checks()
   ns <- asNamespace("scworkbench")
   f <- .engine_manifest_snapshot_fixture(extended_types = TRUE); con <- f$con
   on.exit({DBI::dbDisconnect(con); unlink(f$path)}, add = TRUE)

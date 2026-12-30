@@ -54,6 +54,55 @@ test_phase5_s2_core_ownership_contract <- function() {
     grepl("BUNDLE_SCHEMA_UPGRADE_REQUIRED", conditionMessage(refused),
       fixed = TRUE),
     identical(before, digest::digest(db_path, file = TRUE, algo = "sha256")))
+  # Exercise the actual upgrade transaction on private copies. A conflicting
+  # last table must leave all eight original producer records and ledger intact.
+  check_upgrade <- function(change, reject = TRUE) {
+    copy <- tempfile(tmpdir = retained)
+    stopifnot(file.copy(db_path, copy))
+    con <- DBI::dbConnect(RSQLite::SQLite(), copy)
+    on.exit(DBI::dbDisconnect(con), add = TRUE)
+    read_rows <- function() DBI::dbGetQuery(con,
+      "SELECT artifact_id, provenance_json FROM artifacts ORDER BY artifact_id;")
+    id <- tail(read_rows()$artifact_id, 1L)
+    stopifnot(DBI::dbExecute(con, change, params = list(id)) == 1L)
+    before_rows <- read_rows()
+    result <- tryCatch(scworkbench:::.wb_schema_migrate_connection(con), error = identity)
+    if (reject) {
+      stopifnot(inherits(result, "error"),
+        grepl("unique committed v9 table output", conditionMessage(result), fixed = TRUE),
+        identical(read_rows(), before_rows),
+        DBI::dbGetQuery(con, "SELECT max(version) FROM bundle_schema_migrations")[[1L]] == 9L)
+    } else {
+      stopifnot(isTRUE(result$changed),
+        identical(tail(read_rows(), 1L), tail(before_rows, 1L)))
+      # Reopening an already current schema must never heal missing slots.
+      DBI::dbExecute(con, "UPDATE artifacts SET provenance_json=json_remove(provenance_json,'$.output_name');")
+      current <- read_rows()
+      stopifnot(!scworkbench:::.wb_schema_migrate_connection(con)$changed,
+        identical(read_rows(), current))
+    }
+  }
+  check_upgrade("DELETE FROM prov_run_entity_bindings WHERE entity_id=? AND relationship_type='PRODUCES';")
+  check_upgrade("UPDATE prov_run_entity_bindings SET binding_name='wrong' WHERE entity_id=? AND relationship_type='PRODUCES';")
+  check_upgrade("INSERT INTO prov_run_entity_bindings
+    (snapshot_id, commit_id, run_id, direction, binding_name, entity_kind, entity_id, relationship_type, source)
+    SELECT snapshot_id, commit_id, run_id, direction, binding_name, entity_kind, 'other', relationship_type, source
+    FROM prov_run_entity_bindings WHERE entity_id=? AND relationship_type='PRODUCES';")
+  check_upgrade("UPDATE artifacts SET source_op='wrong' WHERE artifact_id=?;")
+  check_upgrade("UPDATE artifacts SET provenance_json=json_set(provenance_json,'$.run_id','wrong') WHERE artifact_id=?;")
+  check_upgrade("UPDATE prov_run_outputs SET primitive_kind='matrix' WHERE artifact_id=?;")
+  check_upgrade("UPDATE prov_run_entity_bindings SET content_hash='wrong' WHERE entity_id=? AND relationship_type='PRODUCES';")
+  check_upgrade("UPDATE artifacts SET provenance_json=json_set(provenance_json,'$.output_name','wrong') WHERE artifact_id=?;",
+    reject = FALSE)
+  check_upgrade("UPDATE artifacts SET provenance_json=json_set(provenance_json,'$.output_name',NULL) WHERE artifact_id=?;",
+    reject = FALSE)
+  original <- local({
+    con <- DBI::dbConnect(RSQLite::SQLite(), db_path, flags = RSQLite::SQLITE_RO)
+    values <- DBI::dbGetQuery(con,
+      "SELECT artifact_id, provenance_json FROM artifacts ORDER BY artifact_id;")
+    DBI::dbDisconnect(con)
+    values
+  })
   # Upgrade only the extracted copy; the frozen archive retains its v9 bytes.
   writable <- wb_open_bundle(root)
   wb_migrate_bundle(writable)
@@ -61,6 +110,18 @@ test_phase5_s2_core_ownership_contract <- function() {
   upgraded <- digest::digest(db_path, file = TRUE, algo = "sha256")
   b <- wb_open_bundle(root, read_only = TRUE)
   on.exit(wb_close_bundle(b), add = TRUE)
+  restored <- DBI::dbGetQuery(b$con, "
+    SELECT a.artifact_id, a.provenance_json, o.output_name
+    FROM artifacts a JOIN prov_run_outputs o ON a.artifact_id=o.artifact_id
+    ORDER BY a.artifact_id;")
+  stopifnot(nrow(restored) == 8L, identical(original$artifact_id, restored$artifact_id))
+  for (i in seq_len(nrow(restored))) {
+    expected <- jsonlite::fromJSON(original$provenance_json[[i]], simplifyVector = FALSE)
+    stopifnot(!"output_name" %in% names(expected))
+    expected$output_name <- restored$output_name[[i]]
+    stopifnot(identical(expected,
+      jsonlite::fromJSON(restored$provenance_json[[i]], simplifyVector = FALSE)))
+  }
   arts <- wb_art_list(b)
   stopifnot(all(legacy[c(1L, 2L, 4L, 6L)] %in% arts$source_op))
   tbls <- DBI::dbGetQuery(b$con, "SELECT artifact_id, table_type FROM artifact_tables")

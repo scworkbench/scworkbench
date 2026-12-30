@@ -317,7 +317,7 @@ wb_session_add_run <- function(session, run) {
        dependency = dependency)
 }
 
-.wb_optional_input_present <- function(session, name, inputs) {
+.wb_optional_input_present <- function(session, name, inputs, active = TRUE) {
   alias <- switch(
     name,
     space       = "space_id",
@@ -333,10 +333,10 @@ wb_session_add_run <- function(session, run) {
     if (!is.null(alias)) inputs[[alias]] else NULL,
     inputs[[paste0(name, "_ref")]],
     if (!is.null(alias)) inputs[[paste0(alias, "_ref")]] else NULL,
-    session$active[[name]],
-    if (!is.null(alias)) session$active[[alias]] else NULL,
-    if (name == "space") session$active$space_id else NULL,
-    if (name == "matrix") session$active$matrix_id else NULL
+    if (active) session$active[[name]],
+    if (active && !is.null(alias)) session$active[[alias]],
+    if (active && name == "space") session$active$space_id,
+    if (active && name == "matrix") session$active$matrix_id
   )
 
   any(vapply(candidates, function(x) !is.null(x), logical(1)))
@@ -503,13 +503,16 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
   # A declared contained model can supply its omitted fitted-space convenience
   # input. Resolve it here so coverage, dependencies and canonical inputs all
   # record the actual defaulted source through their ordinary owners.
-  current_reads <- .wb_operation_pack_registry$operations[[op_name]]$definition$current_definition$contained_model_reads
+  current_pack <- .wb_operation_pack_registry$operations[[op_name]]$definition$current_definition
+  current_reads <- current_pack$contained_model_reads
   for (read in current_reads %||% list()) if (is.null(inputs[[read$source_space_input]]) &&
       !is.null(resolved[[read$input]]))
     inputs[[read$source_space_input]] <- resolved[[read$input]]$in_space_id
   if (length(opt_req)) {
     for (nm in names(opt_req)) {
-      if (!.wb_optional_input_present(session, nm, inputs)) next
+      # Optional pack inputs are explicit. Active outputs must never change
+      # the scientific branch of a subsequent call.
+      if (!.wb_optional_input_present(session, nm, inputs, active = is.null(current_pack))) next
       kind <- opt_req[[nm]]
       rr <- .wb_resolve_input(work_bundle, session, nm, kind, inputs)
       resolved[[nm]] <- rr$value
@@ -667,6 +670,7 @@ wb_session_run_op <- function(session, bundle, op_name, ..., inputs = list(), no
     run_inputs$primitive_input_references <- res$primitive_input_references
   if (!is.null(res$primitive_source_occurrences))
     run_inputs$primitive_source_occurrences <- res$primitive_source_occurrences
+  if (length(res$derived_family_axes)) run_inputs$derived_family_axes <- res$derived_family_axes
   if (length(res$registry_dependencies %||% list()))
     run_inputs$registry_dependencies <- res$registry_dependencies
   run_inputs <- .wb_selection_inputs(work_bundle, run_inputs, inputs, resolved,

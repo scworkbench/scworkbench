@@ -3,7 +3,11 @@
 .wb_promotion_workspace_new <- function(bundle, commit_id) {
   pending_root <- file.path(bundle$dir, "provenance", ".pending", as.character(commit_id))
   .wb_assert(!dir.exists(pending_root), paste0("Promotion workspace already exists: ", pending_root))
-  dir.create(pending_root, recursive = TRUE, showWarnings = FALSE)
+  .wb_assert(dir.create(pending_root, recursive = TRUE, showWarnings = FALSE),
+    "Cannot create a private promotion workspace.")
+  # Establish ownership before writing payloads. An interrupted preparation
+  # lacks a sealed inventory, so preserve it separately on writable reopen.
+  writeLines(basename(pending_root), file.path(pending_root, ".preparing"))
   workspace <- new.env(parent = emptyenv())
   workspace$bundle <- bundle
   workspace$commit_id <- as.character(commit_id)
@@ -77,6 +81,8 @@
   # certificates and SQLite epochs; a DB mutation invalidates that observation.
   read_connection <- .wb_sqlite_aux_read_connect(workspace$bundle$con)
   on.exit(DBI::dbDisconnect(read_connection), add = TRUE)
+  read_connection@ref$wb_publication_objects <- workspace$object_observations
+  read_connection@ref$wb_retirement_tables <- new.env(parent = emptyenv())
   if (length(workspace$graph_connections)) {
     restore <- .wb_graph_aggregate_connection_budget(
       c(workspace$graph_connections, list(read_connection)),
@@ -243,16 +249,37 @@
 # SQLite rolls back the commit row on process exit. Seal the exact private
 # generation while all external outputs are staged. Invalidate this evidence
 # before the first move, so a partially published tree cannot qualify.
-.wb_promotion_private_digest <- function(root) {
+.wb_promotion_private_digest <- function(root, preparing = FALSE) {
   paths <- as.character(fs::dir_ls(root, all = TRUE, recurse = TRUE, follow = FALSE))
   types <- as.character(fs::file_info(paths, follow = FALSE)$type)
   .wb_assert(all(types %in% c("file", "directory")), "Unsafe private promotion entry preserved.")
   relative <- substring(paths, nchar(root) + 2L)
   indices <- order(relative, method = "radix")
+  if (preparing) indices <- indices[relative[indices] != ".preparing"]
   inventory <- lapply(indices[relative[indices] != ".unpublished"], function(i)
     list(path = relative[i], type = types[i],
       sha256 = if (types[i] == "file") .wb_prov_sha256_file(paths[i])))
   .wb_prov_sha256_object(list(version = 1L, commit = basename(root), inventory = inventory))
+}
+
+.wb_promotion_preparing <- function(bundle, entry) {
+  id <- basename(entry)
+  marker <- file.path(entry, ".preparing")
+  seal <- file.path(entry, ".unpublished")
+  if (!grepl("^commit_[0-9]{8}_[0-9]{6}_[a-zA-Z0-9]{8}$", id) ||
+      file.exists(seal) || !is.na(Sys.readlink(seal)) ||
+      !identical(as.character(fs::file_info(marker, follow = FALSE, fail = FALSE)$type), "file") ||
+      !identical(readBin(marker, "raw", nchar(id) + 2L), charToRaw(paste0(id, "\n"))))
+    return(FALSE)
+  paths <- fs::dir_ls(entry, all = TRUE, recurse = TRUE, follow = FALSE)
+  all(fs::file_info(paths, follow = FALSE)$type %in% c("file", "directory")) &&
+    !nrow(DBI::dbGetQuery(bundle$con, "SELECT 1 FROM prov_heads WHERE commit_id=? LIMIT 1",
+      params = list(id)))
+}
+
+.wb_promotion_end_preparation <- function(workspace) {
+  .wb_assert(file.remove(file.path(workspace$pending_root, ".preparing")),
+    "Could not close private promotion preparation.")
 }
 
 .wb_promotion_seal_private <- function(workspace) {
@@ -260,7 +287,9 @@
   marker <- file.path(root, ".unpublished")
   .wb_assert(!file.exists(marker) && is.na(Sys.readlink(marker)),
     "Unexpected private promotion marker.")
-  writeLines(.wb_promotion_private_digest(root), marker)
+  seal <- .wb_promotion_private_digest(root, preparing = TRUE)
+  .wb_promotion_end_preparation(workspace)
+  writeLines(seal, marker)
   workspace$seal <- marker
 }
 
@@ -277,6 +306,7 @@
 }
 
 .wb_promotion_workspace_publish <- function(workspace) {
+  if (is.null(workspace$seal)) .wb_promotion_end_preparation(workspace)
   if (!is.null(workspace$seal))
     .wb_assert(file.remove(workspace$seal), "Could not invalidate private promotion marker.")
   final_paths <- names(workspace$mappings)
@@ -302,6 +332,14 @@
 }
 
 .wb_promotion_workspace_cleanup <- function(workspace) {
+  if (!is.null(workspace$move_marker)) {
+    # Never infer rollback from an error alone. The receipt may have reached
+    # SQLite or a destination may no longer be the file we just moved.
+    plan <- .wb_save_move_check(workspace$bundle, workspace$pending_root)
+    .wb_assert(!is.null(plan) && !plan$committed &&
+      setequal(vapply(plan$moved, `[[`, character(1), "final"), workspace$published),
+      "Could not verify an interrupted save. Files preserved.")
+  }
   if (dir.exists(workspace$pending_root)) unlink(workspace$pending_root, recursive = TRUE, force = TRUE)
   for (path in workspace$published) if (file.exists(path) || dir.exists(path)) unlink(path, recursive = TRUE, force = TRUE)
   invisible(TRUE)
@@ -324,4 +362,90 @@
     }
   }
   NULL
+}
+
+# A rename changes ctime and the absolute path. Bind the unchanged physical
+# identity and relative tree instead. Recovery only quarantines these copies,
+# and never promotes or deletes bytes on the strength of the stamp.
+.wb_save_move_stamp <- function(root) {
+  paths <- if (dir.exists(root)) c(root, sort(as.character(fs::dir_ls(root,
+    all = TRUE, recurse = TRUE, follow = FALSE)), method = "radix")) else root
+  info <- fs::file_info(paths, follow=FALSE)
+  type <- as.character(info$type)
+  .wb_assert(all(type %in% c("file","directory")) &&
+    all(info$hard_links[type == "file"] == 1), "Unsafe save payload.")
+  digest::digest(list(substring(paths, nchar(root) + 1L), type, as.numeric(info$size),
+    as.numeric(info$device_id), as.numeric(info$inode), as.numeric(info$modification_time)),
+    algo = "sha256")
+}
+
+.wb_save_move_begin <- function(workspace, intent) {
+  moves <- lapply(names(workspace$mappings), function(path)
+    list(path=path, stamp=.wb_save_move_stamp(workspace$mappings[[path]]$pending)))
+  # This is control metadata only. The original, sealed stage stays intact.
+  marker <- file.path(workspace$pending_root, ".moving")
+  .wb_session_atomic_json(list(commit_id=intent$commit_id, token=intent$token,
+    moves=moves, seal=digest::digest(list(intent$commit_id, intent$token, moves),
+      algo="sha256")), marker)
+  workspace$move_marker <- marker
+}
+
+.wb_save_move_check <- function(bundle, entry) {
+  marker <- file.path(entry, ".moving")
+  if (!file.exists(marker)) return(NULL)
+  id <- basename(entry)
+  .wb_assert(grepl("^commit_[0-9]{8}_[0-9]{6}_[a-zA-Z0-9]{8}$", id) &&
+    isTRUE(.wb_path_status(bundle$dir, file.path("provenance",".pending",id,".moving"),
+      expected_type="file", must_exist=TRUE, purpose="save journal")$ok) &&
+    !nzchar(Sys.readlink(entry)) && !nzchar(Sys.readlink(marker)), "Unsafe save journal.")
+  x <- jsonlite::read_json(marker, simplifyVector=FALSE)
+  .wb_assert(identical(x$commit_id, id) && is.character(x$token) &&
+    length(x$token)==1L && nzchar(x$token) && is.list(x$moves) &&
+    identical(x$seal, digest::digest(list(id, x$token, x$moves), algo="sha256")),
+    "Invalid save journal. Unresolved files preserved.")
+  state <- DBI::dbGetQuery(bundle$con, "SELECT state FROM prov_commits WHERE commit_id=?", params=list(id))
+  if (nrow(state)) {
+    .wb_assert(identical(state$state, "complete") &&
+      !is.null(.wb_save_receipt(bundle$con, id, x$token)), "Incomplete save receipt.")
+    return(list(committed=TRUE, marker=marker))
+  }
+  .wb_assert(!nrow(DBI::dbGetQuery(bundle$con, "SELECT 1 FROM prov_heads WHERE commit_id=? LIMIT 1",
+    params=list(id))), "Inconsistent save history.")
+  protected <- .wb_stage_payload_paths(bundle$con)
+  moved <- list()
+  for (m in x$moves) {
+    rel <- m$path
+    .wb_assert(is.character(rel) && length(rel)==1L &&
+      grepl("^(operation_calls|mat|artifact_payloads|artifact_models|space_payloads|models)/.+", rel) &&
+      !grepl("(^|/)[.]pending(/|$)", rel) &&
+      !any(protected == rel | startsWith(protected, paste0(rel, "/")) |
+        startsWith(rel, paste0(protected, "/"))), "Save journal overlaps existing storage.")
+    stage <- .wb_path_status(entry, rel, expected_type="either", must_exist=FALSE, purpose="save rollback")
+    final <- .wb_path_status(bundle$dir, rel, expected_type="either", must_exist=FALSE, purpose="save rollback")
+    .wb_assert(isTRUE(stage$ok) && isTRUE(final$ok) && identical(final$relative,rel) &&
+      xor(stage$exists,final$exists), "Missing or conflicting save payload. Files preserved.")
+    root <- .wb_transition_exact_path(if (final$exists) bundle$dir else entry, rel, "either")
+    .wb_assert(identical(.wb_save_move_stamp(root),m$stamp),
+      "Interrupted save payload changed. Files preserved.")
+    if (startsWith(rel,"operation_calls/")) {
+      .wb_assert(identical(dirname(rel), "operation_calls"), "Unsafe invocation root.")
+      run <- jsonlite::read_json(file.path(root,"invocation.json"))$run_id
+      .wb_assert(is.character(run) && length(run)==1L && !.wb_run_is_committed(bundle,run),
+        "Preserving an already published invocation.")
+    }
+    if (final$exists) {
+      .wb_transition_exact_path(entry, dirname(rel), "directory")
+      moved[[rel]] <- list(final=final$absolute,pending=stage$absolute)
+    }
+  }
+  list(committed=FALSE, marker=marker, moved=moved)
+}
+
+.wb_save_move_preserve <- function(plan) {
+  if (isTRUE(plan$committed)) {
+    .wb_assert(file.remove(plan$marker), "Could not retire completed save journal.")
+  } else for (m in plan$moved) {
+    .wb_assert(!file.exists(m$pending) && file.rename(m$final,m$pending),
+      "Could not return incomplete save to quarantine. Files preserved.")
+  }
 }

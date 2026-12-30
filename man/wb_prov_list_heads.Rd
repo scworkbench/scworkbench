@@ -11,6 +11,8 @@ wb_prov_list_heads(bundle)
 }
 \value{
 A data frame of persisted provenance snapshot heads.
+\code{n_runs} counts snapshot memberships. \code{n_new_runs} excludes linked
+occurrences already recorded in earlier snapshots.
 }
 \description{
 Return provenance snapshot heads recorded in the bundle.

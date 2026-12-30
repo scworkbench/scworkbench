@@ -420,6 +420,11 @@
 .wb_prov_structural_fingerprint <- function(prim) {
   kind <- if (.wb_is_primitive(prim)) as.character(prim$kind %||% "unknown")[1] else "unknown"
   summary <- if (.wb_is_primitive(prim)) .wb_prim_summary(prim) else list(class = class(prim))
+  # A managed model can move from its invocation to the artifact store.
+  # Bind its structure to the contained entry point, independent of the
+  # publication directory. The complete file tree is hashed separately.
+  if (identical(kind, "model_ref") && !is.null(prim$model_tree_manifest))
+    summary$model_path <- prim$model_tree_manifest$primary_path
   .wb_hash_framed_utf8(
     c(kind, jsonlite::toJSON(.wb_json_sanitize(summary), auto_unbox = TRUE, null = "null")),
     domain = "primitive-structural-v2"
@@ -1293,6 +1298,13 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
   })
 }
 
+# The link belongs to snapshot-local copies, never the canonical invocation.
+.wb_ensure_provenance_link <- function(con) {
+  if (!.wb_db_has_column(con, "prov_runs", "original_snapshot_id"))
+    DBI::dbExecute(con, "ALTER TABLE prov_runs ADD COLUMN original_snapshot_id TEXT;")
+  invisible(NULL)
+}
+
 .wb_migrate_provenance_tables_locked <- function(con) {
   if (isTRUE(attr(con, "scworkbench_read_only"))) return(invisible(FALSE))
   DBI::dbExecute(con, "
@@ -1347,6 +1359,7 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
       PRIMARY KEY(snapshot_id, run_id)
     );
   ")
+  .wb_ensure_provenance_link(con)
   DBI::dbExecute(con, "CREATE INDEX IF NOT EXISTS idx_prov_runs_snapshot ON prov_runs(snapshot_id);")
   if (!.wb_db_has_column(con, "prov_runs", "symbolic_inputs_json")) {
     DBI::dbExecute(con, "ALTER TABLE prov_runs ADD COLUMN symbolic_inputs_json TEXT;")
@@ -1526,7 +1539,8 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
                                     staging_bundle = NULL,
                                     transaction_open = FALSE,
                                     .table_observations = NULL,
-                                    .anchor_artifacts = FALSE) {
+                                    .anchor_artifacts = FALSE,
+                                    .incremental = FALSE) {
   .wb_require_pkg("jsonlite", "provenance snapshot write")
   con <- bundle$con
   .wb_migrate_provenance_tables(con)
@@ -1556,6 +1570,11 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
   }
 
   write_snapshot <- function() {
+    # Old working bundles also report a current schema. Add this optional
+    # binding link inside the first snapshot transaction. Reading a bundle
+    # never modifies it and a failed save rolls back the column as well.
+    .wb_ensure_provenance_link(con)
+
     DBI::dbExecute(
       con,
       "INSERT INTO prov_heads(snapshot_id, created_at, created_by, name_prefix, description, schema_version, head_run_ids_json, n_runs, n_artifacts, commit_id, replay_status)
@@ -1579,24 +1598,25 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
         "FROM prov_runs WHERE run_id = ? LIMIT 2"), params = list(rid))
       prior_run <- nrow(prior) > 0L
 
-      params_json <- .wb_execution_settings_json(.wb_json_sanitize(run$params %||% list()))
-      inputs_json <- .wb_execution_settings_json(.wb_json_sanitize(run$inputs %||% list()))
-      symbolic_inputs <- run$inputs$symbolic_inputs %||% run$inputs$user_inputs %||% list()
-      execution_inputs <- run$inputs$execution_inputs %||% list(
-        effective_n = run$inputs$effective_n %||% NA_integer_,
-        resolved = list()
-      )
-      symbolic_inputs_json <- .wb_execution_settings_json(.wb_json_sanitize(symbolic_inputs))
-      execution_inputs_json <- .wb_execution_settings_json(.wb_json_sanitize(execution_inputs))
-      run_hash <- .wb_prov_run_hash(run$op_name, params_json, inputs_json, symbolic_inputs_json, execution_inputs_json)
-      contract_run <- run
-      contract_run$inputs$execution_inputs <- execution_inputs
-      contract_json <- .wb_execution_settings_json(.wb_json_sanitize(.wb_prov_contract_snapshot(contract_run)))
-
-      # Re-publishing an ancestor does not execute it again. Its attestation
-      # stays fixed even if the downstream operation loaded new namespaces.
-      # The current publication environment is recorded in prov_commits.
-      contract_hash <- .wb_prov_contract_hash(contract_json)
+      call <- .wb_publication_call(run)
+      params_json <- call$params
+      inputs_json <- call$inputs
+      symbolic_inputs_json <- call$symbolic
+      execution_inputs_json <- call$execution
+      run_hash <- call$run_hash
+      contract_json <- call$contract
+      contract_hash <- call$contract_hash
+      # An incremental save can add public bindings to existing run/output
+      # identities. Preserve the earliest evidence, including run fingerprint.
+      original <- NA_character_
+      if (isTRUE(.incremental) && prior_run) {
+        roots <- .wb_publication_roots(con, rid)
+        originals <- roots$snapshot_id[is.na(roots$original_snapshot_id)]
+        .wb_assert(length(originals) == 1L &&
+          all(is.na(roots$original_snapshot_id) | roots$original_snapshot_id == originals),
+          paste0("PROVENANCE_NODE_CONFLICT: ambiguous original snapshot for ", rid))
+        original <- originals[[1L]]
+      }
       run_runtime_json <- if (prior_run) {
         .wb_assert(nrow(prior) == 1L && identical(prior$run_hash[[1L]], as.character(run_hash)) &&
           identical(prior$contract_hash[[1L]], as.character(contract_hash)),
@@ -1611,8 +1631,8 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
 
       DBI::dbExecute(
         con,
-        "INSERT INTO prov_runs(snapshot_id, run_id, op_name, created_at, notes, params_json, inputs_json, symbolic_inputs_json, execution_inputs_json, run_hash, op_version, runtime_fingerprint_json, contract_json, contract_hash, run_hash_scheme, contract_hash_scheme)
-         VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
+        "INSERT INTO prov_runs(snapshot_id, run_id, op_name, created_at, notes, params_json, inputs_json, symbolic_inputs_json, execution_inputs_json, run_hash, op_version, runtime_fingerprint_json, contract_json, contract_hash, run_hash_scheme, contract_hash_scheme, original_snapshot_id)
+         VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
         params = list(
           sid,
           as.character(run$run_id),
@@ -1629,7 +1649,7 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
           as.character(contract_json),
           as.character(contract_hash),
           unname(.wb_identity_schemes()[["run"]]),
-          unname(.wb_identity_schemes()[["contract"]])
+          unname(.wb_identity_schemes()[["contract"]]), original
         )
       )
 
@@ -1751,6 +1771,9 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
         for (nm in names(outs)) {
           prim <- outs[[nm]]
           art_id <- artifact_map[[paste0(rid, "::", nm)]] %||% NA_character_
+          # Only newly published artifact slots get another output row.
+          # Durable native entities and prior artifact bindings stay unique.
+          if (!is.na(original) && (is.na(art_id) || !nzchar(art_id))) next
           if ((is.na(art_id) || !nzchar(art_id)) && prior_run) {
             prior <- .wb_pack_published_primitive(bundle, rid, nm)
             if (isTRUE(prior$published)) { prim <- prior$value; art_id <- prior$artifact_id }
@@ -1779,6 +1802,19 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
             workspace = workspace, staging_bundle = staging_bundle
           )
           out_hash <- identity$structural_fingerprint
+          if (!is.na(original)) {
+            prior_output <- DBI::dbGetQuery(con, paste0(
+              "SELECT primitive_kind, structural_fingerprint, content_sha256, content_identity_scheme ",
+              "FROM prov_run_outputs WHERE snapshot_id=? AND run_id=? AND output_name=?;"),
+              params = list(original, rid, nm))
+            .wb_assert(nrow(prior_output) == 1L &&
+              identical(prior_output$primitive_kind, kind) &&
+              identical(prior_output$structural_fingerprint, as.character(out_hash)) &&
+              identical(prior_output$content_sha256, as.character(identity$content_sha256)) &&
+              identical(prior_output$content_identity_scheme, as.character(identity$content_identity_scheme)) &&
+              is.null(.wb_save_binding(bundle, rid, nm)),
+              paste0("PROVENANCE_EDGE_CONFLICT: repeated or changed output ", rid, "/", nm))
+          }
 
           native_binding <- .wb_prov_primitive_entity_binding(prim)
           mat_path <- NA_character_
@@ -1808,7 +1844,7 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
           }
           primitive_binding <- .wb_prov_primitive_entity_binding(prim)
           identity_hash <- identity$content_sha256 %||% out_hash
-          if (!is.null(primitive_binding)) {
+          if (!is.null(primitive_binding) && is.na(original)) {
             native_path <- NA_character_
             if (kind == "model_ref" && !is.na(art_id) && nzchar(art_id)) {
               model_row <- DBI::dbGetQuery(con, "SELECT model_path FROM artifact_model_ref WHERE artifact_id=?;", params = list(art_id))
@@ -1822,7 +1858,7 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
             workspace = workspace, staging_bundle = staging_bundle, content_identity = identity)
         }
       }
-      .wb_operation_pack_v2_write_registry_bindings(
+      if (is.na(original)) .wb_operation_pack_v2_write_registry_bindings(
         bundle, sid, commit_id, rid)
     }
     # Ingestion has no promotion coordinator. Bind each new artifact to its
@@ -1845,18 +1881,24 @@ wb_prov_replay_equivalence_results <- function(bundle, replay_snapshot_id = NULL
 #' @param bundle Open `scworkbench_bundle`.
 #'
 #' @return A data frame of persisted provenance snapshot heads.
+#'   `n_runs` counts snapshot memberships. `n_new_runs` excludes linked
+#'   occurrences already recorded in earlier snapshots.
 #'
 #' @export
 wb_prov_list_heads <- function(bundle) {
   .wb_assert(inherits(bundle, "scworkbench_bundle"), "bundle must be scworkbench_bundle")
   con <- bundle$con
   .wb_assert_observational_schema(bundle, "prov_heads", action = "provenance-head inspection")
-  DBI::dbGetQuery(
-    con,
-    "SELECT snapshot_id, created_at, created_by, name_prefix, description, schema_version, n_runs, n_artifacts
-     FROM prov_heads
-     ORDER BY created_at DESC;"
-  )
+  # Keep snapshot-local membership counts. Each saved run contributes to
+  # the public investigation total only at its original publication.
+  new_runs <- if (.wb_table_exists(con, "prov_runs") &&
+                  .wb_db_has_column(con, "prov_runs", "original_snapshot_id")) {
+    "n_runs - (SELECT COUNT(*) FROM prov_runs r WHERE r.snapshot_id=prov_heads.snapshot_id AND r.original_snapshot_id IS NOT NULL)"
+  } else "n_runs"
+  DBI::dbGetQuery(con, paste0(
+    "SELECT snapshot_id, created_at, created_by, name_prefix, description, schema_version, n_runs, n_artifacts, ",
+    new_runs, " AS n_new_runs FROM prov_heads ORDER BY created_at DESC;"))
+
 }
 
 #' Reconstruct A Persisted Provenance DAG
@@ -1985,9 +2027,9 @@ wb_prov_dag <- function(bundle, snapshot_id = NULL) {
 #'
 #' @param bundle Open `scworkbench_bundle`.
 #' @param run_id Run id inside the snapshot.
-#' @param snapshot_id Optional snapshot id. When omitted, all snapshots are
-#'   searched and the run is returned only when exactly one snapshot contains
-#'   it. Ambiguous run-only lookup fails explicitly.
+#' @param snapshot_id Optional snapshot id. Omit it to combine explicitly linked
+#'   publication occurrences. For such runs each output identifies its own
+#'   snapshot. Ambiguous run-only lookup fails explicitly.
 #'
 #' @return A named list with `run`, `parents`, `children`, `entity_bindings`,
 #'   and `outputs`. Named cell-set bindings include their source and effective
@@ -2008,29 +2050,9 @@ wb_prov_run_details <- function(bundle, run_id, snapshot_id = NULL) {
   .wb_assert(nzchar(rid), "run_id must be non-empty")
 
   sid <- as.character(snapshot_id %||% "")[1]
-  if (!nzchar(sid)) {
-    matches <- DBI::dbGetQuery(
-      con,
-      "SELECT DISTINCT snapshot_id FROM prov_runs WHERE run_id = ? ORDER BY snapshot_id;",
-      params = list(rid)
-    )
-    if (!nrow(matches)) {
-      .wb_prov_lookup_abort(
-        "PROVENANCE_RUN_NOT_FOUND",
-        paste0("Run not found in any provenance snapshot: ", rid),
-        list(run_id = rid, snapshot_ids = character(0))
-      )
-    }
-    if (nrow(matches) > 1L) {
-      candidates <- as.character(matches$snapshot_id)
-      .wb_prov_lookup_abort(
-        "PROVENANCE_RUN_AMBIGUOUS",
-        paste0("Run appears in multiple provenance snapshots; supply snapshot_id: ", rid),
-        list(run_id = rid, snapshot_ids = candidates)
-      )
-    }
-    sid <- as.character(matches$snapshot_id[[1L]])
-  }
+  resolved <- .wb_publication_resolve_run(con, rid, sid)
+  combined <- resolved$combined
+  sid <- resolved$snapshot_id
 
   has_sym <- .wb_db_has_column(con, "prov_runs", "symbolic_inputs_json")
   has_exec <- .wb_db_has_column(con, "prov_runs", "execution_inputs_json")
@@ -2097,6 +2119,23 @@ wb_prov_run_details <- function(bundle, run_id, snapshot_id = NULL) {
     "SELECT * FROM prov_run_entity_bindings WHERE snapshot_id=? AND run_id=? ORDER BY direction,binding_name,entity_kind,entity_id;",
     params = list(sid,rid)
   ) else data.frame()
+
+  if (combined) {
+    outs <- DBI::dbGetQuery(con, paste0(
+      "SELECT snapshot_id, run_id, output_name, primitive_kind, output_hash, artifact_id, ",
+      .wb_prov_output_identity_select(con),
+      " FROM prov_run_outputs WHERE run_id=? ORDER BY output_name;"), params = list(rid))
+    outs <- .wb_publication_outputs(outs)
+    outs$run_id <- NULL
+    bindings <- DBI::dbGetQuery(con, paste0(
+      "SELECT * FROM prov_run_entity_bindings WHERE run_id=? AND ",
+      "(snapshot_id=? OR direction='output') ORDER BY direction,binding_name,entity_kind,entity_id;"),
+      params = list(rid, sid))
+    children <- DBI::dbGetQuery(con, paste0(
+      "SELECT DISTINCT child_run_id FROM prov_run_edges WHERE parent_run_id=? AND ",
+      "edge_type IN ('depends_on_run','input_run_ref') ORDER BY child_run_id;"),
+      params = list(rid))$child_run_id
+  }
 
   list(
     snapshot_id = sid,
@@ -2184,8 +2223,8 @@ wb_prov_run_details <- function(bundle, run_id, snapshot_id = NULL) {
 #'
 #' @param bundle Open `scworkbench_bundle`.
 #' @param run_id Persisted run identifier.
-#' @param snapshot_id Optional provenance snapshot. It is required when the run
-#'   identifier occurs in more than one snapshot.
+#' @param snapshot_id Optional provenance snapshot. Required for ambiguous run IDs
+#'   without explicit publication links.
 #' @return A `wb_prov_run_replay_inputs` list with schema, resolved run and
 #'   operation identities, replay-ready `inputs`, and compatibility diagnostics.
 #'   Run-reference diagnostics identify references that are executable only in
@@ -2199,23 +2238,7 @@ wb_prov_run_replay_inputs <- function(bundle, run_id, snapshot_id = NULL) {
   rid <- as.character(run_id)[1]
   .wb_assert(nzchar(rid), "run_id must be non-empty")
   sid <- as.character(snapshot_id %||% "")[1]
-  if (!nzchar(sid)) {
-    matches <- DBI::dbGetQuery(
-      con, "SELECT DISTINCT snapshot_id FROM prov_runs WHERE run_id = ? ORDER BY snapshot_id;",
-      params = list(rid)
-    )
-    if (!nrow(matches)) {
-      .wb_prov_lookup_abort("PROVENANCE_RUN_NOT_FOUND",
-        paste0("Run not found in any provenance snapshot: ", rid),
-        list(run_id = rid, snapshot_ids = character(0)))
-    }
-    if (nrow(matches) > 1L) {
-      .wb_prov_lookup_abort("PROVENANCE_RUN_AMBIGUOUS",
-        paste0("Run appears in multiple provenance snapshots; supply snapshot_id: ", rid),
-        list(run_id = rid, snapshot_ids = as.character(matches$snapshot_id)))
-    }
-    sid <- as.character(matches$snapshot_id[[1L]])
-  }
+  sid <- .wb_publication_resolve_run(con, rid, sid)$snapshot_id
   required <- c("op_name", "op_version", "contract_json", "contract_hash",
                 "contract_hash_scheme", "inputs_json", "symbolic_inputs_json", "params_json")
   available <- DBI::dbListFields(con, "prov_runs")

@@ -13,21 +13,34 @@ ids <- paste0("cell", 1:12)
 scworkbench::wb_define_cells(b, ids, metadata = data.frame(
   cell_id = ids, group = rep(c("control", "treated"), each = 6L)))
 scworkbench::wb_close_bundle(b)
+```
+
+## Retain the labels
+
+Check a few values before saving. Keeping this single output returns a retained
+reference. Save its key for the reporting script.
+
+```r
 wb <- scwbClient::scwb_open(path)
 out <- wb$ops$core$metadata_cell_vector(source_column = "group", vector_name = "condition")
-print(wb$staged())
-print(out$vector$preview())
-print(wb$plan_keep(labels = out$vector))
-saved <- wb$keep(labels = out$vector)
-saveRDS(wb$keys(saved$labels), "labels-key.rds")
-print(wb$receipt())
+out$vector$preview()
+labels <- wb$keep(out$vector)
+saveRDS(wb$keys(labels), "labels-key.rds")
+```
+
+## Record the choice
+
+The client remains open after saving. Link the reason for using the original
+groups to the retained labels so a colleague can find it from the result.
+
+```r
 note <- wb$decide(title = "Use recorded treatment groups",
   rationale = "Keep the original assignments for comparison with later annotations.",
-  evidence = list(baseline = saved$labels), decided_by = "Tutorial analyst",
+  evidence = list(baseline = labels), decided_by = "Tutorial analyst",
   uncertainty = "Treatment groups alone do not describe individual responses.")
 wb$close()
 ```
 
-Pass references between operations. Before keeping a result check its coverage, units, completion and warnings. Inspect unselected outputs and include any required summaries in the same publication. Keeping ends the active session. When you make a scientific choice, record the decision maker and evidence in a [decision capsule](ANALYSIS_CAPSULES.md). [Reopen and verify the saved labels](RESULTS.md).
+Pass references between operations. Before keeping a result check its coverage, units, completion and warnings. For multiple outputs, use `wb$plan_keep()` with the proposed selection to inspect unselected outputs and include any required summaries in the same publication. Save one result with `wb$keep(fit)` and keep working. Save all outstanding outputs with `wb$keep(.all = TRUE)`. When you make a scientific choice, record the decision maker and evidence in a [decision capsule](ANALYSIS_CAPSULES.md). [Reopen and verify the saved labels](RESULTS.md).
 
 For a figure or table, first compute any derived values with operations and keep them. Render from those retained results. Preserve the files and generating scripts in an [analysis capsule](ANALYSIS_CAPSULES.md#external-analyses-and-reports). Reopen the bundle and check the capsule inputs and outputs before handoff.

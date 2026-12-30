@@ -45,9 +45,11 @@
 .wb_session_source_forget <- function(con) {
   if (!is.null(con)) {
     con@ref$wb_session_source_observation <- NULL
+    con@ref$wb_stage_copy_observation <- NULL
     con@ref$wb_schema_structure_observation <- NULL
     con@ref$wb_manifest_publication_witness <- NULL
     con@ref$wb_graph_retained_observation <- NULL
+    con@ref$wb_retirement_tables <- NULL
     context <- .wb_current_mutation_context(con)
     if (!is.null(context) && is.environment(context$observations))
       context$observations$registry <- NULL
@@ -55,7 +57,20 @@
   invisible(TRUE)
 }
 
-.wb_session_source_identity <- function(bundle) {
+.wb_session_source_epoch <- function(con, read_snapshot = FALSE) {
+  tryCatch({
+    if (!DBI::dbIsValid(con) || (!read_snapshot && RSQLite::sqliteIsTransacting(con))) return(NULL)
+    value <- list(
+      changes = DBI::dbGetQuery(con, "SELECT total_changes();")[[1L]],
+      data = DBI::dbGetQuery(con, "PRAGMA main.data_version;")[[1L]],
+      schema = DBI::dbGetQuery(con, "PRAGMA main.schema_version;")[[1L]])
+    if (all(vapply(value, function(x)
+      is.numeric(x) && !is.object(x) && length(x) == 1L && !is.na(x) &&
+        is.finite(x) && x >= 0 && x <= 2^53 - 1 && x == floor(x), logical(1)))) value
+  }, error = function(e) NULL)
+}
+
+.wb_session_source_identity <- function(bundle, expected = NULL) {
   # Authentication observes committed state under exclusion; it does not
   # publish a mutation or refresh the durable manifest.
   source_lock <- .wb_bundle_writer_lock_acquire(bundle,
@@ -65,29 +80,24 @@
     .wb_assert(!RSQLite::sqliteIsTransacting(bundle$con),
       "DURABLE_SESSION_SOURCE_TRANSACTION: committed source observation requires no active SQLite transaction.")
     directory <- normalizePath(bundle$dir, winslash = "/", mustWork = TRUE)
-    epoch <- function() list(
-      changes = DBI::dbGetQuery(bundle$con, "SELECT total_changes();")[[1L]],
-      data = DBI::dbGetQuery(bundle$con, "PRAGMA main.data_version;")[[1L]],
-      schema = DBI::dbGetQuery(bundle$con, "PRAGMA main.schema_version;")[[1L]])
-    before <- tryCatch(epoch(), error = function(e) NULL)
-    if (!is.null(before) && !all(vapply(before, function(x)
-      is.numeric(x) && !is.object(x) && length(x) == 1L && !is.na(x) &&
-        is.finite(x) && x >= 0 && x <= 2^53 - 1 && x == floor(x), logical(1))))
-      before <- NULL
+    before <- .wb_session_source_epoch(bundle$con)
     observed <- bundle$con@ref$wb_session_source_observation
     stable <- !is.null(before) && !is.null(observed) &&
       identical(observed$directory, directory) && identical(observed$epoch, before)
     state <- if (stable) observed$state else .wb_manifest_registry_snapshot(bundle$con)
-    after <- tryCatch(epoch(), error = function(e) NULL)
+    after <- .wb_session_source_epoch(bundle$con)
     if (!is.null(before) && identical(before, after)) {
-      bundle$con@ref$wb_session_source_observation <- list(directory = directory,
-        epoch = after, state = state)
+      if (!stable) bundle$con@ref$wb_session_source_observation <- list(
+        directory = directory, epoch = after, state = state)
     } else {
       .wb_session_source_forget(bundle$con)
       .wb_assert(is.null(before), "DURABLE_SESSION_SOURCE_CHANGED: source changed during committed observation.")
     }
-    list(schema = "scworkbench.session_source.v2", bundle_dir = normalizePath(bundle$dir, winslash = "/", mustWork = TRUE), location_policy = "fixed_path",
-         scientific_state_fingerprint = as.character(state$fingerprint)[1], scientific_state = state)
+    current <- list(schema = "scworkbench.session_source.v2", bundle_dir = directory,
+      location_policy = "fixed_path", scientific_state_fingerprint = as.character(state$fingerprint)[1],
+      scientific_state = state)
+    if (!is.null(expected)) .wb_session_check_source(bundle, expected, current)
+    current
   }
 }
 
@@ -207,9 +217,23 @@
   state <- list(source_index = durable$source_index, runs = session$runs, head_run_id = session$head_run_id,
                 active = session$active, payload_identities = durable$payload_identities,
                 lifecycle_state = durable$state, promotion_receipt = durable$promotion_receipt %||% NULL)
+  if (!is.null(durable$committed_source)) state$committed_source <- durable$committed_source
+  # Generations without a format tag bound the compressed RDS bytes.
+  # Keep their verification exact until the next successful checkpoint.
+  legacy <- is.null(durable$checkpoint_state_format)
+  if (!legacy) {
+    .wb_assert(identical(durable$checkpoint_state_format, "xdr-v3"),
+               "DURABLE_SESSION_CORRUPT: unsupported checkpoint state format.")
+    sink <- .wb_operation_pack_matrix_digest_open()
+    if (!is.null(sink)) {
+      on.exit(.Call(C_scwb_matrix_digest_close, sink), add = TRUE)
+      .Call(C_scwb_checkpoint_digest_update, sink, state)
+      return(.Call(C_scwb_matrix_digest_finish, sink))
+    }
+  }
   tmp <- tempfile("scwb_session_state_")
   on.exit(unlink(tmp, force = TRUE), add = TRUE)
-  saveRDS(state, tmp, version = 3)
+  saveRDS(state, tmp, version = 3, compress = legacy)
   .wb_prov_sha256_file(tmp)
 }
 
@@ -245,6 +269,7 @@
     # The metadata SHA is filled into the live handle after its own bytes exist.
     session$durable$checkpoint_generation <- generation
     session$durable$checkpoint_metadata_sha256 <- NULL
+    session$durable$checkpoint_state_format <- "xdr-v3"
     session$durable$checkpoint_state_sha <- .wb_session_checkpoint_state_sha(session)
     # SQLite connections are process-local external pointers.  The stage itself
     # is durable; reopening it is part of resume rather than RDS restoration.
@@ -252,16 +277,20 @@
     persisted$staging_bundle <- NULL
     .wb_session_fault("before_serialization")
     rds <- file.path(dir, "session.rds")
-    saveRDS(persisted, rds, version = 3)
+    # The file hash below binds the actual compressed checkpoint separately.
+    output <- gzfile(rds, open = "wb", compression = 1L)
+    tryCatch(saveRDS(persisted, output, version = 3), finally = close(output))
     .wb_session_fault("after_serialized_bytes")
     meta <- list(schema = "scworkbench.durable_session.v2", generation = generation,
                  parent_generation = if (nzchar(parent_generation)) parent_generation else NULL,
                  session_id = session$session_id, state = session$durable$state,
                  updated_at = session$durable$updated_at, ownership_token = session$durable$ownership_token,
-                 source_identity = session$durable$source_identity,
+                 source_identity = .wb_save_source(session),
                  source_index = session$durable$source_index,
                  checkpoint_sha256 = .wb_prov_sha256_file(rds),
                  checkpoint_state_sha256 = session$durable$checkpoint_state_sha,
+                 n_pending = sum(lengths(session$durable$payload_identities)) -
+                   NROW(session$durable$promotion_receipt$bindings),
                  payload_identities = session$durable$payload_identities,
                  runtime_attestations = session$durable$runtime_attestations)
     jsonlite::write_json(meta, file.path(dir, "session.json"), auto_unbox = TRUE, pretty = FALSE, null = "null")
@@ -284,21 +313,72 @@
 }
 
 .wb_session_validate_source <- function(session, bundle) {
-  expected <- session$durable$source_identity %||% NULL
+  expected <- .wb_save_source(session)
   if (is.null(expected)) return(invisible(TRUE))
-  observed <- .wb_session_source_identity(bundle)
+  .wb_session_source_identity(bundle, expected)
+  invisible(TRUE)
+}
+
+# Run under the same writer lock as source observation. The private stage and
+# its payload index stay bound to the exact original registry snapshot.
+.wb_session_check_source <- function(bundle, expected, observed) {
   # Manifests are publication receipts and may be refreshed on a clean close
   # (including timestamps).  The authoritative committed registry bytes are
   # the compatibility boundary; comparing the manifest receipt would reject a
   # source that has not changed scientifically.
   fields <- c("bundle_dir", "scientific_state_fingerprint")
   bad <- fields[!vapply(fields, function(nm) identical(as.character(expected[[nm]]), as.character(observed[[nm]])), logical(1))]
+  if (identical(bad, "scientific_state_fingerprint") &&
+      .wb_session_capsule_append(bundle, expected, observed)) return(invisible(TRUE))
   if (length(bad)) .wb_durable_session_abort(
     "DURABLE_SESSION_SOURCE_CHANGED",
     paste0("source bundle no longer matches checkpoint (", paste(bad, collapse = ", "), ")."),
     evidence = list(changed_fields = bad)
   )
   invisible(TRUE)
+}
+
+# Capsules are terminal evidence, never operation inputs. A revision appends
+# a new capsule and a relationship without changing the prior decision. Verify
+# each original table prefix rather than excluding capsules from the manifest.
+.wb_session_capsule_append <- function(bundle, expected, observed) {
+  tables <- c("analysis_capsules", "analysis_capsule_inputs", "analysis_capsule_outputs",
+              "analysis_capsule_relationships")
+  before <- expected$scientific_state$tables
+  after <- observed$scientific_state$tables
+  if (!all(tables %in% names(before)) || !identical(names(before), names(after))) return(FALSE)
+  other <- setdiff(names(before), tables)
+  if (!identical(before[other], after[other]) ||
+      after$analysis_capsules$row_count <= before$analysis_capsules$row_count) return(FALSE)
+
+  con <- bundle$con
+  observation <- con@ref$wb_session_source_observation
+  # The connection-local observation is discarded on any database change
+  # and on resume. Repeated operations need not rebuild the evidence DAG.
+  if (!is.null(observation) &&
+      identical(observation$capsule_base, expected$scientific_state_fingerprint)) return(TRUE)
+  if (!identical(.wb_prov_sha256_object(before), expected$scientific_state_fingerprint)) return(FALSE)
+  for (table in tables) {
+    previous <- before[[table]]
+    if (identical(previous, after[[table]])) next
+    if (after[[table]]$row_count <= previous$row_count ||
+        !identical(previous, .wb_manifest_table_identity_materialized(
+          con, table, prefix_rows = previous$row_count))) return(FALSE)
+    ids <- DBI::dbGetQuery(con, paste("SELECT capsule_id FROM", DBI::dbQuoteIdentifier(con, table),
+      "ORDER BY rowid LIMIT -1 OFFSET ?"), params = list(previous$row_count))$capsule_id
+    if (table == "analysis_capsules") added <- ids
+    else if (!all(ids %in% added)) return(FALSE)
+  }
+  fail <- function(code, ..., message) .wb_durable_session_abort(
+    "DURABLE_SESSION_SOURCE_CHANGED", paste("Invalid added capsule.", code, message))
+  .wb_validate_analysis_capsules(bundle$dir, con, fail, .capsule_ids = added)
+  if (!is.null(observation)) con@ref$wb_session_source_observation$capsule_base <-
+    expected$scientific_state_fingerprint
+  revised <- wb_capsules(bundle)
+  prior <- revised$supersedes[revised$capsule_id %in% added & !is.na(revised$supersedes)]
+  if (length(prior)) message("Decision superseded since this session began: ",
+    paste(prior, collapse = ", "), ". Review the current decision. Staged results are unchanged.")
+  TRUE
 }
 
 .wb_session_validate_payloads <- function(session, run_ids = NULL, .collect_tables = FALSE,
@@ -466,18 +546,27 @@ wb_session_create <- function(bundle, workspace_root = .wb_session_workspace_roo
 
 #' List Durable Session Workspaces
 #' @param workspace_root Durable session workspace parent.
+#' @param bundle Optional open bundle. Limit results to checkpoints for this
+#'   bundle path and include n_outputs, the number of checkpointed outputs.
+#'   Matching a path does not guarantee that the checkpoint will resume.
 #' @return Data frame of discovered durable-session checkpoints.
 #' @export
-wb_session_list <- function(workspace_root = .wb_session_workspace_root()) {
-  wb_session_status(workspace_root)[c("workspace", "session_id", "state", "updated_at")]
+wb_session_list <- function(workspace_root = .wb_session_workspace_root(), bundle = NULL) {
+  fields <- c("workspace", "session_id", "state", "updated_at")
+  if (is.null(bundle)) return(wb_session_status(workspace_root)[fields])
+  .wb_assert(inherits(bundle, "scworkbench_bundle"), "Expected an open bundle.")
+  path <- normalizePath(bundle$dir, winslash = "/", mustWork = TRUE)
+  rows <- .wb_session_status(workspace_root, path)
+  rows[!is.na(rows$n_outputs), c(fields, "n_outputs"), drop = FALSE]
 }
 
-.wb_session_inspect <- function(d, source = NULL) {
+.wb_session_inspect <- function(d, source = NULL, bundle_path = NULL) {
   row <- data.frame(workspace = d, session_id = NA_character_, state = "corrupt",
                     updated_at = NA_character_, op_name = NA_character_, run_id = NA_character_,
                     started_at = NA_character_, elapsed_seconds = NA_real_, owner_status = NA_character_,
                     phase = NA_character_, last_activity = NA_character_,
                     stringsAsFactors = FALSE)
+  if (!is.null(bundle_path)) row$n_outputs <- NA_integer_
   if (isTRUE(nzchar(Sys.readlink(d), keepNA = TRUE))) return(row)
   pointer <- try(.wb_session_pointer(d), silent = TRUE)
   if (inherits(pointer, "try-error")) {
@@ -498,6 +587,10 @@ wb_session_list <- function(workspace_root = .wb_session_workspace_root()) {
     identity <- x$source_identity
     if (!is.list(identity) || !identical(identity$bundle_dir, source$bundle_dir) ||
         !identical(identity$scientific_state_fingerprint, source$scientific_state_fingerprint)) return(row)
+  }
+  if (!is.null(bundle_path)) {
+    if (!identical(x$source_identity$bundle_dir, bundle_path)) return(row)
+    row$n_outputs <- x$n_pending %||% sum(lengths(x$payload_identities))
   }
   row$session_id <- x$session_id
   row$last_activity <- row$updated_at <- x$updated_at
@@ -560,18 +653,22 @@ wb_session_list <- function(workspace_root = .wb_session_workspace_root()) {
 #'   fields are missing when unavailable. Elapsed time is reported while running.
 #'   Last activity is the latest operation phase transition or checkpoint, not a periodic heartbeat.
 #' @export
-wb_session_status <- function(workspace_root) {
+wb_session_status <- function(workspace_root) .wb_session_status(workspace_root)
+
+.wb_session_status <- function(workspace_root, bundle_path = NULL) {
   root <- normalizePath(workspace_root, winslash = "/", mustWork = FALSE)
   dirs <- list.dirs(root, recursive = FALSE, full.names = TRUE)
   dirs <- dirs[!grepl("^[.].+[.]scworkbench-writer-lock([.]|$)", basename(dirs))]
   if (!length(dirs)) {
-    return(data.frame(workspace = character(), session_id = character(), state = character(),
+    empty <- data.frame(workspace = character(), session_id = character(), state = character(),
                       updated_at = character(), op_name = character(), run_id = character(),
                       started_at = character(), elapsed_seconds = numeric(), owner_status = character(),
                       phase = character(), last_activity = character(),
-                      stringsAsFactors = FALSE))
+                      stringsAsFactors = FALSE)
+    if (!is.null(bundle_path)) empty$n_outputs <- integer()
+    return(empty)
   }
-  do.call(rbind, lapply(dirs, .wb_session_inspect))
+  do.call(rbind, lapply(dirs, .wb_session_inspect, bundle_path = bundle_path))
 }
 
 #' Wait for a durable session operation to stop
@@ -607,7 +704,8 @@ wb_session_wait <- function(workspace_root, session_id, timeout = 60, poll = 1) 
 
 #' Open A Durable Session Checkpoint
 #' @param workspace Durable session workspace directory.
-#' @return A session with its private staging bundle reopened.
+#' @return An inspectable session. Fully published sessions retain the run record
+#' and receipt. Other sessions reopen their private staging bundle.
 #' @export
 wb_session_open <- function(workspace) {
   .wb_session_open(workspace)
@@ -640,6 +738,12 @@ wb_session_open <- function(workspace) {
   s$durable$checkpoint_generation <- binding$generation
   s$durable$checkpoint_metadata_sha256 <- as.character(binding$pointer$metadata_sha256)[1]
   s$durable$checkpoint_state_sha <- as.character(meta$checkpoint_state_sha256)[1]
+  pending <- if (!is.null(source_bundle)) .wb_save_recover(source_bundle,s)
+  if (isTRUE(pending$ack)) {
+    s <- .wb_save_ack(s)
+    if (identical(s$durable$state,"promoted")) return(s)
+  }
+  if (!is.null(pending$source)) s$durable$committed_source <- pending$source
   # A resume must authenticate the real source before any overlay recovery or
   # graph import. Inspection has no live source handle and makes no currentness
   # assertion; retain only the path authenticated by the checkpoint bytes.
@@ -649,6 +753,8 @@ wb_session_open <- function(workspace) {
         ": terminal sessions are inspectable but cannot resume execution. Start a new session with wb_session_create(bundle), or wb_session_new() for bounded work, and reference retained outputs."))
     .wb_session_validate_source(s, source_bundle)
   }
+  if (identical(s$durable$state, "promoted") &&
+      identical(s$durable$promotion_receipt$view, "receipt_only")) return(s)
   stage_dir <- as.character(s$staging_dir %||% "")[1L]
   .wb_assert(!is.na(stage_dir) && nzchar(stage_dir), "DURABLE_SESSION_STAGE_UNAVAILABLE: recorded stage path is absent.")
   .wb_session_contained_path(workspace, stage_dir, "opened stage")
@@ -673,6 +779,10 @@ wb_session_open <- function(workspace) {
     s$staging_bundle$staging_source_bundle <- source_bundle
   }
   s <- .wb_session_rehydrate_graph_outputs(s, .recovered)
+  if (!is.null(pending$rows)) {
+    .wb_session_validate_payloads(s,.recovered=.recovered)
+    s <- .wb_save_finish(source_bundle,s,pending$intent,pending$rows,recovery=TRUE)
+  }
   restored <- TRUE
   s
 }
@@ -758,6 +868,12 @@ wb_session_open <- function(workspace) {
 }
 
 #' Resume A Durable Analysis Session
+#'
+#' A checkpoint can resume after new analysis or decision capsules are
+#' registered against retained evidence. Core verifies the additions and
+#' preserves the original computation and evidence bindings. Review any
+#' superseded decisions before continuing. Changes to computational inputs
+#' or edits to capsule records present at the checkpoint prevent resumption.
 #' @param bundle Writable source bundle.
 #' @param workspace Durable session workspace directory.
 #' @return A validated active `wb_session`.
@@ -766,6 +882,7 @@ wb_session_resume <- function(bundle, workspace) {
   .wb_session_source_forget(bundle$con)
   recovered <- new.env(parent = emptyenv())
   s <- .wb_session_open(workspace, source_bundle = bundle, .recovered = recovered)
+  if (identical(s$durable$state,"promoted")) return(s)
   validated <- FALSE
   on.exit({
     if (!validated && !is.null(s$staging_bundle) && inherits(s$staging_bundle, "scworkbench_bundle")) {

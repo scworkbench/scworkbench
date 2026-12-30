@@ -93,3 +93,28 @@ When defining a selection from a retained ranking, see `?scworkbench::wb_feature
 Supply an imported matrix by its exact ID. Check `scworkbench::wb_matrices(b)` on the open core bundle for the layer and feature type. A matrix name alone cannot establish what its values mean.
 
 Inspect the [owning pack’s guide](DISCOVERY.md) for accepted measurements, schemas and selectors. Preserve the true source scale when importing values.
+
+## Derive cell sets from retained results
+
+With scwbClient 0.2.18 or later, pass a saved reference to a writable client.
+Use exact values from the cell vector. Choose one of these forms.
+
+```r
+labels <- wb$get(membership_key)
+groups <- wb$cell_sets(labels, values = c("control", "treated"))
+pool <- wb$cell_set(labels, values = c("control", "treated"), name = "both")
+```
+
+The plural method returns one registered ID per value in the requested order.
+The singular method returns one ID for the union. Both save the selector
+recipe and its supporting tables automatically. If your source is still staged,
+save it first with `wb$keep()`. To see existing IDs, use `wb$summary()$cell_sets`.
+Reuse those IDs or choose fresh names.
+
+Pass `cell_set = pool` for one population, or `checkpoint_sets = groups`
+for ordered checkpoints when supported. Each set gives membership in bundle
+order. Keep an ordered table separately when rank matters.
+
+Use `?scwb_cell_sets` for numeric ranges, family members, matrix features and
+2D regions. Follow a downstream result with `result$ancestry()` and inspect
+the verified recipe and source reference with `wb_selection_history()`.

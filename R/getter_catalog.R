@@ -369,7 +369,7 @@
       description = "List current promoted artifact metadata without large provenance descriptors by default; optionally filter by type, include history, or explicitly include full provenance.",
       returns = "data.frame",
       payload_level = "metadata",
-      arguments = c("bundle", "type", "include_history", "include_provenance"),
+      arguments = c("bundle", "type", "include_history", "include_provenance", "artifact_id"),
       use_when = c("find promoted outputs", "choose artifact for plotting or loading")
     ),
     list(

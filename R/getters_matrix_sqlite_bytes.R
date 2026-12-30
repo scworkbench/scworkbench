@@ -35,6 +35,7 @@
   pointer <- call(C_scwb_graph_bytes_open, target$dsn, target$immutable)
   list(column = function(rowid, column, table = "matrix_fragments") call(C_scwb_graph_bytes_column,
       pointer, as.character(rowid), column, table),
+    registry = function(table, fields, consume) call(C_scwb_registry_stream, pointer, table, fields, consume),
     read = function(offset, count) call(C_scwb_graph_bytes_read, pointer, offset, count),
     numeric = function(rowid, column, table, type, maximum) call(C_scwb_graph_bytes_numeric,
       pointer, as.character(rowid), column, table, type, maximum),
@@ -51,7 +52,8 @@
 }
 
 .wb_matrix_native_text_reader <- function(con, rowid, column, budgets, observer = NULL,
-                                         table = "matrix_fragments", allow_blob = FALSE) {
+                                         table = "matrix_fragments", allow_blob = FALSE,
+                                         consume_prefix = NULL) {
   chunk_bytes <- max(4L, min(4096L, floor(budgets$partition_bytes / 32)))
   .wb_graph_require(budgets$partition_bytes >= 128L, "GRAPH_RESOURCE_EXCEEDED",
     "Native text decoder requires an admitted UTF-8 scalar buffer.")
@@ -84,6 +86,16 @@
       "GRAPH_SOURCE_PAYLOAD_INVALID", "Expected native TEXT storage.")
     size <- as.integer(size)
     offset <- 0
+    # A qualified caller can consume whole blocks directly before the
+    # decoder takes over. Start on its original boundaries, with no pending
+    # bytes. The consumer must accept only complete, validated characters.
+    if (!is.null(consume_prefix) && budgets$partition_bytes >= 1048576) {
+      while (offset < size) {
+        n <- min(65536L, size - offset)
+        if (!isTRUE(consume_prefix(observer$read(offset, n)))) break
+        offset <- offset + n
+      }
+    }
     read <- function() {
       n <- min(chunk_bytes, size - offset)
       if (!n) return(raw())

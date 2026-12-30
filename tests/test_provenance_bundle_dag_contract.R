@@ -111,3 +111,42 @@ test_provenance_bundle_dag_contract <- function(bundle_dir) {
 
   TRUE
 }
+
+test_provenance_staged_named_consumption_contract <- function() {
+  path <- tempfile("staged_named_consumption_")
+  on.exit(unlink(path, recursive = TRUE), add = TRUE)
+  b <- wb_init_bundle(path)
+  ids <- c("a", "b")
+  wb_define_cells(b, ids)
+  make <- function(x, inputs = list()) wb_new_run(
+    op_name = "metadata_cell_vector", inputs = inputs, params = list(),
+    outputs = list(vector = wb_prim_cell_vector(
+      setNames(x, ids), value_type = "continuous")))
+  first <- make(c(1, 2))
+  second <- make(c(3, 4))
+  ref <- wb_ref_run(first$run_id, "vector")
+  other <- wb_ref_run(second$run_id, "vector")
+  child <- make(c(4, 6), list(parents = c(first$run_id, second$run_id),
+    user_inputs = list(left = ref, repeated = ref, right = other, unused = "vector")))
+  runs <- list(first, second, child)
+  names(runs) <- vapply(runs, function(x) x$run_id, character(1))
+  kept <- wb_promote_analysis(b, runs, names(runs), outputs = "vector",
+    selected_by_run = setNames(rep(list("vector"), 3L), names(runs)))
+  wb_close_bundle(b)
+
+  b <- wb_open_bundle(path, read_only = TRUE)
+  on.exit(wb_close_bundle(b), add = TRUE, after = FALSE)
+  dag <- wb_prov_bundle_dag(b, snapshot_id = kept$provenance_snapshot_id)
+  labels <- function(parent) {
+    id <- kept$promoted$artifact_id[kept$promoted$run_id == parent$run_id]
+    stopifnot(length(id) == 1L)
+    edges <- dag$edges
+    edges$label[edges$from == paste0("artifact:", id) &
+      edges$to == paste0("run:", child$run_id) & edges$edge_type == "CONSUMES"]
+  }
+  stopifnot(setequal(labels(first), c("vector", "inputs$provenance_refs$left",
+                                      "inputs$provenance_refs$repeated")),
+            setequal(labels(second), c("vector", "inputs$provenance_refs$right")),
+            !anyDuplicated(dag$edges$semantic_key))
+  TRUE
+}

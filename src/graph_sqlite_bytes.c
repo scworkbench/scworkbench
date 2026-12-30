@@ -258,3 +258,128 @@ SEXP scwb_graph_bytes_close(SEXP pointer)
     bytes_close(pointer);
     return R_NilValue;
 }
+
+/* Stream the exact ordered SQLite values for the private registry memo.
+ * A storage-class tag plus fixed-width numbers or byte length and bytes
+ * make the stream unambiguous. Host byte order is local to this process.
+ * Large values use incremental reads, just like the canonical encoder. */
+#include <R_ext/Utils.h>
+#define REG_BLOCK 524288
+typedef struct {
+    sqlite3 *db;
+    sqlite3_stmt *stmt;
+    sqlite3_blob *blob;
+    SEXP consume;
+    const char *table, *names[32];
+    int used, columns;
+    unsigned char *block;
+} registry_scan;
+
+static void registry_cleanup(void *data) {
+    registry_scan *s = data;
+    if (s->blob) sqlite3_blob_close(s->blob);
+    if (s->stmt) sqlite3_finalize(s->stmt);
+}
+
+static void registry_flush(registry_scan *s) {
+    if (!s->used) return;
+    SEXP raw = PROTECT(Rf_allocVector(RAWSXP,s->used));
+    memcpy(RAW(raw),s->block,s->used);
+    SEXP call = PROTECT(Rf_lang2(s->consume, raw));
+    Rf_eval(call,R_BaseEnv);
+    UNPROTECT(2);
+    s->used = 0;
+    R_CheckUserInterrupt();
+}
+
+static void registry_append(registry_scan *s, const void *value, int n) {
+    const unsigned char *p = value;
+    while (n > 0) {
+        int take = REG_BLOCK - s->used;
+        if (take > n) take = n;
+        memcpy(s->block+s->used,p,take);
+        s->used += take; p += take; n -= take;
+        if (s->used == REG_BLOCK) registry_flush(s);
+    }
+}
+
+static SEXP registry_rows(void *data) {
+    registry_scan *s = data;
+    sqlite3_str *sql = sqlite3_str_new(s->db);
+    sqlite3_str_appendall(sql, "SELECT rowid");
+    for (int j=0; j<s->columns; ++j) {
+        const char *x = s->names[j];
+        sqlite3_str_appendf(sql,
+          ",CASE WHEN typeof(\"%w\")='blob' THEN zeroblob(0) "
+          "WHEN typeof(\"%w\")='text' AND octet_length(\"%w\")>256 "
+          "THEN zeroblob(1) ELSE \"%w\" END",x,x,x,x);
+    }
+    sqlite3_str_appendf(sql," FROM main.\"%w\" ORDER BY rowid",s->table);
+    char *query = sqlite3_str_finish(sql);
+    if (!query) return R_NilValue;
+    int rc = sqlite3_prepare_v2(s->db,query,-1,&s->stmt,NULL);
+    sqlite3_free(query);
+    if (rc != SQLITE_OK) return R_NilValue;
+    sqlite3_stmt *st = s->stmt;
+    double count = 0;
+    while ((rc=sqlite3_step(st)) == SQLITE_ROW) {
+        sqlite3_int64 row = sqlite3_column_int64(st,0);
+        registry_append(s,&row,sizeof(row));
+        for (int i=1; i<=s->columns; ++i) {
+            unsigned char tag = sqlite3_column_type(st,i);
+            if (tag == SQLITE_BLOB) {
+                tag = sqlite3_column_bytes(st,i) ? SQLITE_TEXT : SQLITE_BLOB;
+                if (sqlite3_blob_open(s->db,"main",s->table,s->names[i-1],row,0,&s->blob)!=SQLITE_OK)
+                    return R_NilValue;
+                int n = sqlite3_blob_bytes(s->blob);
+                registry_append(s,&tag,1);
+                registry_append(s,&n,sizeof(n));
+                for (int off=0; off<n;) {
+                    int take = REG_BLOCK - s->used;
+                    if (take > n-off) take = n-off;
+                    if (sqlite3_blob_read(s->blob,s->block+s->used,take,off)!=SQLITE_OK)
+                        return R_NilValue;
+                    off += take; s->used += take;
+                    if (s->used == REG_BLOCK) registry_flush(s);
+                }
+                sqlite3_blob_close(s->blob); s->blob = NULL;
+                continue;
+            }
+            registry_append(s,&tag,1);
+            if (tag == SQLITE_INTEGER) {
+                sqlite3_int64 v = sqlite3_column_int64(st,i);
+                registry_append(s,&v,sizeof(v));
+            } else if (tag == SQLITE_FLOAT) {
+                double v = sqlite3_column_double(st,i);
+                registry_append(s,&v,sizeof(v));
+            } else if (tag == SQLITE_TEXT) {
+                const unsigned char *p = sqlite3_column_text(st,i);
+                if (!p) return R_NilValue;
+                int n = sqlite3_column_bytes(st,i);
+                registry_append(s,&n,sizeof(n));
+                registry_append(s,p,n);
+            } else if (tag != SQLITE_NULL) return R_NilValue;
+        }
+        ++count;
+    }
+    if (rc != SQLITE_DONE) return R_NilValue;
+    registry_flush(s);
+    return Rf_ScalarReal(count);
+}
+
+SEXP scwb_registry_stream(SEXP pointer, SEXP table, SEXP fields, SEXP consume) {
+    graph_bytes *state = bytes_state(pointer);
+    if (TYPEOF(table)!=STRSXP || XLENGTH(table)!=1 || STRING_ELT(table,0)==NA_STRING ||
+        TYPEOF(fields)!=STRSXP || XLENGTH(fields)<1 || XLENGTH(fields)>32 ||
+        TYPEOF(consume)!=CLOSXP || sqlite3_libversion_number()<3043000) return R_NilValue;
+    registry_scan s = {0};
+    s.db = state->db; s.consume = consume;
+    s.table = Rf_translateCharUTF8(STRING_ELT(table,0));
+    s.columns = (int)XLENGTH(fields);
+    for (int j=0;j<s.columns;++j) {
+        if (STRING_ELT(fields,j)==NA_STRING) return R_NilValue;
+        s.names[j] = Rf_translateCharUTF8(STRING_ELT(fields,j));
+    }
+    s.block = (unsigned char *)R_alloc(REG_BLOCK,1);
+    return R_ExecWithCleanup(registry_rows,&s,registry_cleanup,&s);
+}

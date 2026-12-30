@@ -15,5 +15,9 @@ wb_session_resume(bundle, workspace)
 A validated active \code{wb_session}.
 }
 \description{
-Resume A Durable Analysis Session
+A checkpoint can resume after new analysis or decision capsules are
+registered against retained evidence. Core verifies the additions and
+preserves the original computation and evidence bindings. Review any
+superseded decisions before continuing. Changes to computational inputs
+or edits to capsule records present at the checkpoint prevent resumption.
 }

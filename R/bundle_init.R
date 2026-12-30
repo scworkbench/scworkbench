@@ -451,7 +451,8 @@ wb_refresh_manifest <- function(bundle) {
     bundle_id = as.character(creation$bundle_id %||% basename(bundle$dir))[1],
     bundle_name = as.character(creation$bundle_name %||% creation$bundle_id %||% basename(bundle$dir))[1],
     created_at = as.character(creation$created_at %||% format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"))[1],
-    id_policy = creation$id_policy %||% list()
+    id_policy = creation$id_policy %||% list(),
+    publication_epoch = if (isTRUE(reuse_publication)) before else NULL
   )
   publication <- .wb_bundle_write_manifest(bundle$dir, manifest)
   sha <- .wb_manifest_publication_sha256(bundle)
@@ -459,6 +460,16 @@ wb_refresh_manifest <- function(bundle) {
   if (!is.null(before) && identical(before, after) &&
       identical(sha, attr(publication, "wb_manifest_sha256", exact = TRUE))) {
     con@ref$wb_manifest_publication_witness <- list(epoch = after, sha256 = sha)
+    # The committed snapshot was computed on this very connection under the
+    # writer lock. Reuse its in-memory state, never the serialized manifest.
+    # Derive the counters from the witnessed publication itself so a later
+    # commit cannot accidentally lend its epoch to an earlier snapshot.
+    con@ref$wb_session_source_observation <- list(
+      directory = normalizePath(bundle$dir, winslash = "/", mustWork = TRUE),
+      epoch = list(changes = after$changes, data = after$data,
+                   schema = after$schemas$main$version),
+      schemas = after$schemas, databases = after$databases,
+      state = manifest$current_state)
   }
   invisible(manifest)
 }
@@ -483,7 +494,8 @@ wb_refresh_manifest <- function(bundle) {
   )
 }
 
-.wb_manifest_table_identity_materialized <- function(con, table, chunk_size = 5000L) {
+.wb_manifest_table_identity_materialized <- function(con, table, chunk_size = 5000L,
+                                                      prefix_rows = NULL) {
   fields <- DBI::dbGetQuery(con, paste0("PRAGMA table_info(", DBI::dbQuoteIdentifier(con, table), ");"))
   header <- list(
     schema = "scworkbench.manifest.registry-table.v1",
@@ -493,9 +505,11 @@ wb_refresh_manifest <- function(bundle) {
   state <- .wb_prov_sha256_object(header)
   query <- DBI::dbSendQuery(
     con,
-    paste0("SELECT * FROM ", DBI::dbQuoteIdentifier(con, table), " ORDER BY rowid;")
+    paste0("SELECT * FROM ", DBI::dbQuoteIdentifier(con, table), " ORDER BY rowid",
+           if (!is.null(prefix_rows)) " LIMIT ?", ";")
   )
   on.exit(DBI::dbClearResult(query), add = TRUE)
+  if (!is.null(prefix_rows)) DBI::dbBind(query, list(prefix_rows))
   n <- 0L
   repeat {
     rows <- DBI::dbFetch(query, n = as.integer(chunk_size))
@@ -513,9 +527,9 @@ wb_refresh_manifest <- function(bundle) {
   list(row_count = as.integer(n), content_sha256 = state)
 }
 
-.wb_manifest_registry_snapshot <- function(con) {
-  # One invocation owns the observation resources. Never retain a registry
-  # fingerprint or a source verdict beyond this snapshot.
+.wb_manifest_registry_snapshot <- function(con, fresh = FALSE) {
+  # Readers are invocation-local. A digest hit saves canonical encoding,
+  # never the full read or the final source stability check.
   resources <- NULL
   if (!RSQLite::sqliteIsTransacting(con) && !con@dbname %in% c("", ":memory:")) {
     budgets <- .wb_graph_effective_budgets(con, list())
@@ -523,12 +537,27 @@ wb_refresh_manifest <- function(bundle) {
     if (!is.null(resources)) on.exit(resources$close(), add = TRUE)
   }
   present <- intersect(.wb_manifest_registry_table_names(), DBI::dbListTables(con))
+  memo <- if (!fresh && !is.null(resources))
+    .wb_manifest_reuse_start(con, resources, budgets, present)
   tables <- setNames(lapply(present, function(table) {
-    if (is.null(resources)) .wb_manifest_table_identity(con, table) else
-      .wb_manifest_table_identity(con, table, observer = resources$observer,
-        budgets = budgets, windows = resources$windows)
+    if (is.null(resources)) return(.wb_manifest_table_identity(con, table))
+    key <- if (!is.null(memo$epoch))
+      .wb_manifest_content_key(con, table, resources$observer, memo$settings)
+    if (!is.null(key)) {
+      previous <- .wb_manifest_encoded[[table]]
+      if (identical(previous$key, key)) return(previous$value)
+    }
+    value <- .wb_manifest_table_identity(con, table, observer = resources$observer,
+      budgets = budgets, windows = resources$windows)
+    if (!is.null(key)) memo$pending[[table]] <- list(key = key, value = value)
+    value
   }), present)
   if (!is.null(resources)) resources$observer$finish()
+  if (!is.null(memo$epoch)) {
+    .wb_assert(identical(memo$epoch, .wb_session_source_epoch(con)),
+      "Registry changed during manifest observation.")
+    for (name in ls(memo$pending)) .wb_manifest_encoded[[name]] <- memo$pending[[name]]
+  }
   list(
     schema = "scworkbench.manifest.registry-state.v1",
     fingerprint = .wb_prov_sha256_object(tables),
@@ -575,7 +604,8 @@ wb_refresh_manifest <- function(bundle) {
                                       bundle_id,
                                       bundle_name,
                                       created_at,
-                                      id_policy = list()) {
+                                      id_policy = list(),
+                                      publication_epoch = NULL) {
   n_cells <- suppressWarnings(as.integer(DBI::dbGetQuery(con, "SELECT COUNT(*) AS n FROM cells;")$n[1]))
   n_datasets <- suppressWarnings(as.integer(DBI::dbGetQuery(con, "SELECT COUNT(*) AS n FROM datasets;")$n[1]))
   n_spaces <- suppressWarnings(as.integer(DBI::dbGetQuery(con, "SELECT COUNT(*) AS n FROM spaces;")$n[1]))
@@ -586,7 +616,17 @@ wb_refresh_manifest <- function(bundle) {
   sp_tbl <- try(DBI::dbReadTable(con, "spaces"), silent = TRUE)
   if (inherits(sp_tbl, "try-error") || !is.data.frame(sp_tbl)) sp_tbl <- data.frame()
 
-  registry_state <- .wb_manifest_registry_snapshot(con)
+  # Only writer-locked publication can borrow a prior committed observation.
+  # Explicit integrity checks always rescan, as do different connections.
+  observed <- con@ref$wb_session_source_observation
+  reuse <- !is.null(publication_epoch) && !is.null(observed) &&
+    identical(observed$schemas, publication_epoch$schemas) &&
+    identical(observed$databases, publication_epoch$databases) &&
+    identical(observed$directory, normalizePath(bundle_dir, winslash = "/", mustWork = TRUE)) &&
+    identical(observed$epoch, list(changes = publication_epoch$changes,
+      data = publication_epoch$data, schema = publication_epoch$schemas$main$version)) &&
+    identical(observed$epoch, .wb_session_source_epoch(con))
+  registry_state <- if (reuse) observed$state else .wb_manifest_registry_snapshot(con)
   list(
     scworkbench_manifest_version = "2.3.0",
     bundle_id = as.character(bundle_id)[1],

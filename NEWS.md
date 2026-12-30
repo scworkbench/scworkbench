@@ -1,3 +1,9 @@
+# scworkbench 0.1.17
+
+- Check staged table publication against declared column and key constraints. Preserve argument shapes for typed array inputs.
+- Validate retained observations and support client-side revision planning and comparison.
+- The local distribution includes 13 packs with 132 operations plus four core operations. Trajectory 0.1.14 corrects single changepoint handling. The installation receipt records exact installed identities.
+
 # scworkbench 0.1.14
 
 - The current distribution records nine independent operation packs. The onboarding guides cover the optional scwbClient interface, direct core access and continuation from retained results. See the installed distribution manifest for exact revisions.

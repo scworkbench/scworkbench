@@ -74,3 +74,28 @@
     "typeof(provenance_json) source_type,octet_length(provenance_json) provenance_length ",
     "FROM artifacts ORDER BY created_at DESC;"))
 }
+
+# Project the two reference fields in SQLite for modest, ordinary records.
+# Keep the streaming reader for constrained sessions, noncanonical keys,
+# large records and projections, and SQLite builds without JSON support.
+.wb_art_dependency_refs <- function(con, rowid, size, budgets) {
+  if (size <= 4 * budgets$partition_bytes &&
+      identical(budgets, .wb_graph_budgets()) &&
+      identical(.wb_graph_effective_budgets(con, budgets), budgets)) {
+    pair <- tryCatch(DBI::dbGetQuery(con, paste0(
+      "WITH projection AS MATERIALIZED (",
+      "SELECT CASE WHEN json_valid(provenance_json) AND instr(provenance_json, char(92)||'u')=0 ",
+      "THEN json_extract(provenance_json,'$.parent_artifacts','$.inputs.provenance_refs') END AS refs ",
+      "FROM artifacts WHERE rowid=? AND typeof(provenance_json)='text' ",
+      "AND octet_length(provenance_json)<=?) ",
+      "SELECT refs FROM projection WHERE octet_length(refs)<=4096"),
+      params=list(rowid, 4 * budgets$partition_bytes))$refs,
+      error=function(e) NULL)
+    if (length(pair)==1L && !is.na(pair) && nchar(pair, type="bytes") <= 4096L) {
+      fields <- jsonlite::parse_json(pair, simplifyVector=FALSE)
+      return(.wb_art_refs_from_prov_object(list(parent_artifacts=fields[[1L]],
+        inputs=list(provenance_refs=fields[[2L]]))))
+    }
+  }
+  .wb_getter_artifact_provenance_refs(con, rowid, budgets)
+}

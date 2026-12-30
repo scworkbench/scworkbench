@@ -296,3 +296,9 @@ using descriptors or adoption. Descriptors retain order and scalar types on
 staged and reopened references. Omitting metadata or providing an empty list
 leaves `ref[["meta"]]` NULL, as on previous models without descriptors.
 Client `model$metadata()` exposes absence as an empty list.
+
+## Optional inputs and paired matrices in core 0.1.15
+
+Current operation packs receive optional scientific inputs only through explicit arguments and declared defaults. An omitted or NULL optional port no longer inherits an active output with a matching name. Supply a reference explicitly to reuse it. Required input resolution is unchanged. The declared fitted-space default of a model reader still applies.
+
+Declare a matrix port with `paired_matrix = list(input = "expression", output = "precision", peer_output = "expression")` to require both roles from one recorded run whenever the port is present. Unknown or mismatched origins fail before the runner. The reader can inspect `context$inputs$weights$producer_association$producer_occurrence` for the recorded run and output. Matching axes alone cannot establish that origin.

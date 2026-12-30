@@ -14,7 +14,7 @@ An open \code{scworkbench_bundle} session view.
 }
 \description{
 Returns the session-local bundle overlay that contains staged outputs from
-\code{\link[=wb_session_run_op]{wb_session_run_op()}}. The handle is valid only while the session has not
-been discarded. Use it to inspect staged matrices or spaces before promotion;
-use the original bundle after promotion and reopen it for portable state.
+\code{\link[=wb_session_run_op]{wb_session_run_op()}}. The private view ends on discard or full durable publication.
+Use it to inspect staged matrices or spaces before promotion.
+Use the original bundle after promotion and reopen it for portable state.
 }

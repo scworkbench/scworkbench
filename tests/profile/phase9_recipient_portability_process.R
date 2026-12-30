@@ -30,7 +30,8 @@ fingerprint <- function(path) {
 }
 
 if (identical(mode, "pack_free")) {
-  stopifnot(nrow(wb_operation_packs()) == 0L, length(wb_list_ops()) == 5L)
+  stopifnot(nrow(wb_operation_packs()) == 0L, identical(sort(wb_list_ops()), sort(c("feature_set_import",
+      "feature_set_namespace_transfer", "cell_set_derive", "metadata_cell_vector"))))
   before <- fingerprint(final_path)
   relocated <- copy_bundle(final_path, file.path(work_root, "relocated"))
   stopifnot(identical(before, fingerprint(relocated)),

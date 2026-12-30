@@ -158,3 +158,29 @@ SEXP scwb_manifest_scalar_json(SEXP rows, SEXP keys, SEXP bound) {
     SEXP answer = PROTECT(Rf_ScalarString(text));
     UNPROTECT(2); return answer;
 }
+
+/* Encode only the printable ASCII interior of a JSON string. No '<' means
+ * no context-sensitive slash across the original 4096-byte boundaries.
+ * On a miss leave the entire block to the original decoder and jsonlite.
+ * The 64 KiB input, at most 128 KiB each for the escape buffer, result
+ * and digest bytes, fit inside one 1 MiB decoded partition. */
+SEXP scwb_manifest_ascii_json(SEXP bytes) {
+    if (!plain(bytes, RAWSXP) || XLENGTH(bytes) > 65536) return R_NilValue;
+    int n = LENGTH(bytes), size = n;
+    const unsigned char *p = RAW(bytes);
+    for (int i = 0; i < n; ++i) {
+        if (p[i] < 32 || p[i] > 126 || p[i] == '<') return R_NilValue;
+        if (p[i] == '"' || p[i] == '\\') ++size;
+    }
+    char *buf = (char *)R_alloc(size + 1, 1);
+    int j = 0;
+    for (int i = 0; i < n; ++i) {
+        if (p[i] == '"' || p[i] == '\\') buf[j++] = '\\';
+        buf[j++] = (char)p[i];
+    }
+    buf[j] = 0;
+    SEXP text = PROTECT(Rf_mkCharLenCE(buf, size, CE_NATIVE));
+    SEXP ans = PROTECT(Rf_ScalarString(text));
+    UNPROTECT(2);
+    return ans;
+}

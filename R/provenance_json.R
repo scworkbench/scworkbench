@@ -170,6 +170,21 @@
   )
 }
 
+# In addition to all-character keys, only path coordinates use bare integers.
+# Restrict the optimization to the exact typed schemas emitted by core.
+.wb_object_row_key_columns <- function(keys) {
+  plain <- vapply(keys, function(x) is.null(attributes(x)) &&
+    length(x) == nrow(keys), logical(1), USE.NAMES = FALSE)
+  if (!all(plain)) return(FALSE)
+  chars <- vapply(keys, is.character, logical(1), USE.NAMES = FALSE)
+  if (all(chars)) return(TRUE)
+  ints <- vapply(keys, is.integer, logical(1), USE.NAMES = FALSE)
+  all(chars | ints) && (
+    (identical(names(keys), c("key", "point")) && identical(ints, c(FALSE, TRUE))) ||
+    (identical(names(keys), c("space_id", "path_id", "point", "dim")) &&
+      identical(ints, c(FALSE, FALSE, TRUE, TRUE))))
+}
+
 .wb_object_row_key_tokens_template <- function(keys) tryCatch(withCallingHandlers({
   if (!is.data.frame(keys) || !identical(class(keys), "data.frame") ||
       !.wb_literal_json_runtime_supported(getRversion(), getNamespaceVersion("jsonlite"))) return(NULL)
@@ -188,19 +203,29 @@
   if (!is.finite(metadata) || metadata + 64 * n >= allowance || anyNA(fields) ||
       any(!nzchar(fields)) || anyDuplicated(fields) ||
       !identical(fields, make.names(fields, unique = TRUE))) return(NULL)
+  if (!.wb_object_row_key_columns(keys)) return(NULL)
   columns <- as.list(keys)
-  if (!all(vapply(columns, function(column) is.character(column) &&
-      is.null(attributes(column)) && length(column) == n, logical(1)))) return(NULL)
+  integer_fields <- which(vapply(columns, is.integer, logical(1)))
+  if (length(integer_fields) && n > 1000L) return(NULL)
 
   # Compile ONLY the original typed-list serializer's constant framing. Each
   # raw marker must occur once in the ENTIRE template, including names metadata.
   # No substitution ever runs over a token containing actual source values.
   markers <- paste0("__scwb_row_key_template_", seq_len(width), "__")
-  template <- as.character(jsonlite::serializeJSON(setNames(as.list(markers), fields), digits = NA))
+  typed <- as.list(markers)
+  for (j in integer_fields) {
+    if (anyNA(columns[[j]])) return(NULL)
+    typed[[j]] <- 1900000000L + j
+    markers[[j]] <- as.character(typed[[j]])
+    columns[[j]] <- as.character(columns[[j]])
+  }
+  template <- as.character(jsonlite::serializeJSON(setNames(typed, fields), digits = NA))
   positions <- numeric(width)
   for (j in seq_len(width)) {
     at <- gregexpr(markers[[j]], template, fixed = TRUE)[[1L]]
-    quoted <- gregexpr(paste0('"', markers[[j]], '"'), template, fixed = TRUE)[[1L]]
+    framed <- if (j %in% integer_fields) paste0("[", markers[[j]], "]") else
+      paste0('"', markers[[j]], '"')
+    quoted <- gregexpr(framed, template, fixed = TRUE)[[1L]]
     if (length(at) != 1L || at[[1L]] < 1L || length(quoted) != 1L || quoted[[1L]] < 1L) return(NULL)
     positions[[j]] <- at[[1L]]
   }
@@ -276,8 +301,7 @@
     ordinary <- is.data.frame(keys) && identical(class(keys), "data.frame") &&
       setequal(names(attributes(keys)), c("names", "row.names", "class")) &&
       ncol(keys) >= 1L && ncol(keys) <= 4L &&
-      all(vapply(keys, function(column) is.character(column) &&
-        is.null(attributes(column)), logical(1)))
+      .wb_object_row_key_columns(keys)
     if (ordinary) {
       result <- character(nrow(keys))
       for (start in seq.int(1L, nrow(keys), by = 1000L)) {

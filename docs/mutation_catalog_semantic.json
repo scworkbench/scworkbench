@@ -3,8 +3,8 @@
   "generated_at": "source-controlled",
   "record_count": 97,
   "meaningful_public_transformation_count": 56,
-  "exported_guarded_function_count": 16,
-  "exported_guarded_functions": ["wb_add_space", "wb_attach_to_cells", "wb_cell_set_remove", "wb_cell_set_set", "wb_define_cells", "wb_feature_set_delete", "wb_ingest_cells", "wb_matrix_set_genome", "wb_motif_library_register", "wb_motif_match_replace", "wb_motif_register", "wb_op_feature_set_import", "wb_refresh_manifest", "wb_register_matrix_fragment", "wb_set_cell_set_style", "wb_set_create"],
+  "exported_guarded_function_count": 15,
+  "exported_guarded_functions": ["wb_add_space", "wb_attach_to_cells", "wb_cell_set_remove", "wb_cell_set_set", "wb_define_cells", "wb_feature_set_delete", "wb_matrix_set_genome", "wb_motif_library_register", "wb_motif_match_replace", "wb_motif_register", "wb_op_feature_set_import", "wb_refresh_manifest", "wb_register_matrix_fragment", "wb_set_cell_set_style", "wb_set_create"],
   "invariant": {
     "name": "one_supported_provenance_route_per_public_meaningful_transformation",
     "ok": true,

@@ -59,7 +59,8 @@ if (identical(mode, "create_exact_replay")) {
     rna$pack_sha256, "\n", sep = "")
 } else if (identical(mode, "pack_free_inspect_missing_replay")) {
   stopifnot(nrow(wb_operation_packs()) == 0L,
-    identical(length(wb_list_ops()), 5L))
+    identical(sort(wb_list_ops()), sort(c("feature_set_import",
+      "feature_set_namespace_transfer", "cell_set_derive", "metadata_cell_vector"))))
   stopifnot(isTRUE(wb_validate_bundle(bundle_root, read_only = TRUE)))
   final <- wb_open_bundle(bundle_root, read_only = TRUE)
   artifacts <- wb_art_list(final)

@@ -1,4 +1,32 @@
 test_sparse_membership_ledger_contract <- function() {
+  # Default selector omission means the authenticated space in stored order,
+  # even when its cells are a strict subset of the bundle. Other bindings and
+  # restrictions carry their literal selection as before.
+  select <- getFromNamespace(".wb_operation_pack_v3_bind_cell_selectors", "scworkbench")
+  runtime <- getFromNamespace(".wb_pack_runner_params", "scworkbench")
+  ids <- paste0("axis-", 26723:1)
+  axis <- list(embedding = structure(list(cell_id = ids),
+    native_space_plan = list(meta = list(cell_ids = ids))))
+  op <- list(cell_selector_axes = list(list(parameter = "targets", default_all_cells = TRUE)),
+    space_reads = list(list(name = "target_space", input = "embedding",
+      selection = list(policy = "parameter_cell_selector_v1", parameter = "targets"))),
+    params_schema = list(properties = list(targets = list(type = c("array", "string", "null"),
+      minItems = 1L, uniqueItems = TRUE, items = list(type = "string", minLength = 1L)))))
+  compact <- select(NULL, op, list(k = 2L, targets = NULL), axis)
+  request <- structure(list(params = compact), space_reads = list(target_space = list(cells = ids)))
+  stopifnot(identical(compact, list(k = 2L)), identical(runtime(request, op)$targets, as.list(ids)),
+    identical(request$params, compact))
+  limited <- op
+  limited$params_schema$properties$targets$maxItems <- 20L
+  stopifnot(identical(select(NULL, limited, list(), axis)$targets, as.list(ids)))
+  limited <- op
+  limited$retained_parameters <- list(list(parameter = "targets", source = "parameter_count"))
+  stopifnot(identical(select(NULL, limited, list(), axis)$targets, as.list(ids)))
+  axis$embedding$cell_id <- rev(ids)
+  stopifnot(identical(select(NULL, op, list(), axis)$targets, as.list(rev(ids))))
+  axis$embedding$cell_id <- ids[3L]
+  stopifnot(identical(select(NULL, op, list(), axis)$targets, as.list(ids[3L])))
+
   ledger <- getFromNamespace(".wb_operation_pack_v3_sparse_ledger", "scworkbench")
   grant <- list(maximum_per_query = 3L,
     grant_identity = list(scheme = "synthetic", sha256 = strrep("0", 64)))
@@ -6,12 +34,12 @@ test_sparse_membership_ledger_contract <- function() {
   attr(grant, "operation_pack_v3_candidate_cells") <- c("w", "x", "y", "z")
   rows <- data.frame(query_cell_id = c("a", "a", "c"), neighbor_rank = c(1L, 2L, 1L),
     cell_id = c("w", "x", "x"), distance = c(0.1, 0.2, 0.1))
-  run <- function(x, repr, bound = 3L) {
+  run <- function(x, repr, bound = 3L, validate = ledger) {
     grant$representation <- repr
     grant$maximum_per_query <- bound
     value <- if (repr == "obs_table") list(table = x) else
       list(key = x$query_cell_id, cell_id = x$cell_id, value = x$distance)
-    ledger(value, grant)
+    validate(value, grant)
   }
   reject <- function(expr, pattern) {
     err <- tryCatch(force(expr), error = identity)
@@ -19,6 +47,29 @@ test_sparse_membership_ledger_contract <- function() {
       identical(err$code, "PYBENCH_OUTPUT_INVALID"), identical(err$phase, "audit"),
       grepl(pattern, conditionMessage(err), fixed = TRUE))
   }
+  # Native output validation keeps typed columns. A vector family carries
+  # equivalent implicit ranks, and any distance change must still disagree.
+  columns <- getFromNamespace(".wb_sparse_membership_columns", "scworkbench")
+  table_edges <- run(rows, "obs_table", validate = columns)
+  stopifnot(identical(table_edges, as.list(rows)),
+    identical(table_edges, run(rows, "cell_vector_family", validate = columns)),
+    !identical(table_edges, run(transform(rows, distance = distance + 1e-14),
+      "cell_vector_family", validate = columns)))
+  reject(run(transform(rows, neighbor_rank = c(1, 2.5, 1)), "obs_table"), "invalid ranks")
+  reject(run(rows[c(1, 2, 1), ], "obs_table"), "duplicate")
+  bulk <- getFromNamespace(".wb_operation_pack_v3_pseudobulk_observe", "scworkbench")
+  bulk_grant <- list(query_cells = list("a", "c"), features = list("g"),
+    aggregate = "mean", zero_neighbor_policy = "zero_rows_forbidden_v1",
+    grant_identity = grant$grant_identity)
+  bulk_rows <- data.frame(feature_id = "g", query_cell_id = c("a", "c"),
+    n_neighbors = c(2L, 1L), aggregate = "mean", value = c(0.5, 0.1))
+  observation <- getFromNamespace(".wb_sparse_membership_observation", "scworkbench")
+  edges <- observation(table_edges, grant)
+  stopifnot(identical(edges, run(rows, "obs_table")),
+    identical(bulk(list(table = bulk_rows), bulk_grant, edges)$edge_ledger_identity,
+      edges$edge_ledger_identity))
+  reject(bulk(list(table = transform(bulk_rows, n_neighbors = 1L)), bulk_grant, edges),
+    "authenticated membership")
   # Pre-optimization ledger hashes. The middle and final groups have zero rows.
   for (repr in c("obs_table", "cell_vector_family")) {
     out <- run(rows, repr)
