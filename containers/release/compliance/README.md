@@ -17,3 +17,7 @@ The optional SCWB_SOURCE_CACHE contains archives by name. SCWB_UBUNTU_CACHE hold
 4. Push an approved preview tag for the same commit. The publishing script refuses a missing or stale review, altered evidence, or missing or changed source volumes before the first image upload. Review is separate from build provenance. Changes to live upstream downloads stop collection if they differ from the lock.
 
 These checks do not determine legal eligibility or detect every bundled library. Retain the source volumes with each downloadable binary. A matching version does not prove a correspondence between an upstream archive and a local binary. Distribute only after verifying that all applicable obligations have been met.
+
+## Locally built previews
+
+With no dedicated runner, the tag workflow checks a private GitHub release draft created from a locally qualified SIF. An annotated release tag must identify both the exact draft SHA256SUMS (Assets-SHA256) and the approved compliance/SHA256SUMS (Evidence-SHA256). The hosted job verifies both before using the SIF, rebuilds the OCI layout, checks the Docker runtime against the SIF tutorial and uploads a portable OCI archive. A maintainer publishes the draft after reviewing the outputs. The registry package may require a separate visibility change.

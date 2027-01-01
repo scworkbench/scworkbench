@@ -1,6 +1,6 @@
 # Linux amd64 distribution review
 
-This evidence applies to the dependency base with SHA-256 `54e423d297e2da8fbcc8834621d8f6d7f90a8bc5200327616f08035d44937083`. This is technical triage. No legal approval has been recorded.
+This evidence applies to the dependency base with SHA-256 `54e423d297e2da8fbcc8834621d8f6d7f90a8bc5200327616f08035d44937083`. This is technical triage. See the release review record for the owner’s subsequent decision.
 
 ## Genome browser code
 
