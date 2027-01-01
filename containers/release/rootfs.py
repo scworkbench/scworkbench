@@ -4,6 +4,7 @@ Only use after checking the base digest. Never unpack the donor into the host.
 """
 import re
 import sys
+import io
 import tarfile
 from pathlib import Path
 
@@ -14,6 +15,11 @@ skip = [library+"/"+p.name for p in (stage/library).iterdir()]
 skip += ["opt/"+p for p in ("night28","operator-guides","exit-pins","signac-install",
          "pybench","operation_packs","distribution_installation_receipt.json")]
 skip += [".singularity.d/"+p for p in ("labels.json","Singularity","bootstrap_history","runscript.help")]
+# The pinned Bioconductor base includes an IDE and its service setup.
+# Keep standalone pandoc, the R package rstudioapi and RStudio integrations.
+skip += ["usr/lib/rstudio-server", "usr/sbin/rstudio-server", "usr/local/bin/rstudio-server",
+         "etc/init.d/rstudio-server", "etc/rstudio", "etc/services.d/rstudio",
+         "var/lib/rstudio-server", "var/lib/dpkg/status-old"]
 seen = set()
 items = []
 offset = 0
@@ -51,6 +57,8 @@ for raw in src:
         item.mode=0o755
     drop = name.startswith("opt/scw") and not name.startswith("opt/scworkbench_runtime_licenses")
     drop |= name.startswith(("root/","tmp/","var/tmp/","var/log/"))
+    drop |= name.startswith("var/lib/dpkg/info/rstudio-server.")
+    drop |= bool(re.fullmatch(r"etc/rc[0-6]\.d/[KS]\d+rstudio-server", name))
     drop |= any(name==x or name.startswith(x+"/") for x in skip)
     if not drop:
         seen.add(item.name)
@@ -69,7 +77,16 @@ with tarfile.open(fileobj=sys.stdout.buffer,mode="w|",bufsize=2**20,format=tarfi
         else:
             if item.islnk():
                 check(item.linkname in seen,item.linkname)
-            tar.addfile(item,src if item.isreg() else None)
+            if item.name == "var/lib/dpkg/status":
+                assert item.isreg()
+                records=src.read(item.size).split(b"\n\n")
+                kept=[r for r in records if not r.startswith(b"Package: rstudio-server\n")]
+                check(len(records)-len(kept)==1,"unexpected RStudio package count")
+                data=b"\n\n".join(kept)
+                item.size=len(data)
+                tar.addfile(item,io.BytesIO(data))
+            else:
+                tar.addfile(item,src if item.isreg() else None)
     check(not src.read(1),"unexpected trailing bytes")
 
     def owned(item):
