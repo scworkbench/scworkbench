@@ -1,0 +1,59 @@
+name: Distribution preview
+on:
+  push:
+    tags: ['scwb-v*-rc.*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: preview-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  qualify:
+    if: github.repository == 'scworkbench/scworkbench' && (github.event_name == 'push' || github.ref == 'refs/heads/candidate/release-01')
+    runs-on: ${{ vars.SCWB_RELEASE_RUNNER || 'ubuntu-latest' }}
+    environment: distribution-preview
+    timeout-minutes: 180
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Require an explicitly provisioned isolated runner
+        if: vars.SCWB_RELEASE_RUNNER == ''
+        run: echo "Configure SCWB_RELEASE_RUNNER and SCWB_BASE_SIF first" && exit 1
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Build and verify both runtimes
+        env:
+          BASE: ${{ vars.SCWB_BASE_SIF }}
+        run: |
+          set -euo pipefail
+          bash containers/release/build.sh "$BASE" "$RUNNER_TEMP/dist"
+          cd "$RUNNER_TEMP/dist"
+          skopeo copy oci:oci:candidate docker-daemon:scworkbench:preview
+          docker run --rm --network none --user 1000:1000 scworkbench:preview \
+            bash /opt/scworkbench/containers/release/qualify.sh 2>&1 |tee docker.log
+          bash "$GITHUB_WORKSPACE/containers/release/assets.sh"
+          cat assets/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - name: Attest the SIF and checksums
+        if: github.event_name == 'push'
+        uses: actions/attest-build-provenance@v3
+        with:
+          subject-path: |
+            ${{ runner.temp }}/dist/scworkbench.sif
+            ${{ runner.temp }}/dist/assets/SHA256SUMS
+      - name: Publish only approved preview tags
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/dist"
+          export REGISTRY_AUTH_FILE="$RUNNER_TEMP/auth.json"
+          trap 'rm -f "$REGISTRY_AUTH_FILE"' EXIT
+          printf '%s' "$GH_TOKEN" | skopeo login --username "$GITHUB_ACTOR" --password-stdin ghcr.io
+          bash "$GITHUB_WORKSPACE/containers/release/publish.sh" "$GITHUB_REF_NAME"
