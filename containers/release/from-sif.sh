@@ -2,12 +2,13 @@
 # GitHub-hosted Linux runner. Only process the approved release's verified SIF.
 set -euo pipefail
 export LC_ALL=C
+trap 'echo "Release verification failed at line $LINENO" >&2' ERR
 tag=${GITHUB_REF_NAME:?}
 [[ $tag =~ ^scwb-v[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+$ ]]
 here=$(cd "$(dirname "$0")" && pwd)
 [[ "$(git rev-parse "$tag^{commit}")" == "$GITHUB_SHA" ]]
-digest=$(git tag -l "$tag" --format='%(contents)' | sed -n 's/^Assets-SHA256: //p')
-approval=$(git tag -l "$tag" --format='%(contents)' | sed -n 's/^Evidence-SHA256: //p')
+digest=$(git for-each-ref --format='%(contents)' refs/review/approved | sed -n 's/^Assets-SHA256: //p')
+approval=$(git for-each-ref --format='%(contents)' refs/review/approved | sed -n 's/^Evidence-SHA256: //p')
 [[ $digest =~ ^[0-9a-f]{64}$ && $approval =~ ^[0-9a-f]{64}$ ]]
 mkdir "$RUNNER_TEMP/preview"
 cd "$RUNNER_TEMP/preview"
@@ -16,6 +17,7 @@ draft=$(gh api "repos/$repo/releases" --jq ".[]|select(.draft and .tag_name==\"$
 [[ $draft =~ ^[0-9]+$ ]]
 gh api "repos/$repo/releases/$draft/assets?per_page=100" --jq '.[]|[.name,.id]|@tsv' >assets.tsv
 get_asset() {
+  echo "Retrieving $1"
   local id
   id=$(awk -v n="$1" '$1==n {print $2}' assets.tsv)
   [[ $id =~ ^[0-9]+$ ]]

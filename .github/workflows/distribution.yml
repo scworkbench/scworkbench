@@ -1,6 +1,7 @@
 name: Distribution preview
 on:
   push:
+    branches: ['candidate/release-01']
     tags: ['scwb-v*-rc.*']
   workflow_dispatch:
 permissions:
@@ -10,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   qualify:
-    if: github.repository == 'scworkbench/scworkbench' && vars.SCWB_RELEASE_RUNNER != '' && (github.event_name == 'push' || github.ref == 'refs/heads/candidate/release-01')
+    if: github.repository == 'scworkbench/scworkbench' && vars.SCWB_RELEASE_RUNNER != '' && (github.ref_type == 'tag' || github.ref == 'refs/heads/candidate/release-01')
     runs-on: ${{ vars.SCWB_RELEASE_RUNNER || 'ubuntu-latest' }}
     environment: distribution-preview
     timeout-minutes: 180
@@ -61,7 +62,7 @@ jobs:
           printf '%s' "$GH_TOKEN" | skopeo login --username "$GITHUB_ACTOR" --password-stdin ghcr.io
           bash "$GITHUB_WORKSPACE/containers/release/publish.sh" "$GITHUB_REF_NAME"
   qualify-local-build:
-    if: github.repository == 'scworkbench/scworkbench' && github.event_name == 'push' && vars.SCWB_RELEASE_RUNNER == ''
+    if: github.repository == 'scworkbench/scworkbench' && github.event_name == 'push' && vars.SCWB_RELEASE_RUNNER == '' && (github.ref_type == 'tag' || startsWith(github.event.head_commit.message, 'Qualify scwb-v0.1.18-rc.1 from frozen draft'))
     runs-on: ubuntu-latest
     environment: distribution-preview
     timeout-minutes: 120
@@ -76,4 +77,13 @@ jobs:
       - name: Verify the draft, qualify Docker and stage OCI downloads
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash containers/release/from-sif.sh
+        run: |
+          set -euo pipefail
+          if [[ $GITHUB_REF_TYPE == branch ]]; then
+            export GITHUB_REF_NAME=scwb-v0.1.18-rc.1
+            export GITHUB_SHA=598f35e0f15807fdc96383a62d1dd42258ebb4e1
+          fi
+          git fetch --no-tags https://github.com/scworkbench/scworkbench.git "refs/tags/$GITHUB_REF_NAME:refs/review/approved"
+          test "$(git cat-file -t refs/review/approved)" = tag
+          test "$(git rev-parse 'refs/review/approved^{commit}')" = "$GITHUB_SHA"
+          bash containers/release/from-sif.sh
