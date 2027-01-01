@@ -116,3 +116,39 @@ test_engine_manifest_deferred_ascii_contract <- function() {
   }
   TRUE
 }
+
+test_engine_manifest_short_text_contract <- function() {
+  path <- tempfile(fileext = ".sqlite")
+  con <- DBI::dbConnect(RSQLite::SQLite(), path)
+  on.exit({DBI::dbDisconnect(con); unlink(path)})
+  DBI::dbExecute(con, "CREATE TABLE cells(id INTEGER, note TEXT)")
+  values <- rep(c(strrep("a",257L),strrep("b",1024L),
+    paste0(strrep("z",300L),"</x>\\\""),NA_character_),25L)
+  DBI::dbAppendTable(con,"cells",data.frame(id=seq_along(values),note=values))
+  DBI::dbExecute(con,"UPDATE cells SET rowid=rowid+9007199254740992")
+  admitted <- 0L
+  old <- options(scworkbench.graph_storage_test_hook=function(event,state) {
+    if (event=="manifest_short_text") {
+      stopifnot(state$reservation_bytes <= as.numeric(state$budgets$memory_bytes))
+      admitted <<- admitted + 1L
+    }
+  })
+  on.exit(options(old),add=TRUE)
+  ns <- asNamespace("scworkbench")
+  identity <- function() ns$.wb_manifest_table_identity(con,"cells")
+  check <- function() stopifnot(identical(identity(),
+    ns$.wb_manifest_table_identity_materialized(con,"cells")))
+  check()
+  stopifnot(admitted==1L)
+  for (value in c(strrep("x",1025L),strrep("é",300L),paste0(strrep("x",300L),"\n"))) {
+    DBI::dbExecute(con,"UPDATE cells SET note=? WHERE id=99",params=list(value))
+    check()
+    stopifnot(admitted==1L)
+  }
+  for (bad in c("00","ff")) {
+    DBI::dbExecute(con,paste0("UPDATE cells SET note=? || X'",bad,"' WHERE id=99"),
+      params=list(strrep("x",300L)))
+    stopifnot(inherits(try(identity(),silent=TRUE),"try-error"),admitted==1L)
+  }
+  TRUE
+}

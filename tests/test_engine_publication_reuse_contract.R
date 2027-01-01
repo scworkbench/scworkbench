@@ -106,3 +106,28 @@ test_engine_publication_registry_reuse_contract <- function() {
   stopifnot(calls==3L,identical(actual,scworkbench:::.wb_manifest_registry_snapshot(con)))
   TRUE
 }
+
+test_engine_publication_cold_source_contract <- function() {
+  path <- tempfile()
+  b <- wb_init_bundle(path)
+  on.exit({wb_close_bundle(b); unlink(path, recursive=TRUE)})
+  ns <- asNamespace("scworkbench")
+  ns$.wb_session_source_forget(b$con)
+  observed <- ns$.wb_session_source_identity(b)
+  calls <- 0L
+  env <- new.env(parent=ns)
+  env$.wb_manifest_registry_snapshot <- function(con) {
+    calls <<- calls + 1L
+    ns$.wb_manifest_registry_snapshot(con)
+  }
+  build <- ns$.wb_bundle_build_manifest
+  environment(build) <- env
+  current <- function() build(path,b$con,"id","name","now",
+    publication_epoch=ns$.wb_manifest_publication_epoch(b))$current_state
+  stopifnot(identical(current(),observed$scientific_state),calls==0L)
+  ns$.wb_bundle_ensure_default_cell_set_style(b$con,"changed")
+  actual <- current()
+  stopifnot(calls==1L,!identical(actual,observed$scientific_state),
+    identical(actual,ns$.wb_manifest_registry_snapshot(b$con,fresh=TRUE)))
+  TRUE
+}

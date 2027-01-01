@@ -86,7 +86,7 @@ wb_ref_entity <- function(entity_kind, entity_id) {
   !nrow(row) || all(as.character(row$lifecycle_state)=="current")
 }
 
-.wb_capsule_input_identity <- function(bundle, ref, graph = NULL) {
+.wb_capsule_input_identity <- function(bundle, ref, graph = NULL, remember = NULL) {
   kind <- as.character(ref$entity_kind); id <- as.character(ref$entity_id)
   .wb_assert(.wb_capsule_lifecycle_current(bundle, kind, id), paste0("CAPSULE_INPUT_NOT_CURRENT: ", kind, ":", id, " is deleted, tombstoned, or superseded."))
   if (kind == "metadata_field") {
@@ -107,7 +107,9 @@ wb_ref_entity <- function(entity_kind, entity_id) {
     .wb_assert(grepl("^[A-Fa-f0-9]{64}$", sha), paste0("CAPSULE_INPUT_UNBOUND: external_source:", id, " has no full SHA-256 identity."))
     return(list(content_sha256 = tolower(sha), content_identity_scheme = .wb_capsule_file_scheme(), observed = list(source_id = id, declaration_sha256 = .wb_prov_sha256_object(declaration))))
   }
-  cert <- .wb_entity_certificate(bundle, kind, id, graph = graph)
+  # The binding records identity and lifecycle only. Avoid materializing
+  # every incoming and outgoing relationship for every input.
+  cert <- .wb_entity_certificate(bundle, kind, id, graph = graph, relationships = FALSE)
   .wb_assert(!identical(cert$producer$status, "corrupt") &&
     !identical(cert$identity$observed$status, "corrupt"),
     paste0("CAPSULE_INPUT_CORRUPT: ", kind, ":", id, " failed producer or payload verification."))
@@ -131,7 +133,14 @@ wb_ref_entity <- function(entity_kind, entity_id) {
     }
   }
   .wb_assert(length(candidates) > 0L && grepl("^[A-Fa-f0-9]{64}$",candidates[[1L]]), paste0("CAPSULE_INPUT_UNBOUND: ", kind, ":", id, " has no accepted full content identity."))
-  list(content_sha256 = tolower(candidates[[1L]]), content_identity_scheme = schemes[[1L]] %||% "scworkbench.content.sha256.v1", observed = list(certificate_schema = cert$schema, node_id = cert$subject$node_id, lifecycle_state = state))
+  result <- list(content_sha256 = tolower(candidates[[1L]]), content_identity_scheme = schemes[[1L]] %||% "scworkbench.content.sha256.v1", observed = list(certificate_schema = cert$schema, node_id = cert$subject$node_id, lifecycle_state = state))
+  # Only these primitive kinds store the complete scientific payload in
+  # this database. Never reuse an external file or an unverified declaration.
+  if (!is.null(remember) && kind == "artifact" &&
+      isTRUE(cert$details$artifact_type %in% c("obs_table","feature_table","cell_vector")) &&
+      identical(cert$identity$observed$status, "verified"))
+    remember(id, result)
+  result
 }
 
 .wb_capsule_inputs_prepare <- function(bundle, inputs) {
@@ -150,8 +159,9 @@ wb_ref_entity <- function(entity_kind, entity_id) {
 # returned to the validator for its existing per-binding diagnostics.
 .wb_capsule_inputs_observe <- function(bundle, refs, capture_errors = FALSE) {
   # One SQLite read snapshot, including any caller-owned uncommitted state.
-  # SAVEPOINT does not commit or roll back the caller's transaction. Every pass
-  # builds its own graph and independently observes each selected payload.
+  # Validation always observes all payloads. Registration may reuse verified
+  # SQLite identities in the same committed revision. Never reuse across a
+  # caller transaction, including one that may subsequently roll back.
   # Observing a graph may require disk-backed sorting. SQLite forbids
   # switching temp_store under the savepoint. Reserve the existing graph
   # policy first and restore only after release (including error rollback).
@@ -163,6 +173,7 @@ wb_ref_entity <- function(entity_kind, entity_id) {
     restore <- .wb_graph_scoped_connection_budget(con, .wb_graph_effective_budgets(con))
     on.exit(restore(), add = TRUE)
   }
+  revision <- if (!capture_errors) .wb_registry_revision(bundle)
   scope <- "scwb_capsule_inputs"
   DBI::dbExecute(bundle$con, paste0("SAVEPOINT ", scope, ";"))
   active <- TRUE
@@ -172,6 +183,14 @@ wb_ref_entity <- function(entity_kind, entity_id) {
   }, add = TRUE, after = FALSE)
   changes <- DBI::dbGetQuery(bundle$con, "SELECT CAST(total_changes() AS TEXT) n;")$n
   refs <- force(refs)
+  reusable <- !is.null(revision) &&
+    identical(revision, .wb_registry_revision(bundle, read_snapshot = TRUE))
+  prior <- if (reusable) con@ref$wb_verified_capsule_inputs
+  previous <- if (identical(prior$revision, revision)) prior$values
+  # Keep just the current set of bindings, irrespective of how many prior
+  # analyses were inspected on the connection.
+  verified <- new.env(parent = emptyenv())
+  remember <- if (reusable) function(id, value) assign(id, value, verified)
   graph <- NULL
   if (any(!vapply(refs, function(ref) ref$entity_kind %in% c("metadata_field", "external_source"), logical(1)))) {
     reader <- structure(list(dir=bundle$dir, manifest=bundle$manifest,
@@ -182,7 +201,15 @@ wb_ref_entity <- function(entity_kind, entity_id) {
   out <- lapply(refs, function(ref) {
     observe <- function() {
       if (inherits(graph,"error") && !ref$entity_kind %in% c("metadata_field","external_source")) stop(graph)
-      .wb_capsule_input_identity(bundle, ref, graph = graph)
+      if (reusable && identical(ref$entity_kind, "artifact")) {
+        id <- ref$entity_id
+        hit <- verified[[id]] %||% previous[[id]]
+        if (!is.null(hit)) {
+          remember(id, hit)
+          return(hit)
+        }
+      }
+      .wb_capsule_input_identity(bundle, ref, graph = graph, remember = remember)
     }
     if (isTRUE(capture_errors)) tryCatch(observe(),error=identity) else observe()
   })
@@ -191,7 +218,27 @@ wb_ref_entity <- function(entity_kind, entity_id) {
     "CAPSULE_INPUT_STATE_CHANGED: database changed during input observation.")
   DBI::dbExecute(bundle$con, paste0("RELEASE ", scope, ";"))
   active <- FALSE
+  if (reusable && identical(revision, .wb_registry_revision(bundle)))
+    con@ref$wb_verified_capsule_inputs <- list(revision = revision, values = verified)
   out
+}
+
+# A successful append adds exactly one capsule and its binding, output and
+# relationship rows. Carry its verified inputs forward only if that is the
+# entire delta and no other connection or schema change intervened.
+.wb_capsule_advance_inputs <- function(bundle, revision, added) {
+  con <- bundle$con
+  cached <- con@ref$wb_verified_capsule_inputs
+  if (is.null(revision) || !identical(revision$token, cached$revision)) return(invisible(NULL))
+  after <- .wb_registry_revision(bundle)
+  if (is.null(after)) return(invisible(NULL))
+  expected <- revision$stamp
+  expected$epoch$changes <- as.numeric(expected$epoch$changes) + added
+  actual <- con@ref$wb_registry_revision$stamp
+  actual$epoch$changes <- as.numeric(actual$epoch$changes)
+  if (!is.null(after) && identical(actual, expected))
+    con@ref$wb_verified_capsule_inputs <- list(revision = after, values = cached$values)
+  invisible(NULL)
 }
 
 .wb_capsule_assert_external_file <- function(bundle, path, label) {
@@ -552,6 +599,7 @@ wb_capsule_register <- function(bundle, name, description = NULL, inputs, script
   }
   .wb_with_bundle_writer_lock(bundle, operation = "analysis capsule registration", code = {
     in_rows <- .wb_capsule_inputs_prepare(bundle, inputs)
+    input_revision <- if (!is.null(.wb_registry_revision(bundle))) bundle$con@ref$wb_registry_revision
     out_rows <- .wb_capsule_outputs_prepare(bundle, outputs)
     observed_parameters <- .wb_capsule_parameters(parameters)
     review <- .wb_capsule_catalog_review(catalog_review)
@@ -666,6 +714,8 @@ wb_capsule_register <- function(bundle, name, description = NULL, inputs, script
       if (!committed && dir.exists(final_abs)) unlink(final_abs,recursive=TRUE,force=TRUE)
       stop(e)
     })
+    .wb_capsule_advance_inputs(bundle, input_revision,
+      1 + length(in_rows) + length(out_rows) + length(rels))
     wb_capsule(bundle,capsule_id)
   })
 }

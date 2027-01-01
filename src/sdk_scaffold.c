@@ -68,6 +68,7 @@ extern SEXP scwb_graph_readlink(SEXP, SEXP);
 extern SEXP scwb_graph_spill_path_kind(SEXP);
 extern SEXP scwb_graph_bytes_api_ready(void);
 extern SEXP scwb_graph_bytes_api_version(void);
+extern SEXP scwb_manifest_short_text(SEXP, SEXP, SEXP, SEXP);
 extern SEXP scwb_registry_stream(SEXP, SEXP, SEXP, SEXP);
 extern SEXP scwb_graph_bytes_open(SEXP, SEXP);
 extern SEXP scwb_graph_bytes_column(SEXP, SEXP, SEXP, SEXP);
@@ -122,6 +123,7 @@ static const R_CallMethodDef sdk_calls[] = {
     {"scwb_graph_spill_path_kind", (DL_FUNC) &scwb_graph_spill_path_kind, 1},
     {"scwb_graph_bytes_api_version", (DL_FUNC) &scwb_graph_bytes_api_version, 0},
     {"scwb_graph_bytes_api_ready", (DL_FUNC) &scwb_graph_bytes_api_ready, 0},
+    {"scwb_manifest_short_text", (DL_FUNC) &scwb_manifest_short_text, 4},
     {"scwb_registry_stream", (DL_FUNC) &scwb_registry_stream, 4},
     {"scwb_graph_bytes_open", (DL_FUNC) &scwb_graph_bytes_open, 2},
     {"scwb_graph_bytes_column", (DL_FUNC) &scwb_graph_bytes_column, 4},

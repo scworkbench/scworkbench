@@ -35,6 +35,7 @@
   pointer <- call(C_scwb_graph_bytes_open, target$dsn, target$immutable)
   list(column = function(rowid, column, table = "matrix_fragments") call(C_scwb_graph_bytes_column,
       pointer, as.character(rowid), column, table),
+    short_text = function(table, column, ids) call(C_scwb_manifest_short_text, pointer, table, column, ids),
     registry = function(table, fields, consume) call(C_scwb_registry_stream, pointer, table, fields, consume),
     read = function(offset, count) call(C_scwb_graph_bytes_read, pointer, offset, count),
     numeric = function(rowid, column, table, type, maximum) call(C_scwb_graph_bytes_numeric,

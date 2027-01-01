@@ -368,6 +368,39 @@
       sha <- digest::digest(whole, algo = "sha256", serialize = FALSE)
       whole <- NULL
     } else sha <- .wb_graph_token_hash(function(emit) {
+      # Dense deferred text otherwise forces per-cell JSON even for every
+      # ordinary neighbour. Recover one column of printable ASCII in full
+      # before admitting scalar batches. The 1024-byte ceiling is below the
+      # original 4096-byte decoder boundary. Charge strings, rowid conversion,
+      # indices and column copies separately from the eight-partition budget.
+      if (native_json && is.function(observer$short_text) && coarse &&
+          identical(budgets, .wb_graph_budgets()) && nrow(batch) <= 5000L &&
+          !any(tolower(fields$name) %in% c("rowid", "_rowid_", "oid")) &&
+          (is.integer(batch[[1L]]) || inherits(batch[[1L]], "integer64")) &&
+          nrow(fields) <= 32L && coarse_total + 4096 * nrow(batch) <=
+            as.numeric(budgets$memory_bytes) && all(nzchar(fields$name)) &&
+          all(vapply(rows, function(x) is.null(attributes(x)) &&
+            typeof(x) %in% c("character", "integer", "logical"), logical(1)))) {
+        markers <- nrow(fields) + 1L + seq_len(nrow(fields))
+        deferred <- which(vapply(markers, function(k)
+          any(batch[[k]] %in% c("text_deferred", "blob_deferred")), logical(1)))
+        if (length(deferred) == 1L && is.character(rows[[deferred]])) {
+          k <- markers[[deferred]]
+          indices <- which(batch[[k]] == "text_deferred")
+          if (length(indices) >= 64L && !any(batch[[k]] == "blob_deferred")) {
+            values <- observer$short_text(table, fields$name[[deferred]],
+              as.character(batch[[1L]][indices]))
+            if (!is.null(values)) {
+              rows[[deferred]][indices] <- values
+              batch[[k]][indices] <- "text"
+              .wb_graph_storage_fault("manifest_short_text", list(table = table,
+                rows = length(indices), reservation_bytes = coarse_total + 4096 * nrow(batch),
+                budgets = budgets))
+            }
+            values <- NULL
+          }
+        }
+      }
       emit("[")
       i <- 1L
       key_charge <- 2 + sum(nchar(key_tokens, type = "bytes") + 2L) + max(0L, nrow(fields) - 1L)

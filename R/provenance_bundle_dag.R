@@ -150,35 +150,63 @@
   unique(x[!is.na(x) & nzchar(x)])
 }
 
+# A singleton constructed with an empty or simple snapshot already has
+# canonical evidence. All other encodings (including inconsistent JSON)
+# still pass through the evidence merger in sorted key and field order.
+.wb_prov_merge_evidence <- function(records, key_column) {
+  key <- as.character(records[[key_column]])
+  keys <- sort(unique(key))
+  if (!length(keys)) return(NULL) # Preserve the error for entirely missing node IDs.
+  groups <- split(seq_along(key), factor(key, levels = keys))
+  ans <- records[match(keys, key), , drop = FALSE]
+  sid <- ans$snapshot_id
+  simple <- (is.na(sid) & ans$snapshot_ids == "[]") |
+    (!is.na(sid) & grepl("^[A-Za-z0-9._:-]+$", sid) &
+       ans$snapshot_ids == paste0('["', sid, '"]'))
+  pending <- which(lengths(groups) != 1L | !nzchar(keys) | is.na(simple) | !simple)
+  if (length(pending)) {
+    stable <- setdiff(names(records), c("snapshot_id", "snapshot_ids", "semantic_key"))
+    merged <- vector("list", length(pending))
+    for (j in seq_along(pending)) {
+      i <- pending[[j]]
+      id <- keys[[i]]
+      # As with named list lookup, an empty key has no matching group.
+      rows <- records[if (nzchar(id)) groups[[i]] else NULL, , drop = FALSE]
+      row <- rows[1L, , drop = FALSE]
+      for (field in stable) {
+        values <- .wb_prov_evidence_values(rows[[field]])
+        if (length(values) > 1L) {
+          if (key_column == "id") {
+            .wb_prov_composition_abort(
+              "PROVENANCE_NODE_CONFLICT",
+              paste0("Conflicting canonical provenance node evidence for '", id,
+                     "' field '", field, "'."),
+              list(entity_id = id, field = field, values = values)
+            )
+          }
+          .wb_prov_composition_abort(
+            "PROVENANCE_EDGE_CONFLICT",
+            paste0("Conflicting canonical provenance edge evidence for semantic key '",
+                   id, "' field '", field, "'."),
+            list(semantic_key = id, field = field, values = values)
+          )
+        }
+        if (length(values) == 1L) row[[field]] <- values[[1L]]
+      }
+      snapshots <- .wb_prov_snapshot_ids(rows$snapshot_id, rows$snapshot_ids)
+      row$snapshot_id <- if (length(snapshots) == 1L) snapshots else NA_character_
+      row$snapshot_ids <- .wb_prov_snapshot_ids_json(snapshots)
+      merged[[j]] <- row
+    }
+    ans[pending, ] <- do.call(rbind, merged)
+  }
+  rownames(ans) <- NULL
+  ans
+}
+
 .wb_prov_canonicalize_nodes <- function(nodes) {
   if (!nrow(nodes)) return(nodes)
-  stable <- setdiff(names(nodes), c("snapshot_id", "snapshot_ids"))
-  out <- vector("list", length(unique(as.character(nodes$id))))
-  ids <- sort(unique(as.character(nodes$id)))
-  groups <- split(seq_len(nrow(nodes)), as.character(nodes$id))
-  for (i in seq_along(ids)) {
-    id <- ids[[i]]
-    rows <- nodes[groups[[id]], , drop = FALSE]
-    row <- rows[1L, , drop = FALSE]
-    for (field in stable) {
-      values <- .wb_prov_evidence_values(rows[[field]])
-      if (length(values) > 1L) {
-        .wb_prov_composition_abort(
-          "PROVENANCE_NODE_CONFLICT",
-          paste0("Conflicting canonical provenance node evidence for '", id,
-                 "' field '", field, "'."),
-          list(entity_id = id, field = field, values = values)
-        )
-      }
-      if (length(values) == 1L) row[[field]] <- values[[1L]]
-    }
-    snapshots <- .wb_prov_snapshot_ids(rows$snapshot_id, rows$snapshot_ids)
-    row$snapshot_id <- if (length(snapshots) == 1L) snapshots else NA_character_
-    row$snapshot_ids <- .wb_prov_snapshot_ids_json(snapshots)
-    out[[i]] <- row
-  }
-  ans <- do.call(rbind, out)
-  rownames(ans) <- NULL
+  ans <- .wb_prov_merge_evidence(nodes, "id")
   ans[order(ans$node_type, ans$id), , drop = FALSE]
 }
 
@@ -198,33 +226,7 @@
     .wb_prov_edge_semantic_key(edges$from[i], edges$to[i], edges$edge_type[i],
                                edges$label[i], edges$binding[i])
   }, character(1))
-  stable <- setdiff(names(edges), c("snapshot_id", "snapshot_ids", "semantic_key"))
-  keys <- sort(unique(as.character(edges$semantic_key)))
-  groups <- split(seq_len(nrow(edges)), as.character(edges$semantic_key))
-  out <- vector("list", length(keys))
-  for (i in seq_along(keys)) {
-    key <- keys[[i]]
-    rows <- edges[groups[[key]], , drop = FALSE]
-    row <- rows[1L, , drop = FALSE]
-    for (field in stable) {
-      values <- .wb_prov_evidence_values(rows[[field]])
-      if (length(values) > 1L) {
-        .wb_prov_composition_abort(
-          "PROVENANCE_EDGE_CONFLICT",
-          paste0("Conflicting canonical provenance edge evidence for semantic key '",
-                 key, "' field '", field, "'."),
-          list(semantic_key = key, field = field, values = values)
-        )
-      }
-      if (length(values) == 1L) row[[field]] <- values[[1L]]
-    }
-    snapshots <- .wb_prov_snapshot_ids(rows$snapshot_id, rows$snapshot_ids)
-    row$snapshot_id <- if (length(snapshots) == 1L) snapshots else NA_character_
-    row$snapshot_ids <- .wb_prov_snapshot_ids_json(snapshots)
-    out[[i]] <- row
-  }
-  ans <- do.call(rbind, out)
-  rownames(ans) <- NULL
+  ans <- .wb_prov_merge_evidence(edges, "semantic_key")
   ans[order(ans$from, ans$to, ans$edge_type, ans$label, ans$binding,
             ans$semantic_key, na.last = TRUE), , drop = FALSE]
 }
@@ -238,9 +240,10 @@
     out[is.na(out)] <- ""
     out
   }), sep = "\034"))
-  for (record_key in unique(key)) {
-    group <- rows[key == record_key, , drop = FALSE]
-    if (nrow(group) < 2L) next
+  # Visit only repeated records, preserving first occurrence for diagnostics.
+  groups <- split(seq_along(key), match(key, unique(key)))
+  for (indices in groups[lengths(groups) > 1L]) {
+    group <- rows[indices, , drop = FALSE]
     for (field in fields) {
       values <- .wb_prov_evidence_values(group[[field]])
       if (length(values) > 1L) {
@@ -262,11 +265,84 @@
   invisible(TRUE)
 }
 
+# Only internal node/edge constructors feed these batches. Their fields
+# are plain character and logical vectors in a fixed order.
+.wb_prov_stack <- function(rows) {
+  columns <- lapply(rows, unclass)
+  result <- lapply(seq_along(columns[[1L]]), function(i) {
+    unlist(lapply(columns, `[[`, i), use.names = FALSE)
+  })
+  names(result) <- names(columns[[1L]])
+  structure(result, class = "data.frame", row.names = .set_row_names(length(result[[1L]])))
+}
+
 .wb_prov_bundle_bind <- function(rows, empty) {
   if (!length(rows)) return(empty())
-  out <- do.call(rbind, rows)
-  rownames(out) <- NULL
-  unique(out)
+  unique(.wb_prov_stack(rows))
+}
+
+.wb_prov_append <- function(existing, rows) {
+  if (!length(rows)) return(existing)
+  .wb_prov_stack(c(list(existing), rows))
+}
+
+# Producers are optional and follow their source node immediately. Resolve
+# duplicate producers and ordinary bindings against the first node seen,
+# including any earlier entries in this batch.
+.wb_prov_binding_batch <- function(nodes, edges, bindings, projected) {
+  new_nodes <- new_edges <- list()
+  ordinary <- producers <- integer(nrow(bindings))
+  ni <- ei <- 0L
+  for (i in seq_len(nrow(bindings))) {
+    ni <- ni + 1L
+    source <- projected[[i]]
+    if (!is.null(source)) {
+      new_nodes[[ni]] <- source$node
+      if (!is.null(source$producer)) {
+        ni <- ni + 1L
+        producers[i] <- ni
+        new_nodes[[ni]] <- source$producer
+        ei <- ei + 1L
+        new_edges[[ei]] <- source$producer_edge
+      }
+      ei <- ei + 1L
+      new_edges[[ei]] <- .wb_prov_bundle_edge(
+        from = source$node$id, to = paste0("run:", bindings$run_id[i]),
+        edge_type = bindings$relationship_type[i], label = bindings$binding_name[i],
+        binding = bindings$binding_name[i], run_id = bindings$run_id[i],
+        snapshot_id = bindings$snapshot_id[i])
+      next
+    }
+    kind <- as.character(bindings$entity_kind[i])
+    id <- as.character(bindings$entity_id[i])
+    node_id <- paste0(kind, ":", id)
+    ordinary[i] <- ni
+    new_nodes[[ni]] <- .wb_prov_bundle_node(
+      id = node_id, node_type = kind, label = id,
+      title = if (identical(kind, "cell_set")) paste0("Cell set ", id) else paste(kind, id),
+      snapshot_id = bindings$snapshot_id[i], status = "durable")
+    consumes <- identical(as.character(bindings$relationship_type[i]), "CONSUMES")
+    ei <- ei + 1L
+    new_edges[[ei]] <- .wb_prov_bundle_edge(
+      from = if (consumes) node_id else paste0("run:", bindings$run_id[i]),
+      to = if (consumes) paste0("run:", bindings$run_id[i]) else node_id,
+      edge_type = as.character(bindings$relationship_type[i]),
+      label = as.character(bindings$binding_name[i]), run_id = bindings$run_id[i],
+      snapshot_id = bindings$snapshot_id[i])
+  }
+  offset <- nrow(nodes)
+  nodes <- .wb_prov_append(nodes, new_nodes)
+  first <- match(nodes$id, nodes$id)
+  inherit <- offset + ordinary[ordinary > 0L]
+  inherit <- inherit[first[inherit] != inherit]
+  if (length(inherit)) {
+    fields <- setdiff(names(nodes), c("snapshot_id", "snapshot_ids"))
+    nodes[inherit, fields] <- nodes[first[inherit], fields, drop = FALSE]
+  }
+  producers <- offset + producers[producers > 0L]
+  omit <- producers[first[producers] != producers]
+  if (length(omit)) nodes <- nodes[-omit, , drop = FALSE]
+  list(nodes = nodes, edges = .wb_prov_append(edges, new_edges))
 }
 
 .wb_prov_json_read <- function(txt) {
@@ -1010,43 +1086,10 @@ wb_prov_bundle_dag <- function(bundle,
     bindings <- DBI::dbGetQuery(con, "SELECT * FROM prov_run_entity_bindings;")
     if (has_sid_filter && nrow(bindings)) bindings <- bindings[as.character(bindings$snapshot_id) %in% sid_filter, , drop = FALSE]
     projected <- .wb_prov_historical_binding_projection(bundle, bindings)
-    if (nrow(bindings)) for (i in seq_len(nrow(bindings))) {
-      kind <- as.character(bindings$entity_kind[i]); id <- as.character(bindings$entity_id[i])
-      node_id <- paste0(kind, ":", id)
-      if (!is.null(projected[[i]])) {
-        source <- projected[[i]]
-        nodes_df <- rbind(nodes_df, source$node)
-        if (!is.null(source$producer)) {
-          if (!source$producer$id %in% nodes_df$id) nodes_df <- rbind(nodes_df, source$producer)
-          edges_df <- rbind(edges_df, source$producer_edge)
-        }
-        edges_df <- rbind(edges_df, .wb_prov_bundle_edge(from=source$node$id,
-          to=paste0("run:",bindings$run_id[i]),edge_type=bindings$relationship_type[i],
-          label=bindings$binding_name[i],binding=bindings$binding_name[i],
-          run_id=bindings$run_id[i],snapshot_id=bindings$snapshot_id[i]))
-        next
-      }
-      idx <- which(as.character(nodes_df$id) == node_id)
-      binding_node <- if (length(idx)) {
-        row <- nodes_df[idx[[1L]], , drop = FALSE]
-        row$snapshot_id <- as.character(bindings$snapshot_id[i])
-        row$snapshot_ids <- .wb_prov_snapshot_ids_json(bindings$snapshot_id[i])
-        row
-      } else {
-        .wb_prov_bundle_node(id = node_id, node_type = kind, label = id,
-                             title = if (identical(kind, "cell_set")) paste0("Cell set ", id) else paste(kind, id),
-                             snapshot_id = bindings$snapshot_id[i],
-                             status = "durable")
-      }
-      nodes_df <- rbind(nodes_df, binding_node)
-      consumes <- identical(as.character(bindings$relationship_type[i]), "CONSUMES")
-      edges_df <- rbind(edges_df, .wb_prov_bundle_edge(
-        from = if (consumes) node_id else paste0("run:", bindings$run_id[i]),
-        to = if (consumes) paste0("run:", bindings$run_id[i]) else node_id,
-        edge_type = as.character(bindings$relationship_type[i]),
-        label = as.character(bindings$binding_name[i]), run_id = bindings$run_id[i],
-        snapshot_id = bindings$snapshot_id[i]
-      ))
+    if (nrow(bindings)) {
+      batch <- .wb_prov_binding_batch(nodes_df, edges_df, bindings, projected)
+      nodes_df <- batch$nodes
+      edges_df <- batch$edges
     }
   }
 
@@ -1070,50 +1113,68 @@ wb_prov_bundle_dag <- function(bundle,
     cin <- DBI::dbGetQuery(con, "SELECT capsule_id,input_order,input_name,entity_kind,entity_id FROM analysis_capsule_inputs ORDER BY capsule_id,input_order;")
     cout <- DBI::dbGetQuery(con, "SELECT output_id,capsule_id,output_order,output_name,role FROM analysis_capsule_outputs ORDER BY capsule_id,output_order;")
     crel <- DBI::dbGetQuery(con, "SELECT capsule_id,relationship_order,relationship_type,related_capsule_id FROM analysis_capsule_relationships ORDER BY capsule_id,relationship_order;")
-    if (nrow(caps)) for (i in seq_len(nrow(caps))) nodes_df <- rbind(nodes_df, .wb_prov_bundle_node(
-      id=paste0("capsule:",caps$capsule_id[i]), node_type="capsule", label=caps$name[i],
-      title=paste0(caps$name[i]," / externally executed terminal evidence"), created_at=caps$registered_at[i],
-      status=caps$assurance_level[i], lineage_status=paste0("replay_",caps$replay_status[i]), canonical=TRUE, superseded=FALSE
+    cap_ids <- paste0("capsule:", caps$capsule_id, recycle0 = TRUE)
+    input_ids <- paste0(cin$entity_kind, ":", cin$entity_id, recycle0 = TRUE)
+    output_ids <- paste0("capsule_output:", cout$output_id, recycle0 = TRUE)
+    missing <- which(!duplicated(input_ids) & !input_ids %in% c(nodes_df$id, cap_ids))
+    related <- which(!is.na(crel$related_capsule_id) & nzchar(crel$related_capsule_id))
+    nodes_df <- .wb_prov_append(nodes_df, c(
+      lapply(seq_len(nrow(caps)), function(i) .wb_prov_bundle_node(
+        id = cap_ids[i], node_type = "capsule", label = caps$name[i],
+        title = paste0(caps$name[i], " / externally executed terminal evidence"),
+        created_at = caps$registered_at[i], status = caps$assurance_level[i],
+        lineage_status = paste0("replay_", caps$replay_status[i]),
+        canonical = TRUE, superseded = FALSE)),
+      lapply(missing, function(i) .wb_prov_bundle_node(
+        id = input_ids[i], node_type = cin$entity_kind[i], label = cin$entity_id[i],
+        title = paste(cin$entity_kind[i], cin$entity_id[i]), status = "accepted")),
+      lapply(seq_len(nrow(cout)), function(i) .wb_prov_bundle_node(
+        id = output_ids[i], node_type = "capsule_output", label = cout$output_name[i],
+        title = paste0(cout$role[i], " / ", cout$output_name[i]),
+        status = "content_registered", canonical = TRUE, superseded = FALSE))
     ))
-    if (nrow(cin)) for (i in seq_len(nrow(cin))) {
-      input_node <- paste0(cin$entity_kind[i],":",cin$entity_id[i])
-      if (!input_node %in% nodes_df$id) nodes_df <- rbind(nodes_df,.wb_prov_bundle_node(id=input_node,node_type=cin$entity_kind[i],label=cin$entity_id[i],title=paste(cin$entity_kind[i],cin$entity_id[i]),status="accepted"))
-      edges_df <- rbind(edges_df,.wb_prov_bundle_edge(from=input_node,to=paste0("capsule:",cin$capsule_id[i]),edge_type="CONSUMES",label=cin$input_name[i],binding=cin$input_name[i]))
-    }
-    if (nrow(cout)) for (i in seq_len(nrow(cout))) {
-      output_node <- paste0("capsule_output:",cout$output_id[i])
-      nodes_df <- rbind(nodes_df,.wb_prov_bundle_node(id=output_node,node_type="capsule_output",label=cout$output_name[i],title=paste0(cout$role[i]," / ",cout$output_name[i]),status="content_registered",canonical=TRUE,superseded=FALSE))
-      edges_df <- rbind(edges_df,.wb_prov_bundle_edge(from=paste0("capsule:",cout$capsule_id[i]),to=output_node,edge_type="PRODUCES",label=cout$output_name[i],binding=cout$output_name[i]))
-    }
-    if (nrow(crel)) for (i in seq_len(nrow(crel))) if (!is.na(crel$related_capsule_id[i]) && nzchar(crel$related_capsule_id[i])) edges_df <- rbind(edges_df,.wb_prov_bundle_edge(from=paste0("capsule:",crel$capsule_id[i]),to=paste0("capsule:",crel$related_capsule_id[i]),edge_type=toupper(crel$relationship_type[i]),label="operator-declared; not engine-proven"))
+    edges_df <- .wb_prov_append(edges_df, c(
+      lapply(seq_len(nrow(cin)), function(i) .wb_prov_bundle_edge(
+        from = input_ids[i], to = paste0("capsule:", cin$capsule_id[i]),
+        edge_type = "CONSUMES", label = cin$input_name[i], binding = cin$input_name[i])),
+      lapply(seq_len(nrow(cout)), function(i) .wb_prov_bundle_edge(
+        from = paste0("capsule:", cout$capsule_id[i]), to = output_ids[i],
+        edge_type = "PRODUCES", label = cout$output_name[i], binding = cout$output_name[i])),
+      lapply(related, function(i) .wb_prov_bundle_edge(
+        from = paste0("capsule:", crel$capsule_id[i]),
+        to = paste0("capsule:", crel$related_capsule_id[i]),
+        edge_type = toupper(crel$relationship_type[i]),
+        label = "operator-declared; not engine-proven"))
+    ))
   }
 
   lifecycle <- wb_entity_lifecycle(bundle, include_history = TRUE)
-  if (nrow(lifecycle)) for (i in seq_len(nrow(lifecycle))) {
-    kind <- as.character(lifecycle$entity_kind[i]); entity_id <- as.character(lifecycle$entity_id[i])
-    node_id <- paste0(kind, ":", entity_id)
-    state <- as.character(lifecycle$lifecycle_state[i])
-    idx <- which(as.character(nodes_df$id) == node_id)
-    if (length(idx)) {
-      nodes_df$status[idx] <- state
-      nodes_df$canonical[idx] <- identical(state, "current")
-      nodes_df$superseded[idx] <- identical(state, "superseded")
-    } else {
-      nodes_df <- rbind(nodes_df, .wb_prov_bundle_node(
-        id = node_id, node_type = kind, label = entity_id,
-        title = paste(kind, entity_id), created_at = lifecycle$created_at[i],
-        status = state, canonical = identical(state, "current"),
-        superseded = identical(state, "superseded")
-      ))
-    }
+  if (nrow(lifecycle)) {
+    # The first occurrence supplies the descriptor, the last supplies state.
+    ids <- paste0(lifecycle$entity_kind, ":", lifecycle$entity_id)
+    missing <- which(!duplicated(ids) & !ids %in% nodes_df$id)
+    nodes_df <- .wb_prov_append(nodes_df, lapply(missing, function(i) {
+      kind <- as.character(lifecycle$entity_kind[i])
+      entity_id <- as.character(lifecycle$entity_id[i])
+      .wb_prov_bundle_node(id = ids[i], node_type = kind, label = entity_id,
+                           title = paste(kind, entity_id), created_at = lifecycle$created_at[i])
+    }))
+    last <- which(!duplicated(ids, fromLast = TRUE))
+    idx <- match(nodes_df$id, ids[last])
+    found <- which(!is.na(idx))
+    state <- as.character(lifecycle$lifecycle_state[last[idx[found]]])
+    nodes_df$status[found] <- state
+    nodes_df$canonical[found] <- state %in% "current"
+    nodes_df$superseded[found] <- state %in% "superseded"
   }
   supersessions <- wb_entity_supersessions(bundle)
-  if (is.data.frame(supersessions) && nrow(supersessions)) for (i in seq_len(nrow(supersessions))) {
-    edges_df <- rbind(edges_df, .wb_prov_bundle_edge(
-      from = paste0(supersessions$successor_kind[i], ":", supersessions$successor_id[i]),
-      to = paste0(supersessions$predecessor_kind[i], ":", supersessions$predecessor_id[i]),
-      edge_type = "SUPERSEDES", label = as.character(supersessions$reason[i] %||% "supersedes")[1]
-    ))
+  if (is.data.frame(supersessions) && nrow(supersessions)) {
+    edges_df <- .wb_prov_append(edges_df, lapply(seq_len(nrow(supersessions)), function(i) {
+      .wb_prov_bundle_edge(
+        from = paste0(supersessions$successor_kind[i], ":", supersessions$successor_id[i]),
+        to = paste0(supersessions$predecessor_kind[i], ":", supersessions$predecessor_id[i]),
+        edge_type = "SUPERSEDES", label = as.character(supersessions$reason[i] %||% "supersedes")[1])
+    }))
   }
 
   if (!isTRUE(include_superseded) && nrow(nodes_df) && nrow(lifecycle)) {

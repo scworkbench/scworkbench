@@ -500,7 +500,7 @@ wb_entity_certificate <- function(bundle, entity_kind, entity_id) {
 
 # A graph may be shared only by the synchronous, read-snapshot capsule pass.
 # Public certificates always construct a fresh observation. No retained cache.
-.wb_entity_certificate <- function(bundle, entity_kind, entity_id, graph = NULL) {
+.wb_entity_certificate <- function(bundle, entity_kind, entity_id, graph = NULL, relationships = TRUE) {
   .wb_assert(inherits(bundle, "scworkbench_bundle"), "bundle must be scworkbench_bundle")
   .wb_require_pkg("jsonlite", "entity provenance certificates")
   kind <- match.arg(as.character(entity_kind)[1], c("external_source", "metadata_field", "cell_set", "matrix", "space", "model", "artifact", "run", "capsule", "capsule_output"))
@@ -567,7 +567,7 @@ wb_entity_certificate <- function(bundle, entity_kind, entity_id) {
     subject = list(kind = kind, id = id, node_id = paste0(kind, ":", id), display_name = display %||% id, created_at = created, lifecycle_state = lifecycle$state),
     lifecycle = lifecycle,
     producer = producer,
-    relationships = .wb_certificate_relationships(graph, node_id),
+    relationships = if (relationships) .wb_certificate_relationships(graph, node_id),
     identity = .wb_certificate_identity(reader, con, kind, id, producer, details),
     promotion = list(snapshot_id = .wb_certificate_scalar(producer$output$snapshot_id %||% producer$snapshot_id), replay_equivalence_status = .wb_certificate_scalar(producer$output$replay_equivalence_status) %||% "unavailable"),
     details = details

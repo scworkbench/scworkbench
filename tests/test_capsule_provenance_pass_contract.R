@@ -21,7 +21,7 @@ test_capsule_provenance_pass_contract <- function() {
   trace(".wb_entity_certificate",where=ns,print=FALSE,tracer=function()counts$cert<-counts$cert+1L)
   on.exit({untrace("wb_prov_bundle_dag",where=ns);untrace(".wb_entity_certificate",where=ns)},add=TRUE)
   rows <- .wb_capsule_inputs_prepare(b,refs)
-  stopifnot(counts$dag==1L,counts$cert==188L,length(rows)==188L,
+  stopifnot(counts$dag==1L,counts$cert==1L,length(rows)==188L,
     identical(vapply(rows,`[[`,character(1),"name"),names(refs)))
   for (row in rows) stopifnot(identical(row$content_sha256,before$content_sha256),
     identical(row$content_identity_scheme,before$content_identity_scheme),
@@ -66,6 +66,7 @@ test_capsule_provenance_pass_contract <- function() {
   mutate(b$con,original)
   stopifnot(identical(.wb_capsule_inputs_prepare(b,refs[1L])[[1L]]$content_sha256,before$content_sha256))
   # Mutation during a pass cannot publish mixed-state observations.
+  DBI::dbExecute(b$con,"UPDATE artifacts SET name=name WHERE artifact_id='ground';") # invalidate the verified hit
   done <- FALSE
   trace(".wb_capsule_input_identity",where=ns,print=FALSE,tracer=function() {
     if (!done) {done <<- TRUE;DBI::dbExecute(b$con,"UPDATE artifacts SET name=name || ' changed' WHERE artifact_id='ground';")}
@@ -259,5 +260,40 @@ test_capsule_validation_shared_pass_contract <- function() {
   disk <- files();b<-wb_open_bundle(b$dir,read_only=TRUE)
   stopifnot(!length(validate()),counts$cert==10L)
   wb_close_bundle(b);stopifnot(identical(disk,files()))
+  TRUE
+}
+
+test_capsule_verified_append_contract <- function() {
+  b <- .cp_fixture()
+  on.exit({try(wb_close_bundle(b),silent=TRUE);unlink(b$dir,recursive=TRUE)},add=TRUE)
+  h <- new.env(parent=environment())
+  sys.source("tests/test_analysis_capsule_registration_contract.R",envir=h)
+  inputs <- list(input=wb_ref_entity("artifact","ground"))
+  register <- function(name) {
+    fixture <- h$.capsule_register_fixture(list(bundle=b),name,inputs_override=inputs)
+    unlink(fixture$work,recursive=TRUE)
+  }
+  revision <- function() wb_client_revision(b)
+  old <- revision()
+  stopifnot(!is.null(old), identical(old,revision()))
+  register("first")
+  current <- revision()
+  stopifnot(!identical(old,current),
+    identical(b$con@ref$wb_verified_capsule_inputs$revision,current))
+  counts <- new.env(); counts$n <- 0L
+  ns <- asNamespace("scworkbench")
+  trace(".wb_entity_certificate",where=ns,print=FALSE,tracer=function()counts$n<-counts$n+1L)
+  on.exit(untrace(".wb_entity_certificate",where=ns),add=TRUE)
+  register("second")
+  stopifnot(counts$n==0L, !identical(current,revision()))
+  DBI::dbBegin(b$con)
+  stopifnot(is.null(revision()))
+  DBI::dbRollback(b$con)
+  DBI::dbExecute(b$con,"CREATE TEMP TABLE scratch(x INTEGER)")
+  stopifnot(is.null(revision()))
+  DBI::dbExecute(b$con,"DROP TABLE scratch")
+  DBI::dbExecute(b$con,"UPDATE artifacts SET name=name WHERE artifact_id='ground'")
+  register("third")
+  stopifnot(counts$n==1L)
   TRUE
 }

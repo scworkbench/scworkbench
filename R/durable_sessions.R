@@ -84,11 +84,19 @@
     observed <- bundle$con@ref$wb_session_source_observation
     stable <- !is.null(before) && !is.null(observed) &&
       identical(observed$directory, directory) && identical(observed$epoch, before)
+    # Only a full, unchanged writer epoch on both sides of the actual scan
+    # qualifies a cold source observation for subsequent publication.
+    publication_epoch <- function() tryCatch(.wb_manifest_publication_epoch(bundle),
+      error = function(error) NULL)
+    publication <- if (!stable && !is.null(before)) publication_epoch()
     state <- if (stable) observed$state else .wb_manifest_registry_snapshot(bundle$con)
+    witnessed <- !is.null(publication) && identical(publication, publication_epoch())
     after <- .wb_session_source_epoch(bundle$con)
     if (!is.null(before) && identical(before, after)) {
       if (!stable) bundle$con@ref$wb_session_source_observation <- list(
-        directory = directory, epoch = after, state = state)
+        directory = directory, epoch = after, state = state,
+        schemas = if (witnessed) publication$schemas,
+        databases = if (witnessed) publication$databases)
     } else {
       .wb_session_source_forget(bundle$con)
       .wb_assert(is.null(before), "DURABLE_SESSION_SOURCE_CHANGED: source changed during committed observation.")

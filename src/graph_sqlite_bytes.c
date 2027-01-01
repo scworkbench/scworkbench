@@ -383,3 +383,42 @@ SEXP scwb_registry_stream(SEXP pointer, SEXP table, SEXP fields, SEXP consume) {
     s.block = (unsigned char *)R_alloc(REG_BLOCK,1);
     return R_ExecWithCleanup(registry_rows,&s,registry_cleanup,&s);
 }
+
+/* Fill one admitted projection column from the same observer as the scalar
+ * decoder. Never fetch an oversized SQLite value. A miss discards the entire
+ * candidate so the original deferred decoder handles invalid UTF-8/NUL too. */
+SEXP scwb_manifest_short_text(SEXP pointer, SEXP table, SEXP column, SEXP ids)
+{
+    graph_bytes *state = bytes_state(pointer);
+    if (TYPEOF(table) != STRSXP || XLENGTH(table) != 1 || STRING_ELT(table,0) == NA_STRING ||
+        TYPEOF(column) != STRSXP || XLENGTH(column) != 1 || STRING_ELT(column,0) == NA_STRING ||
+        TYPEOF(ids) != STRSXP || XLENGTH(ids) > 5000) return R_NilValue;
+    const char *name = Rf_translateCharUTF8(STRING_ELT(column,0));
+    const char *source = Rf_translateCharUTF8(STRING_ELT(table,0));
+    SEXP result = PROTECT(Rf_allocVector(STRSXP, XLENGTH(ids)));
+    for (R_xlen_t i = 0; i < XLENGTH(ids); ++i) {
+        if (i % 128 == 0) R_CheckUserInterrupt();
+        if (STRING_ELT(ids,i) == NA_STRING) goto miss;
+        const char *text = CHAR(STRING_ELT(ids,i));
+        char *end = NULL;
+        errno = 0;
+        long long id = strtoll(text, &end, 10);
+        if (errno || !*text || *end) goto miss;
+        sqlite3_blob *blob = NULL;
+        if (sqlite3_blob_open(state->db, "main", source, name, (sqlite3_int64)id, 0,
+                              &blob) != SQLITE_OK) goto miss;
+        char buf[1024];
+        int n = sqlite3_blob_bytes(blob);
+        int ok = n > 256 && n <= (int)sizeof(buf) &&
+                 sqlite3_blob_read(blob, buf, n, 0) == SQLITE_OK;
+        if (sqlite3_blob_close(blob) != SQLITE_OK || !ok) goto miss;
+        for (int j = 0; j < n; ++j)
+            if ((unsigned char)buf[j] < 32 || (unsigned char)buf[j] > 126) goto miss;
+        SET_STRING_ELT(result, i, Rf_mkCharLenCE(buf, n, CE_NATIVE));
+    }
+    UNPROTECT(1);
+    return result;
+miss:
+    UNPROTECT(1);
+    return R_NilValue;
+}

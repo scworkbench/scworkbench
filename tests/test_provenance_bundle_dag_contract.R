@@ -150,3 +150,53 @@ test_provenance_staged_named_consumption_contract <- function() {
             !anyDuplicated(dag$edges$semantic_key))
   TRUE
 }
+
+test_provenance_batch_evidence_contract <- function() {
+  node <- .wb_prov_bundle_node
+  edge <- .wb_prov_bundle_edge
+  a <- node("a", "run", label = "run", snapshot_id = "s2", canonical = TRUE)
+  b <- node("b", "artifact", snapshot_id = "s1")
+  b$snapshot_ids <- "broken"
+  c1 <- node("c", "artifact")
+  a2 <- node("a", "run", status = "retained", snapshot_id = "s1")
+  original <- rbind(c1, a, b, a2)
+  stopifnot(identical(.wb_prov_stack(list(c1, a, b, a2)), original))
+  # Sorted keys get fresh row numbers before the final node type ordering.
+  merged <- a
+  merged$status <- "retained"
+  merged$snapshot_id <- b$snapshot_id <- NA_character_
+  merged$snapshot_ids <- '["s1","s2"]'
+  b$snapshot_ids <- '["broken","s1"]'
+  expected <- rbind(merged, b, c1)[c(2, 3, 1), ]
+  stopifnot(identical(.wb_prov_canonicalize_nodes(original), expected))
+
+  original$label[4] <- "other"
+  err <- tryCatch(.wb_prov_canonicalize_nodes(original), error = identity)
+  stopifnot(inherits(err, "scworkbench_provenance_composition_error"),
+            identical(err$code, "PROVENANCE_NODE_CONFLICT"), identical(err$entity_id, "a"),
+            identical(err$field, "label"), identical(err$values, c("run", "other")))
+  e <- edge("a", "b", "PRODUCES", run_id = "r1")
+  e2 <- e
+  e2$run_id <- "r2"
+  err <- tryCatch(.wb_prov_canonicalize_edges(rbind(e, e2)), error = identity)
+  stopifnot(identical(err$code, "PROVENANCE_EDGE_CONFLICT"),
+            identical(err$field, "run_id"), identical(err$values, c("r1", "r2")),
+            identical(err$semantic_key, .wb_prov_edge_semantic_key("a", "b", "PRODUCES", NA, NA)))
+
+  # A projected producer appears once, but each binding keeps its own
+  # evidence. An ordinary reference inherits the first producer's details.
+  bindings <- data.frame(entity_kind = c("matrix", "run", "matrix"),
+    entity_id = c("x", "p", "x"), snapshot_id = c("s1", "s2", "s3"),
+    relationship_type = "CONSUMES", binding_name = c("one", "two", "three"), run_id = "r")
+  source <- list(node = node("materialization:x", "materialization"),
+    producer = node("run:p", "run", label = "producer", snapshot_id = "s1"),
+    producer_edge = edge("run:p", "materialization:x", "MATERIALIZES"))
+  batch <- .wb_prov_binding_batch(.wb_prov_bundle_empty_nodes(), .wb_prov_bundle_empty_edges(),
+                                  bindings, list(source, NULL, source))
+  inherited <- node("run:p", "run", label = "producer", snapshot_id = "s2")
+  expected <- rbind(source$node, source$producer, inherited, source$node)
+  stopifnot(identical(batch$nodes, expected),
+            identical(batch$edges$label, c(NA, "one", "two", NA, "three")),
+            identical(batch$edges$binding, c(NA, "one", NA, NA, "three")))
+  invisible(TRUE)
+}
