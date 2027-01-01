@@ -9,6 +9,7 @@ gh release create --help |grep -- "--verify-tag" >/dev/null
 [[ $(jq -r .core_source_commit receipt.json) == "$GITHUB_SHA" ]]
 [[ $(gh api "repos/$repo/commits/$tag" --jq .sha) == "$GITHUB_SHA" ]]
 (cd assets && sha256sum -c SHA256SUMS)
+python3 "$(dirname "$0")/compliance/check.py" assets/compliance.tar.gz "${SCWB_REVIEWED_EVIDENCE_SHA256:-}"
 image=ghcr.io/$repo
 digest=$(cat assets/oci.digest)
 [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
@@ -24,6 +25,7 @@ fi
 cat >notes.md <<NOTES
 Linux amd64 preview with $(jq '.packs|length' receipt.json) operation packs.
 Core revision $GITHUB_SHA. See the attached installation receipt and dependency locks.
+See compliance.tar.gz and ubuntu-sources-*.tar for package terms, source archives and checksums.
 GPU and large-data qualification are separate requirements for a stable release.
 
 Docker pull by content digest

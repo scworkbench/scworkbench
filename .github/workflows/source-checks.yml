@@ -23,7 +23,9 @@ jobs:
       - name: Test release packaging, checksums and corrupt-download rejection
         run: bash containers/release/test.sh
       - name: Fetch and verify all public companion revisions
-        run: python3 inst/release/pins.py --fetch "$RUNNER_TEMP/companions"
+        run: |
+          python3 inst/release/pins.py --fetch "$RUNNER_TEMP/companions"
+          python3 containers/release/compliance/attribution.py "$RUNNER_TEMP/companions"
       - name: Validate pinned sources and stage the container inputs
         run: |
           inst/ci/provision_pinned_pybench.sh "$RUNNER_TEMP/pybench"

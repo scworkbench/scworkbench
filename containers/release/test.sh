@@ -2,6 +2,7 @@
 # Small offline packaging round trip. Does not publish or build the scientific image.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
+python3 -B "$here/compliance/test.py"
 temp=$(mktemp -d)
 trap 'rm -rf -- "$temp"' EXIT
 cd "$temp"
@@ -16,6 +17,10 @@ python3 "$here/oci.py"
 if command -v skopeo >/dev/null;then skopeo inspect --raw oci:oci:candidate >index-check;fi
 touch manifest.json receipt.json qualification.log docker.log sources/scworkbench/containers/apptainer/fullstack_{r_versions.lock.csv,python_requirements.lock}
 echo "fixture" >docker.log
+mkdir volumes
+echo fixture >volumes/ubuntu-sources-01.tar
+echo "test only" >compliance.tar.gz
+if python3 "$here/compliance/check.py" compliance.tar.gz "" 2>/dev/null;then exit 1;fi
 cp root.tar scworkbench.sif
 sha256sum scworkbench.sif >SHA256SUMS
 bash "$here/assets.sh"

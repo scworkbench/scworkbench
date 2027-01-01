@@ -37,6 +37,8 @@ jobs:
           skopeo copy oci:oci:candidate docker-daemon:scworkbench:preview
           docker run --rm --network none --user 1000:1000 scworkbench:preview \
             bash /opt/scworkbench/containers/release/qualify.sh 2>&1 |tee docker.log
+          bash "$GITHUB_WORKSPACE/containers/release/compliance/collect.sh"
+          sha256sum compliance/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
           bash "$GITHUB_WORKSPACE/containers/release/assets.sh"
           cat assets/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
       - name: Attest the SIF and checksums
@@ -50,6 +52,7 @@ jobs:
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SCWB_REVIEWED_EVIDENCE_SHA256: ${{ vars.SCWB_REVIEWED_EVIDENCE_SHA256 }}
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/dist"
