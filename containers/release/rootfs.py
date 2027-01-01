@@ -46,7 +46,11 @@ for raw in src:
             offset+=item.size
         else:
             raise ValueError(attrs)
+    if item.name==".":
+        item.uid=item.gid=0
+        item.mode=0o755
     drop = name.startswith("opt/scw") and not name.startswith("opt/scworkbench_runtime_licenses")
+    drop |= name.startswith(("root/","tmp/","var/tmp/","var/log/"))
     drop |= any(name==x or name.startswith(x+"/") for x in skip)
     if not drop:
         seen.add(item.name)

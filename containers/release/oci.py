@@ -9,7 +9,10 @@ blobs.mkdir(parents=True)
 prefix="application/vnd.oci.image."
 def descriptor(kind, path):
     with path.open("rb") as stream:
-        digest=hashlib.file_digest(stream,"sha256").hexdigest()
+        h=hashlib.sha256()
+        for block in iter(lambda: stream.read(1024*1024),b""):
+            h.update(block)
+        digest=h.hexdigest()
     result=dict(mediaType=prefix+kind,digest="sha256:"+digest,size=path.stat().st_size)
     path.rename(blobs/digest)
     return result
