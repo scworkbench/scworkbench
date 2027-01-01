@@ -1,5 +1,7 @@
 # scworkbench
 
+[Try the five-minute lesson](https://github.com/scworkbench/scwbClient/blob/candidate/release-01/START-HERE.md) · [Release guide](docs/distribution-release.md)
+
 [Start here](inst/onboarding/START_HERE.md) to import data, continue a bundle or recover a session. Learn how [primitives connect operations](inst/onboarding/PRIMITIVES.md).
 
 [Understanding scworkbench](inst/onboarding/UNDERSTANDING_SCWORKBENCH.md) follows one investigation from import to a colleague’s review.

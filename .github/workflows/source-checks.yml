@@ -5,12 +5,13 @@ permissions:
 jobs:
   integration:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
       - name: Install release check dependencies
@@ -19,6 +20,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends r-base-core r-cran-jsonlite rsync
       - name: Check core contract discovery before installing scworkbench
         run: Rscript --vanilla inst/tests/run_contract_tests.R --list
+      - name: Fetch and verify all public companion revisions
+        run: python3 inst/release/pins.py --fetch "$RUNNER_TEMP/companions"
       - name: Validate pinned sources and stage the container inputs
         run: |
           inst/ci/provision_pinned_pybench.sh "$RUNNER_TEMP/pybench"

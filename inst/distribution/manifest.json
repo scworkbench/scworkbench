@@ -7,14 +7,14 @@
     "metadata_cell_vector"
   ],
   "packed_operation_count": 132,
-  "pybench_source_commit": "b88bfecaf8fd43ae1bf9fdc701458fb8ca84fec6",
+  "pybench_source_commit": "273e395fc9cb3800c87ae5f8756d6617a1a0cf07",
   "core_start_commit": "e5622ddb4983e61ca0c9470dd1ea352a67f77cd3",
   "packs": [
     {
       "package": "scwbATAC",
       "namespace": "scwbatac",
       "version": "0.1.6",
-      "source_commit": "0e47d88ec0ed2ee47943bd5233180b5435094d85",
+      "source_commit": "9c80b14aa0b229f15ab85cca54e0f07e91dbc65c",
       "manifest_source_sha256": "66c2cfdcb782508eecca10b914cf11b6e012e68a2253674fb27669d11a8cc78d",
       "manifest_sha256": "e2720151fb44a108b5fd34cf7e3fe4eda287e67d3148b2c4a026b48592642dd5",
       "operation_count": 5
@@ -23,7 +23,7 @@
       "package": "scwbEdgeR",
       "namespace": "scwbedger",
       "version": "0.2.1",
-      "source_commit": "93f648c18919fb9d4d2754eaccc3057fbf5b0062",
+      "source_commit": "3cd9beb5fdacd3f250b83fcccf610377eb4a0f58",
       "manifest_source_sha256": "313c05a78508fc02324c2dea1f4690e65bb753f32720440987e2164f079fb91a",
       "manifest_sha256": "c24edf6bc5b4819df6e7ab22f628072549a735ebcf0d3f00787eabe56e22a173",
       "operation_count": 8
@@ -32,7 +32,7 @@
       "package": "scwbFastMNN",
       "namespace": "scwbfastmnn",
       "version": "0.1.0",
-      "source_commit": "4c33d3ef6343a2c4a52450e64980b89fed300c9b",
+      "source_commit": "c555f11ea477746bac8b156baeaf32b3976d9b78",
       "manifest_source_sha256": "908e5bd0f1b7ef8de1b1c2b77cfe3d2ee89682d44b6407ab990b4aa22641ba61",
       "manifest_sha256": "fc543c8a7b3895721b1c6060cc60efd2c26813dfcdf4fa43e13ea40fa2b2b91a",
       "operation_count": 1
@@ -41,7 +41,7 @@
       "package": "scwbGenePrograms",
       "namespace": "scwbgeneprograms",
       "version": "0.1.2",
-      "source_commit": "ae6fc472730150d8d584bd87d7c048c64d958e54",
+      "source_commit": "a1e119b07604d7862e5fd7523586ff5fa686403b",
       "manifest_source_sha256": "c5a7d0be67bbb6c71f5f22ed4633e3f3fb2e8d86bee9c02014258445f72b4711",
       "manifest_sha256": "20ddd5a271eee648a00146e1ade3df8eddf226c9c4d98f36cda1b5338e4a90ce",
       "operation_count": 12
@@ -50,7 +50,7 @@
       "package": "scwbLatent",
       "namespace": "scwblatent",
       "version": "0.1.9",
-      "source_commit": "8eeae20b3c00c9c94ee2d3b2e6dfb0793ac2f0e2",
+      "source_commit": "75341754365130910446ecf03182cc5a97c50192",
       "manifest_source_sha256": "10bb7592a69f226ea5685088fdc7b1105780e59511c9796231190a82a56efc1b",
       "manifest_sha256": "055fc183157a2a71e581039e8b9f4a25eb846ecfc587a286c6081ee5a3ed5534",
       "operation_count": 6
@@ -59,7 +59,7 @@
       "package": "scwbLimma",
       "namespace": "scwblimma",
       "version": "0.3.1",
-      "source_commit": "e5b7acfa0a5551b117042f5ee2f0bab8446e1532",
+      "source_commit": "c359f809212e13043e618728c188b59ea950a778",
       "manifest_source_sha256": "100ce9ac0476fdea3560ffdf43d44f15a12ec01ba3385eafe24e9c956ba15945",
       "manifest_sha256": "075f5ebe0e3796d70f0f96095c18457eed925b78c929d86dd0e625f0d9bef24a",
       "operation_count": 15
@@ -68,7 +68,7 @@
       "package": "scwbNetworks",
       "namespace": "scwbnetworks",
       "version": "0.2.0",
-      "source_commit": "3affa2495ee043a16551c00a5c5af90175c787a4",
+      "source_commit": "a52e491064dad4b53951f64865284fffb547cc87",
       "manifest_source_sha256": "9c00eff26dd403f28f3e5ca3e1416acfcb6cea3a3599d9db615ecc79883ead7f",
       "manifest_sha256": "881d3bdff9435edd3088d12151b3091be02ff20fb8f72c3f5172200df7fd05b0",
       "operation_count": 11
@@ -77,7 +77,7 @@
       "package": "scwbRNA",
       "namespace": "scwbrna",
       "version": "0.2.1",
-      "source_commit": "d90d91ac49fb121a998176e8266f975699588d02",
+      "source_commit": "e8f3c2ac6e2cba0804c9234cbbcafc2fbbd6a3d4",
       "manifest_source_sha256": "8a29776afd735a685d417c6400ef30bd568a82cf10ec716adc0ea91ea540e8d5",
       "manifest_sha256": "801fd6ef36c36f9e87b292d8aef9582a358a6400e41851ddf1038f8e82209272",
       "operation_count": 5
@@ -86,7 +86,7 @@
       "package": "scwbReferenceMap",
       "namespace": "scwbreferencemap",
       "version": "0.2.1",
-      "source_commit": "1b15b957f1c000ab9ca26788b7a88262394e4846",
+      "source_commit": "64658b103a1aa5a2329460928a54d3c115bf8e1a",
       "manifest_source_sha256": "c9b73b7c3480ea22aea452d99cde1c7d81604b1006c4cfa81292166447b5fba0",
       "manifest_sha256": "ccfc13922693eb90269cadddedb4cc4c57627c48438b08fbdb69fcb9a22b7cc3",
       "operation_count": 2
@@ -95,7 +95,7 @@
       "package": "scwbRepresentation",
       "namespace": "scwbrepresentation",
       "version": "0.1.4",
-      "source_commit": "37df29afce472862e06b4cda2a6e9c50ab7b70f9",
+      "source_commit": "dd4c576d10efec600170016754d224d8059d2966",
       "manifest_source_sha256": "a6f3b52919615aabf5451df98ef14efca4e90b9d536bcb8b41d0b2ba8df53a8b",
       "manifest_sha256": "d36f9e4082b9fc93e1b60a47d7a8dce14e31143cd8ee409fbedfce5aba5e1dfd",
       "operation_count": 7
@@ -104,7 +104,7 @@
       "package": "scwbScrapper",
       "namespace": "scwbscrapper",
       "version": "0.1.0",
-      "source_commit": "2d9a319e311f4990e3f65c2eeaeb9704c23db4fe",
+      "source_commit": "422a182396cafb97fbc07bcb572bdb64d23a8bd7",
       "manifest_source_sha256": "0eec22b2fdd19bb9a267e4ef6de00a1e4e1656bb0bc9281b2911c5d9642e992e",
       "manifest_sha256": "f5c23c830723a69c6e6320240b57f52624cfb304aee8c240745fe1dd69c0c7b9",
       "operation_count": 4
@@ -113,7 +113,7 @@
       "package": "scwbStatistics",
       "namespace": "scwbstatistics",
       "version": "0.1.12",
-      "source_commit": "01cbaa7ca01329a56653e7925102f71052b54df8",
+      "source_commit": "76811aafe9fdbaa70a07b9e20de709032cdc86d2",
       "manifest_source_sha256": "f62479a03531f872fa331e7c9cc448cdfffb8087660711c10ea9815f9d809ae4",
       "manifest_sha256": "db8f64c054634548d463f9667e67cf9a0d560bb869f976504e0534684cb1991f",
       "operation_count": 17
@@ -122,10 +122,27 @@
       "package": "scwbTrajectory",
       "namespace": "scwbtrajectory",
       "version": "0.1.14",
-      "source_commit": "b33b8f99ecf899ae87cce7a994a12ab9208441ab",
+      "source_commit": "422faa862db22c6922fa90b0cfb9c5821765a544",
       "manifest_source_sha256": "038145256bb635f9e291be7a776fc9260e773d38ecee4e0c768c16e576d0065d",
       "manifest_sha256": "7c9f6ca8c5dd2ac44cb99399a84fcda7438967489976e6ec66310cb2210aa8fc",
       "operation_count": 39
     }
-  ]
+  ],
+  "support": {
+    "scwbClient": {
+      "source_commit": "79dfe00d45568efd21842d90fa691b9c17dc6a9e",
+      "version": "0.2.23"
+    },
+    "scwbSDK": {
+      "source_commit": "e5672814640fd02239749ed46be119a4c2f6693e",
+      "version": "0.6.3"
+    },
+    "scwbBioc": {
+      "source_commit": "ae413c575f55d648cad0eb64d5688a4ba0520cd5",
+      "version": "0.1.2"
+    },
+    "pybench": {
+      "source_commit": "273e395fc9cb3800c87ae5f8756d6617a1a0cf07"
+    }
+  }
 }
